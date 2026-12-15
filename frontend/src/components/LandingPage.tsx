@@ -143,7 +143,7 @@ export default function LandingPage() {
           }}
         />
 
-        <div className="relative z-10 max-w-[1320px] mx-auto px-4 sm:px-6 md:px-10 lg:px-12 pt-5 pb-6 sm:py-8 md:py-14 lg:py-10 min-h-[calc(100svh-56px)] md:min-h-[540px] lg:min-h-[calc(100vh-56px)] flex flex-col justify-center">
+        <div className="relative z-10 max-w-[1320px] mx-auto px-4 sm:px-6 md:px-10 lg:px-12 py-12 sm:py-16 md:py-14 lg:py-10 min-h-[420px] md:min-h-[540px] lg:min-h-[calc(100vh-56px)] flex flex-col justify-center">
           <div className="w-full grid grid-cols-1 md:grid-cols-12 items-center gap-5 sm:gap-7 md:gap-8 lg:gap-12">
             {/* Left column — Clean Editorial Narrative + Two CTAs */}
             <div className="md:col-span-7 flex flex-col gap-3.5 sm:gap-4 md:gap-5 order-1">
@@ -182,8 +182,8 @@ export default function LandingPage() {
               </div>
             </div>
 
-            {/* Right column — Pure Auto-Rotating Astronomical 3D Earth Sphere */}
-            <div className="md:col-span-5 order-2 flex items-center justify-center pointer-events-none select-none">
+            {/* Right column — Pure Auto-Rotating Astronomical 3D Earth Sphere (hidden on mobile screens) */}
+            <div className="hidden md:flex md:col-span-5 order-2 items-center justify-center pointer-events-none select-none">
               <PlanetaryGlobe />
             </div>
           </div>

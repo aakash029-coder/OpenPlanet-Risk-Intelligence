@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import createGlobe from 'cobe';
 import { usePrefersReducedMotion } from '@/hooks/usePrefersReducedMotion';
 
@@ -13,11 +13,24 @@ export default function PlanetaryGlobe() {
   const hostRef = useRef<HTMLDivElement | null>(null);
   const reducedMotion = usePrefersReducedMotion();
   const phiRef = useRef(INITIAL_PHI);
+  const [isTabletOrDesktop, setIsTabletOrDesktop] = useState(false);
 
   useEffect(() => {
+    const mql = window.matchMedia('(min-width: 768px)');
+    const sync = () => setIsTabletOrDesktop(mql.matches);
+    sync();
+    mql.addEventListener('change', sync);
+    return () => mql.removeEventListener('change', sync);
+  }, []);
+
+  useEffect(() => {
+    if (!isTabletOrDesktop) return;
     const wrapper = wrapperRef.current;
     const host = hostRef.current;
     if (!wrapper || !host) return;
+
+    const rect = wrapper.getBoundingClientRect();
+    if (rect.width <= 0) return;
 
     // Mount canvas imperatively so cobe v2's internal wrapper never conflicts with React cleanup.
     host.innerHTML = '';
@@ -30,8 +43,8 @@ export default function PlanetaryGlobe() {
     host.appendChild(canvas);
 
     const getSize = () => {
-      const rect = wrapper.getBoundingClientRect();
-      return Math.max(180, Math.round(Math.min(rect.width, rect.height || rect.width)));
+      const r = wrapper.getBoundingClientRect();
+      return Math.max(200, Math.round(Math.min(r.width, r.height || r.width)));
     };
 
     let size = getSize();
@@ -84,12 +97,12 @@ export default function PlanetaryGlobe() {
       globe.destroy();
       host.innerHTML = '';
     };
-  }, [reducedMotion]);
+  }, [reducedMotion, isTabletOrDesktop]);
 
   return (
     <div
       ref={wrapperRef}
-      className="relative w-[220px] h-[220px] sm:w-[300px] sm:h-[300px] md:w-[330px] md:h-[330px] lg:w-[400px] lg:h-[400px] xl:w-[440px] xl:h-[440px] aspect-square mx-auto shrink-0 pointer-events-none select-none"
+      className="relative w-[300px] h-[300px] md:w-[330px] md:h-[330px] lg:w-[400px] lg:h-[400px] xl:w-[440px] xl:h-[440px] aspect-square mx-auto shrink-0 pointer-events-none select-none"
     >
       <div
         ref={hostRef}

@@ -36,6 +36,25 @@ const NEXT_TAB_MAP: Record<Tab, Tab | null> = {
   'Methodology': null,
 };
 
+function CopyLinkLabel({ copied, iconSize = 12 }: { copied: boolean; iconSize?: number }) {
+  return copied ? (
+    <>
+      <svg width={iconSize} height={iconSize} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M20 6L9 17l-5-5" />
+      </svg>
+      Copied
+    </>
+  ) : (
+    <>
+      <svg width={iconSize} height={iconSize} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
+        <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
+      </svg>
+      Copy link
+    </>
+  );
+}
+
 function DashboardPageInner() {
   const { data: session }         = useSession();
   const [activeTab, setActiveTab]     = useState<Tab>('Dashboard');
@@ -201,14 +220,10 @@ function DashboardPageInner() {
                 <button
                   onClick={handleCopyLink}
                   aria-label="Copy shareable link"
-                  className="flex items-center gap-1.5 px-2.5 py-1 rounded-[4px] font-sans text-xs font-medium transition-colors duration-150 hover:text-white"
+                  className="hidden md:flex items-center gap-1.5 px-2.5 py-1 rounded-[4px] font-sans text-xs font-medium transition-colors duration-150 hover:text-white"
                   style={{ color: linkCopied ? 'var(--positive)' : 'var(--muted)', border: '1px solid var(--hairline)', background: 'var(--raised)' }}
                 >
-                  {linkCopied ? (
-                    <><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5" /></svg>Copied</>
-                  ) : (
-                    <><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" /><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" /></svg>Copy link</>
-                  )}
+                  <CopyLinkLabel copied={linkCopied} iconSize={11} />
                 </button>
               </div>
             )}
@@ -248,7 +263,7 @@ function DashboardPageInner() {
         )}
 
         {targetCity && (
-          <div className="max-w-sm w-full mx-auto px-5 pt-4 pb-6">
+          <div className="max-w-sm w-full mx-auto px-5 pt-4 pb-6 space-y-2.5">
             {NEXT_TAB_MAP[activeTab] ? (
               <button
                 onClick={() => handleTabSelect(NEXT_TAB_MAP[activeTab]!)}
@@ -266,6 +281,19 @@ function DashboardPageInner() {
                 ↺ Start new analysis
               </button>
             )}
+
+            <button
+              onClick={handleCopyLink}
+              aria-label="Copy shareable link"
+              className="w-full min-h-[44px] rounded-md text-[13px] font-sans font-medium transition-colors duration-150 hover:text-white hover:border-white/[0.20] flex md:hidden items-center justify-center gap-2"
+              style={{
+                border: '1px solid var(--hairline)',
+                color: linkCopied ? 'var(--positive)' : 'var(--text-2)',
+                background: 'var(--raised)',
+              }}
+            >
+              <CopyLinkLabel copied={linkCopied} iconSize={13} />
+            </button>
           </div>
         )}
       </div>
