@@ -42,6 +42,29 @@ const PIPELINE_STEPS = [
   },
 ] as const;
 
+const MOBILE_STACK_LAYERS = [
+  {
+    tier: 'L4',
+    title: 'Gasparrini 2017 · Burke & ILO Impact Layer',
+    accent: 'border-[#E05252]/45 text-[#E05252]',
+  },
+  {
+    tier: 'L3',
+    title: 'OSM Boundary + Adaptive H3 UHI Hexagons',
+    accent: 'border-[#E89B3C]/45 text-[#E89B3C]',
+  },
+  {
+    tier: 'L2',
+    title: 'CMIP6 SSP2-4.5 / SSP5-8.5 Quantile Deltas',
+    accent: 'border-[#4B9CD3]/45 text-[#4B9CD3]',
+  },
+  {
+    tier: 'L1',
+    title: 'Copernicus ERA5 (0.25°) + DEM Elevation',
+    accent: 'border-white/[0.18] text-[#9AA5B4]',
+  },
+] as const;
+
 const BACKTEST_EVENTS = [
   {
     event: 'Andhra Pradesh, India',
@@ -107,7 +130,7 @@ export default function LandingPage() {
           className="absolute inset-0 pointer-events-none"
           style={{
             background:
-              'linear-gradient(90deg, rgba(7,9,13,0.86) 0%, rgba(7,9,13,0.58) 48%, rgba(7,9,13,0.32) 100%)',
+              'linear-gradient(90deg, rgba(7,9,13,0.88) 0%, rgba(7,9,13,0.60) 48%, rgba(7,9,13,0.34) 100%)',
           }}
         />
         {/* Seamless bottom fade into #07090D sections below */}
@@ -116,22 +139,25 @@ export default function LandingPage() {
           className="absolute inset-0 pointer-events-none"
           style={{
             background:
-              'linear-gradient(180deg, rgba(7,9,13,0.25) 0%, transparent 25%, transparent 72%, #07090D 100%)',
+              'linear-gradient(180deg, rgba(7,9,13,0.28) 0%, transparent 25%, transparent 72%, #07090D 100%)',
           }}
         />
 
-        <div className="relative z-10 max-w-[1320px] mx-auto px-5 md:px-10 lg:px-12 py-6 md:py-8 lg:py-10 md:min-h-[calc(100vh-56px)] md:flex md:items-center">
-          <div className="w-full grid grid-cols-1 md:grid-cols-[1.15fr_0.85fr] items-center gap-6 md:gap-8 lg:gap-12">
+        <div className="relative z-10 max-w-[1320px] mx-auto px-4 sm:px-6 md:px-10 lg:px-12 pt-5 pb-6 sm:py-8 md:py-14 lg:py-10 min-h-[calc(100svh-56px)] md:min-h-[540px] lg:min-h-[calc(100vh-56px)] flex flex-col justify-center">
+          <div className="w-full grid grid-cols-1 md:grid-cols-12 items-center gap-5 sm:gap-7 md:gap-8 lg:gap-12">
             {/* Left column — Clean Editorial Narrative + Two CTAs */}
-            <div className="flex flex-col gap-4 md:gap-5 order-1">
+            <div className="md:col-span-7 flex flex-col gap-3.5 sm:gap-4 md:gap-5 order-1">
               <h1
                 className="font-serif font-medium tracking-[-0.02em] leading-[1.06] text-[#F3F6FA]"
-                style={{ fontSize: 'clamp(2.15rem, 4.2vw, 3.85rem)' }}
+                style={{ fontSize: 'clamp(2rem, 4.8vw, 3.75rem)' }}
               >
                 Auditable heat risk for any city on Earth.
               </h1>
 
-              <p className="font-sans text-[15px] md:text-[16px] leading-relaxed text-[#CBD5E1] max-w-xl">
+              <p
+                className="font-sans leading-[1.58] text-[#CBD5E1] max-w-xl"
+                style={{ fontSize: 'clamp(0.9rem, 3.6vw, 1.03rem)' }}
+              >
                 OpenPlanet combines Copernicus ERA5 reanalysis, CMIP6 multi-model
                 ensembles, and peer-reviewed epidemiology to project urban heat
                 exposure, mortality, and labor loss—every formula open and
@@ -139,25 +165,25 @@ export default function LandingPage() {
               </p>
 
               {/* Two clean CTAs side-by-side */}
-              <div className="flex flex-wrap items-center gap-3 pt-1">
+              <div className="grid grid-cols-2 sm:inline-flex items-center gap-2.5 sm:gap-3 pt-0.5">
                 <Link
                   href="/dashboard"
-                  className="h-11 px-6 rounded-md bg-[#F8FAFC] hover:bg-white text-[#07090D] font-sans font-semibold text-[13.5px] inline-flex items-center justify-center gap-2 shrink-0 transition-colors"
+                  className="h-11 px-3 sm:px-6 rounded-md bg-[#F8FAFC] hover:bg-white text-[#07090D] font-sans font-semibold text-[13px] sm:text-sm inline-flex items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap transition-colors"
                 >
                   <span>Analyze City</span>
                   <ArrowRight size={15} />
                 </Link>
                 <Link
                   href="/methodology"
-                  className="h-11 px-5 rounded-md border border-white/[0.16] bg-[#0D1117]/80 hover:bg-[#131922] hover:border-white/[0.28] text-[#F3F6FA] font-sans font-medium text-[13.5px] inline-flex items-center justify-center shrink-0 transition-colors"
+                  className="h-11 px-3 sm:px-5 rounded-md border border-white/[0.16] bg-[#0D1117]/80 hover:bg-[#131922] hover:border-white/[0.28] text-[#F3F6FA] font-sans font-medium text-[13px] sm:text-sm inline-flex items-center justify-center whitespace-nowrap transition-colors"
                 >
                   Read Methodology
                 </Link>
               </div>
             </div>
 
-            {/* Right column — Clean Astronomical 3D Earth Sphere */}
-            <div className="order-2 flex items-center justify-center">
+            {/* Right column — Pure Auto-Rotating Astronomical 3D Earth Sphere */}
+            <div className="md:col-span-5 order-2 flex items-center justify-center pointer-events-none select-none">
               <PlanetaryGlobe />
             </div>
           </div>
@@ -169,13 +195,25 @@ export default function LandingPage() {
         aria-label="Global climate data telemetry"
         className="border-b border-white/[0.08] bg-[#0D1117]/60"
       >
-        <div className="max-w-[1320px] mx-auto px-5 md:px-10 lg:px-12 grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-white/[0.08]">
-          {TELEMETRY_STRIP.map((item) => (
-            <div key={item.value} className="py-5 lg:py-6 px-3 lg:px-6 first:pl-0 last:pr-0">
-              <p className="font-sans tabular-nums text-[18px] md:text-[20px] font-semibold text-[#F3F6FA] tracking-tight">
+        <div className="max-w-[1320px] mx-auto px-4 sm:px-6 md:px-10 lg:px-12 grid grid-cols-2 lg:grid-cols-4">
+          {TELEMETRY_STRIP.map((item, idx) => (
+            <div
+              key={item.value}
+              className={[
+                'py-5 lg:py-6 border-white/[0.08]',
+                idx >= 2 ? 'border-t lg:border-t-0' : '',
+                idx % 2 === 1 ? 'border-l pl-4 pr-1 sm:pl-5' : 'pr-3 sm:pr-4',
+                idx > 0 ? 'lg:border-l lg:px-6' : 'lg:pl-0 lg:pr-6',
+                idx === 3 ? 'lg:pr-0' : '',
+              ].join(' ')}
+            >
+              <p
+                className="font-sans tabular-nums font-semibold text-[#F3F6FA] tracking-tight"
+                style={{ fontSize: 'clamp(1.08rem, 3.8vw, 1.35rem)' }}
+              >
                 {item.value}
               </p>
-              <p className="font-sans text-[12.5px] leading-snug text-[#9AA5B4] mt-1">
+              <p className="font-sans text-[12px] sm:text-[12.5px] leading-snug text-[#9AA5B4] mt-1">
                 {item.detail}
               </p>
             </div>
@@ -185,20 +223,20 @@ export default function LandingPage() {
 
       {/* ── BAND 2: HOW OPENPLANET WORKS + MULTI-LAYER RISK STACK DIAGRAM ── */}
       <section className="border-b border-white/[0.08] bg-[#07090D]">
-        <div className="max-w-[1320px] mx-auto px-5 md:px-10 lg:px-12 py-14 md:py-20 grid grid-cols-1 lg:grid-cols-[1.05fr_0.95fr] items-center gap-10 lg:gap-14">
+        <div className="max-w-[1320px] mx-auto px-4 sm:px-6 md:px-10 lg:px-12 py-12 sm:py-14 md:py-20 grid grid-cols-1 lg:grid-cols-[1.05fr_0.95fr] items-center gap-8 sm:gap-10 lg:gap-14">
           <div>
             <h2
               className="font-serif font-medium tracking-[-0.015em] leading-[1.12] text-[#F3F6FA]"
-              style={{ fontSize: 'clamp(1.65rem, 2.8vw, 2.45rem)' }}
+              style={{ fontSize: 'clamp(1.6rem, 4.2vw, 2.45rem)' }}
             >
               From raw reanalysis grids to city-block heat exposure.
             </h2>
 
-            <div className="mt-8 space-y-6">
+            <div className="mt-7 sm:mt-8 space-y-5 sm:space-y-6">
               {PIPELINE_STEPS.map((step) => (
                 <div
                   key={step.num}
-                  className="flex items-start gap-4 pb-5 border-b border-white/[0.06] last:border-b-0 last:pb-0"
+                  className="flex items-start gap-3.5 sm:gap-4 pb-5 border-b border-white/[0.06] last:border-b-0 last:pb-0"
                 >
                   <span className="font-sans tabular-nums text-[13px] font-semibold text-[#E89B3C] pt-0.5 shrink-0">
                     {step.num}
@@ -217,19 +255,37 @@ export default function LandingPage() {
           </div>
 
           {/* Multi-Layer Spatial Risk Stack Diagram */}
-          <div className="rounded-lg border border-white/[0.08] bg-[#0D1117] p-6">
-            <div className="flex items-center justify-between mb-4">
+          <div className="rounded-lg border border-white/[0.08] bg-[#0D1117] p-4 sm:p-6">
+            <div className="flex items-center justify-between gap-2 mb-4">
               <span className="font-sans text-[12px] font-semibold text-[#F3F6FA]">
                 Multi-Layer Spatial Risk Stack
               </span>
-              <span className="font-mono text-[11px] text-[#6B7686]">
+              <span className="font-sans tabular-nums text-[11px] text-[#6B7686] shrink-0">
                 WGS84 · EPSG:4326
               </span>
             </div>
 
+            {/* Crisp stacked 4-tier architecture on mobile phones (< sm) */}
+            <div className="block sm:hidden space-y-2.5" role="img" aria-label="Four-layer spatial risk stack from ERA5 reanalysis to epidemiological impacts">
+              {MOBILE_STACK_LAYERS.map((layer) => (
+                <div
+                  key={layer.tier}
+                  className={`rounded-md border bg-[#131922] px-3.5 py-2.5 flex items-center gap-3 ${layer.accent.split(' ')[0]}`}
+                >
+                  <span className={`font-sans tabular-nums text-[12px] font-semibold shrink-0 ${layer.accent.split(' ')[1]}`}>
+                    {layer.tier}
+                  </span>
+                  <span className="font-sans text-[12.5px] font-medium text-[#F3F6FA] leading-snug">
+                    {layer.title}
+                  </span>
+                </div>
+              ))}
+            </div>
+
+            {/* Classic trapezoid SVG diagram on sm+ viewports */}
             <svg
               viewBox="0 0 460 310"
-              className="w-full h-auto block"
+              className="hidden sm:block w-full h-auto"
               role="img"
               aria-label="Schematic of OpenPlanet climate layers from ERA5 reanalysis and CMIP6 downscaling to OpenStreetMap H3 hexagons and epidemiological impact models"
             >
@@ -247,7 +303,7 @@ export default function LandingPage() {
               <text x="250" y="57" textAnchor="middle" fill="#F3F6FA" fontSize="12" fontFamily="IBM Plex Sans, sans-serif" fontWeight="600">
                 Gasparrini 2017 · Burke &amp; ILO Impact Layer
               </text>
-              <text x="16" y="58" fill="#E05252" fontSize="10" fontFamily="IBM Plex Mono, monospace">
+              <text x="16" y="58" fill="#E05252" fontSize="10" fontFamily="IBM Plex Sans, sans-serif" fontWeight="600">
                 L4
               </text>
 
@@ -255,7 +311,7 @@ export default function LandingPage() {
               <text x="250" y="127" textAnchor="middle" fill="#F3F6FA" fontSize="12" fontFamily="IBM Plex Sans, sans-serif" fontWeight="600">
                 OSM Boundary + Adaptive H3 UHI Hexagons
               </text>
-              <text x="16" y="128" fill="#E89B3C" fontSize="10" fontFamily="IBM Plex Mono, monospace">
+              <text x="16" y="128" fill="#E89B3C" fontSize="10" fontFamily="IBM Plex Sans, sans-serif" fontWeight="600">
                 L3
               </text>
 
@@ -263,7 +319,7 @@ export default function LandingPage() {
               <text x="250" y="197" textAnchor="middle" fill="#F3F6FA" fontSize="12" fontFamily="IBM Plex Sans, sans-serif" fontWeight="600">
                 CMIP6 SSP2-4.5 / SSP5-8.5 Quantile Deltas
               </text>
-              <text x="16" y="198" fill="#4B9CD3" fontSize="10" fontFamily="IBM Plex Mono, monospace">
+              <text x="16" y="198" fill="#4B9CD3" fontSize="10" fontFamily="IBM Plex Sans, sans-serif" fontWeight="600">
                 L2
               </text>
 
@@ -271,7 +327,7 @@ export default function LandingPage() {
               <text x="250" y="267" textAnchor="middle" fill="#CBD5E1" fontSize="12" fontFamily="IBM Plex Sans, sans-serif" fontWeight="500">
                 Copernicus ERA5 (0.25°) + DEM Elevation
               </text>
-              <text x="16" y="268" fill="#9AA5B4" fontSize="10" fontFamily="IBM Plex Mono, monospace">
+              <text x="16" y="268" fill="#9AA5B4" fontSize="10" fontFamily="IBM Plex Sans, sans-serif" fontWeight="600">
                 L1
               </text>
 
@@ -287,17 +343,17 @@ export default function LandingPage() {
 
       {/* ── BAND 3: ABOUT OPENPLANET / GLOBAL MISSION + ORBITAL VISUAL ── */}
       <section className="border-b border-white/[0.08] bg-[#07090D]">
-        <div className="max-w-[1320px] mx-auto px-5 md:px-10 lg:px-12 py-20 lg:py-24 grid grid-cols-1 lg:grid-cols-[0.95fr_1.05fr] items-center gap-10 lg:gap-14">
+        <div className="max-w-[1320px] mx-auto px-4 sm:px-6 md:px-10 lg:px-12 py-14 sm:py-16 lg:py-24 grid grid-cols-1 lg:grid-cols-[0.95fr_1.05fr] items-center gap-8 sm:gap-10 lg:gap-14">
           {/* Left Column: Cropped Edge-to-Edge Orbital Visual + Caption Bar */}
           <div className="rounded-xl border border-white/[0.08] overflow-hidden bg-[#07090D] shadow-2xl flex flex-col">
-            <div className="relative overflow-hidden aspect-[16/10] bg-[#07090D]">
+            <div className="relative overflow-hidden aspect-[16/10] sm:aspect-[4/3] w-full bg-[#07090D]">
               <img
                 src="/earth-orbital-pipeline.png"
                 alt="Global Earth orbital observation coverage spanning climate biomes"
                 className="w-full h-full object-cover object-center scale-[1.06] block"
               />
             </div>
-            <div className="px-4 py-3 border-t border-white/[0.08] bg-[#0D1117]">
+            <div className="px-4 py-3.5 border-t border-white/[0.08] bg-[#0D1117]">
               <p className="font-sans text-[12.5px] leading-snug text-[#9AA5B4]">
                 Global orbital coverage — ERA5 historical grids downscaled onto real municipal boundaries across every Köppen climate zone.
               </p>
@@ -307,12 +363,15 @@ export default function LandingPage() {
           {/* Right Column: Honest Editorial Copy About OpenPlanet */}
           <div className="flex flex-col gap-5">
             <div>
-              <h2 className="font-serif text-3xl lg:text-4xl text-white leading-tight">
+              <h2
+                className="font-serif font-medium text-white leading-tight tracking-[-0.015em]"
+                style={{ fontSize: 'clamp(1.6rem, 5.2vw, 2.4rem)' }}
+              >
                 Climate risk intelligence shouldn&apos;t live behind a paywall or a black box.
               </h2>
             </div>
 
-            <div className="space-y-4 font-sans text-[15px] leading-[1.75] text-slate-300">
+            <div className="space-y-4 font-sans text-[14.5px] sm:text-[15px] leading-[1.72] text-slate-300">
               <p>
                 OpenPlanet is an open-source, edge-computed physical climate risk engine built so urban planners, public health researchers, journalists, and citizens can inspect localized heat exposure for any city on Earth—from dense mega-cities to small coastal municipalities—without institutional subscriptions or proprietary opaque scores.
               </p>
@@ -324,7 +383,7 @@ export default function LandingPage() {
             {/* Compact 3-item honest fact strip */}
             <div className="border-t border-white/[0.08] pt-5 grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div>
-                <p className="font-mono tabular-nums text-[14px] font-semibold text-[#F3F6FA]">
+                <p className="font-sans tabular-nums text-[14px] font-semibold text-[#F3F6FA]">
                   100% Open Formulas
                 </p>
                 <p className="font-sans text-[12.5px] text-[#9AA5B4] mt-0.5">
@@ -332,7 +391,7 @@ export default function LandingPage() {
                 </p>
               </div>
               <div>
-                <p className="font-mono text-[14px] font-semibold text-[#F3F6FA]">
+                <p className="font-sans tabular-nums text-[14px] font-semibold text-[#F3F6FA]">
                   Global Coverage
                 </p>
                 <p className="font-sans text-[12.5px] text-[#9AA5B4] mt-0.5">
@@ -340,7 +399,7 @@ export default function LandingPage() {
                 </p>
               </div>
               <div>
-                <p className="font-mono text-[14px] font-semibold text-[#F3F6FA]">
+                <p className="font-sans tabular-nums text-[14px] font-semibold text-[#F3F6FA]">
                   Zero Accounts Required
                 </p>
                 <p className="font-sans text-[12.5px] text-[#9AA5B4] mt-0.5">
@@ -350,7 +409,7 @@ export default function LandingPage() {
             </div>
 
             {/* Subtle text links */}
-            <div className="flex flex-wrap items-center gap-6 pt-1">
+            <div className="flex flex-wrap items-center gap-5 sm:gap-6 pt-1">
               <Link
                 href="/discover"
                 className="font-sans text-[13.5px] font-medium text-[#CBD5E1] hover:text-white inline-flex items-center gap-1.5 transition-colors"
@@ -370,14 +429,14 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* ── BAND 3: HONEST VALIDATION & SCIENTIFIC LIMITATIONS ── */}
+      {/* ── BAND 4: HONEST VALIDATION & SCIENTIFIC LIMITATIONS ── */}
       <section className="border-b border-white/[0.08] bg-[#0D1117]/40">
-        <div className="max-w-[1320px] mx-auto px-5 md:px-10 lg:px-12 py-14 md:py-20">
+        <div className="max-w-[1320px] mx-auto px-4 sm:px-6 md:px-10 lg:px-12 py-12 sm:py-14 md:py-20">
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">
             <div className="max-w-2xl">
               <h2
                 className="font-serif font-medium tracking-[-0.015em] leading-[1.12] text-[#F3F6FA]"
-                style={{ fontSize: 'clamp(1.65rem, 2.8vw, 2.45rem)' }}
+                style={{ fontSize: 'clamp(1.6rem, 4.2vw, 2.45rem)' }}
               >
                 Validated against five historic heatwaves—limitations stated upfront.
               </h2>
@@ -386,10 +445,10 @@ export default function LandingPage() {
               </p>
             </div>
 
-            <div className="flex items-center gap-3 shrink-0">
+            <div className="flex flex-wrap items-center gap-2.5 shrink-0">
               <Link
                 href="/methodology#backtests"
-                className="px-4 py-2 rounded-md border border-white/[0.12] bg-[#0D1117] hover:bg-[#131922] font-sans text-[13px] font-medium text-[#F3F6FA] transition-colors"
+                className="px-4 py-2 rounded-md border border-white/[0.12] bg-[#0D1117] hover:bg-[#131922] font-sans text-[13px] font-medium text-[#F3F6FA] whitespace-nowrap transition-colors"
               >
                 Inspect Backtests
               </Link>
@@ -397,14 +456,14 @@ export default function LandingPage() {
                 href="https://doi.org/10.5281/zenodo.19340991"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="px-4 py-2 rounded-md border border-white/[0.10] bg-transparent hover:bg-white/[0.04] font-mono text-[12px] text-[#CBD5E1] transition-colors"
+                className="px-4 py-2 rounded-md border border-white/[0.10] bg-transparent hover:bg-white/[0.04] font-sans tabular-nums text-[12px] text-[#CBD5E1] whitespace-nowrap transition-colors"
               >
                 DOI 10.5281/zenodo.19340991
               </a>
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
             {BACKTEST_EVENTS.map((ev) => (
               <div
                 key={ev.event}
@@ -412,11 +471,11 @@ export default function LandingPage() {
               >
                 <div>
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono tabular-nums text-[11px] text-[#6B7686]">
+                    <span className="font-sans tabular-nums text-[11px] text-[#6B7686]">
                       {ev.year}
                     </span>
                     <span
-                      className={`font-mono text-[10.5px] font-medium px-1.5 py-0.5 rounded ${
+                      className={`font-sans tabular-nums text-[10.5px] font-medium px-1.5 py-0.5 rounded ${
                         ev.tone === 'positive'
                           ? 'bg-[#34B37E]/10 text-[#34B37E]'
                           : ev.tone === 'amber'
@@ -438,13 +497,13 @@ export default function LandingPage() {
                 <div className="pt-3 border-t border-white/[0.06] space-y-1 text-[12px]">
                   <div className="flex justify-between font-sans">
                     <span className="text-[#9AA5B4]">Observed</span>
-                    <span className="font-mono tabular-nums text-[#F3F6FA]">
+                    <span className="font-sans tabular-nums font-medium text-[#F3F6FA]">
                       {ev.observed}
                     </span>
                   </div>
                   <div className="flex justify-between font-sans">
                     <span className="text-[#9AA5B4]">Modeled</span>
-                    <span className="font-mono tabular-nums text-[#CBD5E1]">
+                    <span className="font-sans tabular-nums font-medium text-[#CBD5E1]">
                       {ev.modeled}
                     </span>
                   </div>
@@ -455,11 +514,14 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* ── BAND 4: INSTITUTIONAL OPEN ACCESS CTA STRIP ── */}
+      {/* ── BAND 5: INSTITUTIONAL OPEN ACCESS CTA STRIP ── */}
       <section className="bg-[#07090D]">
-        <div className="max-w-[1320px] mx-auto px-5 md:px-10 lg:px-12 py-12 md:py-16 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
+        <div className="max-w-[1320px] mx-auto px-4 sm:px-6 md:px-10 lg:px-12 py-12 md:py-16 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
           <div className="max-w-xl">
-            <h2 className="font-serif text-[26px] md:text-[32px] font-medium tracking-[-0.015em] text-[#F3F6FA]">
+            <h2
+              className="font-serif font-medium tracking-[-0.015em] text-[#F3F6FA]"
+              style={{ fontSize: 'clamp(1.55rem, 4vw, 2rem)' }}
+            >
               Open science for urban climate resilience.
             </h2>
             <p className="font-sans text-[14px] leading-relaxed text-[#9AA5B4] mt-1.5">
@@ -467,17 +529,17 @@ export default function LandingPage() {
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3 shrink-0">
+          <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2.5 w-full lg:w-auto shrink-0">
             <Link
               href="/dashboard"
-              className="px-5 py-2.5 rounded-md bg-[#F8FAFC] hover:bg-white text-[#07090D] font-sans font-semibold text-[13px] inline-flex items-center gap-2 transition-colors"
+              className="w-full sm:w-auto h-11 px-5 rounded-md bg-[#F8FAFC] hover:bg-white text-[#07090D] font-sans font-semibold text-[13px] inline-flex items-center justify-center gap-2 whitespace-nowrap transition-colors"
             >
               <span>Launch Dashboard</span>
               <ArrowRight size={14} />
             </Link>
             <Link
               href="/discover"
-              className="px-4 py-2.5 rounded-md border border-white/[0.12] bg-[#0D1117] hover:bg-[#131922] font-sans font-medium text-[13px] text-[#F3F6FA] transition-colors"
+              className="w-full sm:w-auto h-11 px-4 rounded-md border border-white/[0.12] bg-[#0D1117] hover:bg-[#131922] font-sans font-medium text-[13px] text-[#F3F6FA] inline-flex items-center justify-center whitespace-nowrap transition-colors"
             >
               Explore Global Cities
             </Link>
@@ -485,7 +547,7 @@ export default function LandingPage() {
               href="https://github.com/aakash029-coder/openplanet-climate"
               target="_blank"
               rel="noopener noreferrer"
-              className="px-4 py-2.5 rounded-md border border-white/[0.08] font-sans font-medium text-[13px] text-[#9AA5B4] hover:text-[#F3F6FA] hover:border-white/[0.16] transition-colors"
+              className="w-full sm:w-auto h-11 px-4 rounded-md border border-white/[0.08] font-sans font-medium text-[13px] text-[#9AA5B4] hover:text-[#F3F6FA] hover:border-white/[0.16] inline-flex items-center justify-center whitespace-nowrap transition-colors"
             >
               Source Code
             </a>

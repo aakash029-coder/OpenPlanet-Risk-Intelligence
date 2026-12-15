@@ -212,9 +212,9 @@ export const LeftPanel = ({
   };
 
   return (
-    /* Mobile: natural stack; Desktop: viewport-locked zero-scroll sidebar. */
+    /* Mobile & Tablet: natural vertical stack; Desktop (>= lg): viewport-locked zero-scroll sidebar. */
     <div
-      className="relative w-full md:w-[292px] md:min-w-[292px] flex flex-col md:h-full md:overflow-hidden [@media(max-height:620px)]:overflow-y-auto max-md:overflow-visible pointer-events-auto border-r border-white/[0.08]"
+      className="order-2 lg:order-1 relative w-full lg:w-[292px] lg:min-w-[292px] flex flex-col lg:h-full lg:overflow-hidden [@media(max-height:620px)]:overflow-y-auto overflow-visible pointer-events-auto border-t lg:border-t-0 lg:border-r border-white/[0.08]"
       style={{ background: 'var(--panel)' }}
     >
       {/* Panel header */}
@@ -347,7 +347,7 @@ export const LeftPanel = ({
         </div>
       )}
 
-      <div className="flex flex-col flex-1 min-h-0 overflow-hidden">
+      <div className="flex flex-col flex-1 min-h-0 overflow-visible lg:overflow-hidden">
         {/* Primary Control Form — tightly stacked in natural visual flow */}
         <div className="px-4 pt-3.5 pb-3">
           {/* LOCATION SEARCH */}
@@ -722,7 +722,7 @@ export const RightPanel = ({ isInitialized, isLoading = false, selectedCity, yea
   const isReady = isInitialized && !showLoading && projection != null;
 
   return (
-    <div className="w-full md:w-[288px] md:min-w-[288px] flex flex-col md:h-full pointer-events-auto overflow-hidden border-l border-[#1f2630]"
+    <div className="order-3 w-full lg:w-[288px] lg:min-w-[288px] flex flex-col lg:h-full pointer-events-auto overflow-hidden border-t lg:border-t-0 lg:border-l border-[#1f2630]"
          style={{ background: 'var(--panel)' }}>
       {/* Header */}
       <div className="flex items-center justify-between px-4 py-2.5 shrink-0 border-b border-[#1f2630]">
@@ -743,7 +743,7 @@ export const RightPanel = ({ isInitialized, isLoading = false, selectedCity, yea
       </div>
 
       {!isInitialized ? (
-        <div className="flex-grow flex flex-col items-center justify-center gap-3 px-6">
+        <div className="flex-grow flex flex-col items-center justify-center gap-3 px-6 py-8 lg:py-0">
           <div className="w-8 h-8 rounded-full border border-[#1f2630] flex items-center justify-center">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#8b95a5" strokeWidth="1.5">
               <circle cx="12" cy="12" r="10" /><path d="M12 8v4m0 4h.01" />
@@ -754,11 +754,11 @@ export const RightPanel = ({ isInitialized, isLoading = false, selectedCity, yea
       ) : (
         <div
           aria-live="polite"
-          className="flex-1 min-h-0 flex flex-col justify-between divide-y divide-[#1f2630] overflow-hidden [@media(max-height:660px)]:overflow-y-auto max-md:overflow-y-auto custom-scrollbar animate-fadeIn"
+          className="grid grid-cols-1 divide-y divide-[#1f2630] sm:grid-cols-2 sm:divide-y-0 lg:flex lg:flex-1 lg:min-h-0 lg:flex-col lg:justify-between lg:divide-y lg:divide-[#1f2630] lg:overflow-hidden [@media(max-height:660px)]:overflow-y-auto custom-scrollbar animate-fadeIn"
         >
 
           {/* ── 1. ATTRIBUTABLE DEATHS ── */}
-          <div className="px-4 py-2.5 flex-1 min-h-0 flex flex-col justify-center">
+          <div className="px-4 py-3 lg:py-2.5 lg:flex-1 lg:min-h-0 flex flex-col justify-center sm:border-b sm:border-r lg:border-b-0 lg:border-r-0 border-[#1f2630]">
             <span className="text-[11px] font-sans font-medium text-[#8b95a5]">
               Attributable Deaths
             </span>
@@ -790,7 +790,7 @@ export const RightPanel = ({ isInitialized, isLoading = false, selectedCity, yea
           </div>
 
           {/* ── 2. ECONOMIC IMPACT ── */}
-          <div className="px-4 py-2.5 flex-1 min-h-0 flex flex-col justify-center">
+          <div className="px-4 py-3 lg:py-2.5 lg:flex-1 lg:min-h-0 flex flex-col justify-center sm:border-b lg:border-b-0 border-[#1f2630]">
             <span className="text-[11px] font-sans font-medium text-[#8b95a5]">
               Economic Impact
             </span>
@@ -822,7 +822,7 @@ export const RightPanel = ({ isInitialized, isLoading = false, selectedCity, yea
           </div>
 
           {/* ── 3. HEATWAVE DAYS ── */}
-          <div className="px-4 py-2.5 flex-1 min-h-0 flex flex-col justify-center">
+          <div className="px-4 py-3 lg:py-2.5 lg:flex-1 lg:min-h-0 flex flex-col justify-center sm:border-r lg:border-r-0 border-[#1f2630]">
             <span className="text-[11px] font-sans font-medium text-[#8b95a5]">
               Heatwave Days
             </span>
@@ -851,7 +851,7 @@ export const RightPanel = ({ isInitialized, isLoading = false, selectedCity, yea
           </div>
 
           {/* ── 4. PEAK TXx ── */}
-          <div className="px-4 py-2.5 flex-1 min-h-0 flex flex-col justify-center">
+          <div className="px-4 py-3 lg:py-2.5 lg:flex-1 lg:min-h-0 flex flex-col justify-center">
             <span className="text-[11px] font-sans font-medium text-[#8b95a5]">
               Peak TXx
             </span>

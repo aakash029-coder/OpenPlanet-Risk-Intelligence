@@ -48,14 +48,14 @@ export default function SiteFooter() {
   return (
     <footer className="mt-auto relative z-30 border-t border-white/[0.08] bg-[#06080B]">
       {/* Main 4-column institutional grid */}
-      <div className="max-w-[1320px] mx-auto px-5 md:px-10 lg:px-12 pt-12 pb-10 grid grid-cols-1 md:grid-cols-[1.6fr_1fr_1fr_1fr] gap-10 md:gap-8">
+      <div className="max-w-[1320px] mx-auto px-4 sm:px-6 md:px-10 lg:px-12 pt-10 sm:pt-12 pb-8 sm:pb-10 grid grid-cols-1 lg:grid-cols-[1.5fr_2.5fr] gap-8 lg:gap-12">
         {/* Brand column */}
         <div className="flex flex-col gap-4">
           <Link href="/" className="w-fit" aria-label="OpenPlanet Risk Intelligence">
             <BrandLogo size="sm" />
           </Link>
 
-          <p className="font-sans text-[13px] leading-relaxed text-[#9AA5B4] max-w-[290px]">
+          <p className="font-sans text-[13px] leading-relaxed text-[#9AA5B4] max-w-[300px]">
             Research-grade heat risk projections for any city on Earth. ERA5 reanalysis + CMIP6 ensemble projections, every formula auditable.
           </p>
 
@@ -65,7 +65,7 @@ export default function SiteFooter() {
               target="_blank"
               rel="noopener noreferrer"
               aria-label="OpenPlanet LinkedIn"
-              className="flex items-center justify-center w-8 h-8 rounded-md border border-white/[0.08] bg-[#0D1117] text-[#9AA5B4] hover:text-[#F3F6FA] hover:border-white/[0.18] transition-colors"
+              className="flex items-center justify-center w-9 h-9 sm:w-8 sm:h-8 rounded-md border border-white/[0.08] bg-[#0D1117] text-[#9AA5B4] hover:text-[#F3F6FA] hover:border-white/[0.18] transition-colors"
             >
               <svg className="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24">
                 <path
@@ -80,7 +80,7 @@ export default function SiteFooter() {
               target="_blank"
               rel="noopener noreferrer"
               aria-label="OpenPlanet GitHub"
-              className="flex items-center justify-center w-8 h-8 rounded-md border border-white/[0.08] bg-[#0D1117] text-[#9AA5B4] hover:text-[#F3F6FA] hover:border-white/[0.18] transition-colors"
+              className="flex items-center justify-center w-9 h-9 sm:w-8 sm:h-8 rounded-md border border-white/[0.08] bg-[#0D1117] text-[#9AA5B4] hover:text-[#F3F6FA] hover:border-white/[0.18] transition-colors"
             >
               <svg className="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24">
                 <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z" />
@@ -89,69 +89,71 @@ export default function SiteFooter() {
           </div>
         </div>
 
-        {/* Link columns */}
-        {NAV_COLS.map((col) => (
-          <div key={col.heading} className="flex flex-col gap-3.5">
-            <p className="font-sans text-[12px] font-semibold uppercase tracking-[0.08em] text-[#6B7686]">
-              {col.heading}
-            </p>
-            <ul className="flex flex-col gap-2.5">
-              {col.links.map((link) => (
-                <li key={link.label}>
-                  {'external' in link && link.external ? (
-                    <a
-                      href={link.href}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="font-sans text-[13px] text-[#9AA5B4] hover:text-[#F3F6FA] transition-colors inline-flex items-center gap-1.5 group"
-                    >
-                      {link.label}
-                      <svg
-                        className="w-3 h-3 opacity-40 group-hover:opacity-80 transition-opacity"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="1.6"
-                        viewBox="0 0 24 24"
+        {/* Link columns — compact 2-col on mobile, 3-col on tablet+ */}
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-6 gap-y-8">
+          {NAV_COLS.map((col) => (
+            <div key={col.heading} className="flex flex-col gap-3">
+              <p className="font-sans text-[12px] font-semibold uppercase tracking-[0.08em] text-[#6B7686]">
+                {col.heading}
+              </p>
+              <ul className="flex flex-col gap-2.5">
+                {col.links.map((link) => (
+                  <li key={link.label}>
+                    {'external' in link && link.external ? (
+                      <a
+                        href={link.href}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="font-sans text-[13px] text-[#9AA5B4] hover:text-[#F3F6FA] transition-colors inline-flex items-center gap-1.5 group"
                       >
-                        <path
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          d="M4.5 19.5l15-15m0 0H8.25m11.25 0v11.25"
-                        />
-                      </svg>
-                    </a>
-                  ) : (
-                    <Link
-                      href={link.href}
-                      className="font-sans text-[13px] text-[#9AA5B4] hover:text-[#F3F6FA] transition-colors"
+                        {link.label}
+                        <svg
+                          className="w-3 h-3 opacity-40 group-hover:opacity-80 transition-opacity shrink-0"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth="1.6"
+                          viewBox="0 0 24 24"
+                        >
+                          <path
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            d="M4.5 19.5l15-15m0 0H8.25m11.25 0v11.25"
+                          />
+                        </svg>
+                      </a>
+                    ) : (
+                      <Link
+                        href={link.href}
+                        className="font-sans text-[13px] text-[#9AA5B4] hover:text-[#F3F6FA] transition-colors"
+                      >
+                        {link.label}
+                      </Link>
+                    )}
+                  </li>
+                ))}
+                {col.heading === 'Legal' && (
+                  <li>
+                    <button
+                      type="button"
+                      onClick={openConsentSettings}
+                      className="font-sans text-[13px] text-left text-[#9AA5B4] hover:text-[#F3F6FA] transition-colors cursor-pointer"
                     >
-                      {link.label}
-                    </Link>
-                  )}
-                </li>
-              ))}
-              {col.heading === 'Legal' && (
-                <li>
-                  <button
-                    type="button"
-                    onClick={openConsentSettings}
-                    className="font-sans text-[13px] text-left text-[#9AA5B4] hover:text-[#F3F6FA] transition-colors cursor-pointer"
-                  >
-                    Cookie Settings
-                  </button>
-                </li>
-              )}
-            </ul>
-          </div>
-        ))}
+                      Cookie Settings
+                    </button>
+                  </li>
+                )}
+              </ul>
+            </div>
+          ))}
+        </div>
       </div>
 
       {/* Bottom attribution line */}
-      <div className="max-w-[1320px] mx-auto px-5 md:px-10 lg:px-12 py-5 border-t border-white/[0.08] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+      <div className="max-w-[1320px] mx-auto px-4 sm:px-6 md:px-10 lg:px-12 py-5 border-t border-white/[0.08] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 sm:gap-3">
         <p className="font-sans text-[12px] text-[#6B7686]">
           MIT / Open Data · Copernicus ERA5 · CMIP6 · OpenStreetMap contributors
         </p>
-        <p className="font-mono tabular-nums text-[11px] text-[#6B7686] shrink-0">
+        <p className="font-sans tabular-nums text-[11px] text-[#6B7686] shrink-0">
           Gasparrini 2017 · Burke 2018 · Stull 2011
         </p>
       </div>

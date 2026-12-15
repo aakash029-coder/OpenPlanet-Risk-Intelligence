@@ -475,8 +475,8 @@ export default function MapModule({ onTargetLocked, isVisible = true }: { onTarg
   );
 
   return (
-    <div className="w-full flex flex-col items-center px-2 md:px-3 py-2 bg-[var(--canvas)] flex-1 min-h-0 gap-2">
-      <div className="w-full max-w-[1440px] flex flex-col md:flex-row gap-0 relative z-10 md:h-[calc(100vh-116px)] md:min-h-[560px] overflow-hidden border border-white/[0.08]">
+    <div className="w-full flex flex-col items-center px-2 sm:px-3 py-2 bg-[var(--canvas)] flex-1 min-h-0 gap-2">
+      <div className="w-full max-w-[1440px] flex flex-col lg:flex-row gap-0 relative z-10 lg:h-[calc(100vh-116px)] lg:min-h-[560px] overflow-visible lg:overflow-hidden border border-white/[0.08]">
         <LeftPanel
           selectedCity={selectedCity} searchQuery={searchQuery} setSearchQuery={setSearchQuery}
           suggestions={suggestions} setSuggestions={setSuggestions} setSelectedCity={setSelectedCity}
@@ -490,7 +490,7 @@ export default function MapModule({ onTargetLocked, isVisible = true }: { onTarg
           isSearchingRemote={isSearchingRemote}
           climateIntelligence={primaryData?.climateIntelligence ?? predictClimateIntel}
         />
-        <div className="flex-1 flex flex-col min-w-0 min-h-0 w-full h-full">
+        <div className="order-1 lg:order-2 flex-1 flex flex-col min-w-0 min-h-0 w-full h-[52vh] min-h-[340px] lg:h-full">
           <MapCanvas
             mapRef={mapRef} viewState={viewState} onMove={(vs) => setViewState(vs)}
             isVisible={isVisible}

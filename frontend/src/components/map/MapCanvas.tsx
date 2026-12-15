@@ -297,7 +297,7 @@ export default function MapCanvas({
   return (
     <div
       ref={containerRef}
-      className="map-canvas-container transition-gpu overflow-hidden relative flex-1 min-h-[340px] h-[44vh] md:h-full"
+      className="map-canvas-container transition-gpu overflow-hidden relative flex-1 w-full h-full min-h-[340px]"
       style={{ background: 'var(--canvas)', border: '1px solid var(--hairline)' }}
     >
       {/* Loading / idle placeholder */}

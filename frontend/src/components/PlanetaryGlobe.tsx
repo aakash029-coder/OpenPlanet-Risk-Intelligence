@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef } from 'react';
 import createGlobe from 'cobe';
 import { usePrefersReducedMotion } from '@/hooks/usePrefersReducedMotion';
 
@@ -11,18 +11,8 @@ const INITIAL_THETA = 0.34;
 export default function PlanetaryGlobe() {
   const wrapperRef = useRef<HTMLDivElement | null>(null);
   const hostRef = useRef<HTMLDivElement | null>(null);
-  const globeRef = useRef<ReturnType<typeof createGlobe> | null>(null);
   const reducedMotion = usePrefersReducedMotion();
-  const [dragging, setDragging] = useState(false);
-
   const phiRef = useRef(INITIAL_PHI);
-  const thetaRef = useRef(INITIAL_THETA);
-  const velocityRef = useRef({ phi: 0, theta: 0 });
-  const dragRef = useRef<{ active: boolean; x: number; y: number }>({
-    active: false,
-    x: 0,
-    y: 0,
-  });
 
   useEffect(() => {
     const wrapper = wrapperRef.current;
@@ -32,16 +22,16 @@ export default function PlanetaryGlobe() {
     // Mount canvas imperatively so cobe v2's internal wrapper never conflicts with React cleanup.
     host.innerHTML = '';
     const canvas = document.createElement('canvas');
-    canvas.setAttribute('aria-label', 'Interactive geospatial 3D Earth globe');
+    canvas.setAttribute('aria-label', 'Auto-rotating 3D Earth globe');
     canvas.style.width = '100%';
     canvas.style.height = '100%';
     canvas.style.display = 'block';
-    canvas.style.touchAction = 'none';
+    canvas.style.pointerEvents = 'none';
     host.appendChild(canvas);
 
     const getSize = () => {
       const rect = wrapper.getBoundingClientRect();
-      return Math.max(200, Math.round(Math.min(rect.width, rect.height || rect.width)));
+      return Math.max(180, Math.round(Math.min(rect.width, rect.height || rect.width)));
     };
 
     let size = getSize();
@@ -52,52 +42,36 @@ export default function PlanetaryGlobe() {
       width: size,
       height: size,
       phi: phiRef.current,
-      theta: thetaRef.current,
+      theta: INITIAL_THETA,
       dark: 1,
-      diffuse: 1.35,
-      mapSamples: 22000,
-      mapBrightness: 4.6,
-      baseColor: [0.11, 0.16, 0.25],
+      diffuse: 1.6,
+      mapSamples: 20000,
+      mapBrightness: 5.5,
+      baseColor: [0.14, 0.21, 0.32],
       markerColor: [0.38, 0.65, 0.98],
-      glowColor: [0.16, 0.32, 0.50],
+      glowColor: [0.18, 0.35, 0.56],
       markers: [],
     });
-    globeRef.current = globe;
 
     const ro = new ResizeObserver(() => {
       const next = getSize();
       if (next !== size) {
         size = next;
-        globe.update({ width: size, height: size, phi: phiRef.current, theta: thetaRef.current });
+        globe.update({ width: size, height: size, phi: phiRef.current, theta: INITIAL_THETA });
       }
     });
     ro.observe(wrapper);
 
     let rafId = 0;
     const animate = () => {
-      if (!dragRef.current.active) {
-        phiRef.current += (reducedMotion ? 0 : 0.0025) + velocityRef.current.phi;
-        thetaRef.current = Math.max(
-          -0.65,
-          Math.min(0.65, thetaRef.current + velocityRef.current.theta),
-        );
-        velocityRef.current.phi *= 0.92;
-        velocityRef.current.theta *= 0.92;
-
-        if (Math.abs(velocityRef.current.phi) < 1e-5) velocityRef.current.phi = 0;
-        if (Math.abs(velocityRef.current.theta) < 1e-5) velocityRef.current.theta = 0;
-      }
-
+      phiRef.current += 0.0022;
       globe.update({
         phi: phiRef.current,
-        theta: thetaRef.current,
+        theta: INITIAL_THETA,
         width: size,
         height: size,
       });
-
-      if (!reducedMotion || Math.abs(velocityRef.current.phi) > 0 || dragRef.current.active) {
-        rafId = requestAnimationFrame(animate);
-      }
+      rafId = requestAnimationFrame(animate);
     };
 
     if (!reducedMotion) {
@@ -108,7 +82,6 @@ export default function PlanetaryGlobe() {
       cancelAnimationFrame(rafId);
       ro.disconnect();
       globe.destroy();
-      globeRef.current = null;
       host.innerHTML = '';
     };
   }, [reducedMotion]);
@@ -116,43 +89,11 @@ export default function PlanetaryGlobe() {
   return (
     <div
       ref={wrapperRef}
-      className={`relative w-full aspect-square max-w-[260px] sm:max-w-[300px] md:max-w-[330px] lg:max-w-[420px] mx-auto select-none ${
-        dragging ? 'cursor-grabbing' : 'cursor-grab'
-      }`}
-      onPointerDown={(e) => {
-        dragRef.current = { active: true, x: e.clientX, y: e.clientY };
-        velocityRef.current = { phi: 0, theta: 0 };
-        setDragging(true);
-        (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
-      }}
-      onPointerMove={(e) => {
-        if (!dragRef.current.active) return;
-        const dx = e.clientX - dragRef.current.x;
-        const dy = e.clientY - dragRef.current.y;
-        dragRef.current.x = e.clientX;
-        dragRef.current.y = e.clientY;
-        const dPhi = dx * 0.0065;
-        const dTheta = dy * 0.0045;
-        phiRef.current += dPhi;
-        thetaRef.current = Math.max(-0.65, Math.min(0.65, thetaRef.current + dTheta));
-        velocityRef.current = { phi: dPhi * 0.35, theta: dTheta * 0.25 };
-        if (reducedMotion && globeRef.current) {
-          globeRef.current.update({ phi: phiRef.current, theta: thetaRef.current });
-        }
-      }}
-      onPointerUp={(e) => {
-        dragRef.current.active = false;
-        setDragging(false);
-        (e.currentTarget as HTMLElement).releasePointerCapture?.(e.pointerId);
-      }}
-      onPointerCancel={() => {
-        dragRef.current.active = false;
-        setDragging(false);
-      }}
+      className="relative w-[220px] h-[220px] sm:w-[300px] sm:h-[300px] md:w-[330px] md:h-[330px] lg:w-[400px] lg:h-[400px] xl:w-[440px] xl:h-[440px] aspect-square mx-auto shrink-0 pointer-events-none select-none"
     >
       <div
         ref={hostRef}
-        className="relative z-10 w-full h-full"
+        className="relative z-10 w-full h-full pointer-events-none select-none"
         style={{
           // Keep the atmospheric Fresnel rim glow inside the sphere (r <= 80%),
           // while hard-clipping outer spillover light outside the horizon limb.
