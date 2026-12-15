@@ -21,25 +21,25 @@
 
 /** Canonical surface + text + accent colors (mirror of globals.css `:root`). */
 export const color = {
-  // Background scale — near-black base → elevated surfaces
-  canvas: "#050608",
-  panel: "#0A0A0C",
-  raised: "#0F0F12",
-  raisedHover: "#141418",
+  // Background scale — cohesive NASA/institutional dark surfaces
+  canvas: "#07090D",
+  panel: "#0D1117",
+  raised: "#131922",
+  raisedHover: "#19212D",
 
   // Rules / borders
-  hairline: "rgba(255, 255, 255, 0.06)",
-  hairlineStrong: "rgba(255, 255, 255, 0.12)",
+  hairline: "rgba(255, 255, 255, 0.08)",
+  hairlineStrong: "rgba(255, 255, 255, 0.16)",
 
-  // Text scale (all AA-compliant on `canvas`)
-  text: "#EDEDEF",
-  textSecondary: "#B4B4BD",
-  muted: "#8C8C96",
+  // Text scale
+  text: "#F3F6FA",
+  textSecondary: "#9AA5B4",
+  muted: "#6B7686",
 
   // Semantic accents
-  copper: "#B08D57", // economic / default metric headline
-  reference: "#6E8CA8", // links, interactive references
-  positive: "#5E8C6A", // high confidence / saved / positive
+  copper: "#E89B3C",
+  reference: "#4B9CD3",
+  positive: "#34B37E",
 } as const;
 
 /**
@@ -47,11 +47,11 @@ export const color = {
  * legend and any risk-encoded value. Index 1..5 matches `--heat-1..5`.
  */
 export const heat = {
-  1: "#2F6F8F", // low — muted steel / blue
-  2: "#B79237", // moderate — ochre / amber
-  3: "#BE6A2E", // high — burnt amber / orange
-  4: "#A23A30", // severe — oxide red
-  5: "#6E2020", // critical — deep oxide
+  1: "#4B9CD3", // cool / oceanic
+  2: "#E89B3C", // thermal amber
+  3: "#D97724", // high heat
+  4: "#E05252", // heat critical
+  5: "#9E2A2B", // extreme oxide
 } as const;
 
 /**
@@ -75,12 +75,12 @@ export function riskColor(weight: number): string {
   return heat[1];
 }
 
-/** Typeface roles — one job each (mapped to the next/font CSS variables). */
+/** Typeface roles — IBM Plex Sans, IBM Plex Mono, Newsreader. */
 export const font = {
-  display: "var(--font-display)", // Instrument Serif — hero / section titles
-  reading: "var(--font-reading)", // Source Serif 4 — long-form prose
-  sans: "var(--font-sans)", // Inter — body / UI / labels
-  mono: "var(--font-mono)", // JetBrains Mono — ALL numeric data + captions
+  display: "var(--font-serif)",
+  reading: "var(--font-serif)",
+  sans: "var(--font-sans)",
+  mono: "var(--font-mono)",
 } as const;
 
 /** Type scale (rem) with the line-height/tracking baked into Tailwind config. */

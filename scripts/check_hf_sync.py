@@ -2,71 +2,87 @@
 """
 scripts/check_hf_sync.py
 ────────────────────────
-Guards against silent drift of the SHARED SCIENTIFIC CORE between the canonical
-package (`climate_engine/`) and the Hugging Face deployment mirror
+Guards against silent drift between the canonical backend package
+(`climate_engine/`) and the Hugging Face deployment mirror
 (`hf_space/climate_engine/`).
 
-`hf_space` is intentionally a *superset* of the root package — it adds the
-Agentverse/uAgents integration (asi_agent.py, asi_logic.py, thermo_utils.py)
-and a deployment-specific llm_service. Those files are allowed to differ.
-
-Architecture note: the root package refactored `climate_engine/api/physics.py`
-into a physics/ sub-package and `climate_engine/services/socioeconomic_service.py`
-into a socioeconomic/ sub-package. The hf_space still uses the pre-refactor
-monolithic layout. Files that changed structure are excluded from byte-identity
-checks and are instead checked for existence only.
-
-The validation backtests and shared services that produce every published
-number MUST be byte-identical in both trees. This script fails CI on any
-such divergence.
+Every runtime Python module, validation script, and JSON/Parquet data asset under
+`climate_engine/` (excluding runtime caches under `climate_engine/data/cache/`
+and `__pycache__/`) must exist and be byte-identical in `hf_space/climate_engine/`.
 
 Exit code 0 = in sync, 1 = drift detected.
+Pass `--sync` to mirror canonical `climate_engine/` files into `hf_space/climate_engine/`.
 """
 
 from __future__ import annotations
 
+import shutil
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-
-# Files that must be byte-identical in root and hf_space.
-# Excludes files whose structure changed between the two layouts:
-#   - climate_engine/api/physics.py   → refactored to physics/ package in root
-#   - climate_engine/services/socioeconomic_service.py → re-export shim in root
-SHARED_SCIENCE = [
-    "climate_engine/api/schemas.py",
-    "climate_engine/validation/_core.py",
-    "climate_engine/validation/run_all.py",
-    "climate_engine/validation/paris_2003_backtest.py",
-    "climate_engine/validation/india_2015_backtest.py",
-    "climate_engine/validation/chicago_1995_backtest.py",
-    "climate_engine/validation/moscow_2010_backtest.py",
-    "climate_engine/validation/england_2022_backtest.py",
-    "climate_engine/services/cmip6_service.py",
-    "climate_engine/services/historical_service.py",
-]
+ALLOWED_SUFFIXES = {".py", ".json", ".parquet"}
+EXCLUDED_PARTS = {"__pycache__", "cache"}
 
 # Files that must exist in the root physics package (guards against accidental
 # deletion of a module after a future refactor).
 PHYSICS_PACKAGE_MODULES = [
     "climate_engine/api/physics/__init__.py",
-    "climate_engine/api/physics/mortality.py",
-    "climate_engine/api/physics/economics.py",
-    "climate_engine/api/physics/wetbulb.py",
-    "climate_engine/api/physics/hex_grid.py",
-    "climate_engine/api/physics/climate_zone.py",
+    "climate_engine/api/physics/accuracy_guard.py",
     "climate_engine/api/physics/audit.py",
+    "climate_engine/api/physics/climate_intelligence.py",
+    "climate_engine/api/physics/climate_zone.py",
+    "climate_engine/api/physics/economics.py",
+    "climate_engine/api/physics/hex_grid.py",
+    "climate_engine/api/physics/koppen.py",
+    "climate_engine/api/physics/mortality.py",
     "climate_engine/api/physics/utils.py",
+    "climate_engine/api/physics/wetbulb.py",
 ]
 
 
-def main() -> int:
+def iter_canonical_files(root: Path = ROOT) -> list[str]:
+    """Return sorted relative paths of all runtime climate_engine files to mirror."""
+    engine_dir = root / "climate_engine"
+    files: list[str] = []
+    for path in sorted(engine_dir.rglob("*")):
+        if not path.is_file():
+            continue
+        rel = path.relative_to(root)
+        if any(part in EXCLUDED_PARTS for part in rel.parts):
+            continue
+        if path.suffix.lower() not in ALLOWED_SUFFIXES:
+            continue
+        files.append(rel.as_posix())
+    return files
+
+
+def sync_mirror(root: Path = ROOT) -> int:
+    """Copy canonical climate_engine files to hf_space/climate_engine."""
+    files = iter_canonical_files(root)
+    copied = 0
+    for rel in files:
+        src = root / rel
+        dst = root / "hf_space" / rel
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        if not dst.exists() or src.read_bytes() != dst.read_bytes():
+            shutil.copy2(src, dst)
+            copied += 1
+    print(f"Synced {copied} updated file(s) ({len(files)} total tracked) to hf_space/climate_engine/.")
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = argv if argv is not None else sys.argv[1:]
+    if "--sync" in args:
+        sync_mirror()
+
+    shared_files = iter_canonical_files()
     drift: list[str] = []
     missing: list[str] = []
 
-    # ── Byte-identity check for shared files ─────────────────────────────────
-    for rel in SHARED_SCIENCE:
+    # ── Byte-identity check for full climate_engine tree ─────────────────────
+    for rel in shared_files:
         root_file = ROOT / rel
         hf_file = ROOT / "hf_space" / rel
 
@@ -80,7 +96,7 @@ def main() -> int:
         if root_file.read_bytes() != hf_file.read_bytes():
             drift.append(rel)
 
-    # ── Existence check for physics package modules ───────────────────────────
+    # ── Existence check for physics package modules ──────────────────────────
     for rel in PHYSICS_PACKAGE_MODULES:
         if not (ROOT / rel).exists():
             missing.append(f"{rel} (missing in root — physics package incomplete)")
@@ -93,14 +109,13 @@ def main() -> int:
             print(f"  DRIFT    {d}")
         print(
             "\nThe shared scientific core diverged between climate_engine/ and "
-            "hf_space/climate_engine/.\nSync them (e.g. `cp climate_engine/<file> "
-            "hf_space/climate_engine/<file>`) so the live HF Space and the audited "
-            "repo report identical numbers."
+            "hf_space/climate_engine/.\nRun `python scripts/check_hf_sync.py --sync` "
+            "so the live HF Space and the audited repo report identical numbers."
         )
         return 1
 
     print(
-        f"✓ HF science-core in sync — {len(SHARED_SCIENCE)} shared files identical, "
+        f"✓ HF science-core in sync — {len(shared_files)} shared files identical, "
         f"{len(PHYSICS_PACKAGE_MODULES)} physics package modules present"
     )
     return 0

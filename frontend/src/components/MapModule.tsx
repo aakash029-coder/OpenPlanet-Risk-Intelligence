@@ -8,29 +8,36 @@ import { AnalyticsSection } from './MapCharts';
 import { buildReportModel } from '@/lib/reportData';
 import MapCanvas from './map/MapCanvas';
 import HistoricalErasPanel from './map/HistoricalErasPanel';
-import { buildHexLayer } from './map/hexLayer';
+import DerivationModal, { type DerivationSectionData } from './ui/DerivationModal';
+import { buildHexGeoJson, computeColorScaleDomain, type H3Datum } from './map/hexLayer';
 import {
   searchLocalCities,
   fetchRemoteGeocodeCandidates,
   mergeSuggestions,
   getCachedSuggestions,
   setCachedSuggestions,
+  type KoppenFilter,
+  type RegionFilter,
 } from '@/lib/citySearch';
 
 type SelectedCity = PanelSelectedCity;
 type ViewState = { longitude: number; latitude: number; zoom: number; pitch: number; bearing: number };
 
-export default function MapModule({ onTargetLocked }: { onTargetLocked?: (city: string) => void }) {
+export default function MapModule({ onTargetLocked, isVisible = true }: { onTargetLocked?: (city: string) => void; isVisible?: boolean }) {
   const { fetchPrimaryCity, primaryData, canopy, setCanopy, coolRoof, setCoolRoof } = useClimateData();
 
   const [isInitialized, setIsInitialized] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [apiError, setApiError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
+  const [koppenFilter, setKoppenFilter] = useState<KoppenFilter>('ALL');
+  const [regionFilter, setRegionFilter] = useState<RegionFilter>('GLOBAL');
   const [suggestions, setSuggestions] = useState<SuggestionCity[]>([]);
   const [selectedCity, setSelectedCity] = useState<SelectedCity | null>(null);
   const [isSearchingRemote, setIsSearchingRemote] = useState(false);
   const remoteAbortRef = useRef<AbortController | null>(null);
+  const predictAbortRef = useRef<AbortController | null>(null);
+  const predictCacheRef = useRef<Map<string, Record<string, unknown>>>(new Map());
   const activeQueryRef = useRef<string>('');
   const [viewState, setViewState] = useState<ViewState>({ longitude: 0, latitude: 20, zoom: 1.8, pitch: 0, bearing: 0 });
 
@@ -107,7 +114,11 @@ export default function MapModule({ onTargetLocked }: { onTargetLocked?: (city: 
   }, [unlockMap]);
 
   const [pdfBusy, setPdfBusy] = useState(false);
-  const [hexData, setHexData] = useState<Array<{ hex_id: string; position: [number, number]; risk_weight?: number }>>([]);
+  const [hexData, setHexData] = useState<Array<{ hex_id: string; position: [number, number]; risk_weight?: number; temp_c?: number }>>([]);
+  const [backendDomain, setBackendDomain] = useState<[number, number] | null>(null);
+  const [hoveredHex, setHoveredHex] = useState<{ object: H3Datum; x: number; y: number } | null>(null);
+  const [predictClimateIntel, setPredictClimateIntel] = useState<Record<string, unknown> | null>(null);
+  const [predictLossMeta, setPredictLossMeta] = useState<{ label?: string; scope?: string } | null>(null);
   const [auditTrail, setAuditTrail] = useState<Record<string, unknown> | null>(null);
   const [aiAnalysis, setAiAnalysis] = useState<Record<string, string> | null>(null);
   const [chartData, setChartData] = useState<{ heatwave: Array<{ year: string; val: number }>; economic: Array<{ year: string; noAction: number; adapt: number }> }>({ heatwave: [], economic: [] });
@@ -162,13 +173,23 @@ export default function MapModule({ onTargetLocked }: { onTargetLocked?: (city: 
       primaryData.projections.reduce((closest, p) => Math.abs(p.year - y) < Math.abs(closest.year - y) ? p : closest);
   }, [primaryData, year]);
 
+  const biomeCoolingParams = useMemo(() => {
+    const ci = primaryData?.climateIntelligence ?? predictClimateIntel;
+    const ap = (ci?.adaptation_params as { canopy_max_c?: number; albedo_max_c?: number; wbt_efficiency?: number } | undefined);
+    return {
+      canopyMax: ap?.canopy_max_c ?? 1.2,
+      albedoMax: ap?.albedo_max_c ?? 0.8,
+      wbtEff: ap?.wbt_efficiency ?? 0.75,
+    };
+  }, [primaryData?.climateIntelligence, predictClimateIntel]);
+
   const mitigatedData = useMemo((): MitigatedData | null => {
     if (!isInitialized || !currentProjection) return null;
-    const cooling = (canopy / 100) * 1.2 + (coolRoof / 100) * 0.8;
-    const baseT = currentProjection.peak_tx5d_c, baseH = currentProjection.heatwave_days;
+    const cooling = (canopy / 100) * biomeCoolingParams.canopyMax + (coolRoof / 100) * biomeCoolingParams.albedoMax;
+    const baseT = currentProjection.peak_txx_c ?? currentProjection.peak_tx5d_c, baseH = currentProjection.heatwave_days;
     const baseW = currentProjection.wbt_max_c, baseD = currentProjection.attributable_deaths;
     const baseL = currentProjection.economic_decay_usd;
-    const mitTemp = Math.max(0, baseT - cooling), mitWbt = Math.max(0, baseW - cooling * 0.75);
+    const mitTemp = Math.max(0, baseT - cooling), mitWbt = Math.max(0, baseW - cooling * biomeCoolingParams.wbtEff);
     const mitHW = Math.max(0, Math.round(baseH - cooling * 3));
     const effHW = Math.max(0, baseH - cooling * 3.5), hwR = baseH > 0 ? effHW / baseH : 1;
     const combined = hwR * Math.max(0, 1 - cooling * 0.08);
@@ -181,7 +202,7 @@ export default function MapModule({ onTargetLocked }: { onTargetLocked?: (city: 
       deaths: mitD.toLocaleString(), savedDeaths: savedD.toLocaleString(), savedDeathsNum: savedD,
       loss: fmtLoss(mitL), savedLoss: fmtLoss(Math.max(0, baseL - mitL)), savedLossNum: Math.max(0, baseL - mitL),
     };
-  }, [isInitialized, currentProjection, canopy, coolRoof]);
+  }, [isInitialized, currentProjection, canopy, coolRoof, biomeCoolingParams]);
 
   const baseDeathsNum = currentProjection?.attributable_deaths ?? 0;
 
@@ -195,9 +216,13 @@ export default function MapModule({ onTargetLocked }: { onTargetLocked?: (city: 
   useEffect(() => {
     const q = searchQuery.trim();
     activeQueryRef.current = q;
+    const hasFilter = koppenFilter !== 'ALL' || regionFilter !== 'GLOBAL';
 
-    // If query is empty or user has selected a city matching current query, clear suggestions
-    if (!q || (selectedCity && (selectedCity.locationQuery?.trim() === q || selectedCity.name?.toLowerCase() === q.toLowerCase()))) {
+    // If user already locked a city matching current query and no browse filter is active, hide dropdown
+    const lockedMatches = Boolean(
+      selectedCity && (selectedCity.locationQuery?.trim() === q || selectedCity.name?.toLowerCase() === q.toLowerCase()),
+    );
+    if ((!q && !hasFilter) || (!hasFilter && lockedMatches)) {
       setSuggestions([]);
       setIsSearchingRemote(false);
       if (remoteAbortRef.current) {
@@ -207,13 +232,22 @@ export default function MapModule({ onTargetLocked }: { onTargetLocked?: (city: 
       return;
     }
 
-    // 1. Instant local search (0ms)
-    const cached = getCachedSuggestions(q);
-    const localMatches = cached ?? searchLocalCities(q, 8);
+    // 1. Instant <10ms local search + filter match
+    const localMatches = searchLocalCities(q, hasFilter ? 12 : 8, {
+      koppenGroup: koppenFilter,
+      region: regionFilter,
+    });
     setSuggestions(localMatches);
 
-    // 2. Short queries (< 3 chars) or cached queries skip remote call
-    if (q.length < 3 || cached) {
+    // 2. Skip remote lookup on browse-only mode, short queries, or strict climate/region browsing
+    if (!q || q.length < 3 || hasFilter) {
+      setIsSearchingRemote(false);
+      return;
+    }
+
+    const cached = getCachedSuggestions(q);
+    if (cached && cached.length > 0) {
+      setSuggestions(cached);
       setIsSearchingRemote(false);
       return;
     }
@@ -247,7 +281,7 @@ export default function MapModule({ onTargetLocked }: { onTargetLocked?: (city: 
       clearTimeout(timer);
       controller.abort();
     };
-  }, [searchQuery, selectedCity]);
+  }, [searchQuery, selectedCity, koppenFilter, regionFilter]);
 
   useEffect(() => {
     if (hexData && hexData.length > 0) {
@@ -299,62 +333,94 @@ export default function MapModule({ onTargetLocked }: { onTargetLocked?: (city: 
       return;
     }
 
+    if (predictAbortRef.current) {
+      predictAbortRef.current.abort();
+    }
+    const controller = new AbortController();
+    predictAbortRef.current = controller;
+
     setIsLoading(true); setApiError(null); setCanopy(0); setCoolRoof(0);
-    setHistoricalEras(null); setHexData([]); setIsInitialized(false);
+    setHistoricalEras(null); setHexData([]); setBackendDomain(null); setHoveredHex(null); setIsInitialized(false);
     const cleanName = cityToLoad.name && cityToLoad.country
       ? `${cityToLoad.name}, ${cityToLoad.country}`
       : locationQuery.split(',').slice(0, 2).map(s => s.trim()).join(', ') || locationQuery;
+    const cacheKey = `${requestLat.toFixed(2)}_${requestLng.toFixed(2)}_${year}_${ssp}`;
     try {
-      const res = await fetch('/api/engine', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ endpoint: '/api/predict', payload: { city: locationQuery, lat: requestLat, lng: requestLng, ssp, year, canopy: 0, coolRoof: 0 } }),
-      });
-      if (!res.ok) {
-        let errorDetail = `HTTP ${res.status}`;
-        try {
-          const errData = await res.json();
-          if (errData.error) errorDetail = errData.error;
-          else if (errData.detail) errorDetail = typeof errData.detail === 'string' ? errData.detail : JSON.stringify(errData.detail);
-        } catch { /* use status code */ }
+      let data = predictCacheRef.current.get(cacheKey);
+      if (!data) {
+        const res = await fetch('/api/engine', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          signal: controller.signal,
+          body: JSON.stringify({ endpoint: '/api/predict', payload: { city: locationQuery, lat: requestLat, lng: requestLng, ssp, year, canopy: 0, coolRoof: 0 } }),
+        });
+        if (!res.ok) {
+          let errorDetail = `HTTP ${res.status}`;
+          try {
+            const errData = await res.json();
+            if (errData.error) errorDetail = errData.error;
+            else if (errData.detail) errorDetail = typeof errData.detail === 'string' ? errData.detail : JSON.stringify(errData.detail);
+          } catch { /* use status code */ }
 
-        if (errorDetail.toLowerCase().includes("location not found")) {
-          throw new Error("Location not found—please select from dropdown.");
+          if (errorDetail.toLowerCase().includes("location not found")) {
+            throw new Error("Location not found—please select from dropdown.");
+          }
+          throw new Error(errorDetail);
         }
-        throw new Error(errorDetail);
-      }
-      const data = await res.json();
-      if (data.error) {
-        if (typeof data.error === 'string' && data.error.toLowerCase().includes('location not found')) {
-          throw new Error("Location not found—please select from dropdown.");
+        data = await res.json();
+        if (!data) throw new Error('Empty engine response');
+        if (data.error) {
+          if (typeof data.error === 'string' && data.error.toLowerCase().includes('location not found')) {
+            throw new Error("Location not found—please select from dropdown.");
+          }
+          throw new Error(String(data.error));
         }
-        throw new Error(data.error);
+        predictCacheRef.current.set(cacheKey, data);
       }
-      const resolved = data.resolvedLocation;
-      const resolvedLat = typeof (resolved?.lat ?? resolved?.latitude) === 'number' ? (resolved?.lat ?? resolved?.latitude) : requestLat;
-      const resolvedLng = typeof (resolved?.lng ?? resolved?.longitude) === 'number' ? (resolved?.lng ?? resolved?.longitude) : requestLng;
+      if (controller.signal.aborted) return;
+
+      const resolved = data.resolvedLocation as { lat?: number; latitude?: number; lng?: number; longitude?: number; elevation?: number } | undefined;
+      const resolvedLat = typeof (resolved?.lat ?? resolved?.latitude) === 'number' ? (resolved?.lat ?? resolved?.latitude)! : requestLat;
+      const resolvedLng = typeof (resolved?.lng ?? resolved?.longitude) === 'number' ? (resolved?.lng ?? resolved?.longitude)! : requestLng;
       const lockedCity: SelectedCity = { ...cityToLoad, locationQuery: cleanName, lat: resolvedLat, lng: resolvedLng, name: cityToLoad.name || cleanName.split(',')[0]?.trim() || cleanName };
       setSelectedCity(lockedCity); setSearchQuery(cleanName); writeShareUrl(cleanName, resolvedLat, resolvedLng);
       if (resolvedLat !== 0 && resolvedLng !== 0) mapRef.current?.flyTo({ center: [resolvedLng, resolvedLat], zoom: 10, duration: 1500 });
-      setHexData(data.hexGrid || []); setAuditTrail(data.auditTrail ?? null); setAiAnalysis(data.aiAnalysis ?? null);
-      setHistoricalEras(data.historicalEras ?? null);
+      const hexList = (data.hexGrid as Array<{ hex_id: string; position: [number, number]; risk_weight?: number; temp_c?: number }>) || [];
+      setHexData(hexList); setAuditTrail((data.auditTrail as Record<string, unknown>) ?? null); setAiAnalysis((data.aiAnalysis as Record<string, string>) ?? null);
+      setHistoricalEras((data.historicalEras as Record<string, { label: string; peak_temp: string; avg_mean_temp: string }>) ?? null);
+      const ciIntel = (data.climateIntelligence as Record<string, unknown>) ?? null;
+      setPredictClimateIntel(ciIntel);
+      const metricsObj = (data.metrics as Record<string, unknown>) ?? {};
+      setPredictLossMeta({
+        label: typeof metricsObj.loss_label === 'string' ? metricsObj.loss_label : undefined,
+        scope: typeof metricsObj.loss_scope === 'string' ? metricsObj.loss_scope : undefined,
+      });
+      const elevVal = typeof resolved?.elevation === 'number' ? resolved.elevation : null;
+
+      const metaObj = (data.metadata as { color_scale_domain?: unknown[] }) ?? {};
+      const dom = metaObj.color_scale_domain;
+      setBackendDomain(Array.isArray(dom) && dom.length === 2 ? [Number(dom[0]), Number(dom[1])] : null);
+      const chartsObj = (data.charts as { heatwave?: Array<{ year: string; val: number }>; economic?: Array<{ year: string; noAction: number; adapt: number }> }) ?? {};
       if (data.charts) {
-        let hw = (data.charts.heatwave || []) as Array<{ year: string; val: number }>;
+        let hw = chartsObj.heatwave || [];
         if (hw.length > 0 && !hw.some(d => String(d.year) === '2050')) {
           const last = hw[hw.length - 1];
           const prev = hw.length >= 2 ? hw[hw.length - 2] : last;
           const growth = last && prev ? Math.max(3, Math.round(last.val - prev.val)) : 10;
           hw = [...hw, { year: '2050', val: Math.max(last.val, last.val + growth) }];
         }
-        setChartData({ heatwave: hw, economic: data.charts.economic || [] });
+        setChartData({ heatwave: hw, economic: chartsObj.economic || [] });
       }
       setIsInitialized(true);
-      const elevation = await fetchElevationSafe(resolvedLat, resolvedLng);
+      const elevation = elevVal ?? await fetchElevationSafe(resolvedLat, resolvedLng);
       fetchPrimaryCity({ city_name: cleanName, lat: resolvedLat, lng: resolvedLng, ssp, canopy_offset_pct: 0, albedo_offset_pct: 0, elevation });
       if (onTargetLocked) onTargetLocked(cleanName);
     } catch (err: unknown) {
+      if (err instanceof DOMException && err.name === 'AbortError') return;
       setApiError(err instanceof Error ? err.message : 'Unknown error'); setIsInitialized(false);
-    } finally { setIsLoading(false); }
-  }, [selectedCity, searchQuery, ssp, year, onTargetLocked, fetchPrimaryCity, writeShareUrl]);
+    } finally {
+      if (predictAbortRef.current === controller) setIsLoading(false);
+    }
+  }, [selectedCity, searchQuery, ssp, year, onTargetLocked, fetchPrimaryCity, writeShareUrl, setCanopy, setCoolRoof]);
 
   useEffect(() => {
     if (isInitialized && selectedCity) {
@@ -382,46 +448,61 @@ export default function MapModule({ onTargetLocked }: { onTargetLocked?: (city: 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const h3Data = useMemo(() => {
+  const h3Data = useMemo((): H3Datum[] => {
     if (!hexData || hexData.length === 0) return [];
-    const cooling = (canopy / 100) * 1.2 + (coolRoof / 100) * 0.8;
+    const cooling = (canopy / 100) * biomeCoolingParams.canopyMax + (coolRoof / 100) * biomeCoolingParams.albedoMax;
     const riskReductionMultiplier = Math.max(0.1, 1 - cooling * 0.08);
-    return hexData.map((d) => ({ hex: d.hex_id, risk: (d.risk_weight || 0) * riskReductionMultiplier }));
-  }, [hexData, canopy, coolRoof]);
+    const fallbackTxx = currentProjection?.peak_txx_c ?? currentProjection?.peak_tx5d_c ?? 25.0;
+    return hexData.map((d) => ({
+      hex: d.hex_id,
+      risk: (d.risk_weight || 0) * riskReductionMultiplier,
+      temp_c: Math.max(-50, (typeof d.temp_c === 'number' ? d.temp_c : fallbackTxx) - cooling),
+    }));
+  }, [hexData, canopy, coolRoof, biomeCoolingParams, currentProjection]);
 
-  const layers = useMemo(() => [buildHexLayer(h3Data, viewState.zoom)], [h3Data, viewState.zoom]);
+  const colorScaleDomain = useMemo(() => {
+    const cooling = (canopy / 100) * biomeCoolingParams.canopyMax + (coolRoof / 100) * biomeCoolingParams.albedoMax;
+    const temps = h3Data.map((d) => d.temp_c);
+    const shiftedBackend: [number, number] | null = backendDomain
+      ? [Math.floor(backendDomain[0] - cooling), Math.ceil(backendDomain[1] - cooling)]
+      : null;
+    return computeColorScaleDomain(temps, shiftedBackend);
+  }, [h3Data, backendDomain, canopy, coolRoof, biomeCoolingParams]);
+
+  const hexGeoJson = useMemo(
+    () => buildHexGeoJson(h3Data, colorScaleDomain),
+    [h3Data, colorScaleDomain],
+  );
 
   return (
-    <div className="w-full flex flex-col items-center py-4 md:py-6 px-3 md:px-4 bg-[var(--canvas)] min-h-screen gap-0">
-      <div className="w-full max-w-[1440px] flex flex-col md:flex-row gap-0 relative z-10"
-        style={{ border: '1px solid var(--hairline)', height: 'auto' }}>
+    <div className="w-full flex flex-col items-center px-2 md:px-3 py-2 bg-[var(--canvas)] flex-1 min-h-0 gap-2">
+      <div className="w-full max-w-[1440px] flex flex-col md:flex-row gap-0 relative z-10 md:h-[calc(100vh-116px)] md:min-h-[560px] overflow-hidden border border-white/[0.08]">
         <LeftPanel
           selectedCity={selectedCity} searchQuery={searchQuery} setSearchQuery={setSearchQuery}
           suggestions={suggestions} setSuggestions={setSuggestions} setSelectedCity={setSelectedCity}
+          koppenFilter={koppenFilter} setKoppenFilter={setKoppenFilter}
+          regionFilter={regionFilter} setRegionFilter={setRegionFilter}
           year={year} setYear={setYear} ssp={ssp} setSsp={setSsp}
           handleInitialize={() => handleInitialize()} isLoading={isLoading} isInitialized={isInitialized}
           canGenerate={canGenerate} canopy={canopy} coolRoof={coolRoof}
           handleMitigationChange={(t: 'canopy' | 'coolRoof', v: number) => t === 'canopy' ? setCanopy(v) : setCoolRoof(v)}
           isSimulating={isSimulating}
           isSearchingRemote={isSearchingRemote}
+          climateIntelligence={primaryData?.climateIntelligence ?? predictClimateIntel}
         />
-        <div className="flex-1 flex flex-col gap-1.5 min-w-0 min-h-0 w-full">
+        <div className="flex-1 flex flex-col min-w-0 min-h-0 w-full h-full">
           <MapCanvas
             mapRef={mapRef} viewState={viewState} onMove={(vs) => setViewState(vs)}
+            isVisible={isVisible}
             isLoading={isLoading} isInitialized={isInitialized} isMobile={isMobile}
-            mapInteractive={mapInteractive} layers={layers} selectedCity={selectedCity}
+            mapInteractive={mapInteractive} hexGeoJson={hexGeoJson} onHexHover={setHoveredHex} selectedCity={selectedCity}
             year={year} ssp={ssp} apiError={apiError}
+            colorScaleDomain={colorScaleDomain}
+            hoveredHex={hoveredHex}
             onZoomIn={() => mapRef.current?.zoomIn()} onZoomOut={() => mapRef.current?.zoomOut()}
             onLockMap={lockMap} handleOverlayTouchStart={handleOverlayTouchStart}
             handleOverlayTouchEnd={handleOverlayTouchEnd}
           />
-          {isInitialized && selectedCity && (
-            <div className="flex items-center justify-center pt-2 pb-1 animate-fadeSlideUp">
-              <p className="font-mono text-center" style={{ fontSize: '0.6875rem', color: 'var(--muted)' }}>
-                {selectedCity.name || selectedCity.locationQuery} · {year} · {ssp} · CMIP6 ensemble projection
-              </p>
-            </div>
-          )}
         </div>
         <RightPanel
           isInitialized={isInitialized}
@@ -431,31 +512,52 @@ export default function MapModule({ onTargetLocked }: { onTargetLocked?: (city: 
           isSimulating={isSimulating}
           mitigatedData={mitigatedData}
           openAudit={openAudit}
+          lossLabel={predictLossMeta?.label}
         />
       </div>
 
-      {isInitialized && historicalEras && <HistoricalErasPanel historicalEras={historicalEras} />}
+      {isInitialized && historicalEras && (
+        <HistoricalErasPanel
+          historicalEras={historicalEras}
+          projectedPeakTemp={currentProjection ? (currentProjection.peak_txx_c ?? currentProjection.peak_tx5d_c) : null}
+          targetYear={year}
+        />
+      )}
 
-      <div className="w-full max-w-[1440px] z-0 mt-2 overflow-hidden" style={{ border: '1px solid var(--hairline)', background: 'var(--panel)' }}>
-        <AnalyticsSection isLoading={isLoading} isInitialized={isInitialized} chartData={chartData} aiAnalysis={aiAnalysis} mitigatedData={mitigatedData} projection={currentProjection} baseDeathsNum={baseDeathsNum} selectedCity={selectedCity} />
+      <div className="w-full max-w-[1440px] z-0 mt-3 overflow-hidden rounded-xl" style={{ border: '1px solid var(--hairline)', background: 'var(--panel)' }}>
+        <AnalyticsSection
+          isLoading={isLoading}
+          isInitialized={isInitialized}
+          chartData={chartData}
+          aiAnalysis={aiAnalysis}
+          mitigatedData={mitigatedData}
+          projection={currentProjection}
+          baseDeathsNum={baseDeathsNum}
+          selectedCity={selectedCity}
+          canopy={canopy}
+          coolRoof={coolRoof}
+          ssp={ssp}
+          biomeCoolingParams={biomeCoolingParams}
+        />
       </div>
 
-      {auditOpen && auditTrail && (
-        <div className="fixed inset-0 z-[99999] flex items-end sm:items-center justify-center bg-black/75 backdrop-blur-md p-4" onClick={() => setAuditOpen(false)}>
-          <div className="bg-[#060f1e] border border-slate-700/60 rounded-2xl w-full max-w-lg shadow-[0_24px_80px_rgba(0,0,0,0.7)] overflow-hidden" onClick={(e) => e.stopPropagation()}>
-            <div className="flex items-center justify-between px-5 py-4 border-b border-slate-800/60 bg-slate-900/30">
-              <div className="flex items-center gap-2.5">
-                <div className="w-1.5 h-1.5 rounded-full bg-cyan-500 shadow-[0_0_5px_rgba(6,182,212,0.5)]" />
-                <p className="text-[10px] font-mono text-slate-300 uppercase tracking-[0.2em] font-bold">Calculation Source · {auditKey}</p>
-              </div>
-              <button onClick={() => setAuditOpen(false)} className="w-7 h-7 flex items-center justify-center rounded-lg text-slate-600 hover:text-white hover:bg-slate-800 transition-all text-sm">✕</button>
-            </div>
-            <pre className="text-[10px] font-mono text-slate-400 whitespace-pre-wrap max-h-[60vh] overflow-y-auto p-5 leading-relaxed custom-scrollbar">
-              {typeof auditTrail[auditKey] === 'string' ? auditTrail[auditKey] : JSON.stringify(auditTrail[auditKey], null, 2)}
-            </pre>
-          </div>
-        </div>
-      )}
+      <DerivationModal
+        open={Boolean(auditOpen && (currentProjection?.audit_trail?.[auditKey] ?? auditTrail?.[auditKey]))}
+        onClose={() => setAuditOpen(false)}
+        kind={auditKey}
+        data={(currentProjection?.audit_trail?.[auditKey] ?? auditTrail?.[auditKey] ?? null) as DerivationSectionData | null}
+        cityName={selectedCity?.locationQuery || selectedCity?.name}
+        year={year}
+        ssp={ssp}
+        computedValue={
+          auditKey === 'mortality'
+            ? currentProjection?.attributable_deaths
+            : auditKey === 'economics'
+            ? currentProjection?.economic_decay_usd
+            : currentProjection?.wbt_max_c
+        }
+        scopeOverride={auditKey === 'economics' ? (currentProjection?.loss_scope ?? predictLossMeta?.scope ?? null) : null}
+      />
     </div>
   );
 }

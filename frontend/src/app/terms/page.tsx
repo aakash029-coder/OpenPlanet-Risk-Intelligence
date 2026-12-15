@@ -1,141 +1,154 @@
+import Link from 'next/link';
+
 export const metadata = {
   title: 'Terms of Service — OpenPlanet',
   description: 'Terms governing use of OpenPlanet Climate Risk Intelligence Platform.',
 };
 
+const TERMS_SECTIONS = [
+  { id: 'sec-1', num: '1.0', title: 'Nature of the Service — Educational Risk Intelligence' },
+  { id: 'sec-2', num: '2.0', title: 'Limitation of Liability' },
+  { id: 'sec-3', num: '3.0', title: 'Scientific Uncertainty & Data Provenance' },
+  { id: 'sec-4', num: '4.0', title: 'Open-Source Licence & Acceptable Use' },
+  { id: 'sec-5', num: '5.0', title: 'Analyst Summary Methodology' },
+] as const;
+
 export default function TermsPage() {
   return (
-    <div className="min-h-screen font-sans" style={{ background: 'var(--canvas)', color: 'var(--text)' }}>
-      <main className="max-w-3xl mx-auto px-6 py-24">
-
-        {/* Header */}
-        <div className="mb-12 pb-8" style={{ borderBottom: '1px solid var(--hairline)' }}>
-          <p className="font-mono text-[10px] uppercase tracking-[0.25em] mb-4" style={{ color: 'var(--muted)' }}>
-            Document Ref: OP-TOS-01 · Effective: March 2026
-          </p>
-          <h1 className="font-sans text-3xl md:text-4xl font-semibold tracking-tight mb-4">
+    <div className="min-h-screen font-sans bg-[#07090D] text-[#F3F6FA]">
+      <div className="max-w-[1200px] mx-auto px-6 lg:px-10 py-12 lg:py-16">
+        {/* Full-Width Document Header */}
+        <header className="border-b border-white/[0.08] pb-8 mb-10">
+          <h1 className="font-serif text-3xl lg:text-5xl font-medium tracking-tight text-[#F3F6FA] mb-4">
             Terms of Service
           </h1>
-          <p className="font-serif text-[0.9rem] leading-relaxed" style={{ color: 'var(--text-2)' }}>
-            OpenPlanet is an open-source educational instrument that provides directional academic
-            risk intelligence. All climate outputs are derived directly from Copernicus C3S ERA5
-            reanalysis archives and CMIP6 ensemble data, processed through peer-reviewed
-            epidemiological and economic models. By using this platform you accept the terms below.
+          <p className="font-sans text-[15px] leading-relaxed text-slate-300 max-w-3xl">
+            OpenPlanet is an open-source research instrument providing directional climate risk intelligence derived from Copernicus ERA5 reanalysis archives, CMIP6 ensembles, and peer-reviewed epidemiology. By using this platform you agree to the terms below.
           </p>
-        </div>
-
-        <div className="space-y-10 font-serif text-[0.875rem] leading-relaxed" style={{ color: 'var(--text-2)' }}>
-
-          <section>
-            <h2 className="font-sans font-semibold text-base mb-3 flex items-center gap-3" style={{ color: 'var(--text)' }}>
-              <span className="font-mono text-[11px]" style={{ color: 'var(--muted)' }}>1.0</span>
-              Nature of the Service — Educational Risk Intelligence
-            </h2>
-            <p className="mb-3">
-              OpenPlanet is a computational estimation engine, not a licensed advisory service.
-              Outputs are research-grade directional indicators for academic, planning, and
-              educational purposes. All projections are:
-            </p>
-            <ul className="space-y-2 pl-4" style={{ borderLeft: '1px solid var(--hairline)' }}>
-              <li className="pl-4">Derived from publicly documented scientific models (Gasparrini 2017, Burke 2018, Stull 2011, Sherwood & Huber 2010) with all equations reproduced exactly as published.</li>
-              <li className="pl-4">Sourced from Copernicus C3S ERA5 reanalysis and CMIP6 model outputs — open-access public-domain archives.</li>
-              <li className="pl-4">Capped at the year 2050 — the validated horizon for the CMIP6 spatial outputs used. No post-2050 extrapolation is performed.</li>
-              <li className="pl-4">Probabilistic estimates with explicitly stated confidence intervals (mortality ±15%, economics ±8%), not deterministic forecasts.</li>
-            </ul>
-          </section>
-
-          <section>
-            <h2 className="font-sans font-semibold text-base mb-3 flex items-center gap-3" style={{ color: 'var(--text)' }}>
-              <span className="font-mono text-[11px]" style={{ color: 'var(--muted)' }}>2.0</span>
-              Limitation of Liability
-            </h2>
-            <p className="mb-3">
-              All projections are provided strictly for informational and research purposes.
-            </p>
-            <ul className="space-y-2 pl-4" style={{ borderLeft: '1px solid var(--hairline)' }}>
-              <li className="pl-4">
-                <strong style={{ color: 'var(--text)' }}>No financial advice:</strong> Outputs do not
-                constitute investment, legal, or financial advice. Independent due diligence is
-                required before any capital allocation decisions.
-              </li>
-              <li className="pl-4">
-                <strong style={{ color: 'var(--text)' }}>No operational reliance:</strong> This platform
-                is not a real-time emergency alert system and must not be used as the sole basis for
-                immediate life-safety operations or disaster response.
-              </li>
-              <li className="pl-4">
-                <strong style={{ color: 'var(--text)' }}>No warranty:</strong> The provider does not
-                warrant the absolute accuracy of underlying third-party datasets. Models are subject
-                to scientific uncertainty and evolving methodological standards.
-              </li>
-              <li className="pl-4">
-                <strong style={{ color: 'var(--text)' }}>Liability cap:</strong> Under no circumstances
-                shall the provider or contributors be liable for direct, indirect, or consequential
-                losses arising from use of platform outputs.
-              </li>
-            </ul>
-          </section>
-
-          <section>
-            <h2 className="font-sans font-semibold text-base mb-3 flex items-center gap-3" style={{ color: 'var(--text)' }}>
-              <span className="font-mono text-[11px]" style={{ color: 'var(--muted)' }}>3.0</span>
-              Scientific Uncertainty and Data Provenance
-            </h2>
-            <p>
-              The engine aggregates data from open-access global scientific archives. Primary data
-              attribution: ERA5 reanalysis — Copernicus C3S / ECMWF (Hersbach et al. 2020);
-              CMIP6 projections — World Climate Research Programme; socioeconomic data —
-              UN Population Division, World Bank. Users accept that macro-environmental models
-              carry inherent uncertainty arising from CMIP6 ensemble spread, 31 km spatial
-              downscaling resolution, and future adaptation behaviour not captured in historical
-              coefficient derivations.
-            </p>
-          </section>
-
-          <section>
-            <h2 className="font-sans font-semibold text-base mb-3 flex items-center gap-3" style={{ color: 'var(--text)' }}>
-              <span className="font-mono text-[11px]" style={{ color: 'var(--muted)' }}>4.0</span>
-              Open-Source Licence and Acceptable Use
-            </h2>
-            <p className="mb-3">
-              OpenPlanet is an open-source project. The source code, model documentation, and
-              analytical methodology are publicly available. Users are granted unrestricted
-              access for educational, research, and non-commercial planning purposes. Commercial
-              use of raw outputs in downstream products or services requires attribution to
-              the original data sources (Copernicus C3S, CMIP6, cited peer-reviewed literature).
-            </p>
-            <p>
-              Any attempt to artificially inflate simulation limits, bypass authentication
-              gateways, or disrupt the spatial computing engine constitutes a violation of
-              acceptable use and will result in immediate session termination.
-            </p>
-          </section>
-
-          <section>
-            <h2 className="font-sans font-semibold text-base mb-3 flex items-center gap-3" style={{ color: 'var(--text)' }}>
-              <span className="font-mono text-[11px]" style={{ color: 'var(--muted)' }}>5.0</span>
-              Analyst Summary Methodology
-            </h2>
-            <p>
-              The "Analyst Summary" feature applies a large language model to synthesise
-              publicly available geoscientific literature relevant to the queried location.
-              Summaries represent rigorous statistical downscaling narrative based on the
-              computed metrics — they are not speculative forecasts. All quantitative claims
-              within analyst summaries are anchored to the engine's verified CMIP6 output
-              and must be interpreted within the stated confidence intervals.
-            </p>
-          </section>
-
-        </div>
-
-        <div className="mt-16 pt-8" style={{ borderTop: '1px solid var(--hairline)' }}>
-          <p className="font-mono text-[9px] uppercase tracking-[0.2em]" style={{ color: 'var(--muted)' }}>
-            OpenPlanet is an open-source project. Climate data © Copernicus Climate Change Service (C3S), ECMWF.
-            CMIP6 data via World Climate Research Programme. All projections for academic and planning use only.
+          <p className="font-sans text-[12.5px] text-[#6B7686] mt-3">
+            Document Ref OP-TOS-01 · Effective March 2026
           </p>
-        </div>
+        </header>
 
-      </main>
+        {/* Responsive 2-Column Editorial Documentation Layout */}
+        <div className="grid grid-cols-1 lg:grid-cols-[240px_minmax(0,1fr)] gap-10 lg:gap-16 items-start">
+          {/* Left Sticky Sidebar */}
+          <aside className="hidden lg:block sticky top-24 self-start space-y-6">
+            <div>
+              <p className="font-sans text-[11px] font-semibold uppercase tracking-[0.12em] text-[#6B7686] mb-3">
+                On This Page
+              </p>
+              <nav aria-label="Terms of Service Table of Contents" className="space-y-1.5 border-l border-white/[0.08] pl-3">
+                {TERMS_SECTIONS.map((s) => (
+                  <a
+                    key={s.id}
+                    href={`#${s.id}`}
+                    className="block py-1 font-sans text-[12.5px] text-[#9AA5B4] hover:text-[#F3F6FA] transition-colors leading-snug"
+                  >
+                    <span className="font-mono text-[11px] text-[#6B7686] mr-1.5">{s.num}</span>
+                    {s.title}
+                  </a>
+                ))}
+              </nav>
+            </div>
+
+            <div className="pt-4 border-t border-white/[0.08] space-y-2">
+              <p className="font-sans text-[11px] font-semibold uppercase tracking-[0.12em] text-[#6B7686]">
+                Related Documents
+              </p>
+              <Link href="/privacy" className="block font-sans text-[13px] text-[#CBD5E1] hover:text-white">
+                Privacy Policy →
+              </Link>
+              <Link href="/methodology" className="block font-sans text-[13px] text-[#CBD5E1] hover:text-white">
+                Scientific Methodology →
+              </Link>
+              <Link href="/support" className="block font-sans text-[13px] text-[#CBD5E1] hover:text-white">
+                Support &amp; Contact →
+              </Link>
+            </div>
+          </aside>
+
+          {/* Right Spacious Content Column */}
+          <div className="min-w-0 max-w-none space-y-10 font-sans text-[15px] leading-[1.75] text-slate-300">
+            <section id="sec-1" className="scroll-mt-24">
+              <h2 className="font-sans text-xl font-semibold text-white mb-3 flex items-baseline gap-2.5">
+                <span className="font-mono text-[13px] text-[#4B9CD3]">1.0</span>
+                Nature of the Service — Educational Risk Intelligence
+              </h2>
+              <p className="mb-3">
+                OpenPlanet is a computational estimation engine, not a licensed financial, actuarial, or medical advisory service. Outputs serve as research-grade directional indicators for planning and education. All projections are:
+              </p>
+              <ul className="space-y-2 pl-5 border-l border-white/[0.10] text-[14.5px]">
+                <li>Derived from published peer-reviewed models (Gasparrini 2017, Burke 2018, Stull 2011, Sherwood &amp; Huber 2010) with formulas exposed transparently.</li>
+                <li>Sourced from public-domain archives including Copernicus C3S ERA5 reanalysis and CMIP6 ensembles.</li>
+                <li>Evaluated through 2050, matching the validated CMIP6 projection horizon.</li>
+                <li>Probabilistic estimates carrying explicit confidence ranges (mortality ±15%, economic impact ±8% SE), not deterministic point forecasts.</li>
+              </ul>
+            </section>
+
+            <section id="sec-2" className="scroll-mt-24 border-t border-white/[0.08] pt-8">
+              <h2 className="font-sans text-xl font-semibold text-white mb-3 flex items-baseline gap-2.5">
+                <span className="font-mono text-[13px] text-[#4B9CD3]">2.0</span>
+                Limitation of Liability
+              </h2>
+              <p className="mb-3">
+                All outputs are provided strictly for informational, academic, and strategic planning purposes:
+              </p>
+              <ul className="space-y-2.5 pl-5 border-l border-white/[0.10] text-[14.5px]">
+                <li>
+                  <strong className="text-white">No financial advice:</strong> Projections do not constitute investment, insurance underwriting, or legal advice.
+                </li>
+                <li>
+                  <strong className="text-white">No emergency reliance:</strong> OpenPlanet is not a real-time meteorological warning service and must never substitute for official civil-defense life-safety alerts.
+                </li>
+                <li>
+                  <strong className="text-white">No warranty:</strong> The maintainers do not warrant absolute precision of upstream third-party datasets or external APIs.
+                </li>
+                <li>
+                  <strong className="text-white">Liability cap:</strong> Neither contributors nor maintainers shall be liable for direct, indirect, or consequential damages arising from reliance on platform estimates.
+                </li>
+              </ul>
+            </section>
+
+            <section id="sec-3" className="scroll-mt-24 border-t border-white/[0.08] pt-8">
+              <h2 className="font-sans text-xl font-semibold text-white mb-3 flex items-baseline gap-2.5">
+                <span className="font-mono text-[13px] text-[#4B9CD3]">3.0</span>
+                Scientific Uncertainty &amp; Data Provenance
+              </h2>
+              <p>
+                Primary data attributions include ERA5 reanalysis (Copernicus C3S / ECMWF, Hersbach et al. 2020), CMIP6 multi-model outputs (WCRP), and socioeconomic baselines (UN Population Division, World Bank, OpenStreetMap). Macro-environmental coefficients reflect inherent uncertainty from ensemble spread, spatial grid resolution, and future urban adaptation trajectories.
+              </p>
+            </section>
+
+            <section id="sec-4" className="scroll-mt-24 border-t border-white/[0.08] pt-8">
+              <h2 className="font-sans text-xl font-semibold text-white mb-3 flex items-baseline gap-2.5">
+                <span className="font-mono text-[13px] text-[#4B9CD3]">4.0</span>
+                Open-Source Licence &amp; Acceptable Use
+              </h2>
+              <p className="mb-3">
+                OpenPlanet is open-source software. Users may freely inspect, learn from, and reference analytical outputs for academic, municipal, and public-interest climate resilience work with proper citation to underlying scientific data providers.
+              </p>
+              <p>
+                Automated scraping designed to degrade service availability, bypass rate limits, or disrupt upstream geospatial APIs is prohibited.
+              </p>
+            </section>
+
+            <section id="sec-5" className="scroll-mt-24 border-t border-white/[0.08] pt-8">
+              <h2 className="font-sans text-xl font-semibold text-white mb-3 flex items-baseline gap-2.5">
+                <span className="font-mono text-[13px] text-[#4B9CD3]">5.0</span>
+                Analyst Summary Methodology
+              </h2>
+              <p>
+                Narrative summaries synthesize peer-reviewed geoscientific context anchored to the quantitative metrics computed for the queried coordinate. Always interpret narrative commentary alongside the tabulated confidence intervals and audit formulas.
+              </p>
+            </section>
+
+            <footer className="pt-8 border-t border-white/[0.08] text-[12.5px] text-[#6B7686]">
+              OpenPlanet Risk Intelligence · Open Source · Copernicus C3S (ECMWF), WCRP CMIP6, and OpenStreetMap contributors.
+            </footer>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }

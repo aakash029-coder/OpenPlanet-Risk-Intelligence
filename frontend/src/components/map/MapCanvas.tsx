@@ -1,31 +1,38 @@
 'use client';
-import React from 'react';
-import Map, { type MapRef, useControl } from 'react-map-gl/maplibre';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import Map, { type MapRef } from 'react-map-gl/maplibre';
+import type { GeoJSONSource, Map as MapLibreMap, MapLayerMouseEvent } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
-import { MapboxOverlay, type MapboxOverlayProps } from '@deck.gl/mapbox';
+import { Info } from 'lucide-react';
 import { cartoDarkStyle } from '../MapHelpers';
+import { getLegendStops, type H3Datum, type HexGeoJsonCollection } from './hexLayer';
 
 type ViewState = { longitude: number; latitude: number; zoom: number; pitch: number; bearing: number };
 
-function DeckOverlay(props: MapboxOverlayProps) {
-  const overlay = useControl<MapboxOverlay>(() => new MapboxOverlay(props));
-  overlay.setProps(props);
-  return null;
-}
+const HEX_SOURCE_ID = 'openplanet-hex-source';
+const HEX_FILL_LAYER_ID = 'openplanet-hex-fill';
+const HEX_OUTLINE_LAYER_ID = 'openplanet-hex-outline';
+const HEX_HOVER_LAYER_ID = 'openplanet-hex-hover';
+
+const EMPTY_FC: HexGeoJsonCollection = { type: 'FeatureCollection', features: [] };
 
 export interface MapCanvasProps {
   mapRef: React.RefObject<MapRef | null>;
   viewState: ViewState;
   onMove: (vs: ViewState) => void;
+  isVisible?: boolean;
   isLoading: boolean;
   isInitialized: boolean;
   isMobile: boolean;
   mapInteractive: boolean;
-  layers: unknown[];
+  hexGeoJson: HexGeoJsonCollection;
+  onHexHover: (info: { object: H3Datum; x: number; y: number } | null) => void;
   selectedCity: { name?: string; locationQuery?: string; lat?: number; lng?: number } | null;
   year: string;
   ssp: string;
   apiError: string | null;
+  colorScaleDomain: [number, number];
+  hoveredHex: { object: H3Datum; x: number; y: number } | null;
   onZoomIn: () => void;
   onZoomOut: () => void;
   onLockMap: () => void;
@@ -37,33 +44,269 @@ export default function MapCanvas({
   mapRef,
   viewState,
   onMove,
+  isVisible = true,
   isLoading,
   isInitialized,
   isMobile,
   mapInteractive,
-  layers,
+  hexGeoJson,
+  onHexHover,
   selectedCity,
   year,
   ssp,
   apiError,
+  colorScaleDomain,
+  hoveredHex,
   onZoomIn,
   onZoomOut,
   onLockMap,
   handleOverlayTouchStart,
   handleOverlayTouchEnd,
 }: MapCanvasProps) {
+  const [attribOpen, setAttribOpen] = useState(false);
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const hexGeoJsonRef = useRef<HexGeoJsonCollection>(hexGeoJson);
+  const onHexHoverRef = useRef(onHexHover);
+  const wasHiddenRef = useRef(!isVisible);
+  const lastSizeRef = useRef<{ w: number; h: number }>({ w: 0, h: 0 });
+  const boundMapRef = useRef<MapLibreMap | null>(null);
+
+  hexGeoJsonRef.current = hexGeoJson;
+  onHexHoverRef.current = onHexHover;
+
+  const ensureHexLayers = useCallback((mlMap: MapLibreMap) => {
+    if (!mlMap) return false;
+    let styleLayers: ReturnType<MapLibreMap['getStyle']>['layers'] | undefined;
+    try {
+      styleLayers = mlMap.getStyle()?.layers;
+    } catch {
+      return false;
+    }
+    if (!Array.isArray(styleLayers) || styleLayers.length === 0) return false;
+
+    const firstLabelLayerId = styleLayers.find((layer) => layer.type === 'symbol')?.id;
+
+    // Sharpen place-label legibility over thermal cores
+    for (const layer of styleLayers) {
+      if (layer.type === 'symbol' && layer.layout && 'text-field' in layer.layout) {
+        try {
+          mlMap.setPaintProperty(layer.id, 'text-halo-color', 'rgba(7, 9, 13, 0.92)');
+          mlMap.setPaintProperty(layer.id, 'text-halo-width', 1.5);
+        } catch {
+          // Ignore unsupported/read-only layers
+        }
+      }
+    }
+
+    try {
+      if (!mlMap.getSource(HEX_SOURCE_ID)) {
+        mlMap.addSource(HEX_SOURCE_ID, {
+          type: 'geojson',
+          data: (hexGeoJsonRef.current || EMPTY_FC) as unknown as GeoJSON.FeatureCollection,
+        });
+      }
+
+      if (!mlMap.getLayer(HEX_FILL_LAYER_ID)) {
+        mlMap.addLayer(
+          {
+            id: HEX_FILL_LAYER_ID,
+            type: 'fill',
+            source: HEX_SOURCE_ID,
+            paint: {
+              'fill-color': ['get', 'fillColor'],
+              'fill-opacity': 0.58,
+            },
+          },
+          firstLabelLayerId,
+        );
+      }
+
+      if (!mlMap.getLayer(HEX_OUTLINE_LAYER_ID)) {
+        mlMap.addLayer(
+          {
+            id: HEX_OUTLINE_LAYER_ID,
+            type: 'line',
+            source: HEX_SOURCE_ID,
+            paint: {
+              'line-color': 'rgba(7, 9, 13, 0.40)',
+              'line-width': ['interpolate', ['linear'], ['zoom'], 8, 0.4, 11, 0.85, 13, 1.1],
+            },
+          },
+          firstLabelLayerId,
+        );
+      }
+
+      if (!mlMap.getLayer(HEX_HOVER_LAYER_ID)) {
+        mlMap.addLayer(
+          {
+            id: HEX_HOVER_LAYER_ID,
+            type: 'line',
+            source: HEX_SOURCE_ID,
+            filter: ['==', ['get', 'h3'], ''],
+            paint: {
+              'line-color': 'rgba(248, 250, 252, 0.85)',
+              'line-width': 1.6,
+            },
+          },
+          firstLabelLayerId,
+        );
+      }
+    } catch {
+      return false;
+    }
+
+    return true;
+  }, []);
+
+  const syncHexData = useCallback(
+    (mlMap: MapLibreMap | undefined) => {
+      if (!mlMap) return;
+      if (!ensureHexLayers(mlMap)) return;
+      const src = mlMap.getSource(HEX_SOURCE_ID) as GeoJSONSource | undefined;
+      if (src) {
+        src.setData((hexGeoJsonRef.current || EMPTY_FC) as unknown as GeoJSON.FeatureCollection);
+        mlMap.triggerRepaint?.();
+      }
+      if (containerRef.current) {
+        const layers = mlMap.getStyle()?.layers ?? [];
+        const fillIdx = layers.findIndex((l) => l.id === HEX_FILL_LAYER_ID);
+        const symIdx = layers.findIndex((l) => l.type === 'symbol');
+        containerRef.current.dataset.hexLayerIndex = String(fillIdx);
+        containerRef.current.dataset.firstSymbolIndex = String(symIdx);
+      }
+    },
+    [ensureHexLayers],
+  );
+
+  const attachMapListeners = useCallback(
+    (mlMap: MapLibreMap) => {
+      if (boundMapRef.current !== mlMap) {
+        boundMapRef.current = mlMap;
+
+        const onStyleReady = () => syncHexData(mlMap);
+
+        const onMouseMove = (e: MapLayerMouseEvent) => {
+          const feat = e.features?.[0];
+          if (!feat || !feat.properties) {
+            onHexHoverRef.current(null);
+            return;
+          }
+          const h3Id = String(feat.properties.h3 ?? '');
+          const tempC = Number(feat.properties.temp_c ?? 0);
+          mlMap.getCanvas().style.cursor = 'pointer';
+          try {
+            if (mlMap.getLayer(HEX_HOVER_LAYER_ID)) {
+              mlMap.setFilter(HEX_HOVER_LAYER_ID, ['==', ['get', 'h3'], h3Id]);
+            }
+          } catch {
+            // Safe guard during style transitions
+          }
+          onHexHoverRef.current({
+            object: { hex: h3Id, risk: 0, temp_c: tempC },
+            x: e.point.x,
+            y: e.point.y,
+          });
+        };
+
+        const onMouseLeave = () => {
+          mlMap.getCanvas().style.cursor = '';
+          try {
+            if (mlMap.getLayer(HEX_HOVER_LAYER_ID)) {
+              mlMap.setFilter(HEX_HOVER_LAYER_ID, ['==', ['get', 'h3'], '']);
+            }
+          } catch {
+            // Safe guard
+          }
+          onHexHoverRef.current(null);
+        };
+
+        mlMap.on('load', onStyleReady);
+        mlMap.on('style.load', onStyleReady);
+        mlMap.on('mousemove', HEX_FILL_LAYER_ID, onMouseMove);
+        mlMap.on('mouseleave', HEX_FILL_LAYER_ID, onMouseLeave);
+      }
+      syncHexData(mlMap);
+    },
+    [syncHexData],
+  );
+
+  // Sync hex GeoJSON source whenever hexes, adaptation sliders, or scenario changes
+  useEffect(() => {
+    const mlMap = mapRef.current?.getMap?.();
+    if (!mlMap) return;
+    attachMapListeners(mlMap);
+    syncHexData(mlMap);
+  }, [mapRef, hexGeoJson, attachMapListeners, syncHexData]);
+
+  // Bulletproof full-bleed Retina resize when returning to Dashboard from other tabs
+  const resyncMapSize = useCallback(() => {
+    let raf1 = 0;
+    let raf2 = 0;
+    raf1 = requestAnimationFrame(() => {
+      raf2 = requestAnimationFrame(() => {
+        const mlMap = mapRef.current?.getMap?.();
+        const container = containerRef.current;
+        if (!mlMap || !container) return;
+        const rect = container.getBoundingClientRect();
+        if (rect.width <= 0 || rect.height <= 0) return;
+
+        mlMap.resize();
+        mlMap.triggerRepaint?.();
+      });
+    });
+    return () => {
+      cancelAnimationFrame(raf1);
+      cancelAnimationFrame(raf2);
+    };
+  }, [mapRef]);
+
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    let cleanup: (() => void) | undefined;
+    const ro = new ResizeObserver((entries) => {
+      const entry = entries[0];
+      if (!entry) return;
+      const w = Math.round(entry.contentRect.width);
+      const h = Math.round(entry.contentRect.height);
+      const prev = lastSizeRef.current;
+      lastSizeRef.current = { w, h };
+      if (w > 0 && h > 0 && (prev.w === 0 || prev.h === 0 || prev.w !== w || prev.h !== h)) {
+        cleanup?.();
+        cleanup = resyncMapSize();
+      }
+    });
+    ro.observe(el);
+    return () => {
+      cleanup?.();
+      ro.disconnect();
+    };
+  }, [resyncMapSize]);
+
+  useEffect(() => {
+    if (!isVisible) {
+      wasHiddenRef.current = true;
+      return;
+    }
+    if (wasHiddenRef.current) {
+      wasHiddenRef.current = false;
+      return resyncMapSize();
+    }
+  }, [isVisible, resyncMapSize]);
+
   return (
     <div
-      className="map-canvas-container transition-gpu overflow-hidden relative md:h-[clamp(44vh,calc(100vh_-_112px),100vh)] min-h-[220px] h-[42vh]"
+      ref={containerRef}
+      className="map-canvas-container transition-gpu overflow-hidden relative flex-1 min-h-[340px] h-[44vh] md:h-full"
       style={{ background: 'var(--canvas)', border: '1px solid var(--hairline)' }}
     >
       {/* Loading / idle placeholder */}
       {!isInitialized && !isLoading && (
-        <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-4 pointer-events-none">
-          <p className="font-mono text-[11px] uppercase tracking-[0.2em]" style={{ color: 'var(--muted)' }}>
+        <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 px-4 text-center pointer-events-none">
+          <p className="font-sans text-sm font-medium text-slate-200">
             Search a location to generate the risk exposure grid
           </p>
-          <p className="font-mono text-[9px]" style={{ color: 'var(--muted)', opacity: 0.5 }}>
+          <p className="font-sans tabular-nums text-[12px] text-[#8b95a5]">
             H3 hexagonal grid · CMIP6 ensemble · ERA5 baseline
           </p>
         </div>
@@ -71,9 +314,9 @@ export default function MapCanvas({
 
       {/* Loading spinner overlay */}
       {isLoading && (
-        <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-4 bg-[#08080A]/70">
-          <div className="w-7 h-7 border border-white/20 border-t-white/50 rounded-full animate-spin" />
-          <p className="font-mono text-[10px] uppercase tracking-[0.25em]" style={{ color: 'var(--muted)' }}>
+        <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-[#090b0f]/75">
+          <div className="w-7 h-7 border border-white/25 border-t-white/70 rounded-full animate-spin" />
+          <p className="font-sans text-xs font-medium text-slate-200">
             Computing risk exposure grid…
           </p>
         </div>
@@ -82,23 +325,27 @@ export default function MapCanvas({
       <Map
         ref={mapRef}
         mapStyle={cartoDarkStyle}
-        attributionControl={{ compact: true }}
-        {...({ preserveDrawingBuffer: true } as Record<string, unknown>)}
+        attributionControl={false}
+        canvasContextAttributes={{ preserveDrawingBuffer: true }}
         reuseMaps
         longitude={viewState.longitude}
         latitude={viewState.latitude}
         zoom={viewState.zoom}
         pitch={viewState.pitch}
         bearing={viewState.bearing}
+        onLoad={(evt) => {
+          attachMapListeners(evt.target as unknown as MapLibreMap);
+        }}
         onMove={({ viewState: vs }) => onMove(vs as ViewState)}
+        onClick={() => {
+          if (attribOpen) setAttribOpen(false);
+        }}
         scrollZoom={false}
         doubleClickZoom={true}
         dragRotate={false}
         dragPan={!isMobile || mapInteractive}
         style={{ position: 'absolute', top: '0', left: '0', width: '100%', height: '100%' }}
-      >
-        <DeckOverlay layers={layers as MapboxOverlayProps['layers']} interleaved />
-      </Map>
+      />
 
       {/* Mobile map interaction lock overlay */}
       {isMobile && !mapInteractive && !isLoading && (
@@ -109,14 +356,14 @@ export default function MapCanvas({
           onTouchEnd={handleOverlayTouchEnd}
         >
           <div
-            className="flex items-center gap-2 px-3 py-2"
+            className="flex items-center gap-2 px-3 py-2 rounded"
             style={{ background: 'rgba(5,6,8,0.82)', border: '1px solid var(--hairline)' }}
           >
             <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true" style={{ color: 'var(--muted)' }}>
               <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
               <path d="M7 11V7a5 5 0 0 1 10 0v4" />
             </svg>
-            <span className="font-mono text-[9px] uppercase tracking-[0.18em]" style={{ color: 'var(--muted)' }}>
+            <span className="font-sans text-[11px] font-medium" style={{ color: 'var(--muted)' }}>
               Double-tap to interact
             </span>
           </div>
@@ -124,7 +371,7 @@ export default function MapCanvas({
       )}
       {isMobile && mapInteractive && (
         <button
-          className="absolute bottom-4 left-1/2 -translate-x-1/2 z-[60] flex items-center gap-1.5 px-3 py-1.5"
+          className="absolute bottom-4 left-1/2 -translate-x-1/2 z-[60] flex items-center gap-1.5 px-3 py-1.5 rounded"
           style={{ background: 'rgba(5,6,8,0.85)', border: '1px solid var(--hairline)', touchAction: 'manipulation' }}
           onClick={onLockMap}
           aria-label="Lock map interaction"
@@ -132,69 +379,119 @@ export default function MapCanvas({
           <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true" style={{ color: 'var(--positive)' }}>
             <path d="M7 11V7a5 5 0 0 1 10 0v4" /><rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
           </svg>
-          <span className="font-mono text-[9px] uppercase tracking-[0.18em]" style={{ color: 'var(--positive)' }}>
+          <span className="font-sans text-[11px] font-medium" style={{ color: 'var(--positive)' }}>
             Map active · tap to lock
           </span>
         </button>
       )}
 
       {/* Zoom controls */}
-      <div className="absolute top-3 right-3 z-50 flex flex-col glass-nav" style={{ border: '1px solid var(--hairline)' }}>
+      <div className="absolute top-4 right-3 z-20 flex flex-col bg-[#0e1116]/95 border border-[#1f2630] rounded-[4px] overflow-hidden backdrop-blur-md">
         <button
           onClick={onZoomIn}
-          className="w-11 h-11 flex items-center justify-center text-base font-mono transition-colors duration-150"
-          style={{ borderBottom: '1px solid var(--hairline)', color: 'var(--muted)', touchAction: 'manipulation' }}
-          onMouseEnter={e => (e.currentTarget.style.color = 'var(--text)')}
-          onMouseLeave={e => (e.currentTarget.style.color = 'var(--muted)')}
+          className="w-9 h-9 flex items-center justify-center text-base font-sans tabular-nums text-slate-200 hover:text-white hover:bg-[#1a212c] transition-colors duration-150 border-b border-[#1f2630]"
+          style={{ touchAction: 'manipulation' }}
           aria-label="Zoom in"
         >+</button>
         <button
           onClick={onZoomOut}
-          className="w-11 h-11 flex items-center justify-center text-base font-mono transition-colors duration-150"
-          style={{ color: 'var(--muted)', touchAction: 'manipulation' }}
-          onMouseEnter={e => (e.currentTarget.style.color = 'var(--text)')}
-          onMouseLeave={e => (e.currentTarget.style.color = 'var(--muted)')}
+          className="w-9 h-9 flex items-center justify-center text-base font-sans tabular-nums text-slate-200 hover:text-white hover:bg-[#1a212c] transition-colors duration-150"
+          style={{ touchAction: 'manipulation' }}
           aria-label="Zoom out"
         >−</button>
       </div>
 
       {/* Risk legend */}
       {isInitialized && (
-        <div className="absolute bottom-4 left-3 z-50 bg-[#08080A]/95 px-2 py-1.5 md:px-3 md:py-2.5 origin-bottom-left scale-90 md:scale-100"
-             style={{ border: '1px solid var(--hairline)' }}>
-          <p className="font-mono uppercase tracking-[0.14em] mb-1 md:mb-2 text-[9px] md:text-[11px]"
-             style={{ color: 'var(--muted)' }}>
-            Heat exposure (°C) · {year} · {ssp}
+        <div className="absolute bottom-4 left-3 z-40 bg-[#0e1116]/95 px-2.5 py-2 md:px-3 md:py-2.5 rounded-[4px] origin-bottom-left scale-90 md:scale-100 border border-[#1f2630]">
+          <p className="font-sans font-medium tabular-nums mb-1.5 text-[11px] text-slate-200">
+            Peak TXx (°C) · {year} · {ssp}
           </p>
           <div className="flex items-center gap-0">
-            {[
-              { color: '#2F6F8F', label: '34' },
-              { color: '#B79237', label: '37' },
-              { color: '#BE6A2E', label: '40' },
-              { color: '#A23A30', label: '43' },
-              { color: '#6E2020', label: '46+' },
-            ].map(({ color, label }) => (
-              <div key={label} className="flex flex-col items-center">
+            {getLegendStops(colorScaleDomain).map(({ color, label }, idx) => (
+              <div key={`${idx}-${label}`} className="flex flex-col items-center">
                 <div className="w-8 h-2" style={{ background: color }} />
-                <span className="font-mono mt-1" style={{ fontSize: '0.6rem', color: 'var(--muted)' }}>{label}</span>
+                <span className="font-sans tabular-nums mt-1 text-[10.5px] text-slate-300">{label}</span>
               </div>
             ))}
           </div>
           {selectedCity && (
-            <p className="font-mono mt-2 pt-2" style={{ fontSize: '0.6rem', color: 'var(--muted)', borderTop: '1px solid var(--hairline)' }}>
+            <p className="font-sans tabular-nums mt-2 pt-1.5 text-[10.5px] text-[#8b95a5] border-t border-[#1f2630]">
               H3 r9 · WGS84 ·{' '}
-              {selectedCity.lat !== undefined ? `${selectedCity.lat.toFixed(2)}°N ${selectedCity.lng !== undefined ? Math.abs(selectedCity.lng).toFixed(2) : ''}°${(selectedCity.lng ?? 0) >= 0 ? 'E' : 'W'}` : ''}
+              {selectedCity.lat !== undefined
+                ? `${Math.abs(selectedCity.lat).toFixed(2)}°${selectedCity.lat >= 0 ? 'N' : 'S'} ${selectedCity.lng !== undefined ? Math.abs(selectedCity.lng).toFixed(2) : ''}°${(selectedCity.lng ?? 0) >= 0 ? 'E' : 'W'}`
+                : ''}
             </p>
           )}
         </div>
       )}
 
-      {/* API error */}
-      {apiError && !(selectedCity && Number.isFinite(selectedCity.lat) && Math.abs(selectedCity.lat!) >= 0.001 && apiError.includes("Location not found")) && (
-        <div className="absolute top-3 left-1/2 -translate-x-1/2 z-50 bg-[#08080A]/95 px-5 py-3" style={{ border: '1px solid var(--heat-4)' }}>
-          <p className="text-[10px] font-mono text-red-400 flex items-center gap-2 font-bold uppercase tracking-widest">
-            <span className="text-red-500">⚠</span> {apiError}
+      {/* Clean Collapsed (i) Map Attribution Toggle — bottom-right */}
+      <div className="absolute bottom-3 right-3 z-40 flex items-center gap-2">
+        {attribOpen && (
+          <div
+            role="region"
+            aria-label="Map attribution"
+            className="bg-[#0B0F17]/95 backdrop-blur-md border border-white/15 px-3 py-1.5 rounded-full whitespace-nowrap flex items-center gap-2 text-[11px] font-sans text-slate-300 shadow-lg"
+          >
+            <a
+              href="https://www.openstreetmap.org/copyright"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hover:text-white underline-offset-2 hover:underline"
+            >
+              © OpenStreetMap contributors
+            </a>
+            <span className="text-slate-500" aria-hidden="true">·</span>
+            <a
+              href="https://carto.com/attributions"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hover:text-white underline-offset-2 hover:underline"
+            >
+              © CARTO
+            </a>
+          </div>
+        )}
+        <button
+          type="button"
+          onClick={() => setAttribOpen((o) => !o)}
+          aria-expanded={attribOpen}
+          aria-label="Toggle map attribution"
+          className="w-7 h-7 rounded-full bg-[#0B0F17]/90 border border-white/15 text-slate-300 hover:text-white flex items-center justify-center transition-colors shadow-md cursor-pointer"
+        >
+          <Info size={13} />
+        </button>
+      </div>
+
+      {/* Hex hover tooltip */}
+      {hoveredHex?.object && (
+        <div
+          className="absolute z-[60] pointer-events-none px-2.5 py-1.5 bg-[#08080A]/95 rounded-[4px] font-sans"
+          style={{
+            left: Math.min(hoveredHex.x + 12, 260),
+            top: Math.max(hoveredHex.y - 42, 8),
+            border: '1px solid var(--hairline-strong)',
+          }}
+        >
+          <p className="text-[11.5px] font-semibold tabular-nums" style={{ color: 'var(--text)' }}>
+            {hoveredHex.object.temp_c.toFixed(1)}°C
           </p>
+          <p className="text-[10px] tabular-nums" style={{ color: 'var(--muted)' }}>
+            H3 {hoveredHex.object.hex.slice(0, 9)}
+          </p>
+        </div>
+      )}
+
+      {/* Error Banner */}
+      {apiError && (
+        <div
+          className="absolute top-4 left-1/2 -translate-x-1/2 z-20 max-w-md px-4 py-2.5 flex items-center gap-3 rounded"
+          style={{ background: 'rgba(13,17,23,0.95)', border: '1px solid rgba(224,82,82,0.45)' }}
+        >
+          <span className="font-sans text-[12px] font-medium" style={{ color: '#F3F6FA' }}>
+            {apiError}
+          </span>
         </div>
       )}
     </div>

@@ -24,6 +24,7 @@ from .climate_intelligence import (
     ClimateIntelligence,
     classify_climate_intelligence,
     climate_intelligence_to_dict,
+    compute_biome_cooling,
 )
 from .wetbulb import (
     WetBulbResult,
@@ -41,7 +42,7 @@ from .mortality import (
     _DT_SATURATION_C,
     _saturating_temp_excess,
 )
-from .economics import apply_burke_formula, compute_hybrid_economic_loss
+from .economics import apply_burke_formula, compute_hybrid_economic_loss, describe_economic_scope
 from .hex_grid import (
     H3CoverageResult,
     get_city_hexagons,
@@ -60,6 +61,7 @@ __all__ = [
     "ClimateIntelligence",
     "classify_climate_intelligence",
     "climate_intelligence_to_dict",
+    "compute_biome_cooling",
     "WetBulbResult",
     "_stull_wetbulb",
     "stull_wetbulb_simple",
@@ -74,6 +76,7 @@ __all__ = [
     "_saturating_temp_excess",
     "apply_burke_formula",
     "compute_hybrid_economic_loss",
+    "describe_economic_scope",
     "H3CoverageResult",
     "get_city_hexagons",
     "_H3_CELL_AREA_KM2",

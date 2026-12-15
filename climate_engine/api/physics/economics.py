@@ -53,11 +53,11 @@ def compute_hybrid_economic_loss(
 
     total_loss = baseline_loss + extreme_loss
 
-    # ── Archetype Adjustment 1: Cold / High-Altitude Cities (e.g. La Paz, Quito, Reykjavik) ──
-    # Trigger only when Tx5d < 26.0 AND T_mean < 13.0 (warm/temperate cities untouched).
-    # When both Burke (T_mean <= 13°C) and ILO (< 26°C) return $0, compute a small local P95
-    # heatwave anomaly disruption floor so high-altitude cities show realistic non-zero impact.
-    if tx5d < 26.0 and t_mean < 13.0 and hw_days_capped > 0:
+    # ── Archetype Adjustment 1: Cool / High-Altitude Anomaly Disruption Floor ──
+    # Trigger when Tx5d < 26.0 (temperate/cold/high-altitude climates where ILO 26°C+
+    # outdoor work thresholds are not crossed). Avoids a discontinuous $0 cliff at T_mean=13°C
+    # and ensures cities like La Paz, Quito, Reykjavik, and Dublin show realistic P95 disruption.
+    if tx5d < 26.0 and hw_days_capped > 0:
         anomaly_floor = city_gdp * 0.00015 * (hw_days_capped / total_days)
         total_loss = max(total_loss, anomaly_floor)
 
@@ -70,3 +70,37 @@ def compute_hybrid_economic_loss(
         total_loss *= 0.38
 
     return total_loss
+
+
+def describe_economic_scope(
+    t_mean: float,
+    tx5d: float,
+    gdp_per_capita: float | None = None,
+) -> dict[str, str]:
+    """
+    Return explicit scope & metric label clarifying whether damages reflect
+    Burke+ILO outdoor labor & productivity exposure vs cool-climate anomaly floor.
+    """
+    if tx5d < 26.0:
+        return {
+            "label": "Outdoor & Heat-Exposed Labor Loss",
+            "scope": (
+                "Burke (2018) + ILO heat-stress labor proxy. Low in cool/temperate "
+                "climates where peaks stay below 26°C outdoor WBGT thresholds."
+            ),
+        }
+    if gdp_per_capita is not None and t_mean > 24.0 and tx5d < 36.5 and gdp_per_capita > 40000:
+        return {
+            "label": "Acclimatized Service Economy Loss (0.38× AC)",
+            "scope": (
+                "Burke (2018) + ILO model adjusted (0.38×) for high-income indoor "
+                "air-conditioned service economies (±8% SE)."
+            ),
+        }
+    return {
+        "label": "Heat-Exposed Labor & Macro Loss",
+        "scope": (
+            "Burke (2018) macroeconomic decay + ILO outdoor labor productivity "
+            "disruption under extreme heatwaves (±8% SE)."
+        ),
+    }

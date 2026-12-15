@@ -120,16 +120,25 @@ async function fetchClimateRisk(payload: {
 
 async function geocodeAndFetch(
   query: string,
-  ssp: string
+  ssp: string,
+  knownLat?: number,
+  knownLng?: number,
 ): Promise<Omit<CityResult, "loading" | "error"> | null> {
-  const geoData = await fetchNominatimSafe(query);
-  if (!geoData.length) throw new Error("Location not found.");
+  let lat = knownLat ?? 0;
+  let lng = knownLng ?? 0;
+  let displayName = query;
 
-  const g            = geoData[0];
-  const lat          = parseFloat(g.lat);
-  const lng          = parseFloat(g.lon);
+  if (Math.abs(lat) < 0.001 && Math.abs(lng) < 0.001) {
+    const geoData = await fetchNominatimSafe(query);
+    if (!geoData.length) throw new Error("Location not found.");
+    const g = geoData[0];
+    lat = parseFloat(g.lat);
+    lng = parseFloat(g.lon);
+    displayName = g.display_name || query;
+  }
+
   const elevation    = await fetchElevationSafe(lat, lng);
-  const locationHint = (g.display_name ?? query).trim();
+  const locationHint = query.trim() || displayName.trim();
 
   const controller = new AbortController();
   const timer      = setTimeout(() => controller.abort(), 30000);
@@ -140,7 +149,7 @@ async function geocodeAndFetch(
       controller.signal
     );
     clearTimeout(timer);
-    return { query, display_name: g.display_name, lat, lng, elevation, ...riskData } as Omit<CityResult, 'loading' | 'error'>;
+    return { query, display_name: displayName, lat, lng, elevation, ...riskData } as Omit<CityResult, 'loading' | 'error'>;
   } catch (err) {
     clearTimeout(timer);
     throw err;
@@ -295,18 +304,20 @@ export default function CompareModule({ baseTarget }: { baseTarget: string }) {
       cooling_offset_c: primaryData.cooling_offset_c,
       gdp_usd:          primaryData.gdp_usd ?? null,
       population:       primaryData.population ?? null,
+      climateIntelligence: primaryData.climateIntelligence ?? null,
       projections:      primaryData.projections.map(p => ({
         year: p.year, source: p.source, heatwave_days: p.heatwave_days,
-        peak_tx5d_c: p.peak_tx5d_c, wbt_max_c: p.wbt_max_c, uhi_intensity_c: p.uhi_intensity_c,
+        peak_tx5d_c: p.peak_tx5d_c, peak_txx_c: p.peak_txx_c,
+        wbt_max_c: p.wbt_max_c, uhi_intensity_c: p.uhi_intensity_c,
         attributable_deaths: p.attributable_deaths, economic_decay_usd: p.economic_decay_usd,
-        region: p.region, audit_trail: p.audit_trail,
+        loss_scope: p.loss_scope, region: p.region, audit_trail: p.audit_trail,
       })),
       baseline: primaryData.baseline,
       loading: false, error: null,
     };
 
     setResults([cityAResult, {
-      query: city2Geo.display_name, display_name: city2Geo.display_name, lat: 0, lng: 0,
+      query: city2Geo.display_name, display_name: city2Geo.display_name, lat: city2Geo.lat, lng: city2Geo.lng,
       elevation: 0, threshold_c: 0, cooling_offset_c: 0, gdp_usd: null, population: null,
       projections: [], baseline: { baseline_mean_c: null }, loading: true, error: null,
     }]);
@@ -316,7 +327,7 @@ export default function CompareModule({ baseTarget }: { baseTarget: string }) {
     while (!success && retries > 0) {
       try {
         if (retries < 3) setRetryStatus(`Retrying ${city2Geo.display_name}... (${4 - retries}/3)`);
-        const data = await geocodeAndFetch(city2Geo.display_name, ssp);
+        const data = await geocodeAndFetch(city2Geo.display_name, ssp, city2Geo.lat, city2Geo.lng);
         if (data) newResults.push({ ...data, loading: false, error: null });
         success = true; setRetryStatus(null);
       } catch (err: unknown) {
@@ -358,7 +369,7 @@ export default function CompareModule({ baseTarget }: { baseTarget: string }) {
                 city_name: `${okRes[0].query} vs ${okRes[1].query}`,
                 context:   "Comparative climate risk analysis between two urban centers.",
                 metrics: {
-                  temp:      `${okRes[0].query}: ${fmt(p1?.peak_tx5d_c)}°C | ${okRes[1].query}: ${fmt(p2?.peak_tx5d_c)}°C`,
+                  temp:      `${okRes[0].query}: ${fmt(p1?.peak_txx_c ?? p1?.peak_tx5d_c)}°C | ${okRes[1].query}: ${fmt(p2?.peak_txx_c ?? p2?.peak_tx5d_c)}°C`,
                   elevation: `${okRes[0].query}: ${fmt(okRes[0].elevation, 0)}m | ${okRes[1].query}: ${fmt(okRes[1].elevation, 0)}m`,
                   heatwave:  `${okRes[0].query}: ${fmt(p1?.heatwave_days, 0)} days | ${okRes[1].query}: ${fmt(p2?.heatwave_days, 0)} days`,
                   loss:      `${okRes[0].query}: ${fmtUSD(p1?.economic_decay_usd)} | ${okRes[1].query}: ${fmtUSD(p2?.economic_decay_usd)}`,
@@ -398,7 +409,7 @@ export default function CompareModule({ baseTarget }: { baseTarget: string }) {
   const projB     = okResults[1]?.projections?.find(p => p.year === compareYear) ?? null;
 
   return (
-    <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-700 relative z-10">
+    <div className="max-w-[1200px] mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-700 relative z-10">
 
       <SideBySideMathModal
         open={mathModal.open}
@@ -411,24 +422,25 @@ export default function CompareModule({ baseTarget }: { baseTarget: string }) {
         valA={mathModal.valA} valB={mathModal.valB}
       />
 
-      {/* ── CONFIGURATION PANEL ── */}
-      <div className="border border-white/[0.06] relative overflow-visible" style={{ background: 'var(--raised)' }}>
-
-        {/* Top bar — clear compare prompt + city search */}
-        <div className="border-b border-white/[0.06] px-5 py-4">
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 mb-3">
-            <span className="text-[10px] font-mono text-white uppercase tracking-[0.16em] font-bold">
-              Which city do you want to compare with?
+      {/* ── EXECUTIVE COMPARISON CONTROL BAR ── */}
+      <div className="bg-[#0D1117] border border-white/[0.08] rounded-xl p-4 sm:p-5 relative overflow-visible">
+        {/* Top row: Base City pill + vs + Search + Compare CTA */}
+        <div className="flex flex-col lg:flex-row lg:items-center gap-3 pb-4 border-b border-white/[0.08]">
+          <div className="inline-flex items-center gap-2 px-3.5 py-2.5 min-h-[42px] rounded-lg border border-white/[0.10] bg-[#131922] shrink-0">
+            <span className="font-sans text-[11.5px] text-[#8B95A5]">Base</span>
+            <span className="font-sans text-[13px] font-semibold text-[#F3F6FA]">
+              {primaryData?.city_name ?? baseTarget}
             </span>
-            <span className="flex items-center gap-1.5 text-[8px] font-mono uppercase tracking-widest" style={{ color: 'var(--muted)' }}>
-              <span className="w-1.5 h-1.5 rounded-full bg-cyan-500 shrink-0" />
-              Base: <span className="text-slate-300 font-bold">{primaryData?.city_name ?? baseTarget}</span>
-              {primaryLoading && (
-                <span className="w-2.5 h-2.5 border border-white/20 border-t-cyan-400 rounded-full animate-spin shrink-0" />
-              )}
-            </span>
+            {primaryLoading && (
+              <span className="w-3 h-3 border-2 border-white/20 border-t-[#F3F6FA] rounded-full animate-spin shrink-0" />
+            )}
           </div>
-          <div className="relative max-w-md" ref={containerRef2}>
+
+          <span className="font-sans text-[12px] font-medium text-[#8B95A5] text-center shrink-0">
+            vs
+          </span>
+
+          <div className="relative flex-1 min-w-0" ref={containerRef2}>
             <div className="relative">
               <input
                 ref={inputRef2}
@@ -467,20 +479,18 @@ export default function CompareModule({ baseTarget }: { baseTarget: string }) {
                     setHighlightedIndex2(-1);
                   }
                 }}
-                placeholder="Search comparison city (e.g. Cairo, Paris, Tokyo)..."
-                className="w-full px-4 pr-16 py-2.5 text-[11px] font-mono text-white placeholder-slate-600 outline-none"
-                style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid var(--hairline)' }}
+                placeholder="Search city to compare (e.g., Paris, Pune, Sydney)..."
+                className="w-full h-[42px] px-3.5 pr-20 rounded-lg text-[13px] font-sans text-[#F3F6FA] placeholder-[#6B7686] bg-[#131922] border border-white/[0.12] hover:border-white/[0.20] focus:border-white/[0.35] outline-none transition-colors"
               />
 
               <div className="absolute right-3 top-1/2 -translate-y-1/2 flex items-center gap-1.5">
                 {isSearchingRemote2 && (
-                  <Loader2 size={12} className="animate-spin text-cyan-400" />
+                  <Loader2 size={13} className="animate-spin text-[#9AA5B4]" />
                 )}
                 {city2Geo ? (
-                  <div className="flex items-center gap-1.5">
-                    <div className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                    <span className="text-[8px] font-mono text-emerald-400 uppercase tracking-widest">Locked</span>
-                  </div>
+                  <span className="font-sans text-[11px] font-medium px-2 py-0.5 rounded bg-[#34B37E]/15 text-[#34B37E]">
+                    Selected
+                  </span>
                 ) : searchQuery2 ? (
                   <button
                     type="button"
@@ -491,19 +501,18 @@ export default function CompareModule({ baseTarget }: { baseTarget: string }) {
                       setHighlightedIndex2(-1);
                       inputRef2.current?.focus();
                     }}
-                    className="text-slate-500 hover:text-white transition-colors p-1"
+                    className="text-[#9AA5B4] hover:text-white transition-colors p-1"
                     aria-label="Clear city search"
                   >
-                    <X size={12} />
+                    <X size={13} />
                   </button>
                 ) : null}
               </div>
             </div>
 
-            {/* Google Maps style suggestions dropdown */}
             {suggestions2.length > 0 && !city2Geo && (
               <div
-                className="absolute top-full left-0 w-full mt-1 bg-[#090d16] border border-white/10 z-[9999] max-h-64 overflow-y-auto shadow-2xl custom-scrollbar"
+                className="absolute top-full left-0 w-full mt-1 bg-[#0D1117] border border-white/[0.14] rounded-lg z-[9999] max-h-64 overflow-y-auto shadow-2xl custom-scrollbar"
                 role="listbox"
               >
                 {suggestions2.map((city, idx) => {
@@ -517,137 +526,127 @@ export default function CompareModule({ baseTarget }: { baseTarget: string }) {
                       aria-selected={isHighlighted}
                       onMouseEnter={() => setHighlightedIndex2(idx)}
                       onClick={() => selectCity2(city)}
-                      className={`flex items-center gap-2.5 px-3.5 py-2.5 text-[11px] cursor-pointer border-b border-white/[0.04] last:border-0 transition-colors duration-100 ${
+                      className={`flex items-center justify-between gap-2.5 px-3.5 py-2.5 text-[13px] cursor-pointer border-b border-white/[0.06] last:border-0 transition-colors ${
                         isHighlighted
-                          ? 'bg-white/[0.08] text-white border-l-2 border-l-cyan-400 pl-3'
-                          : 'text-slate-300 hover:bg-white/[0.04]'
+                          ? 'bg-[#19212D] text-[#F3F6FA]'
+                          : 'text-[#CBD5E1] hover:bg-[#131922]'
                       }`}
                     >
-                      <MapPin size={12} className={isHighlighted ? 'text-cyan-400 shrink-0' : 'text-slate-500 shrink-0'} />
-                      <div className="flex items-center min-w-0 flex-1">
-                        <span className="font-semibold text-white truncate text-[11px] leading-tight">
+                      <div className="flex items-center gap-2 min-w-0 flex-1">
+                        <MapPin size={12} className="text-[#9AA5B4] shrink-0" />
+                        <span className="font-sans font-medium text-[#F3F6FA] truncate">
                           {label}
                         </span>
                       </div>
+                      <span className="font-sans tabular-nums text-[11.5px] text-[#6B7686] shrink-0">
+                        {city.latitude.toFixed(1)}°, {city.longitude.toFixed(1)}°
+                      </span>
                     </div>
                   );
                 })}
               </div>
             )}
           </div>
+
+          <button
+            type="button"
+            onClick={handleCompare}
+            disabled={running || !city2Geo || !primaryData || primaryLoading}
+            className="w-full lg:w-auto px-5 py-2.5 min-h-[42px] rounded-lg bg-[#F8FAFC] hover:bg-white text-[#07090D] font-sans text-[13px] font-semibold transition-colors disabled:opacity-35 disabled:cursor-not-allowed whitespace-nowrap shrink-0"
+            style={{ touchAction: 'manipulation' }}
+          >
+            {running ? 'Processing…' : primaryLoading ? 'Loading Base…' : 'Compare Cities'}
+          </button>
         </div>
 
-        {/* 3-column config strip */}
-        <div className="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-white/[0.06]">
-
-          {/* Column 1 — Scenario */}
-          <div className="px-5 py-4 text-center">
-            <label className="block text-[8px] font-mono text-slate-500 uppercase tracking-[0.2em] font-bold mb-2">Scenario</label>
-            <select
-              value={ssp}
-              onChange={(e) => setSsp(e.target.value)}
-              className="w-full max-w-[200px] mx-auto bg-transparent text-center text-sm font-mono text-white outline-none cursor-pointer appearance-none"
-              style={{ border: 'none' }}
-            >
-              <option value="SSP2-4.5" className="bg-[#0a0a0f]">SSP2-4.5</option>
-              <option value="SSP5-8.5" className="bg-[#0a0a0f]">SSP5-8.5</option>
-            </select>
-            <p className="text-[7px] font-mono text-slate-600 uppercase tracking-widest mt-1">
-              {ssp === 'SSP2-4.5' ? 'Moderate pathway' : 'High-emission baseline'}
-            </p>
+        {/* Bottom compact control strip */}
+        <div className="pt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[auto_auto_1fr] items-center gap-4 sm:gap-6">
+          <div className="flex items-center gap-2.5">
+            <span className="font-sans text-[12px] font-medium text-[#9AA5B4] shrink-0">Scenario</span>
+            <div className="inline-flex rounded-lg border border-white/[0.10] bg-[#131922] p-0.5">
+              {(['SSP2-4.5', 'SSP5-8.5'] as const).map((pathway) => (
+                <button
+                  key={pathway}
+                  type="button"
+                  onClick={() => setSsp(pathway)}
+                  className={`px-3 py-1.5 rounded-md font-sans tabular-nums text-[12px] transition-colors ${
+                    ssp === pathway
+                      ? 'bg-[#F8FAFC] text-[#07090D] font-semibold'
+                      : 'text-[#9AA5B4] hover:text-[#F3F6FA]'
+                  }`}
+                >
+                  {pathway}
+                </button>
+              ))}
+            </div>
           </div>
 
-          {/* Column 2 — Year */}
-          <div className="px-5 py-4 text-center">
-            <label className="block text-[8px] font-mono text-slate-500 uppercase tracking-[0.2em] font-bold mb-2">Year</label>
-            <div className="flex items-center justify-center gap-3">
-              {COMPARE_YEARS.map(y => (
+          <div className="flex items-center gap-2.5">
+            <span className="font-sans text-[12px] font-medium text-[#9AA5B4] shrink-0">Horizon</span>
+            <div className="inline-flex rounded-lg border border-white/[0.10] bg-[#131922] p-0.5">
+              {COMPARE_YEARS.map((y) => (
                 <button
                   key={y}
+                  type="button"
                   onClick={() => setCompareYear(y)}
-                  className={`px-4 py-1.5 font-mono text-sm transition-all duration-150 ${
+                  className={`px-3.5 py-1.5 rounded-md font-sans tabular-nums text-[12px] transition-colors ${
                     compareYear === y
-                      ? 'text-white border-b-2 border-white font-bold'
-                      : 'text-slate-500 hover:text-slate-300 border-b-2 border-transparent'
+                      ? 'bg-[#F8FAFC] text-[#07090D] font-semibold'
+                      : 'text-[#9AA5B4] hover:text-[#F3F6FA]'
                   }`}
                 >
                   {y}
                 </button>
               ))}
             </div>
-            <p className="text-[7px] font-mono text-slate-600 uppercase tracking-widest mt-1">Projection horizon</p>
           </div>
 
-          {/* Column 3 — Mitigation */}
-          <div className="px-5 py-4">
-            <label className="block text-[8px] font-mono text-slate-500 uppercase tracking-[0.2em] font-bold mb-3 text-center">Mitigation</label>
-            <div className="space-y-2.5 max-w-[220px] mx-auto">
-              <div className="flex items-center gap-3">
-                <span className="text-[8px] font-mono text-slate-500 uppercase w-12 shrink-0">Canopy</span>
-                <input type="range" min={0} max={50} value={canopy}
-                  onChange={(e) => setCanopy(Number(e.target.value))}
-                  className="flex-1 h-1 bg-white/[0.06] appearance-none cursor-pointer accent-emerald-500"
-                  style={{ touchAction: 'manipulation' }}
-                />
-                <span className="text-[10px] font-mono text-emerald-400 tabular-nums w-8 text-right font-bold">+{canopy}%</span>
-              </div>
-              <div className="flex items-center gap-3">
-                <span className="text-[8px] font-mono text-slate-500 uppercase w-12 shrink-0">Albedo</span>
-                <input type="range" min={0} max={100} value={albedo}
-                  onChange={(e) => setAlbedo(Number(e.target.value))}
-                  className="flex-1 h-1 bg-white/[0.06] appearance-none cursor-pointer accent-cyan-500"
-                  style={{ touchAction: 'manipulation' }}
-                />
-                <span className="text-[10px] font-mono text-sky-400 tabular-nums w-8 text-right font-bold">+{albedo}%</span>
-              </div>
+          <div className="sm:col-span-2 lg:col-span-1 grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="flex items-center gap-3">
+              <span className="font-sans text-[12px] text-[#9AA5B4] w-14 shrink-0">Canopy</span>
+              <input
+                type="range" min={0} max={50} value={canopy}
+                onChange={(e) => setCanopy(Number(e.target.value))}
+                className="op-slider flex-1"
+                style={{ touchAction: 'manipulation' }}
+              />
+              <span className="font-sans text-[12px] font-medium text-[#F3F6FA] tabular-nums w-11 text-right">+{canopy}%</span>
+            </div>
+            <div className="flex items-center gap-3">
+              <span className="font-sans text-[12px] text-[#9AA5B4] w-14 shrink-0">Albedo</span>
+              <input
+                type="range" min={0} max={100} value={albedo}
+                onChange={(e) => setAlbedo(Number(e.target.value))}
+                className="op-slider flex-1"
+                style={{ touchAction: 'manipulation' }}
+              />
+              <span className="font-sans text-[12px] font-medium text-[#F3F6FA] tabular-nums w-11 text-right">+{albedo}%</span>
             </div>
           </div>
         </div>
 
-        {/* Run button */}
-        <div className="border-t border-white/[0.06] px-5 py-4 flex flex-col items-center gap-3">
-          <button
-            onClick={handleCompare}
-            disabled={running || !city2Geo || !primaryData || primaryLoading}
-            className="w-full md:w-auto min-w-[240px] py-3 px-10 font-mono text-xs font-bold uppercase tracking-[0.2em] transition-all duration-150 disabled:opacity-30 disabled:cursor-not-allowed"
-            style={{
-              background: (running || !city2Geo || !primaryData || primaryLoading) ? 'rgba(255,255,255,0.04)' : 'white',
-              color: (running || !city2Geo || !primaryData || primaryLoading) ? 'var(--muted)' : 'black',
-              touchAction: 'manipulation',
-            }}
-          >
-            {running ? "Processing..." : primaryLoading ? "Loading City A..." : "Run Comparison"}
-          </button>
-
-          {retryStatus && (
-            <p className="text-[9px] font-mono text-cyan-400 font-bold uppercase tracking-widest flex items-center gap-2">
-              <span className="w-1.5 h-1.5 bg-cyan-400 rounded-full animate-pulse" />{retryStatus}
-            </p>
-          )}
-          {globalError && (
-            <div className="w-full border border-amber-900/30 p-3 mt-1" style={{ background: 'rgba(120,53,15,0.06)' }}>
-              <p className="font-mono text-[8px] uppercase tracking-[0.15em] font-bold mb-1" style={{ color: 'var(--heat-2)' }}>
-                Upstream data disruption
+        {(retryStatus || globalError) && (
+          <div className="border-t border-white/[0.08] mt-4 pt-3">
+            {retryStatus && (
+              <p className="font-sans text-[12px] text-[#9AA5B4]">{retryStatus}</p>
+            )}
+            {globalError && (
+              <p className="font-sans text-[12px] text-[#E89B3C]">
+                Upstream gateway under load — please retry within 15 seconds.
               </p>
-              <p className="font-mono text-[8px] leading-relaxed" style={{ color: 'var(--muted)' }}>
-                Copernicus gateway under load. Please retry within 15 seconds.
-              </p>
-            </div>
-          )}
-        </div>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Loading */}
       {results.some(r => r.loading) && (
         <div className="grid gap-4 grid-cols-1 md:grid-cols-2">
           {results.map((r, i) => (
-            <div key={i} className="border border-white/[0.05] p-6 h-28 flex items-center justify-center" style={{ background: 'var(--raised)' }}>
-              <div className="flex items-center gap-2">
-                <div className="w-1.5 h-1.5 bg-[#0ea5e9] rounded-full animate-ping" />
-                <span className="text-[9px] font-mono text-[#0ea5e9] uppercase tracking-widest">
-                  {r.loading ? 'Loading telemetry...' : 'Processing...'}
-                </span>
-              </div>
+            <div key={i} className="border border-white/[0.08] bg-[#0D1117] rounded-xl p-6 h-24 flex items-center justify-center">
+              <span className="font-sans text-[13px] text-[#9AA5B4]">
+                {r.loading ? 'Loading city climate telemetry…' : 'Processing comparison…'}
+              </span>
             </div>
           ))}
         </div>
@@ -671,19 +670,12 @@ export default function CompareModule({ baseTarget }: { baseTarget: string }) {
 
       {/* Errors */}
       {results.filter(r => r.error).map(r => (
-        <div key={r.query} className="border border-amber-900/40 px-5 py-4"
-             style={{ background: 'rgba(120,53,15,0.06)' }}>
-          <div className="flex items-center gap-3 mb-2">
-            <div className="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0" />
-            <span className="font-mono text-[9px] uppercase tracking-[0.2em] font-bold truncate"
-                  style={{ color: 'var(--heat-2)' }}>
-              UPSTREAM NODE DISRUPTION — {r.query}
-            </span>
-          </div>
-          <p className="font-mono text-[9px] leading-relaxed" style={{ color: 'var(--muted)' }}>
-            Copernicus data gateway currently handling extreme request load threshold.
-            Falling back to localized historical downscaling cache layers.
-            Please toggle execution loop again within 15 seconds.
+        <div key={r.query} className="border border-[#E89B3C]/30 bg-[#0D1117] rounded-md px-5 py-4">
+          <p className="font-sans text-[13px] font-semibold text-[#E89B3C] mb-1 truncate">
+            Upstream node disruption — {r.query}
+          </p>
+          <p className="font-sans text-[12px] text-[#9AA5B4] leading-relaxed">
+            Copernicus data gateway is under transient load. Please run the comparison again shortly.
           </p>
         </div>
       ))}

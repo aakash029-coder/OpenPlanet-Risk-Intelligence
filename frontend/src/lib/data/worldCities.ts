@@ -16,6 +16,11 @@ export interface WorldCity {
   population: number;
   pop: number;
   aliases?: string[];
+  koppenGroup?: 'A' | 'B' | 'C' | 'D' | 'E';
+  climateTag?: string;
+  region?: 'Asia' | 'Europe' | 'Americas' | 'Africa' | 'Oceania';
+  hemisphere?: 'N' | 'S';
+  areaKm2?: number;
 }
 
 export const WORLD_CITIES: WorldCity[] = [
@@ -30,7 +35,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-abidjan-ci",
     "latitude": 5.36,
     "longitude": -4.0083,
-    "population": 5616000
+    "population": 5616000,
+    "koppenGroup": "A",
+    "climateTag": "Tropical Humid",
+    "region": "Africa",
+    "hemisphere": "N",
+    "areaKm2": 463
   },
   {
     "name": "Abu Dhabi",
@@ -43,7 +53,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-abu-dhabi-ae",
     "latitude": 24.4539,
     "longitude": 54.3773,
-    "population": 1540000
+    "population": 1540000,
+    "koppenGroup": "B",
+    "climateTag": "Hot Desert",
+    "region": "Asia",
+    "hemisphere": "N",
+    "areaKm2": 297
   },
   {
     "name": "Abuja",
@@ -56,7 +71,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-abuja-ng",
     "latitude": 9.0765,
     "longitude": 7.3986,
-    "population": 3277000
+    "population": 3277000,
+    "koppenGroup": "A",
+    "climateTag": "Tropical Humid",
+    "region": "Africa",
+    "hemisphere": "N",
+    "areaKm2": 440
   },
   {
     "name": "Accra",
@@ -69,7 +89,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-accra-gh",
     "latitude": 5.6037,
     "longitude": -0.187,
-    "population": 2514000
+    "population": 2514000,
+    "koppenGroup": "A",
+    "climateTag": "Tropical Humid",
+    "region": "Africa",
+    "hemisphere": "N",
+    "areaKm2": 941
   },
   {
     "name": "Addis Ababa",
@@ -85,7 +110,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-addis-ababa-et",
     "latitude": 9.032,
     "longitude": 38.7482,
-    "population": 5005000
+    "population": 5005000,
+    "koppenGroup": "C",
+    "climateTag": "Subtropical Highland",
+    "region": "Africa",
+    "hemisphere": "N",
+    "areaKm2": 821
   },
   {
     "name": "Adelaide",
@@ -98,7 +128,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-adelaide-au",
     "latitude": -34.9285,
     "longitude": 138.6007,
-    "population": 1387000
+    "population": 1387000,
+    "koppenGroup": "B",
+    "climateTag": "Hot Desert",
+    "region": "Oceania",
+    "hemisphere": "S",
+    "areaKm2": 281
   },
   {
     "name": "Agra",
@@ -111,7 +146,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-agra-in",
     "latitude": 27.1767,
     "longitude": 78.0081,
-    "population": 1760000
+    "population": 1760000,
+    "koppenGroup": "C",
+    "climateTag": "Humid Subtropical",
+    "region": "Asia",
+    "hemisphere": "N",
+    "areaKm2": 318
   },
   {
     "name": "Ahmedabad",
@@ -127,7 +167,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-ahmedabad-in",
     "latitude": 23.0225,
     "longitude": 72.5714,
-    "population": 8450000
+    "population": 8450000,
+    "koppenGroup": "B",
+    "climateTag": "Hot Semi-Arid",
+    "region": "Asia",
+    "hemisphere": "N",
+    "areaKm2": 720
   },
   {
     "name": "Albuquerque",
@@ -140,7 +185,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-albuquerque-us",
     "latitude": 35.0844,
     "longitude": -106.6504,
-    "population": 561000
+    "population": 561000,
+    "koppenGroup": "C",
+    "climateTag": "Humid Subtropical",
+    "region": "Americas",
+    "hemisphere": "N",
+    "areaKm2": 176
   },
   {
     "name": "Alexandria",
@@ -156,7 +206,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-alexandria-eg",
     "latitude": 31.2001,
     "longitude": 29.9187,
-    "population": 5200000
+    "population": 5200000,
+    "koppenGroup": "B",
+    "climateTag": "Hot Desert",
+    "region": "Africa",
+    "hemisphere": "N",
+    "areaKm2": 559
   },
   {
     "name": "Algiers",
@@ -173,7 +228,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-algiers-dz",
     "latitude": 36.7538,
     "longitude": 3.0588,
-    "population": 2772000
+    "population": 2772000,
+    "koppenGroup": "B",
+    "climateTag": "Semi-Arid",
+    "region": "Africa",
+    "hemisphere": "N",
+    "areaKm2": 692
   },
   {
     "name": "Almaty",
@@ -186,7 +246,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-almaty-kz",
     "latitude": 43.222,
     "longitude": 76.8512,
-    "population": 2161000
+    "population": 2161000,
+    "koppenGroup": "D",
+    "climateTag": "Continental",
+    "region": "Asia",
+    "hemisphere": "N",
+    "areaKm2": 354
   },
   {
     "name": "Amman",
@@ -199,7 +264,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-amman-jo",
     "latitude": 31.9454,
     "longitude": 35.9284,
-    "population": 4007000
+    "population": 4007000,
+    "koppenGroup": "B",
+    "climateTag": "Hot Desert",
+    "region": "Asia",
+    "hemisphere": "N",
+    "areaKm2": 488
   },
   {
     "name": "Amritsar",
@@ -212,7 +282,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-amritsar-in",
     "latitude": 31.634,
     "longitude": 74.8723,
-    "population": 1183000
+    "population": 1183000,
+    "koppenGroup": "C",
+    "climateTag": "Humid Subtropical",
+    "region": "Asia",
+    "hemisphere": "N",
+    "areaKm2": 259
   },
   {
     "name": "Amsterdam",
@@ -225,7 +300,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-amsterdam-nl",
     "latitude": 52.3676,
     "longitude": 4.9041,
-    "population": 872000
+    "population": 872000,
+    "koppenGroup": "C",
+    "climateTag": "Maritime Temperate",
+    "region": "Europe",
+    "hemisphere": "N",
+    "areaKm2": 383
   },
   {
     "name": "Anchorage",
@@ -238,7 +318,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-anchorage-us",
     "latitude": 61.2181,
     "longitude": -149.9003,
-    "population": 288000
+    "population": 288000,
+    "koppenGroup": "D",
+    "climateTag": "Subpolar / Cold",
+    "region": "Americas",
+    "hemisphere": "N",
+    "areaKm2": 124
   },
   {
     "name": "Andorra la Vella",
@@ -251,7 +336,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-andorra-la-vella-ad",
     "latitude": 42.5063,
     "longitude": 1.5218,
-    "population": 23000
+    "population": 23000,
+    "koppenGroup": "D",
+    "climateTag": "Continental",
+    "region": "Asia",
+    "hemisphere": "N",
+    "areaKm2": 60
   },
   {
     "name": "Ankara",
@@ -264,7 +354,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-ankara-tr",
     "latitude": 39.9334,
     "longitude": 32.8597,
-    "population": 5747000
+    "population": 5747000,
+    "koppenGroup": "C",
+    "climateTag": "Humid Subtropical",
+    "region": "Europe",
+    "hemisphere": "N",
+    "areaKm2": 589
   },
   {
     "name": "Antananarivo",
@@ -280,7 +375,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-antananarivo-mg",
     "latitude": -18.8792,
     "longitude": 47.5079,
-    "population": 1275000
+    "population": 1275000,
+    "koppenGroup": "B",
+    "climateTag": "Hot Desert",
+    "region": "Africa",
+    "hemisphere": "S",
+    "areaKm2": 269
   },
   {
     "name": "Antwerp",
@@ -296,7 +396,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-antwerp-be",
     "latitude": 51.2194,
     "longitude": 4.4025,
-    "population": 529000
+    "population": 529000,
+    "koppenGroup": "C",
+    "climateTag": "Maritime Temperate",
+    "region": "Europe",
+    "hemisphere": "N",
+    "areaKm2": 170
   },
   {
     "name": "Apia",
@@ -309,7 +414,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-apia-ws",
     "latitude": -13.8333,
     "longitude": -171.7667,
-    "population": 37000
+    "population": 37000,
+    "koppenGroup": "A",
+    "climateTag": "Tropical Savanna",
+    "region": "Oceania",
+    "hemisphere": "S",
+    "areaKm2": 60
   },
   {
     "name": "Arequipa",
@@ -322,7 +432,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-arequipa-pe",
     "latitude": -16.409,
     "longitude": -71.5375,
-    "population": 1008000
+    "population": 1008000,
+    "koppenGroup": "A",
+    "climateTag": "Tropical Savanna",
+    "region": "Americas",
+    "hemisphere": "S",
+    "areaKm2": 238
   },
   {
     "name": "Ashgabat",
@@ -335,7 +450,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-ashgabat-tm",
     "latitude": 37.9601,
     "longitude": 58.3261,
-    "population": 1030000
+    "population": 1030000,
+    "koppenGroup": "B",
+    "climateTag": "Semi-Arid",
+    "region": "Asia",
+    "hemisphere": "N",
+    "areaKm2": 241
   },
   {
     "name": "Asmara",
@@ -348,7 +468,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-asmara-er",
     "latitude": 15.3229,
     "longitude": 38.9251,
-    "population": 963000
+    "population": 963000,
+    "koppenGroup": "B",
+    "climateTag": "Hot Desert",
+    "region": "Africa",
+    "hemisphere": "N",
+    "areaKm2": 233
   },
   {
     "name": "Astana",
@@ -364,7 +489,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-astana-kz",
     "latitude": 51.1694,
     "longitude": 71.4491,
-    "population": 1354000
+    "population": 1354000,
+    "koppenGroup": "D",
+    "climateTag": "Continental",
+    "region": "Asia",
+    "hemisphere": "N",
+    "areaKm2": 278
   },
   {
     "name": "Asuncion",
@@ -380,7 +510,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-asuncion-py",
     "latitude": -25.2637,
     "longitude": -57.5759,
-    "population": 521000
+    "population": 521000,
+    "koppenGroup": "C",
+    "climateTag": "Humid Subtropical",
+    "region": "Americas",
+    "hemisphere": "S",
+    "areaKm2": 169
   },
   {
     "name": "Aswan",
@@ -393,7 +528,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-aswan-eg",
     "latitude": 24.0889,
     "longitude": 32.8998,
-    "population": 380000
+    "population": 380000,
+    "koppenGroup": "B",
+    "climateTag": "Hot Desert",
+    "region": "Africa",
+    "hemisphere": "N",
+    "areaKm2": 143
   },
   {
     "name": "Athens",
@@ -409,7 +549,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-athens-gr",
     "latitude": 37.9838,
     "longitude": 23.7275,
-    "population": 664000
+    "population": 664000,
+    "koppenGroup": "C",
+    "climateTag": "Mediterranean",
+    "region": "Europe",
+    "hemisphere": "N",
+    "areaKm2": 192
   },
   {
     "name": "Atlanta",
@@ -425,7 +570,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-atlanta-us",
     "latitude": 33.749,
     "longitude": -84.388,
-    "population": 499000
+    "population": 499000,
+    "koppenGroup": "C",
+    "climateTag": "Humid Subtropical",
+    "region": "Americas",
+    "hemisphere": "N",
+    "areaKm2": 165
   },
   {
     "name": "Auckland",
@@ -441,7 +591,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-auckland-nz",
     "latitude": -36.8485,
     "longitude": 174.7633,
-    "population": 1440000
+    "population": 1440000,
+    "koppenGroup": "C",
+    "climateTag": "Maritime Temperate",
+    "region": "Oceania",
+    "hemisphere": "S",
+    "areaKm2": 287
   },
   {
     "name": "Austin",
@@ -454,7 +609,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-austin-us",
     "latitude": 30.2672,
     "longitude": -97.7431,
-    "population": 979000
+    "population": 979000,
+    "koppenGroup": "C",
+    "climateTag": "Humid Subtropical",
+    "region": "Americas",
+    "hemisphere": "N",
+    "areaKm2": 235
   },
   {
     "name": "Baghdad",
@@ -467,7 +627,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-baghdad-iq",
     "latitude": 33.3152,
     "longitude": 44.3661,
-    "population": 7180000
+    "population": 7180000,
+    "koppenGroup": "B",
+    "climateTag": "Hot Desert",
+    "region": "Asia",
+    "hemisphere": "N",
+    "areaKm2": 977
   },
   {
     "name": "Baku",
@@ -480,7 +645,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-baku-az",
     "latitude": 40.4093,
     "longitude": 49.8671,
-    "population": 2300000
+    "population": 2300000,
+    "koppenGroup": "C",
+    "climateTag": "Humid Subtropical",
+    "region": "Asia",
+    "hemisphere": "N",
+    "areaKm2": 366
   },
   {
     "name": "Baltimore",
@@ -493,7 +663,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-baltimore-us",
     "latitude": 39.2904,
     "longitude": -76.6122,
-    "population": 569000
+    "population": 569000,
+    "koppenGroup": "C",
+    "climateTag": "Humid Subtropical",
+    "region": "Americas",
+    "hemisphere": "N",
+    "areaKm2": 177
   },
   {
     "name": "Bamako",
@@ -506,7 +681,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-bamako-ml",
     "latitude": 12.6392,
     "longitude": -8.0029,
-    "population": 2818000
+    "population": 2818000,
+    "koppenGroup": "A",
+    "climateTag": "Tropical Savanna",
+    "region": "Africa",
+    "hemisphere": "N",
+    "areaKm2": 407
   },
   {
     "name": "Bandar Seri Begawan",
@@ -519,7 +699,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-bandar-seri-begawan-bn",
     "latitude": 4.9031,
     "longitude": 114.9398,
-    "population": 100000
+    "population": 100000,
+    "koppenGroup": "A",
+    "climateTag": "Tropical Humid",
+    "region": "Asia",
+    "hemisphere": "N",
+    "areaKm2": 72
   },
   {
     "name": "Bandung",
@@ -532,7 +717,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-bandung-id",
     "latitude": -6.9175,
     "longitude": 107.6191,
-    "population": 2444000
+    "population": 2444000,
+    "koppenGroup": "A",
+    "climateTag": "Tropical Humid",
+    "region": "Asia",
+    "hemisphere": "S",
+    "areaKm2": 378
   },
   {
     "name": "Bangkok",
@@ -548,7 +738,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-bangkok-th",
     "latitude": 13.7563,
     "longitude": 100.5018,
-    "population": 10899000
+    "population": 10899000,
+    "koppenGroup": "A",
+    "climateTag": "Tropical Savanna",
+    "region": "Asia",
+    "hemisphere": "N",
+    "areaKm2": 2891
   },
   {
     "name": "Bangui",
@@ -561,7 +756,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-bangui-cf",
     "latitude": 4.3947,
     "longitude": 18.5582,
-    "population": 889000
+    "population": 889000,
+    "koppenGroup": "A",
+    "climateTag": "Tropical Humid",
+    "region": "Asia",
+    "hemisphere": "N",
+    "areaKm2": 223
   },
   {
     "name": "Banjul",
@@ -574,7 +774,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-banjul-gm",
     "latitude": 13.4549,
     "longitude": -16.579,
-    "population": 31000
+    "population": 31000,
+    "koppenGroup": "A",
+    "climateTag": "Tropical Savanna",
+    "region": "Asia",
+    "hemisphere": "N",
+    "areaKm2": 60
   },
   {
     "name": "Barcelona",
@@ -590,7 +795,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-barcelona-es",
     "latitude": 41.3879,
     "longitude": 2.1699,
-    "population": 1636000
+    "population": 1636000,
+    "koppenGroup": "C",
+    "climateTag": "Humid Subtropical",
+    "region": "Europe",
+    "hemisphere": "N",
+    "areaKm2": 307
   },
   {
     "name": "Barranquilla",
@@ -603,7 +813,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-barranquilla-co",
     "latitude": 10.9685,
     "longitude": -74.7813,
-    "population": 1274000
+    "population": 1274000,
+    "koppenGroup": "A",
+    "climateTag": "Tropical Savanna",
+    "region": "Americas",
+    "hemisphere": "N",
+    "areaKm2": 269
   },
   {
     "name": "Basra",
@@ -616,7 +831,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-basra-iq",
     "latitude": 30.5081,
     "longitude": 47.7835,
-    "population": 1340000
+    "population": 1340000,
+    "koppenGroup": "B",
+    "climateTag": "Hot Desert",
+    "region": "Asia",
+    "hemisphere": "N",
+    "areaKm2": 276
   },
   {
     "name": "Basseterre",
@@ -629,7 +849,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-basseterre-kn",
     "latitude": 17.3026,
     "longitude": -62.7177,
-    "population": 14000
+    "population": 14000,
+    "koppenGroup": "A",
+    "climateTag": "Tropical Savanna",
+    "region": "Asia",
+    "hemisphere": "N",
+    "areaKm2": 60
   },
   {
     "name": "Beijing",
@@ -645,7 +870,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-beijing-cn",
     "latitude": 39.9042,
     "longitude": 116.4074,
-    "population": 21893000
+    "population": 21893000,
+    "koppenGroup": "D",
+    "climateTag": "Continental",
+    "region": "Asia",
+    "hemisphere": "N",
+    "areaKm2": 3609
   },
   {
     "name": "Beirut",
@@ -658,7 +888,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-beirut-lb",
     "latitude": 33.8938,
     "longitude": 35.5018,
-    "population": 2421000
+    "population": 2421000,
+    "koppenGroup": "B",
+    "climateTag": "Hot Semi-Arid",
+    "region": "Asia",
+    "hemisphere": "N",
+    "areaKm2": 376
   },
   {
     "name": "Belem",
@@ -674,7 +909,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-belem-br",
     "latitude": -1.4558,
     "longitude": -48.4902,
-    "population": 1506000
+    "population": 1506000,
+    "koppenGroup": "A",
+    "climateTag": "Tropical Humid",
+    "region": "Americas",
+    "hemisphere": "S",
+    "areaKm2": 294
   },
   {
     "name": "Belfast",
@@ -687,7 +927,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-belfast-gb",
     "latitude": 54.5973,
     "longitude": -5.9301,
-    "population": 343000
+    "population": 343000,
+    "koppenGroup": "C",
+    "climateTag": "Maritime Temperate",
+    "region": "Europe",
+    "hemisphere": "N",
+    "areaKm2": 136
   },
   {
     "name": "Belgrade",
@@ -703,7 +948,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-belgrade-rs",
     "latitude": 44.7866,
     "longitude": 20.4489,
-    "population": 1374000
+    "population": 1374000,
+    "koppenGroup": "D",
+    "climateTag": "Continental",
+    "region": "Europe",
+    "hemisphere": "N",
+    "areaKm2": 280
   },
   {
     "name": "Belmopan",
@@ -716,7 +966,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-belmopan-bz",
     "latitude": 17.251,
     "longitude": -88.759,
-    "population": 23000
+    "population": 23000,
+    "koppenGroup": "A",
+    "climateTag": "Tropical Savanna",
+    "region": "Americas",
+    "hemisphere": "N",
+    "areaKm2": 60
   },
   {
     "name": "Belo Horizonte",
@@ -732,7 +987,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-belo-horizonte-br",
     "latitude": -19.9167,
     "longitude": -43.9345,
-    "population": 2530000
+    "population": 2530000,
+    "koppenGroup": "A",
+    "climateTag": "Tropical Savanna",
+    "region": "Americas",
+    "hemisphere": "S",
+    "areaKm2": 384
   },
   {
     "name": "Bengaluru",
@@ -748,7 +1008,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-bengaluru-in",
     "latitude": 12.9716,
     "longitude": 77.5946,
-    "population": 13193000
+    "population": 13193000,
+    "koppenGroup": "A",
+    "climateTag": "Tropical Savanna",
+    "region": "Asia",
+    "hemisphere": "N",
+    "areaKm2": 1188
   },
   {
     "name": "Berlin",
@@ -761,7 +1026,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-berlin-de",
     "latitude": 52.52,
     "longitude": 13.405,
-    "population": 3755000
+    "population": 3755000,
+    "koppenGroup": "C",
+    "climateTag": "Maritime Temperate",
+    "region": "Europe",
+    "hemisphere": "N",
+    "areaKm2": 1756
   },
   {
     "name": "Bern",
@@ -774,7 +1044,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-bern-ch",
     "latitude": 46.948,
     "longitude": 7.4474,
-    "population": 134000
+    "population": 134000,
+    "koppenGroup": "C",
+    "climateTag": "Maritime Temperate",
+    "region": "Europe",
+    "hemisphere": "N",
+    "areaKm2": 83
   },
   {
     "name": "Bhopal",
@@ -787,7 +1062,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-bhopal-in",
     "latitude": 23.2599,
     "longitude": 77.4126,
-    "population": 1883000
+    "population": 1883000,
+    "koppenGroup": "C",
+    "climateTag": "Humid Subtropical",
+    "region": "Asia",
+    "hemisphere": "N",
+    "areaKm2": 330
   },
   {
     "name": "Bilbao",
@@ -800,7 +1080,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-bilbao-es",
     "latitude": 43.263,
     "longitude": -2.935,
-    "population": 345000
+    "population": 345000,
+    "koppenGroup": "C",
+    "climateTag": "Maritime Temperate",
+    "region": "Europe",
+    "hemisphere": "N",
+    "areaKm2": 136
   },
   {
     "name": "Birmingham",
@@ -813,7 +1098,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-birmingham-gb",
     "latitude": 52.4862,
     "longitude": -1.8904,
-    "population": 1149000
+    "population": 1149000,
+    "koppenGroup": "C",
+    "climateTag": "Maritime Temperate",
+    "region": "Europe",
+    "hemisphere": "N",
+    "areaKm2": 255
   },
   {
     "name": "Bissau",
@@ -826,7 +1116,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-bissau-gw",
     "latitude": 11.8636,
     "longitude": -15.5977,
-    "population": 492000
+    "population": 492000,
+    "koppenGroup": "A",
+    "climateTag": "Tropical Savanna",
+    "region": "Asia",
+    "hemisphere": "N",
+    "areaKm2": 164
   },
   {
     "name": "Bloemfontein",
@@ -839,7 +1134,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-bloemfontein-za",
     "latitude": -29.1181,
     "longitude": 26.2231,
-    "population": 556000
+    "population": 556000,
+    "koppenGroup": "B",
+    "climateTag": "Hot Desert",
+    "region": "Africa",
+    "hemisphere": "S",
+    "areaKm2": 175
   },
   {
     "name": "Bogota",
@@ -856,7 +1156,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-bogota-co",
     "latitude": 4.711,
     "longitude": -74.0721,
-    "population": 7968000
+    "population": 7968000,
+    "koppenGroup": "C",
+    "climateTag": "Highland Oceanic",
+    "region": "Americas",
+    "hemisphere": "N",
+    "areaKm2": 1180
   },
   {
     "name": "Bologna",
@@ -869,7 +1174,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-bologna-it",
     "latitude": 44.4949,
     "longitude": 11.3426,
-    "population": 394000
+    "population": 394000,
+    "koppenGroup": "C",
+    "climateTag": "Maritime Temperate",
+    "region": "Europe",
+    "hemisphere": "N",
+    "areaKm2": 146
   },
   {
     "name": "Bordeaux",
@@ -882,7 +1192,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-bordeaux-fr",
     "latitude": 44.8378,
     "longitude": -0.5792,
-    "population": 260000
+    "population": 260000,
+    "koppenGroup": "C",
+    "climateTag": "Maritime Temperate",
+    "region": "Europe",
+    "hemisphere": "N",
+    "areaKm2": 118
   },
   {
     "name": "Boston",
@@ -895,7 +1210,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-boston-us",
     "latitude": 42.3601,
     "longitude": -71.0589,
-    "population": 650000
+    "population": 650000,
+    "koppenGroup": "D",
+    "climateTag": "Continental",
+    "region": "Americas",
+    "hemisphere": "N",
+    "areaKm2": 190
   },
   {
     "name": "Brasilia",
@@ -911,7 +1231,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-brasilia-br",
     "latitude": -15.7975,
     "longitude": -47.8919,
-    "population": 3094000
+    "population": 3094000,
+    "koppenGroup": "A",
+    "climateTag": "Tropical Savanna",
+    "region": "Americas",
+    "hemisphere": "S",
+    "areaKm2": 427
   },
   {
     "name": "Bratislava",
@@ -924,7 +1249,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-bratislava-sk",
     "latitude": 48.1486,
     "longitude": 17.1077,
-    "population": 475000
+    "population": 475000,
+    "koppenGroup": "D",
+    "climateTag": "Continental",
+    "region": "Europe",
+    "hemisphere": "N",
+    "areaKm2": 161
   },
   {
     "name": "Brazzaville",
@@ -937,7 +1267,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-brazzaville-cg",
     "latitude": -4.2634,
     "longitude": 15.2429,
-    "population": 2551000
+    "population": 2551000,
+    "koppenGroup": "A",
+    "climateTag": "Tropical Humid",
+    "region": "Africa",
+    "hemisphere": "S",
+    "areaKm2": 1446
   },
   {
     "name": "Bridgetown",
@@ -950,7 +1285,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-bridgetown-bb",
     "latitude": 13.106,
     "longitude": -59.6132,
-    "population": 110000
+    "population": 110000,
+    "koppenGroup": "A",
+    "climateTag": "Tropical Savanna",
+    "region": "Americas",
+    "hemisphere": "N",
+    "areaKm2": 75
   },
   {
     "name": "Brisbane",
@@ -963,7 +1303,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-brisbane-au",
     "latitude": -27.4705,
     "longitude": 153.026,
-    "population": 2560000
+    "population": 2560000,
+    "koppenGroup": "C",
+    "climateTag": "Humid Subtropical",
+    "region": "Oceania",
+    "hemisphere": "S",
+    "areaKm2": 387
   },
   {
     "name": "Brussels",
@@ -979,7 +1324,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-brussels-be",
     "latitude": 50.8503,
     "longitude": 4.3517,
-    "population": 1222000
+    "population": 1222000,
+    "koppenGroup": "C",
+    "climateTag": "Maritime Temperate",
+    "region": "Europe",
+    "hemisphere": "N",
+    "areaKm2": 263
   },
   {
     "name": "Bucharest",
@@ -995,7 +1345,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-bucharest-ro",
     "latitude": 44.4268,
     "longitude": 26.1025,
-    "population": 1830000
+    "population": 1830000,
+    "koppenGroup": "D",
+    "climateTag": "Continental",
+    "region": "Europe",
+    "hemisphere": "N",
+    "areaKm2": 325
   },
   {
     "name": "Budapest",
@@ -1008,7 +1363,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-budapest-hu",
     "latitude": 47.4979,
     "longitude": 19.0402,
-    "population": 1752000
+    "population": 1752000,
+    "koppenGroup": "D",
+    "climateTag": "Continental",
+    "region": "Europe",
+    "hemisphere": "N",
+    "areaKm2": 318
   },
   {
     "name": "Buenos Aires",
@@ -1024,7 +1384,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-buenos-aires-ar",
     "latitude": -34.6037,
     "longitude": -58.3816,
-    "population": 3120000
+    "population": 3120000,
+    "koppenGroup": "C",
+    "climateTag": "Humid Subtropical",
+    "region": "Americas",
+    "hemisphere": "S",
+    "areaKm2": 1304
   },
   {
     "name": "Busan",
@@ -1040,7 +1405,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-busan-kr",
     "latitude": 35.1796,
     "longitude": 129.0756,
-    "population": 3400000
+    "population": 3400000,
+    "koppenGroup": "C",
+    "climateTag": "Humid Subtropical",
+    "region": "Asia",
+    "hemisphere": "N",
+    "areaKm2": 448
   },
   {
     "name": "Cadiz",
@@ -1056,7 +1426,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-cadiz-es",
     "latitude": 36.5271,
     "longitude": -6.2886,
-    "population": 116000
+    "population": 116000,
+    "koppenGroup": "C",
+    "climateTag": "Humid Subtropical",
+    "region": "Europe",
+    "hemisphere": "N",
+    "areaKm2": 77
   },
   {
     "name": "Cagliari",
@@ -1069,7 +1444,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-cagliari-it",
     "latitude": 39.2238,
     "longitude": 9.1217,
-    "population": 154000
+    "population": 154000,
+    "koppenGroup": "C",
+    "climateTag": "Humid Subtropical",
+    "region": "Europe",
+    "hemisphere": "N",
+    "areaKm2": 90
   },
   {
     "name": "Cairns",
@@ -1082,7 +1462,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-cairns-au",
     "latitude": -16.9186,
     "longitude": 145.7781,
-    "population": 153000
+    "population": 153000,
+    "koppenGroup": "A",
+    "climateTag": "Tropical Savanna",
+    "region": "Oceania",
+    "hemisphere": "S",
+    "areaKm2": 89
   },
   {
     "name": "Cairo",
@@ -1100,7 +1485,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-cairo-eg",
     "latitude": 30.0444,
     "longitude": 31.2357,
-    "population": 20900000
+    "population": 20900000,
+    "koppenGroup": "B",
+    "climateTag": "Hot Desert",
+    "region": "Africa",
+    "hemisphere": "N",
+    "areaKm2": 1656
   },
   {
     "name": "Calgary",
@@ -1113,7 +1503,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-calgary-ca",
     "latitude": 51.0447,
     "longitude": -114.0719,
-    "population": 1306000
+    "population": 1306000,
+    "koppenGroup": "D",
+    "climateTag": "Continental",
+    "region": "Americas",
+    "hemisphere": "N",
+    "areaKm2": 273
   },
   {
     "name": "Cali",
@@ -1129,7 +1524,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-cali-co",
     "latitude": 3.4516,
     "longitude": -76.532,
-    "population": 2227000
+    "population": 2227000,
+    "koppenGroup": "A",
+    "climateTag": "Tropical Humid",
+    "region": "Americas",
+    "hemisphere": "N",
+    "areaKm2": 360
   },
   {
     "name": "Cambridge",
@@ -1142,7 +1542,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-cambridge-gb",
     "latitude": 52.2053,
     "longitude": 0.1218,
-    "population": 145000
+    "population": 145000,
+    "koppenGroup": "C",
+    "climateTag": "Maritime Temperate",
+    "region": "Europe",
+    "hemisphere": "N",
+    "areaKm2": 87
   },
   {
     "name": "Cambridge",
@@ -1155,7 +1560,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-cambridge-us",
     "latitude": 42.3736,
     "longitude": -71.1097,
-    "population": 118000
+    "population": 118000,
+    "koppenGroup": "D",
+    "climateTag": "Continental",
+    "region": "Americas",
+    "hemisphere": "N",
+    "areaKm2": 78
   },
   {
     "name": "Campinas",
@@ -1168,7 +1578,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-campinas-br",
     "latitude": -22.9056,
     "longitude": -47.0608,
-    "population": 1223000
+    "population": 1223000,
+    "koppenGroup": "C",
+    "climateTag": "Humid Subtropical",
+    "region": "Americas",
+    "hemisphere": "S",
+    "areaKm2": 263
   },
   {
     "name": "Campo Grande",
@@ -1181,7 +1596,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-campo-grande-br",
     "latitude": -20.4697,
     "longitude": -54.6201,
-    "population": 906000
+    "population": 906000,
+    "koppenGroup": "C",
+    "climateTag": "Humid Subtropical",
+    "region": "Americas",
+    "hemisphere": "S",
+    "areaKm2": 225
   },
   {
     "name": "Canberra",
@@ -1194,7 +1614,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-canberra-au",
     "latitude": -35.2809,
     "longitude": 149.13,
-    "population": 456000
+    "population": 456000,
+    "koppenGroup": "C",
+    "climateTag": "Humid Subtropical",
+    "region": "Oceania",
+    "hemisphere": "S",
+    "areaKm2": 158
   },
   {
     "name": "Cancun",
@@ -1210,7 +1635,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-cancun-mx",
     "latitude": 21.1619,
     "longitude": -86.8515,
-    "population": 888000
+    "population": 888000,
+    "koppenGroup": "C",
+    "climateTag": "Humid Subtropical",
+    "region": "Americas",
+    "hemisphere": "N",
+    "areaKm2": 223
   },
   {
     "name": "Cannes",
@@ -1223,7 +1653,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-cannes-fr",
     "latitude": 43.5528,
     "longitude": 7.0174,
-    "population": 74000
+    "population": 74000,
+    "koppenGroup": "C",
+    "climateTag": "Maritime Temperate",
+    "region": "Europe",
+    "hemisphere": "N",
+    "areaKm2": 61
   },
   {
     "name": "Cape Town",
@@ -1240,7 +1675,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-cape-town-za",
     "latitude": -33.9249,
     "longitude": 18.4241,
-    "population": 4618000
+    "population": 4618000,
+    "koppenGroup": "C",
+    "climateTag": "Mediterranean",
+    "region": "Africa",
+    "hemisphere": "S",
+    "areaKm2": 2157
   },
   {
     "name": "Caracas",
@@ -1253,7 +1693,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-caracas-ve",
     "latitude": 10.4806,
     "longitude": -66.9036,
-    "population": 2956000
+    "population": 2956000,
+    "koppenGroup": "A",
+    "climateTag": "Tropical Savanna",
+    "region": "Americas",
+    "hemisphere": "N",
+    "areaKm2": 417
   },
   {
     "name": "Cardiff",
@@ -1266,7 +1711,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-cardiff-gb",
     "latitude": 51.4816,
     "longitude": -3.1791,
-    "population": 362000
+    "population": 362000,
+    "koppenGroup": "C",
+    "climateTag": "Maritime Temperate",
+    "region": "Europe",
+    "hemisphere": "N",
+    "areaKm2": 140
   },
   {
     "name": "Cartagena",
@@ -1282,7 +1732,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-cartagena-co",
     "latitude": 10.391,
     "longitude": -75.4794,
-    "population": 1028000
+    "population": 1028000,
+    "koppenGroup": "A",
+    "climateTag": "Tropical Savanna",
+    "region": "Americas",
+    "hemisphere": "N",
+    "areaKm2": 241
   },
   {
     "name": "Casablanca",
@@ -1298,7 +1753,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-casablanca-ma",
     "latitude": 33.5731,
     "longitude": -7.5898,
-    "population": 3711000
+    "population": 3711000,
+    "koppenGroup": "B",
+    "climateTag": "Semi-Arid",
+    "region": "Africa",
+    "hemisphere": "N",
+    "areaKm2": 366
   },
   {
     "name": "Caserta",
@@ -1311,7 +1771,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-caserta-it",
     "latitude": 41.0726,
     "longitude": 14.3323,
-    "population": 75000
+    "population": 75000,
+    "koppenGroup": "C",
+    "climateTag": "Humid Subtropical",
+    "region": "Europe",
+    "hemisphere": "N",
+    "areaKm2": 62
   },
   {
     "name": "Castries",
@@ -1324,7 +1789,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-castries-lc",
     "latitude": 14.0101,
     "longitude": -60.9875,
-    "population": 20000
+    "population": 20000,
+    "koppenGroup": "A",
+    "climateTag": "Tropical Savanna",
+    "region": "Asia",
+    "hemisphere": "N",
+    "areaKm2": 60
   },
   {
     "name": "Catania",
@@ -1337,7 +1807,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-catania-it",
     "latitude": 37.5079,
     "longitude": 15.083,
-    "population": 311000
+    "population": 311000,
+    "koppenGroup": "C",
+    "climateTag": "Humid Subtropical",
+    "region": "Europe",
+    "hemisphere": "N",
+    "areaKm2": 129
   },
   {
     "name": "Catanzaro",
@@ -1350,7 +1825,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-catanzaro-it",
     "latitude": 38.9098,
     "longitude": 16.5877,
-    "population": 89000
+    "population": 89000,
+    "koppenGroup": "C",
+    "climateTag": "Humid Subtropical",
+    "region": "Europe",
+    "hemisphere": "N",
+    "areaKm2": 67
   },
   {
     "name": "Chandigarh",
@@ -1363,7 +1843,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-chandigarh-in",
     "latitude": 30.7333,
     "longitude": 76.7794,
-    "population": 1055000
+    "population": 1055000,
+    "koppenGroup": "C",
+    "climateTag": "Humid Subtropical",
+    "region": "Asia",
+    "hemisphere": "N",
+    "areaKm2": 244
   },
   {
     "name": "Charlotte",
@@ -1376,7 +1861,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-charlotte-us",
     "latitude": 35.2271,
     "longitude": -80.8431,
-    "population": 897000
+    "population": 897000,
+    "koppenGroup": "C",
+    "climateTag": "Humid Subtropical",
+    "region": "Americas",
+    "hemisphere": "N",
+    "areaKm2": 224
   },
   {
     "name": "Chengdu",
@@ -1389,7 +1879,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-chengdu-cn",
     "latitude": 30.5728,
     "longitude": 104.0668,
-    "population": 16580000
+    "population": 16580000,
+    "koppenGroup": "C",
+    "climateTag": "Humid Subtropical",
+    "region": "Asia",
+    "hemisphere": "N",
+    "areaKm2": 1022
   },
   {
     "name": "Chennai",
@@ -1405,7 +1900,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-chennai-in",
     "latitude": 13.0827,
     "longitude": 80.2707,
-    "population": 11503000
+    "population": 11503000,
+    "koppenGroup": "A",
+    "climateTag": "Tropical Savanna",
+    "region": "Asia",
+    "hemisphere": "N",
+    "areaKm2": 752
   },
   {
     "name": "Cherrapunji",
@@ -1422,7 +1922,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-cherrapunji-in",
     "latitude": 25.27,
     "longitude": 91.73,
-    "population": 14814
+    "population": 14814,
+    "koppenGroup": "C",
+    "climateTag": "Humid Subtropical",
+    "region": "Asia",
+    "hemisphere": "N",
+    "areaKm2": 60
   },
   {
     "name": "Chiang Mai",
@@ -1435,7 +1940,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-chiang-mai-th",
     "latitude": 18.7883,
     "longitude": 98.9853,
-    "population": 131000
+    "population": 131000,
+    "koppenGroup": "A",
+    "climateTag": "Tropical Savanna",
+    "region": "Asia",
+    "hemisphere": "N",
+    "areaKm2": 82
   },
   {
     "name": "Chicago",
@@ -1451,7 +1961,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-chicago-us",
     "latitude": 41.8781,
     "longitude": -87.6298,
-    "population": 2665000
+    "population": 2665000,
+    "koppenGroup": "D",
+    "climateTag": "Continental",
+    "region": "Americas",
+    "hemisphere": "N",
+    "areaKm2": 1463
   },
   {
     "name": "Chihuahua",
@@ -1464,7 +1979,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-chihuahua-mx",
     "latitude": 28.633,
     "longitude": -106.0691,
-    "population": 925000
+    "population": 925000,
+    "koppenGroup": "B",
+    "climateTag": "Hot Semi-Arid",
+    "region": "Americas",
+    "hemisphere": "N",
+    "areaKm2": 228
   },
   {
     "name": "Chisinau",
@@ -1481,7 +2001,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-chisinau-md",
     "latitude": 47.0105,
     "longitude": 28.8638,
-    "population": 639000
+    "population": 639000,
+    "koppenGroup": "D",
+    "climateTag": "Continental",
+    "region": "Europe",
+    "hemisphere": "N",
+    "areaKm2": 188
   },
   {
     "name": "Chittagong",
@@ -1497,7 +2022,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-chittagong-bd",
     "latitude": 22.3569,
     "longitude": 91.7832,
-    "population": 5253000
+    "population": 5253000,
+    "koppenGroup": "C",
+    "climateTag": "Humid Subtropical",
+    "region": "Asia",
+    "hemisphere": "N",
+    "areaKm2": 562
   },
   {
     "name": "Chongqing",
@@ -1510,7 +2040,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-chongqing-cn",
     "latitude": 29.563,
     "longitude": 106.5516,
-    "population": 32054000
+    "population": 32054000,
+    "koppenGroup": "C",
+    "climateTag": "Humid Subtropical",
+    "region": "Asia",
+    "hemisphere": "N",
+    "areaKm2": 1440
   },
   {
     "name": "Christchurch",
@@ -1526,7 +2061,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-christchurch-nz",
     "latitude": -43.5321,
     "longitude": 172.6362,
-    "population": 383000
+    "population": 383000,
+    "koppenGroup": "D",
+    "climateTag": "Continental",
+    "region": "Oceania",
+    "hemisphere": "S",
+    "areaKm2": 144
   },
   {
     "name": "Cincinnati",
@@ -1539,7 +2079,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-cincinnati-us",
     "latitude": 39.1031,
     "longitude": -84.512,
-    "population": 309000
+    "population": 309000,
+    "koppenGroup": "C",
+    "climateTag": "Humid Subtropical",
+    "region": "Americas",
+    "hemisphere": "N",
+    "areaKm2": 129
   },
   {
     "name": "Clermont-Ferrand",
@@ -1552,7 +2097,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-clermont-ferrand-fr",
     "latitude": 45.7772,
     "longitude": 3.087,
-    "population": 147000
+    "population": 147000,
+    "koppenGroup": "C",
+    "climateTag": "Maritime Temperate",
+    "region": "Europe",
+    "hemisphere": "N",
+    "areaKm2": 88
   },
   {
     "name": "Cleveland",
@@ -1565,7 +2115,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-cleveland-us",
     "latitude": 41.4993,
     "longitude": -81.6944,
-    "population": 367000
+    "population": 367000,
+    "koppenGroup": "C",
+    "climateTag": "Humid Subtropical",
+    "region": "Americas",
+    "hemisphere": "N",
+    "areaKm2": 141
   },
   {
     "name": "Cluj-Napoca",
@@ -1581,7 +2136,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-cluj-napoca-ro",
     "latitude": 46.7712,
     "longitude": 23.6236,
-    "population": 324000
+    "population": 324000,
+    "koppenGroup": "D",
+    "climateTag": "Continental",
+    "region": "Europe",
+    "hemisphere": "N",
+    "areaKm2": 132
   },
   {
     "name": "Cochabamba",
@@ -1594,7 +2154,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-cochabamba-bo",
     "latitude": -17.3895,
     "longitude": -66.1568,
-    "population": 630000
+    "population": 630000,
+    "koppenGroup": "A",
+    "climateTag": "Tropical Savanna",
+    "region": "Americas",
+    "hemisphere": "S",
+    "areaKm2": 187
   },
   {
     "name": "Coimbra",
@@ -1607,7 +2172,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-coimbra-pt",
     "latitude": 40.2033,
     "longitude": -8.4103,
-    "population": 143000
+    "population": 143000,
+    "koppenGroup": "C",
+    "climateTag": "Humid Subtropical",
+    "region": "Europe",
+    "hemisphere": "N",
+    "areaKm2": 86
   },
   {
     "name": "Cologne",
@@ -1623,7 +2193,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-cologne-de",
     "latitude": 50.9375,
     "longitude": 6.9603,
-    "population": 1083000
+    "population": 1083000,
+    "koppenGroup": "D",
+    "climateTag": "Continental",
+    "region": "Europe",
+    "hemisphere": "N",
+    "areaKm2": 247
   },
   {
     "name": "Colombo",
@@ -1636,7 +2211,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-colombo-lk",
     "latitude": 6.9271,
     "longitude": 79.8612,
-    "population": 752000
+    "population": 752000,
+    "koppenGroup": "A",
+    "climateTag": "Tropical Humid",
+    "region": "Asia",
+    "hemisphere": "N",
+    "areaKm2": 205
   },
   {
     "name": "Columbus",
@@ -1649,7 +2229,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-columbus-us",
     "latitude": 39.9612,
     "longitude": -82.9988,
-    "population": 907000
+    "population": 907000,
+    "koppenGroup": "C",
+    "climateTag": "Humid Subtropical",
+    "region": "Americas",
+    "hemisphere": "N",
+    "areaKm2": 226
   },
   {
     "name": "Conakry",
@@ -1662,7 +2247,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-conakry-gn",
     "latitude": 9.6412,
     "longitude": -13.5784,
-    "population": 1931000
+    "population": 1931000,
+    "koppenGroup": "A",
+    "climateTag": "Tropical Humid",
+    "region": "Africa",
+    "hemisphere": "N",
+    "areaKm2": 334
   },
   {
     "name": "Concepcion",
@@ -1678,7 +2268,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-concepcion-cl",
     "latitude": -36.8201,
     "longitude": -73.0444,
-    "population": 223000
+    "population": 223000,
+    "koppenGroup": "C",
+    "climateTag": "Humid Subtropical",
+    "region": "Americas",
+    "hemisphere": "S",
+    "areaKm2": 109
   },
   {
     "name": "Constanta",
@@ -1694,7 +2289,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-constanta-ro",
     "latitude": 44.1792,
     "longitude": 28.6498,
-    "population": 283000
+    "population": 283000,
+    "koppenGroup": "D",
+    "climateTag": "Continental",
+    "region": "Europe",
+    "hemisphere": "N",
+    "areaKm2": 123
   },
   {
     "name": "Constantine",
@@ -1707,7 +2307,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-constantine-dz",
     "latitude": 36.365,
     "longitude": 6.6147,
-    "population": 448000
+    "population": 448000,
+    "koppenGroup": "B",
+    "climateTag": "Semi-Arid",
+    "region": "Africa",
+    "hemisphere": "N",
+    "areaKm2": 156
   },
   {
     "name": "Copenhagen",
@@ -1723,7 +2328,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-copenhagen-dk",
     "latitude": 55.6761,
     "longitude": 12.5683,
-    "population": 644000
+    "population": 644000,
+    "koppenGroup": "D",
+    "climateTag": "Subpolar / Cold",
+    "region": "Europe",
+    "hemisphere": "N",
+    "areaKm2": 189
   },
   {
     "name": "Cordoba",
@@ -1739,7 +2349,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-cordoba-ar",
     "latitude": -31.4201,
     "longitude": -64.1888,
-    "population": 1450000
+    "population": 1450000,
+    "koppenGroup": "C",
+    "climateTag": "Humid Subtropical",
+    "region": "Americas",
+    "hemisphere": "S",
+    "areaKm2": 288
   },
   {
     "name": "Cordoba",
@@ -1755,7 +2370,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-cordoba-es",
     "latitude": 37.8882,
     "longitude": -4.7794,
-    "population": 325000
+    "population": 325000,
+    "koppenGroup": "C",
+    "climateTag": "Humid Subtropical",
+    "region": "Europe",
+    "hemisphere": "N",
+    "areaKm2": 132
   },
   {
     "name": "Cork",
@@ -1768,7 +2388,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-cork-ie",
     "latitude": 51.8985,
     "longitude": -8.4756,
-    "population": 222000
+    "population": 222000,
+    "koppenGroup": "C",
+    "climateTag": "Maritime Temperate",
+    "region": "Europe",
+    "hemisphere": "N",
+    "areaKm2": 108
   },
   {
     "name": "Cotonou",
@@ -1781,7 +2406,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-cotonou-bj",
     "latitude": 6.3654,
     "longitude": 2.4183,
-    "population": 679000
+    "population": 679000,
+    "koppenGroup": "A",
+    "climateTag": "Tropical Humid",
+    "region": "Africa",
+    "hemisphere": "N",
+    "areaKm2": 194
   },
   {
     "name": "Coventry",
@@ -1794,7 +2424,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-coventry-gb",
     "latitude": 52.4068,
     "longitude": -1.5197,
-    "population": 345000
+    "population": 345000,
+    "koppenGroup": "C",
+    "climateTag": "Maritime Temperate",
+    "region": "Europe",
+    "hemisphere": "N",
+    "areaKm2": 136
   },
   {
     "name": "Cuenca",
@@ -1807,7 +2442,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-cuenca-ec",
     "latitude": -2.9001,
     "longitude": -79.0059,
-    "population": 330000
+    "population": 330000,
+    "koppenGroup": "A",
+    "climateTag": "Tropical Humid",
+    "region": "Americas",
+    "hemisphere": "S",
+    "areaKm2": 133
   },
   {
     "name": "Cuiaba",
@@ -1823,7 +2463,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-cuiaba-br",
     "latitude": -15.6014,
     "longitude": -56.0979,
-    "population": 618000
+    "population": 618000,
+    "koppenGroup": "A",
+    "climateTag": "Tropical Savanna",
+    "region": "Americas",
+    "hemisphere": "S",
+    "areaKm2": 185
   },
   {
     "name": "Culiacan",
@@ -1839,7 +2484,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-culiacan-mx",
     "latitude": 24.8091,
     "longitude": -107.394,
-    "population": 805000
+    "population": 805000,
+    "koppenGroup": "B",
+    "climateTag": "Hot Desert",
+    "region": "Americas",
+    "hemisphere": "N",
+    "areaKm2": 212
   },
   {
     "name": "Curitiba",
@@ -1852,7 +2502,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-curitiba-br",
     "latitude": -25.429,
     "longitude": -49.2671,
-    "population": 1963000
+    "population": 1963000,
+    "koppenGroup": "C",
+    "climateTag": "Humid Subtropical",
+    "region": "Americas",
+    "hemisphere": "S",
+    "areaKm2": 337
   },
   {
     "name": "Cusco",
@@ -1868,7 +2523,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-cusco-pe",
     "latitude": -13.5319,
     "longitude": -71.9675,
-    "population": 428000
+    "population": 428000,
+    "koppenGroup": "A",
+    "climateTag": "Tropical Savanna",
+    "region": "Americas",
+    "hemisphere": "S",
+    "areaKm2": 153
   },
   {
     "name": "Dakar",
@@ -1881,7 +2541,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-dakar-sn",
     "latitude": 14.7167,
     "longitude": -17.4677,
-    "population": 3140000
+    "population": 3140000,
+    "koppenGroup": "A",
+    "climateTag": "Tropical Savanna",
+    "region": "Africa",
+    "hemisphere": "N",
+    "areaKm2": 430
   },
   {
     "name": "Dallas",
@@ -1894,7 +2559,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-dallas-us",
     "latitude": 32.7767,
     "longitude": -96.797,
-    "population": 1304000
+    "population": 1304000,
+    "koppenGroup": "C",
+    "climateTag": "Humid Subtropical",
+    "region": "Americas",
+    "hemisphere": "N",
+    "areaKm2": 272
   },
   {
     "name": "Damascus",
@@ -1910,7 +2580,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-damascus-sy",
     "latitude": 33.5138,
     "longitude": 36.2765,
-    "population": 2503000
+    "population": 2503000,
+    "koppenGroup": "B",
+    "climateTag": "Semi-Arid",
+    "region": "Asia",
+    "hemisphere": "N",
+    "areaKm2": 382
   },
   {
     "name": "Dar es Salaam",
@@ -1923,7 +2598,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-dar-es-salaam-tz",
     "latitude": -6.7924,
     "longitude": 39.2083,
-    "population": 7405000
+    "population": 7405000,
+    "koppenGroup": "A",
+    "climateTag": "Tropical Humid",
+    "region": "Africa",
+    "hemisphere": "S",
+    "areaKm2": 672
   },
   {
     "name": "Darwin",
@@ -1936,24 +2616,36 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-darwin-au",
     "latitude": -12.4634,
     "longitude": 130.8456,
-    "population": 148000
+    "population": 148000,
+    "koppenGroup": "A",
+    "climateTag": "Tropical Savanna",
+    "region": "Oceania",
+    "hemisphere": "S",
+    "areaKm2": 88
   },
   {
-    "name": "Delhi",
+    "name": "New Delhi",
     "country": "India",
     "country_code": "IN",
     "state": "National Capital Territory",
-    "lat": 28.7041,
-    "lng": 77.1025,
+    "lat": 28.6139,
+    "lng": 77.209,
     "pop": 32941000,
     "aliases": [
-      "New Delhi",
+      "Delhi",
+      "Delhi NCR",
+      "NCT Delhi",
       "Dilli"
     ],
-    "id": "local-delhi-in",
-    "latitude": 28.7041,
-    "longitude": 77.1025,
-    "population": 32941000
+    "id": "local-new-delhi-in",
+    "latitude": 28.6139,
+    "longitude": 77.209,
+    "population": 32941000,
+    "koppenGroup": "B",
+    "climateTag": "Semi-Arid Steppe",
+    "region": "Asia",
+    "hemisphere": "N",
+    "areaKm2": 1484
   },
   {
     "name": "Denver",
@@ -1969,7 +2661,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-denver-us",
     "latitude": 39.7392,
     "longitude": -104.9903,
-    "population": 713000
+    "population": 713000,
+    "koppenGroup": "C",
+    "climateTag": "Humid Subtropical",
+    "region": "Americas",
+    "hemisphere": "N",
+    "areaKm2": 199
   },
   {
     "name": "Detroit",
@@ -1985,7 +2682,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-detroit-us",
     "latitude": 42.3314,
     "longitude": -83.0458,
-    "population": 620000
+    "population": 620000,
+    "koppenGroup": "D",
+    "climateTag": "Continental",
+    "region": "Americas",
+    "hemisphere": "N",
+    "areaKm2": 185
   },
   {
     "name": "Dhaka",
@@ -2001,7 +2703,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-dhaka-bd",
     "latitude": 23.8103,
     "longitude": 90.4125,
-    "population": 22478000
+    "population": 22478000,
+    "koppenGroup": "A",
+    "climateTag": "Tropical Savanna",
+    "region": "Asia",
+    "hemisphere": "N",
+    "areaKm2": 619
   },
   {
     "name": "Dili",
@@ -2014,7 +2721,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-dili-tl",
     "latitude": -8.5569,
     "longitude": 125.5789,
-    "population": 222000
+    "population": 222000,
+    "koppenGroup": "A",
+    "climateTag": "Tropical Humid",
+    "region": "Asia",
+    "hemisphere": "S",
+    "areaKm2": 108
   },
   {
     "name": "Djibouti",
@@ -2027,7 +2739,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-djibouti-dj",
     "latitude": 11.5721,
     "longitude": 43.1456,
-    "population": 600000
+    "population": 600000,
+    "koppenGroup": "B",
+    "climateTag": "Hot Desert",
+    "region": "Africa",
+    "hemisphere": "N",
+    "areaKm2": 182
   },
   {
     "name": "Dodoma",
@@ -2040,7 +2757,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-dodoma-tz",
     "latitude": -6.163,
     "longitude": 35.7516,
-    "population": 410000
+    "population": 410000,
+    "koppenGroup": "A",
+    "climateTag": "Tropical Humid",
+    "region": "Africa",
+    "hemisphere": "S",
+    "areaKm2": 149
   },
   {
     "name": "Doha",
@@ -2053,7 +2775,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-doha-qa",
     "latitude": 25.2854,
     "longitude": 51.531,
-    "population": 1186000
+    "population": 1186000,
+    "koppenGroup": "B",
+    "climateTag": "Hot Desert",
+    "region": "Asia",
+    "hemisphere": "N",
+    "areaKm2": 259
   },
   {
     "name": "Dortmund",
@@ -2066,7 +2793,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-dortmund-de",
     "latitude": 51.5136,
     "longitude": 7.4653,
-    "population": 587000
+    "population": 587000,
+    "koppenGroup": "D",
+    "climateTag": "Continental",
+    "region": "Europe",
+    "hemisphere": "N",
+    "areaKm2": 180
   },
   {
     "name": "Douala",
@@ -2079,7 +2811,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-douala-cm",
     "latitude": 4.0511,
     "longitude": 9.7679,
-    "population": 3927000
+    "population": 3927000,
+    "koppenGroup": "A",
+    "climateTag": "Tropical Humid",
+    "region": "Africa",
+    "hemisphere": "N",
+    "areaKm2": 483
   },
   {
     "name": "Dubai",
@@ -2092,7 +2829,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-dubai-ae",
     "latitude": 25.2048,
     "longitude": 55.2708,
-    "population": 3550000
+    "population": 3550000,
+    "koppenGroup": "B",
+    "climateTag": "Hot Desert",
+    "region": "Asia",
+    "hemisphere": "N",
+    "areaKm2": 2172
   },
   {
     "name": "Dublin",
@@ -2108,7 +2850,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-dublin-ie",
     "latitude": 53.3498,
     "longitude": -6.2603,
-    "population": 592000
+    "population": 592000,
+    "koppenGroup": "C",
+    "climateTag": "Maritime Temperate",
+    "region": "Europe",
+    "hemisphere": "N",
+    "areaKm2": 181
   },
   {
     "name": "Durban",
@@ -2124,7 +2871,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-durban-za",
     "latitude": -29.8587,
     "longitude": 31.0218,
-    "population": 3120000
+    "population": 3120000,
+    "koppenGroup": "B",
+    "climateTag": "Hot Desert",
+    "region": "Africa",
+    "hemisphere": "S",
+    "areaKm2": 429
   },
   {
     "name": "Dushanbe",
@@ -2137,7 +2889,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-dushanbe-tj",
     "latitude": 38.5598,
     "longitude": 68.787,
-    "population": 1201000
+    "population": 1201000,
+    "koppenGroup": "C",
+    "climateTag": "Humid Subtropical",
+    "region": "Asia",
+    "hemisphere": "N",
+    "areaKm2": 261
   },
   {
     "name": "Dusseldorf",
@@ -2153,7 +2910,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-dusseldorf-de",
     "latitude": 51.2277,
     "longitude": 6.7735,
-    "population": 620000
+    "population": 620000,
+    "koppenGroup": "D",
+    "climateTag": "Continental",
+    "region": "Europe",
+    "hemisphere": "N",
+    "areaKm2": 185
   },
   {
     "name": "Edinburgh",
@@ -2166,7 +2928,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-edinburgh-gb",
     "latitude": 55.9533,
     "longitude": -3.1883,
-    "population": 527000
+    "population": 527000,
+    "koppenGroup": "C",
+    "climateTag": "Maritime Temperate",
+    "region": "Europe",
+    "hemisphere": "N",
+    "areaKm2": 170
   },
   {
     "name": "Edmonton",
@@ -2179,7 +2946,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-edmonton-ca",
     "latitude": 53.5461,
     "longitude": -113.4938,
-    "population": 1010000
+    "population": 1010000,
+    "koppenGroup": "D",
+    "climateTag": "Continental",
+    "region": "Americas",
+    "hemisphere": "N",
+    "areaKm2": 239
   },
   {
     "name": "El Paso",
@@ -2192,7 +2964,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-el-paso-us",
     "latitude": 31.7619,
     "longitude": -106.485,
-    "population": 678000
+    "population": 678000,
+    "koppenGroup": "B",
+    "climateTag": "Hot Semi-Arid",
+    "region": "Americas",
+    "hemisphere": "N",
+    "areaKm2": 194
   },
   {
     "name": "Essen",
@@ -2205,7 +2982,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-essen-de",
     "latitude": 51.4556,
     "longitude": 7.0116,
-    "population": 582000
+    "population": 582000,
+    "koppenGroup": "D",
+    "climateTag": "Continental",
+    "region": "Europe",
+    "hemisphere": "N",
+    "areaKm2": 179
   },
   {
     "name": "Faisalabad",
@@ -2218,7 +3000,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-faisalabad-pk",
     "latitude": 31.4504,
     "longitude": 73.135,
-    "population": 3203000
+    "population": 3203000,
+    "koppenGroup": "B",
+    "climateTag": "Hot Desert",
+    "region": "Asia",
+    "hemisphere": "N",
+    "areaKm2": 435
   },
   {
     "name": "Fes",
@@ -2234,7 +3021,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-fes-ma",
     "latitude": 34.0181,
     "longitude": -5.0078,
-    "population": 1150000
+    "population": 1150000,
+    "koppenGroup": "B",
+    "climateTag": "Semi-Arid",
+    "region": "Africa",
+    "hemisphere": "N",
+    "areaKm2": 255
   },
   {
     "name": "Florence",
@@ -2250,7 +3042,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-florence-it",
     "latitude": 43.7696,
     "longitude": 11.2558,
-    "population": 382000
+    "population": 382000,
+    "koppenGroup": "C",
+    "climateTag": "Maritime Temperate",
+    "region": "Europe",
+    "hemisphere": "N",
+    "areaKm2": 144
   },
   {
     "name": "Fort Worth",
@@ -2263,7 +3060,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-fort-worth-us",
     "latitude": 32.7555,
     "longitude": -97.3308,
-    "population": 956000
+    "population": 956000,
+    "koppenGroup": "C",
+    "climateTag": "Humid Subtropical",
+    "region": "Americas",
+    "hemisphere": "N",
+    "areaKm2": 232
   },
   {
     "name": "Fortaleza",
@@ -2276,7 +3078,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-fortaleza-br",
     "latitude": -3.7319,
     "longitude": -38.5267,
-    "population": 2703000
+    "population": 2703000,
+    "koppenGroup": "A",
+    "climateTag": "Tropical Humid",
+    "region": "Americas",
+    "hemisphere": "S",
+    "areaKm2": 398
   },
   {
     "name": "Frankfurt",
@@ -2292,7 +3099,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-frankfurt-de",
     "latitude": 50.1109,
     "longitude": 8.6821,
-    "population": 764000
+    "population": 764000,
+    "koppenGroup": "D",
+    "climateTag": "Continental",
+    "region": "Europe",
+    "hemisphere": "N",
+    "areaKm2": 206
   },
   {
     "name": "Freetown",
@@ -2305,7 +3117,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-freetown-sl",
     "latitude": 8.484,
     "longitude": -13.2299,
-    "population": 1272000
+    "population": 1272000,
+    "koppenGroup": "A",
+    "climateTag": "Tropical Humid",
+    "region": "Africa",
+    "hemisphere": "N",
+    "areaKm2": 269
   },
   {
     "name": "Fresno",
@@ -2318,7 +3135,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-fresno-us",
     "latitude": 36.7468,
     "longitude": -119.7726,
-    "population": 544000
+    "population": 544000,
+    "koppenGroup": "C",
+    "climateTag": "Humid Subtropical",
+    "region": "Americas",
+    "hemisphere": "N",
+    "areaKm2": 173
   },
   {
     "name": "Funafuti",
@@ -2331,7 +3153,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-funafuti-tv",
     "latitude": -8.5211,
     "longitude": 179.1962,
-    "population": 6300
+    "population": 6300,
+    "koppenGroup": "A",
+    "climateTag": "Tropical Humid",
+    "region": "Oceania",
+    "hemisphere": "S",
+    "areaKm2": 60
   },
   {
     "name": "Gaborone",
@@ -2344,7 +3171,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-gaborone-bw",
     "latitude": -24.6282,
     "longitude": 25.9231,
-    "population": 246000
+    "population": 246000,
+    "koppenGroup": "B",
+    "climateTag": "Hot Desert",
+    "region": "Africa",
+    "hemisphere": "S",
+    "areaKm2": 114
   },
   {
     "name": "Geneva",
@@ -2360,7 +3192,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-geneva-ch",
     "latitude": 46.2044,
     "longitude": 6.1432,
-    "population": 203000
+    "population": 203000,
+    "koppenGroup": "C",
+    "climateTag": "Maritime Temperate",
+    "region": "Europe",
+    "hemisphere": "N",
+    "areaKm2": 104
   },
   {
     "name": "Genoa",
@@ -2376,7 +3213,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-genoa-it",
     "latitude": 44.4056,
     "longitude": 8.9463,
-    "population": 580000
+    "population": 580000,
+    "koppenGroup": "C",
+    "climateTag": "Maritime Temperate",
+    "region": "Europe",
+    "hemisphere": "N",
+    "areaKm2": 179
   },
   {
     "name": "Georgetown",
@@ -2389,7 +3231,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-georgetown-gy",
     "latitude": 6.8013,
     "longitude": -58.1551,
-    "population": 200000
+    "population": 200000,
+    "koppenGroup": "A",
+    "climateTag": "Tropical Humid",
+    "region": "Americas",
+    "hemisphere": "N",
+    "areaKm2": 103
   },
   {
     "name": "Gitega",
@@ -2402,7 +3249,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-gitega-bi",
     "latitude": -3.4273,
     "longitude": 29.9246,
-    "population": 135000
+    "population": 135000,
+    "koppenGroup": "A",
+    "climateTag": "Tropical Humid",
+    "region": "Africa",
+    "hemisphere": "S",
+    "areaKm2": 84
   },
   {
     "name": "Giza",
@@ -2418,7 +3270,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-giza-eg",
     "latitude": 30.0131,
     "longitude": 31.2089,
-    "population": 4100000
+    "population": 4100000,
+    "koppenGroup": "B",
+    "climateTag": "Hot Desert",
+    "region": "Africa",
+    "hemisphere": "N",
+    "areaKm2": 1656
   },
   {
     "name": "Glasgow",
@@ -2431,7 +3288,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-glasgow-gb",
     "latitude": 55.8642,
     "longitude": -4.2518,
-    "population": 635000
+    "population": 635000,
+    "koppenGroup": "C",
+    "climateTag": "Maritime Temperate",
+    "region": "Europe",
+    "hemisphere": "N",
+    "areaKm2": 187
   },
   {
     "name": "Goiania",
@@ -2447,7 +3309,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-goiania-br",
     "latitude": -16.6869,
     "longitude": -49.2648,
-    "population": 1555000
+    "population": 1555000,
+    "koppenGroup": "A",
+    "climateTag": "Tropical Savanna",
+    "region": "Americas",
+    "hemisphere": "S",
+    "areaKm2": 299
   },
   {
     "name": "Gold Coast",
@@ -2460,7 +3327,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-gold-coast-au",
     "latitude": -28.0167,
     "longitude": 153.4,
-    "population": 679000
+    "population": 679000,
+    "koppenGroup": "C",
+    "climateTag": "Humid Subtropical",
+    "region": "Oceania",
+    "hemisphere": "S",
+    "areaKm2": 194
   },
   {
     "name": "Gothenburg",
@@ -2476,7 +3348,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-gothenburg-se",
     "latitude": 57.7089,
     "longitude": 11.9746,
-    "population": 583000
+    "population": 583000,
+    "koppenGroup": "D",
+    "climateTag": "Subpolar / Cold",
+    "region": "Europe",
+    "hemisphere": "N",
+    "areaKm2": 179
   },
   {
     "name": "Guadalajara",
@@ -2489,7 +3366,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-guadalajara-mx",
     "latitude": 20.6597,
     "longitude": -103.3496,
-    "population": 1385000
+    "population": 1385000,
+    "koppenGroup": "B",
+    "climateTag": "Hot Desert",
+    "region": "Americas",
+    "hemisphere": "N",
+    "areaKm2": 1000
   },
   {
     "name": "Guangzhou",
@@ -2505,7 +3387,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-guangzhou-cn",
     "latitude": 23.1291,
     "longitude": 113.2644,
-    "population": 18676000
+    "population": 18676000,
+    "koppenGroup": "C",
+    "climateTag": "Humid Subtropical",
+    "region": "Asia",
+    "hemisphere": "N",
+    "areaKm2": 1087
   },
   {
     "name": "Guatemala City",
@@ -2521,7 +3408,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-guatemala-city-gt",
     "latitude": 14.6349,
     "longitude": -90.5069,
-    "population": 2934000
+    "population": 2934000,
+    "koppenGroup": "A",
+    "climateTag": "Tropical Savanna",
+    "region": "Americas",
+    "hemisphere": "N",
+    "areaKm2": 415
   },
   {
     "name": "Guayaquil",
@@ -2534,7 +3426,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-guayaquil-ec",
     "latitude": -2.1894,
     "longitude": -79.8891,
-    "population": 2746000
+    "population": 2746000,
+    "koppenGroup": "A",
+    "climateTag": "Tropical Humid",
+    "region": "Americas",
+    "hemisphere": "S",
+    "areaKm2": 401
   },
   {
     "name": "Guwahati",
@@ -2547,7 +3444,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-guwahati-in",
     "latitude": 26.1445,
     "longitude": 91.7362,
-    "population": 962000
+    "population": 962000,
+    "koppenGroup": "C",
+    "climateTag": "Humid Subtropical",
+    "region": "Asia",
+    "hemisphere": "N",
+    "areaKm2": 233
   },
   {
     "name": "Halifax",
@@ -2560,7 +3462,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-halifax-ca",
     "latitude": 44.6488,
     "longitude": -63.5752,
-    "population": 440000
+    "population": 440000,
+    "koppenGroup": "D",
+    "climateTag": "Continental",
+    "region": "Americas",
+    "hemisphere": "N",
+    "areaKm2": 155
   },
   {
     "name": "Hamburg",
@@ -2573,7 +3480,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-hamburg-de",
     "latitude": 53.5511,
     "longitude": 9.9937,
-    "population": 1853000
+    "population": 1853000,
+    "koppenGroup": "D",
+    "climateTag": "Continental",
+    "region": "Europe",
+    "hemisphere": "N",
+    "areaKm2": 327
   },
   {
     "name": "Hangzhou",
@@ -2586,7 +3498,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-hangzhou-cn",
     "latitude": 30.2741,
     "longitude": 120.1551,
-    "population": 11936000
+    "population": 11936000,
+    "koppenGroup": "C",
+    "climateTag": "Humid Subtropical",
+    "region": "Asia",
+    "hemisphere": "N",
+    "areaKm2": 861
   },
   {
     "name": "Hanoi",
@@ -2602,7 +3519,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-hanoi-vn",
     "latitude": 21.0285,
     "longitude": 105.8542,
-    "population": 8053000
+    "population": 8053000,
+    "koppenGroup": "C",
+    "climateTag": "Humid Subtropical",
+    "region": "Asia",
+    "hemisphere": "N",
+    "areaKm2": 702
   },
   {
     "name": "Harare",
@@ -2618,7 +3540,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-harare-zw",
     "latitude": -17.8252,
     "longitude": 31.0335,
-    "population": 1542000
+    "population": 1542000,
+    "koppenGroup": "A",
+    "climateTag": "Tropical Savanna",
+    "region": "Africa",
+    "hemisphere": "S",
+    "areaKm2": 297
   },
   {
     "name": "Havana",
@@ -2634,7 +3561,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-havana-cu",
     "latitude": 23.1136,
     "longitude": -82.3666,
-    "population": 2130000
+    "population": 2130000,
+    "koppenGroup": "C",
+    "climateTag": "Humid Subtropical",
+    "region": "Americas",
+    "hemisphere": "N",
+    "areaKm2": 352
   },
   {
     "name": "Helsinki",
@@ -2650,7 +3582,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-helsinki-fi",
     "latitude": 60.1699,
     "longitude": 24.9384,
-    "population": 658000
+    "population": 658000,
+    "koppenGroup": "D",
+    "climateTag": "Subpolar / Cold",
+    "region": "Europe",
+    "hemisphere": "N",
+    "areaKm2": 191
   },
   {
     "name": "Ho Chi Minh City",
@@ -2667,7 +3604,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-ho-chi-minh-city-vn",
     "latitude": 10.8231,
     "longitude": 106.6297,
-    "population": 9077000
+    "population": 9077000,
+    "koppenGroup": "A",
+    "climateTag": "Tropical Savanna",
+    "region": "Asia",
+    "hemisphere": "N",
+    "areaKm2": 947
   },
   {
     "name": "Hobart",
@@ -2680,7 +3622,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-hobart-au",
     "latitude": -42.8821,
     "longitude": 147.3272,
-    "population": 238000
+    "population": 238000,
+    "koppenGroup": "D",
+    "climateTag": "Continental",
+    "region": "Oceania",
+    "hemisphere": "S",
+    "areaKm2": 112
   },
   {
     "name": "Hong Kong",
@@ -2696,7 +3643,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-hong-kong-hk",
     "latitude": 22.3193,
     "longitude": 114.1694,
-    "population": 7413000
+    "population": 7413000,
+    "koppenGroup": "C",
+    "climateTag": "Humid Subtropical",
+    "region": "Asia",
+    "hemisphere": "N",
+    "areaKm2": 672
   },
   {
     "name": "Honiara",
@@ -2709,7 +3661,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-honiara-sb",
     "latitude": -9.4456,
     "longitude": 159.9729,
-    "population": 84000
+    "population": 84000,
+    "koppenGroup": "A",
+    "climateTag": "Tropical Humid",
+    "region": "Oceania",
+    "hemisphere": "S",
+    "areaKm2": 65
   },
   {
     "name": "Honolulu",
@@ -2722,7 +3679,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-honolulu-us",
     "latitude": 21.3069,
     "longitude": -157.8583,
-    "population": 343000
+    "population": 343000,
+    "koppenGroup": "C",
+    "climateTag": "Humid Subtropical",
+    "region": "Americas",
+    "hemisphere": "N",
+    "areaKm2": 136
   },
   {
     "name": "Houston",
@@ -2735,7 +3697,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-houston-us",
     "latitude": 29.7604,
     "longitude": -95.3698,
-    "population": 2302000
+    "population": 2302000,
+    "koppenGroup": "C",
+    "climateTag": "Humid Subtropical",
+    "region": "Americas",
+    "hemisphere": "N",
+    "areaKm2": 4834
   },
   {
     "name": "Hyderabad",
@@ -2748,7 +3715,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-hyderabad-in",
     "latitude": 17.385,
     "longitude": 78.4867,
-    "population": 10534000
+    "population": 10534000,
+    "koppenGroup": "A",
+    "climateTag": "Tropical Savanna",
+    "region": "Asia",
+    "hemisphere": "N",
+    "areaKm2": 1056
   },
   {
     "name": "Ibadan",
@@ -2761,7 +3733,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-ibadan-ng",
     "latitude": 7.3775,
     "longitude": 3.947,
-    "population": 3600000
+    "population": 3600000,
+    "koppenGroup": "A",
+    "climateTag": "Tropical Humid",
+    "region": "Africa",
+    "hemisphere": "N",
+    "areaKm2": 462
   },
   {
     "name": "Incheon",
@@ -2774,7 +3751,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-incheon-kr",
     "latitude": 37.4563,
     "longitude": 126.7052,
-    "population": 2950000
+    "population": 2950000,
+    "koppenGroup": "C",
+    "climateTag": "Humid Subtropical",
+    "region": "Asia",
+    "hemisphere": "N",
+    "areaKm2": 416
   },
   {
     "name": "Indianapolis",
@@ -2790,7 +3772,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-indianapolis-us",
     "latitude": 39.7684,
     "longitude": -86.1581,
-    "population": 887000
+    "population": 887000,
+    "koppenGroup": "C",
+    "climateTag": "Humid Subtropical",
+    "region": "Americas",
+    "hemisphere": "N",
+    "areaKm2": 223
   },
   {
     "name": "Indore",
@@ -2803,7 +3790,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-indore-in",
     "latitude": 22.7196,
     "longitude": 75.8577,
-    "population": 2170000
+    "population": 2170000,
+    "koppenGroup": "C",
+    "climateTag": "Humid Subtropical",
+    "region": "Asia",
+    "hemisphere": "N",
+    "areaKm2": 355
   },
   {
     "name": "Isfahan",
@@ -2819,7 +3811,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-isfahan-ir",
     "latitude": 32.6546,
     "longitude": 51.668,
-    "population": 1961000
+    "population": 1961000,
+    "koppenGroup": "B",
+    "climateTag": "Hot Semi-Arid",
+    "region": "Asia",
+    "hemisphere": "N",
+    "areaKm2": 337
   },
   {
     "name": "Islamabad",
@@ -2832,7 +3829,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-islamabad-pk",
     "latitude": 33.6844,
     "longitude": 73.0479,
-    "population": 1014000
+    "population": 1014000,
+    "koppenGroup": "B",
+    "climateTag": "Semi-Arid",
+    "region": "Asia",
+    "hemisphere": "N",
+    "areaKm2": 239
   },
   {
     "name": "Istanbul",
@@ -2848,7 +3850,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-istanbul-tr",
     "latitude": 41.0082,
     "longitude": 28.9784,
-    "population": 15636000
+    "population": 15636000,
+    "koppenGroup": "C",
+    "climateTag": "Humid Subtropical",
+    "region": "Europe",
+    "hemisphere": "N",
+    "areaKm2": 4551
   },
   {
     "name": "Izmir",
@@ -2865,7 +3872,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-izmir-tr",
     "latitude": 38.4237,
     "longitude": 27.1428,
-    "population": 4425000
+    "population": 4425000,
+    "koppenGroup": "C",
+    "climateTag": "Humid Subtropical",
+    "region": "Europe",
+    "hemisphere": "N",
+    "areaKm2": 514
   },
   {
     "name": "Jacksonville",
@@ -2878,7 +3890,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-jacksonville-us",
     "latitude": 30.3322,
     "longitude": -81.6557,
-    "population": 985000
+    "population": 985000,
+    "koppenGroup": "C",
+    "climateTag": "Humid Subtropical",
+    "region": "Americas",
+    "hemisphere": "N",
+    "areaKm2": 235
   },
   {
     "name": "Jacobabad",
@@ -2891,7 +3908,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-jacobabad-pk",
     "latitude": 28.2835,
     "longitude": 68.4388,
-    "population": 200000
+    "population": 200000,
+    "koppenGroup": "B",
+    "climateTag": "Hot Desert",
+    "region": "Asia",
+    "hemisphere": "N",
+    "areaKm2": 103
   },
   {
     "name": "Jaipur",
@@ -2907,7 +3929,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-jaipur-in",
     "latitude": 26.9124,
     "longitude": 75.7873,
-    "population": 3073000
+    "population": 3073000,
+    "koppenGroup": "B",
+    "climateTag": "Hot Semi-Arid",
+    "region": "Asia",
+    "hemisphere": "N",
+    "areaKm2": 425
   },
   {
     "name": "Jakarta",
@@ -2923,7 +3950,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-jakarta-id",
     "latitude": -6.2088,
     "longitude": 106.8456,
-    "population": 10562000
+    "population": 10562000,
+    "koppenGroup": "A",
+    "climateTag": "Tropical Humid",
+    "region": "Asia",
+    "hemisphere": "S",
+    "areaKm2": 1242
   },
   {
     "name": "Jeddah",
@@ -2936,7 +3968,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-jeddah-sa",
     "latitude": 21.4858,
     "longitude": 39.1925,
-    "population": 4697000
+    "population": 4697000,
+    "koppenGroup": "B",
+    "climateTag": "Hot Desert",
+    "region": "Asia",
+    "hemisphere": "N",
+    "areaKm2": 530
   },
   {
     "name": "Jerusalem",
@@ -2952,7 +3989,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-jerusalem-il",
     "latitude": 31.7683,
     "longitude": 35.2137,
-    "population": 936000
+    "population": 936000,
+    "koppenGroup": "B",
+    "climateTag": "Hot Semi-Arid",
+    "region": "Asia",
+    "hemisphere": "N",
+    "areaKm2": 229
   },
   {
     "name": "Johannesburg",
@@ -2969,7 +4011,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-johannesburg-za",
     "latitude": -26.2041,
     "longitude": 28.0473,
-    "population": 5635000
+    "population": 5635000,
+    "koppenGroup": "C",
+    "climateTag": "Subtropical Highland",
+    "region": "Africa",
+    "hemisphere": "S",
+    "areaKm2": 1464
   },
   {
     "name": "Juarez",
@@ -2985,7 +4032,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-juarez-mx",
     "latitude": 31.6904,
     "longitude": -106.4245,
-    "population": 1500000
+    "population": 1500000,
+    "koppenGroup": "B",
+    "climateTag": "Hot Semi-Arid",
+    "region": "Americas",
+    "hemisphere": "N",
+    "areaKm2": 293
   },
   {
     "name": "Juba",
@@ -2998,7 +4050,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-juba-ss",
     "latitude": 4.8594,
     "longitude": 31.5713,
-    "population": 525000
+    "population": 525000,
+    "koppenGroup": "A",
+    "climateTag": "Tropical Humid",
+    "region": "Africa",
+    "hemisphere": "N",
+    "areaKm2": 170
   },
   {
     "name": "Kabul",
@@ -3011,7 +4068,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-kabul-af",
     "latitude": 34.5553,
     "longitude": 69.2075,
-    "population": 4600000
+    "population": 4600000,
+    "koppenGroup": "B",
+    "climateTag": "Semi-Arid",
+    "region": "Asia",
+    "hemisphere": "N",
+    "areaKm2": 293
   },
   {
     "name": "Kampala",
@@ -3024,7 +4086,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-kampala-ug",
     "latitude": 0.3476,
     "longitude": 32.5825,
-    "population": 1680000
+    "population": 1680000,
+    "koppenGroup": "A",
+    "climateTag": "Tropical Humid",
+    "region": "Africa",
+    "hemisphere": "N",
+    "areaKm2": 311
   },
   {
     "name": "Kano",
@@ -3037,7 +4104,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-kano-ng",
     "latitude": 12.0022,
     "longitude": 8.592,
-    "population": 4100000
+    "population": 4100000,
+    "koppenGroup": "A",
+    "climateTag": "Tropical Savanna",
+    "region": "Africa",
+    "hemisphere": "N",
+    "areaKm2": 494
   },
   {
     "name": "Kanpur",
@@ -3050,7 +4122,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-kanpur-in",
     "latitude": 26.4499,
     "longitude": 80.3319,
-    "population": 2817000
+    "population": 2817000,
+    "koppenGroup": "C",
+    "climateTag": "Humid Subtropical",
+    "region": "Asia",
+    "hemisphere": "N",
+    "areaKm2": 407
   },
   {
     "name": "Karachi",
@@ -3063,7 +4140,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-karachi-pk",
     "latitude": 24.8607,
     "longitude": 67.0011,
-    "population": 16093000
+    "population": 16093000,
+    "koppenGroup": "B",
+    "climateTag": "Hot Desert",
+    "region": "Asia",
+    "hemisphere": "N",
+    "areaKm2": 2353
   },
   {
     "name": "Kathmandu",
@@ -3076,7 +4158,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-kathmandu-np",
     "latitude": 27.7172,
     "longitude": 85.324,
-    "population": 1442000
+    "population": 1442000,
+    "koppenGroup": "C",
+    "climateTag": "Humid Subtropical",
+    "region": "Asia",
+    "hemisphere": "N",
+    "areaKm2": 287
   },
   {
     "name": "Khartoum",
@@ -3089,7 +4176,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-khartoum-sd",
     "latitude": 15.5007,
     "longitude": 32.5599,
-    "population": 6017000
+    "population": 6017000,
+    "koppenGroup": "B",
+    "climateTag": "Hot Desert",
+    "region": "Africa",
+    "hemisphere": "N",
+    "areaKm2": 546
   },
   {
     "name": "Kigali",
@@ -3102,7 +4194,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-kigali-rw",
     "latitude": -1.9706,
     "longitude": 30.1044,
-    "population": 1208000
+    "population": 1208000,
+    "koppenGroup": "A",
+    "climateTag": "Tropical Humid",
+    "region": "Africa",
+    "hemisphere": "S",
+    "areaKm2": 262
   },
   {
     "name": "Kingston",
@@ -3115,7 +4212,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-kingston-jm",
     "latitude": 17.9714,
     "longitude": -76.7936,
-    "population": 662000
+    "population": 662000,
+    "koppenGroup": "A",
+    "climateTag": "Tropical Savanna",
+    "region": "Americas",
+    "hemisphere": "N",
+    "areaKm2": 191
   },
   {
     "name": "Kingstown",
@@ -3128,7 +4230,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-kingstown-vc",
     "latitude": 13.16,
     "longitude": -61.2248,
-    "population": 13000
+    "population": 13000,
+    "koppenGroup": "A",
+    "climateTag": "Tropical Savanna",
+    "region": "Asia",
+    "hemisphere": "N",
+    "areaKm2": 60
   },
   {
     "name": "Kinshasa",
@@ -3144,7 +4251,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-kinshasa-cd",
     "latitude": -4.4419,
     "longitude": 15.2663,
-    "population": 15628000
+    "population": 15628000,
+    "koppenGroup": "A",
+    "climateTag": "Tropical Humid",
+    "region": "Africa",
+    "hemisphere": "S",
+    "areaKm2": 1446
   },
   {
     "name": "Kisumu",
@@ -3157,7 +4269,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-kisumu-ke",
     "latitude": -0.0917,
     "longitude": 34.768,
-    "population": 400000
+    "population": 400000,
+    "koppenGroup": "A",
+    "climateTag": "Tropical Humid",
+    "region": "Africa",
+    "hemisphere": "S",
+    "areaKm2": 147
   },
   {
     "name": "Kochi",
@@ -3173,7 +4290,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-kochi-in",
     "latitude": 9.9312,
     "longitude": 76.2673,
-    "population": 677000
+    "population": 677000,
+    "koppenGroup": "A",
+    "climateTag": "Tropical Humid",
+    "region": "Asia",
+    "hemisphere": "N",
+    "areaKm2": 194
   },
   {
     "name": "Kolkata",
@@ -3189,7 +4311,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-kolkata-in",
     "latitude": 22.5726,
     "longitude": 88.3639,
-    "population": 15134000
+    "population": 15134000,
+    "koppenGroup": "A",
+    "climateTag": "Tropical Savanna",
+    "region": "Asia",
+    "hemisphere": "N",
+    "areaKm2": 709
   },
   {
     "name": "Krakow",
@@ -3205,7 +4332,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-krakow-pl",
     "latitude": 50.0647,
     "longitude": 19.945,
-    "population": 780000
+    "population": 780000,
+    "koppenGroup": "D",
+    "climateTag": "Continental",
+    "region": "Europe",
+    "hemisphere": "N",
+    "areaKm2": 209
   },
   {
     "name": "Kuala Lumpur",
@@ -3221,7 +4353,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-kuala-lumpur-my",
     "latitude": 3.139,
     "longitude": 101.6869,
-    "population": 1982000
+    "population": 1982000,
+    "koppenGroup": "A",
+    "climateTag": "Tropical Humid",
+    "region": "Asia",
+    "hemisphere": "N",
+    "areaKm2": 339
   },
   {
     "name": "Kuwait City",
@@ -3234,7 +4371,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-kuwait-city-kw",
     "latitude": 29.3759,
     "longitude": 47.9774,
-    "population": 3100000
+    "population": 3100000,
+    "koppenGroup": "B",
+    "climateTag": "Hot Desert",
+    "region": "Asia",
+    "hemisphere": "N",
+    "areaKm2": 427
   },
   {
     "name": "Kyiv",
@@ -3250,7 +4392,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-kyiv-ua",
     "latitude": 50.4501,
     "longitude": 30.5234,
-    "population": 2962000
+    "population": 2962000,
+    "koppenGroup": "D",
+    "climateTag": "Continental",
+    "region": "Europe",
+    "hemisphere": "N",
+    "areaKm2": 417
   },
   {
     "name": "Kyoto",
@@ -3266,7 +4413,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-kyoto-jp",
     "latitude": 35.0116,
     "longitude": 135.7681,
-    "population": 1460000
+    "population": 1460000,
+    "koppenGroup": "C",
+    "climateTag": "Humid Subtropical",
+    "region": "Asia",
+    "hemisphere": "N",
+    "areaKm2": 289
   },
   {
     "name": "La Paz",
@@ -3282,7 +4434,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-la-paz-bo",
     "latitude": -16.4897,
     "longitude": -68.1193,
-    "population": 940000
+    "population": 940000,
+    "koppenGroup": "E",
+    "climateTag": "High-Altitude",
+    "region": "Americas",
+    "hemisphere": "S",
+    "areaKm2": 230
   },
   {
     "name": "Lagos",
@@ -3298,7 +4455,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-lagos-ng",
     "latitude": 6.5244,
     "longitude": 3.3792,
-    "population": 15388000
+    "population": 15388000,
+    "koppenGroup": "A",
+    "climateTag": "Tropical Savanna",
+    "region": "Africa",
+    "hemisphere": "N",
+    "areaKm2": 2440
   },
   {
     "name": "Lahore",
@@ -3311,7 +4473,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-lahore-pk",
     "latitude": 31.5204,
     "longitude": 74.3587,
-    "population": 13095000
+    "population": 13095000,
+    "koppenGroup": "B",
+    "climateTag": "Hot Desert",
+    "region": "Asia",
+    "hemisphere": "N",
+    "areaKm2": 911
   },
   {
     "name": "Las Vegas",
@@ -3327,7 +4494,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-las-vegas-us",
     "latitude": 36.1699,
     "longitude": -115.1398,
-    "population": 656000
+    "population": 656000,
+    "koppenGroup": "B",
+    "climateTag": "Hot Desert",
+    "region": "Americas",
+    "hemisphere": "N",
+    "areaKm2": 191
   },
   {
     "name": "Leipzig",
@@ -3340,7 +4512,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-leipzig-de",
     "latitude": 51.3397,
     "longitude": 12.3731,
-    "population": 601000
+    "population": 601000,
+    "koppenGroup": "D",
+    "climateTag": "Continental",
+    "region": "Europe",
+    "hemisphere": "N",
+    "areaKm2": 182
   },
   {
     "name": "Leon",
@@ -3356,7 +4533,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-leon-mx",
     "latitude": 21.1221,
     "longitude": -101.6826,
-    "population": 1579000
+    "population": 1579000,
+    "koppenGroup": "C",
+    "climateTag": "Humid Subtropical",
+    "region": "Americas",
+    "hemisphere": "N",
+    "areaKm2": 301
   },
   {
     "name": "Libreville",
@@ -3369,7 +4551,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-libreville-ga",
     "latitude": 0.4162,
     "longitude": 9.4673,
-    "population": 857000
+    "population": 857000,
+    "koppenGroup": "A",
+    "climateTag": "Tropical Humid",
+    "region": "Africa",
+    "hemisphere": "N",
+    "areaKm2": 219
   },
   {
     "name": "Lilongwe",
@@ -3382,7 +4569,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-lilongwe-mw",
     "latitude": -13.9626,
     "longitude": 33.7741,
-    "population": 989000
+    "population": 989000,
+    "koppenGroup": "A",
+    "climateTag": "Tropical Savanna",
+    "region": "Africa",
+    "hemisphere": "S",
+    "areaKm2": 236
   },
   {
     "name": "Lima",
@@ -3395,7 +4587,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-lima-pe",
     "latitude": -12.0464,
     "longitude": -77.0428,
-    "population": 9748000
+    "population": 9748000,
+    "koppenGroup": "A",
+    "climateTag": "Tropical Savanna",
+    "region": "Americas",
+    "hemisphere": "S",
+    "areaKm2": 1950
   },
   {
     "name": "Lisbon",
@@ -3411,7 +4608,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-lisbon-pt",
     "latitude": 38.7223,
     "longitude": -9.1393,
-    "population": 545000
+    "population": 545000,
+    "koppenGroup": "C",
+    "climateTag": "Mediterranean",
+    "region": "Europe",
+    "hemisphere": "N",
+    "areaKm2": 173
   },
   {
     "name": "Liverpool",
@@ -3424,7 +4626,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-liverpool-gb",
     "latitude": 53.4084,
     "longitude": -2.9916,
-    "population": 500000
+    "population": 500000,
+    "koppenGroup": "C",
+    "climateTag": "Maritime Temperate",
+    "region": "Europe",
+    "hemisphere": "N",
+    "areaKm2": 165
   },
   {
     "name": "Ljubljana",
@@ -3437,7 +4644,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-ljubljana-si",
     "latitude": 46.0569,
     "longitude": 14.5058,
-    "population": 293000
+    "population": 293000,
+    "koppenGroup": "D",
+    "climateTag": "Continental",
+    "region": "Europe",
+    "hemisphere": "N",
+    "areaKm2": 125
   },
   {
     "name": "Lome",
@@ -3453,7 +4665,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-lome-tg",
     "latitude": 6.1375,
     "longitude": 1.2123,
-    "population": 1827000
+    "population": 1827000,
+    "koppenGroup": "A",
+    "climateTag": "Tropical Humid",
+    "region": "Africa",
+    "hemisphere": "N",
+    "areaKm2": 325
   },
   {
     "name": "London",
@@ -3466,7 +4683,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-london-gb",
     "latitude": 51.5074,
     "longitude": -0.1278,
-    "population": 8982000
+    "population": 8982000,
+    "koppenGroup": "C",
+    "climateTag": "Maritime Temperate",
+    "region": "Europe",
+    "hemisphere": "N",
+    "areaKm2": 2639
   },
   {
     "name": "Los Angeles",
@@ -3482,7 +4704,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-los-angeles-us",
     "latitude": 34.0522,
     "longitude": -118.2437,
-    "population": 3822000
+    "population": 3822000,
+    "koppenGroup": "C",
+    "climateTag": "Mediterranean",
+    "region": "Americas",
+    "hemisphere": "N",
+    "areaKm2": 6658
   },
   {
     "name": "Louisville",
@@ -3495,7 +4722,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-louisville-us",
     "latitude": 38.2527,
     "longitude": -85.7585,
-    "population": 624000
+    "population": 624000,
+    "koppenGroup": "C",
+    "climateTag": "Humid Subtropical",
+    "region": "Americas",
+    "hemisphere": "N",
+    "areaKm2": 186
   },
   {
     "name": "Luanda",
@@ -3508,7 +4740,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-luanda-ao",
     "latitude": -8.839,
     "longitude": 13.2894,
-    "population": 8952000
+    "population": 8952000,
+    "koppenGroup": "A",
+    "climateTag": "Tropical Humid",
+    "region": "Africa",
+    "hemisphere": "S",
+    "areaKm2": 742
   },
   {
     "name": "Lucknow",
@@ -3521,7 +4758,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-lucknow-in",
     "latitude": 26.8467,
     "longitude": 80.9462,
-    "population": 2901000
+    "population": 2901000,
+    "koppenGroup": "C",
+    "climateTag": "Humid Subtropical",
+    "region": "Asia",
+    "hemisphere": "N",
+    "areaKm2": 413
   },
   {
     "name": "Lusaka",
@@ -3534,7 +4776,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-lusaka-zm",
     "latitude": -15.3875,
     "longitude": 28.3228,
-    "population": 3079000
+    "population": 3079000,
+    "koppenGroup": "A",
+    "climateTag": "Tropical Savanna",
+    "region": "Africa",
+    "hemisphere": "S",
+    "areaKm2": 426
   },
   {
     "name": "Luxembourg City",
@@ -3550,7 +4797,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-luxembourg-city-lu",
     "latitude": 49.6116,
     "longitude": 6.1319,
-    "population": 128000
+    "population": 128000,
+    "koppenGroup": "D",
+    "climateTag": "Continental",
+    "region": "Europe",
+    "hemisphere": "N",
+    "areaKm2": 81
   },
   {
     "name": "Luxor",
@@ -3566,7 +4818,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-luxor-eg",
     "latitude": 25.6872,
     "longitude": 32.6396,
-    "population": 500000
+    "population": 500000,
+    "koppenGroup": "B",
+    "climateTag": "Hot Desert",
+    "region": "Africa",
+    "hemisphere": "N",
+    "areaKm2": 165
   },
   {
     "name": "Lyon",
@@ -3579,7 +4836,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-lyon-fr",
     "latitude": 45.764,
     "longitude": 4.8357,
-    "population": 522000
+    "population": 522000,
+    "koppenGroup": "C",
+    "climateTag": "Maritime Temperate",
+    "region": "Europe",
+    "hemisphere": "N",
+    "areaKm2": 169
   },
   {
     "name": "Madrid",
@@ -3592,7 +4854,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-madrid-es",
     "latitude": 40.4168,
     "longitude": -3.7038,
-    "population": 3305000
+    "population": 3305000,
+    "koppenGroup": "C",
+    "climateTag": "Mediterranean",
+    "region": "Europe",
+    "hemisphere": "N",
+    "areaKm2": 840
   },
   {
     "name": "Malabo",
@@ -3605,7 +4872,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-malabo-gq",
     "latitude": 3.7504,
     "longitude": 8.7371,
-    "population": 297000
+    "population": 297000,
+    "koppenGroup": "A",
+    "climateTag": "Tropical Humid",
+    "region": "Asia",
+    "hemisphere": "N",
+    "areaKm2": 126
   },
   {
     "name": "Malaga",
@@ -3621,7 +4893,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-malaga-es",
     "latitude": 36.7213,
     "longitude": -4.4214,
-    "population": 578000
+    "population": 578000,
+    "koppenGroup": "C",
+    "climateTag": "Humid Subtropical",
+    "region": "Europe",
+    "hemisphere": "N",
+    "areaKm2": 178
   },
   {
     "name": "Male",
@@ -3637,7 +4914,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-male-mv",
     "latitude": 4.1755,
     "longitude": 73.5093,
-    "population": 252000
+    "population": 252000,
+    "koppenGroup": "A",
+    "climateTag": "Tropical Humid",
+    "region": "Asia",
+    "hemisphere": "N",
+    "areaKm2": 116
   },
   {
     "name": "Managua",
@@ -3650,7 +4932,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-managua-ni",
     "latitude": 12.115,
     "longitude": -86.2362,
-    "population": 1055000
+    "population": 1055000,
+    "koppenGroup": "A",
+    "climateTag": "Tropical Savanna",
+    "region": "Americas",
+    "hemisphere": "N",
+    "areaKm2": 244
   },
   {
     "name": "Manama",
@@ -3663,7 +4950,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-manama-bh",
     "latitude": 26.2285,
     "longitude": 50.586,
-    "population": 200000
+    "population": 200000,
+    "koppenGroup": "B",
+    "climateTag": "Hot Desert",
+    "region": "Asia",
+    "hemisphere": "N",
+    "areaKm2": 103
   },
   {
     "name": "Manaus",
@@ -3676,7 +4968,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-manaus-br",
     "latitude": -3.119,
     "longitude": -60.0217,
-    "population": 2255000
+    "population": 2255000,
+    "koppenGroup": "A",
+    "climateTag": "Tropical Humid",
+    "region": "Americas",
+    "hemisphere": "S",
+    "areaKm2": 362
   },
   {
     "name": "Manchester",
@@ -3689,7 +4986,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-manchester-gb",
     "latitude": 53.4808,
     "longitude": -2.2426,
-    "population": 553000
+    "population": 553000,
+    "koppenGroup": "C",
+    "climateTag": "Maritime Temperate",
+    "region": "Europe",
+    "hemisphere": "N",
+    "areaKm2": 174
   },
   {
     "name": "Manila",
@@ -3702,7 +5004,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-manila-ph",
     "latitude": 14.5995,
     "longitude": 120.9842,
-    "population": 1846000
+    "population": 1846000,
+    "koppenGroup": "A",
+    "climateTag": "Tropical Monsoon",
+    "region": "Asia",
+    "hemisphere": "N",
+    "areaKm2": 810
   },
   {
     "name": "Maputo",
@@ -3718,7 +5025,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-maputo-mz",
     "latitude": -25.9692,
     "longitude": 32.5732,
-    "population": 1124000
+    "population": 1124000,
+    "koppenGroup": "B",
+    "climateTag": "Hot Desert",
+    "region": "Africa",
+    "hemisphere": "S",
+    "areaKm2": 252
   },
   {
     "name": "Maracaibo",
@@ -3731,7 +5043,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-maracaibo-ve",
     "latitude": 10.6427,
     "longitude": -71.6125,
-    "population": 2225000
+    "population": 2225000,
+    "koppenGroup": "A",
+    "climateTag": "Tropical Savanna",
+    "region": "Americas",
+    "hemisphere": "N",
+    "areaKm2": 360
   },
   {
     "name": "Marrakech",
@@ -3747,7 +5064,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-marrakech-ma",
     "latitude": 31.6295,
     "longitude": -7.9811,
-    "population": 928000
+    "population": 928000,
+    "koppenGroup": "B",
+    "climateTag": "Hot Desert",
+    "region": "Africa",
+    "hemisphere": "N",
+    "areaKm2": 228
   },
   {
     "name": "Marseille",
@@ -3760,7 +5082,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-marseille-fr",
     "latitude": 43.2965,
     "longitude": 5.3698,
-    "population": 870000
+    "population": 870000,
+    "koppenGroup": "C",
+    "climateTag": "Maritime Temperate",
+    "region": "Europe",
+    "hemisphere": "N",
+    "areaKm2": 221
   },
   {
     "name": "Maseru",
@@ -3773,7 +5100,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-maseru-ls",
     "latitude": -29.3151,
     "longitude": 27.4869,
-    "population": 330000
+    "population": 330000,
+    "koppenGroup": "B",
+    "climateTag": "Hot Desert",
+    "region": "Asia",
+    "hemisphere": "S",
+    "areaKm2": 133
   },
   {
     "name": "Mbabane",
@@ -3786,7 +5118,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-mbabane-sz",
     "latitude": -26.3055,
     "longitude": 31.1367,
-    "population": 95000
+    "population": 95000,
+    "koppenGroup": "B",
+    "climateTag": "Hot Desert",
+    "region": "Asia",
+    "hemisphere": "S",
+    "areaKm2": 70
   },
   {
     "name": "Mecca",
@@ -3802,7 +5139,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-mecca-sa",
     "latitude": 21.3891,
     "longitude": 39.8579,
-    "population": 2042000
+    "population": 2042000,
+    "koppenGroup": "B",
+    "climateTag": "Hot Desert",
+    "region": "Asia",
+    "hemisphere": "N",
+    "areaKm2": 344
   },
   {
     "name": "Medellin",
@@ -3818,7 +5160,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-medellin-co",
     "latitude": 6.2442,
     "longitude": -75.5812,
-    "population": 2569000
+    "population": 2569000,
+    "koppenGroup": "A",
+    "climateTag": "Tropical Humid",
+    "region": "Americas",
+    "hemisphere": "N",
+    "areaKm2": 388
   },
   {
     "name": "Medina",
@@ -3834,7 +5181,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-medina-sa",
     "latitude": 24.5247,
     "longitude": 39.5692,
-    "population": 1488000
+    "population": 1488000,
+    "koppenGroup": "B",
+    "climateTag": "Hot Desert",
+    "region": "Asia",
+    "hemisphere": "N",
+    "areaKm2": 292
   },
   {
     "name": "Melbourne",
@@ -3847,7 +5199,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-melbourne-au",
     "latitude": -37.8136,
     "longitude": 144.9631,
-    "population": 5078000
+    "population": 5078000,
+    "koppenGroup": "C",
+    "climateTag": "Maritime Temperate",
+    "region": "Oceania",
+    "hemisphere": "S",
+    "areaKm2": 4551
   },
   {
     "name": "Memphis",
@@ -3860,7 +5217,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-memphis-us",
     "latitude": 35.1495,
     "longitude": -90.049,
-    "population": 621000
+    "population": 621000,
+    "koppenGroup": "C",
+    "climateTag": "Humid Subtropical",
+    "region": "Americas",
+    "hemisphere": "N",
+    "areaKm2": 185
   },
   {
     "name": "Mendoza",
@@ -3873,7 +5235,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-mendoza-ar",
     "latitude": -32.8895,
     "longitude": -68.8458,
-    "population": 115000
+    "population": 115000,
+    "koppenGroup": "C",
+    "climateTag": "Humid Subtropical",
+    "region": "Americas",
+    "hemisphere": "S",
+    "areaKm2": 77
   },
   {
     "name": "Merida",
@@ -3889,7 +5256,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-merida-mx",
     "latitude": 20.9674,
     "longitude": -89.5926,
-    "population": 921000
+    "population": 921000,
+    "koppenGroup": "C",
+    "climateTag": "Humid Subtropical",
+    "region": "Americas",
+    "hemisphere": "N",
+    "areaKm2": 227
   },
   {
     "name": "Mexico City",
@@ -3906,7 +5278,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-mexico-city-mx",
     "latitude": 19.4326,
     "longitude": -99.1332,
-    "population": 9209000
+    "population": 9209000,
+    "koppenGroup": "A",
+    "climateTag": "Tropical Savanna",
+    "region": "Americas",
+    "hemisphere": "N",
+    "areaKm2": 2633
   },
   {
     "name": "Miami",
@@ -3919,7 +5296,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-miami-us",
     "latitude": 25.7617,
     "longitude": -80.1918,
-    "population": 449000
+    "population": 449000,
+    "koppenGroup": "A",
+    "climateTag": "Tropical Monsoon",
+    "region": "Americas",
+    "hemisphere": "N",
+    "areaKm2": 1357
   },
   {
     "name": "Milan",
@@ -3935,7 +5317,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-milan-it",
     "latitude": 45.4642,
     "longitude": 9.19,
-    "population": 1399000
+    "population": 1399000,
+    "koppenGroup": "C",
+    "climateTag": "Maritime Temperate",
+    "region": "Europe",
+    "hemisphere": "N",
+    "areaKm2": 283
   },
   {
     "name": "Milwaukee",
@@ -3948,7 +5335,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-milwaukee-us",
     "latitude": 43.0389,
     "longitude": -87.9065,
-    "population": 563000
+    "population": 563000,
+    "koppenGroup": "C",
+    "climateTag": "Maritime Temperate",
+    "region": "Americas",
+    "hemisphere": "N",
+    "areaKm2": 176
   },
   {
     "name": "Minneapolis",
@@ -3964,7 +5356,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-minneapolis-us",
     "latitude": 44.9778,
     "longitude": -93.265,
-    "population": 425000
+    "population": 425000,
+    "koppenGroup": "C",
+    "climateTag": "Maritime Temperate",
+    "region": "Americas",
+    "hemisphere": "N",
+    "areaKm2": 152
   },
   {
     "name": "Minsk",
@@ -3977,7 +5374,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-minsk-by",
     "latitude": 53.9045,
     "longitude": 27.5615,
-    "population": 1995000
+    "population": 1995000,
+    "koppenGroup": "D",
+    "climateTag": "Continental",
+    "region": "Europe",
+    "hemisphere": "N",
+    "areaKm2": 340
   },
   {
     "name": "Mogadishu",
@@ -3993,7 +5395,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-mogadishu-so",
     "latitude": 2.0469,
     "longitude": 45.3182,
-    "population": 2590000
+    "population": 2590000,
+    "koppenGroup": "B",
+    "climateTag": "Hot Desert",
+    "region": "Africa",
+    "hemisphere": "N",
+    "areaKm2": 389
   },
   {
     "name": "Mombasa",
@@ -4006,7 +5413,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-mombasa-ke",
     "latitude": -4.0435,
     "longitude": 39.6682,
-    "population": 1200000
+    "population": 1200000,
+    "koppenGroup": "A",
+    "climateTag": "Tropical Humid",
+    "region": "Africa",
+    "hemisphere": "S",
+    "areaKm2": 261
   },
   {
     "name": "Monaco",
@@ -4022,7 +5434,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-monaco-mc",
     "latitude": 43.7384,
     "longitude": 7.4246,
-    "population": 39000
+    "population": 39000,
+    "koppenGroup": "D",
+    "climateTag": "Continental",
+    "region": "Asia",
+    "hemisphere": "N",
+    "areaKm2": 60
   },
   {
     "name": "Monrovia",
@@ -4035,7 +5452,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-monrovia-lr",
     "latitude": 6.3005,
     "longitude": -10.7969,
-    "population": 1021000
+    "population": 1021000,
+    "koppenGroup": "A",
+    "climateTag": "Tropical Humid",
+    "region": "Africa",
+    "hemisphere": "N",
+    "areaKm2": 240
   },
   {
     "name": "Monterrey",
@@ -4048,7 +5470,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-monterrey-mx",
     "latitude": 25.6866,
     "longitude": -100.3161,
-    "population": 1142000
+    "population": 1142000,
+    "koppenGroup": "C",
+    "climateTag": "Humid Subtropical",
+    "region": "Americas",
+    "hemisphere": "N",
+    "areaKm2": 254
   },
   {
     "name": "Montevideo",
@@ -4061,7 +5488,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-montevideo-uy",
     "latitude": -34.9011,
     "longitude": -56.1645,
-    "population": 1381000
+    "population": 1381000,
+    "koppenGroup": "C",
+    "climateTag": "Humid Subtropical",
+    "region": "Americas",
+    "hemisphere": "S",
+    "areaKm2": 281
   },
   {
     "name": "Montreal",
@@ -4077,7 +5509,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-montreal-ca",
     "latitude": 45.5017,
     "longitude": -73.5673,
-    "population": 1762000
+    "population": 1762000,
+    "koppenGroup": "D",
+    "climateTag": "Continental",
+    "region": "Americas",
+    "hemisphere": "N",
+    "areaKm2": 319
   },
   {
     "name": "Moscow",
@@ -4093,7 +5530,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-moscow-ru",
     "latitude": 55.7558,
     "longitude": 37.6173,
-    "population": 13010000
+    "population": 13010000,
+    "koppenGroup": "D",
+    "climateTag": "Continental",
+    "region": "Europe",
+    "hemisphere": "N",
+    "areaKm2": 2085
   },
   {
     "name": "Mumbai",
@@ -4109,7 +5551,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-mumbai-in",
     "latitude": 19.076,
     "longitude": 72.8777,
-    "population": 20961000
+    "population": 20961000,
+    "koppenGroup": "A",
+    "climateTag": "Tropical Savanna",
+    "region": "Asia",
+    "hemisphere": "N",
+    "areaKm2": 1070
   },
   {
     "name": "Munich",
@@ -4125,7 +5572,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-munich-de",
     "latitude": 48.1351,
     "longitude": 11.582,
-    "population": 1488000
+    "population": 1488000,
+    "koppenGroup": "D",
+    "climateTag": "Continental",
+    "region": "Europe",
+    "hemisphere": "N",
+    "areaKm2": 292
   },
   {
     "name": "Muscat",
@@ -4138,7 +5590,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-muscat-om",
     "latitude": 23.588,
     "longitude": 58.3829,
-    "population": 1421000
+    "population": 1421000,
+    "koppenGroup": "B",
+    "climateTag": "Hot Desert",
+    "region": "Asia",
+    "hemisphere": "N",
+    "areaKm2": 285
   },
   {
     "name": "N'Djamena",
@@ -4154,7 +5611,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-n-djamena-td",
     "latitude": 12.1348,
     "longitude": 15.0557,
-    "population": 1605000
+    "population": 1605000,
+    "koppenGroup": "B",
+    "climateTag": "Hot Desert",
+    "region": "Africa",
+    "hemisphere": "N",
+    "areaKm2": 303
   },
   {
     "name": "Nagoya",
@@ -4167,7 +5629,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-nagoya-jp",
     "latitude": 35.1815,
     "longitude": 136.9066,
-    "population": 2330000
+    "population": 2330000,
+    "koppenGroup": "C",
+    "climateTag": "Humid Subtropical",
+    "region": "Asia",
+    "hemisphere": "N",
+    "areaKm2": 368
   },
   {
     "name": "Nagpur",
@@ -4180,7 +5647,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-nagpur-in",
     "latitude": 21.1458,
     "longitude": 79.0882,
-    "population": 2497000
+    "population": 2497000,
+    "koppenGroup": "C",
+    "climateTag": "Humid Subtropical",
+    "region": "Asia",
+    "hemisphere": "N",
+    "areaKm2": 382
   },
   {
     "name": "Nairobi",
@@ -4193,7 +5665,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-nairobi-ke",
     "latitude": -1.2921,
     "longitude": 36.8219,
-    "population": 4397000
+    "population": 4397000,
+    "koppenGroup": "C",
+    "climateTag": "Subtropical Highland",
+    "region": "Africa",
+    "hemisphere": "S",
+    "areaKm2": 1249
   },
   {
     "name": "Nantes",
@@ -4206,7 +5683,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-nantes-fr",
     "latitude": 47.2184,
     "longitude": -1.5536,
-    "population": 320000
+    "population": 320000,
+    "koppenGroup": "C",
+    "climateTag": "Maritime Temperate",
+    "region": "Europe",
+    "hemisphere": "N",
+    "areaKm2": 131
   },
   {
     "name": "Naples",
@@ -4222,7 +5704,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-naples-it",
     "latitude": 40.8518,
     "longitude": 14.2681,
-    "population": 962000
+    "population": 962000,
+    "koppenGroup": "C",
+    "climateTag": "Humid Subtropical",
+    "region": "Europe",
+    "hemisphere": "N",
+    "areaKm2": 233
   },
   {
     "name": "Nashville",
@@ -4235,7 +5722,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-nashville-us",
     "latitude": 36.1627,
     "longitude": -86.7816,
-    "population": 683000
+    "population": 683000,
+    "koppenGroup": "C",
+    "climateTag": "Humid Subtropical",
+    "region": "Americas",
+    "hemisphere": "N",
+    "areaKm2": 195
   },
   {
     "name": "Nassau",
@@ -4248,7 +5740,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-nassau-bs",
     "latitude": 25.0479,
     "longitude": -77.3554,
-    "population": 274000
+    "population": 274000,
+    "koppenGroup": "C",
+    "climateTag": "Humid Subtropical",
+    "region": "Americas",
+    "hemisphere": "N",
+    "areaKm2": 121
   },
   {
     "name": "Naypyidaw",
@@ -4261,7 +5758,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-naypyidaw-mm",
     "latitude": 19.7633,
     "longitude": 96.0785,
-    "population": 1160000
+    "population": 1160000,
+    "koppenGroup": "A",
+    "climateTag": "Tropical Savanna",
+    "region": "Asia",
+    "hemisphere": "N",
+    "areaKm2": 256
   },
   {
     "name": "New Orleans",
@@ -4277,7 +5779,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-new-orleans-us",
     "latitude": 29.9511,
     "longitude": -90.0715,
-    "population": 369000
+    "population": 369000,
+    "koppenGroup": "C",
+    "climateTag": "Humid Subtropical",
+    "region": "Americas",
+    "hemisphere": "N",
+    "areaKm2": 141
   },
   {
     "name": "New York",
@@ -4294,7 +5801,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-new-york-us",
     "latitude": 40.7128,
     "longitude": -74.006,
-    "population": 8336000
+    "population": 8336000,
+    "koppenGroup": "C",
+    "climateTag": "Humid Subtropical",
+    "region": "Americas",
+    "hemisphere": "N",
+    "areaKm2": 2247
   },
   {
     "name": "Newcastle",
@@ -4307,7 +5819,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-newcastle-au",
     "latitude": -32.9283,
     "longitude": 151.7817,
-    "population": 491000
+    "population": 491000,
+    "koppenGroup": "C",
+    "climateTag": "Humid Subtropical",
+    "region": "Oceania",
+    "hemisphere": "S",
+    "areaKm2": 164
   },
   {
     "name": "Niamey",
@@ -4320,7 +5837,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-niamey-ne",
     "latitude": 13.5116,
     "longitude": 2.1254,
-    "population": 1302000
+    "population": 1302000,
+    "koppenGroup": "B",
+    "climateTag": "Hot Desert",
+    "region": "Africa",
+    "hemisphere": "N",
+    "areaKm2": 272
   },
   {
     "name": "Nice",
@@ -4333,7 +5855,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-nice-fr",
     "latitude": 43.7102,
     "longitude": 7.262,
-    "population": 342000
+    "population": 342000,
+    "koppenGroup": "C",
+    "climateTag": "Maritime Temperate",
+    "region": "Europe",
+    "hemisphere": "N",
+    "areaKm2": 136
   },
   {
     "name": "Nicosia",
@@ -4349,7 +5876,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-nicosia-cy",
     "latitude": 35.1856,
     "longitude": 33.3823,
-    "population": 200000
+    "population": 200000,
+    "koppenGroup": "C",
+    "climateTag": "Humid Subtropical",
+    "region": "Europe",
+    "hemisphere": "N",
+    "areaKm2": 103
   },
   {
     "name": "Nouakchott",
@@ -4362,7 +5894,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-nouakchott-mr",
     "latitude": 18.0735,
     "longitude": -15.9582,
-    "population": 1195000
+    "population": 1195000,
+    "koppenGroup": "B",
+    "climateTag": "Hot Desert",
+    "region": "Asia",
+    "hemisphere": "N",
+    "areaKm2": 260
   },
   {
     "name": "Nuku'alofa",
@@ -4375,7 +5912,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-nuku-alofa-to",
     "latitude": -21.1393,
     "longitude": -175.2018,
-    "population": 23000
+    "population": 23000,
+    "koppenGroup": "C",
+    "climateTag": "Humid Subtropical",
+    "region": "Asia",
+    "hemisphere": "S",
+    "areaKm2": 60
   },
   {
     "name": "Oklahoma City",
@@ -4391,7 +5933,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-oklahoma-city-us",
     "latitude": 35.4676,
     "longitude": -97.5164,
-    "population": 694000
+    "population": 694000,
+    "koppenGroup": "C",
+    "climateTag": "Humid Subtropical",
+    "region": "Americas",
+    "hemisphere": "N",
+    "areaKm2": 196
   },
   {
     "name": "Orlando",
@@ -4404,7 +5951,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-orlando-us",
     "latitude": 28.5383,
     "longitude": -81.3792,
-    "population": 316000
+    "population": 316000,
+    "koppenGroup": "C",
+    "climateTag": "Humid Subtropical",
+    "region": "Americas",
+    "hemisphere": "N",
+    "areaKm2": 130
   },
   {
     "name": "Osaka",
@@ -4420,7 +5972,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-osaka-jp",
     "latitude": 34.6937,
     "longitude": 135.5023,
-    "population": 2750000
+    "population": 2750000,
+    "koppenGroup": "C",
+    "climateTag": "Humid Subtropical",
+    "region": "Asia",
+    "hemisphere": "N",
+    "areaKm2": 402
   },
   {
     "name": "Oslo",
@@ -4436,7 +5993,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-oslo-no",
     "latitude": 59.9139,
     "longitude": 10.7522,
-    "population": 709000
+    "population": 709000,
+    "koppenGroup": "D",
+    "climateTag": "Continental",
+    "region": "Europe",
+    "hemisphere": "N",
+    "areaKm2": 198
   },
   {
     "name": "Ottawa",
@@ -4449,7 +6011,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-ottawa-ca",
     "latitude": 45.4215,
     "longitude": -75.6972,
-    "population": 1017000
+    "population": 1017000,
+    "koppenGroup": "D",
+    "climateTag": "Continental",
+    "region": "Americas",
+    "hemisphere": "N",
+    "areaKm2": 239
   },
   {
     "name": "Ouagadougou",
@@ -4462,7 +6029,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-ouagadougou-bf",
     "latitude": 12.3714,
     "longitude": -1.5197,
-    "population": 3051000
+    "population": 3051000,
+    "koppenGroup": "A",
+    "climateTag": "Tropical Savanna",
+    "region": "Africa",
+    "hemisphere": "N",
+    "areaKm2": 424
   },
   {
     "name": "Oxford",
@@ -4475,7 +6047,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-oxford-gb",
     "latitude": 51.752,
     "longitude": -1.2577,
-    "population": 152000
+    "population": 152000,
+    "koppenGroup": "C",
+    "climateTag": "Maritime Temperate",
+    "region": "Europe",
+    "hemisphere": "N",
+    "areaKm2": 89
   },
   {
     "name": "Palermo",
@@ -4488,7 +6065,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-palermo-it",
     "latitude": 38.1157,
     "longitude": 13.3615,
-    "population": 663000
+    "population": 663000,
+    "koppenGroup": "C",
+    "climateTag": "Humid Subtropical",
+    "region": "Europe",
+    "hemisphere": "N",
+    "areaKm2": 192
   },
   {
     "name": "Panama City",
@@ -4504,7 +6086,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-panama-city-pa",
     "latitude": 8.9824,
     "longitude": -79.5199,
-    "population": 880000
+    "population": 880000,
+    "koppenGroup": "A",
+    "climateTag": "Tropical Humid",
+    "region": "Americas",
+    "hemisphere": "N",
+    "areaKm2": 222
   },
   {
     "name": "Paramaribo",
@@ -4517,7 +6104,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-paramaribo-sr",
     "latitude": 5.852,
     "longitude": -55.2038,
-    "population": 240000
+    "population": 240000,
+    "koppenGroup": "A",
+    "climateTag": "Tropical Humid",
+    "region": "Americas",
+    "hemisphere": "N",
+    "areaKm2": 113
   },
   {
     "name": "Paris",
@@ -4530,7 +6122,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-paris-fr",
     "latitude": 48.8566,
     "longitude": 2.3522,
-    "population": 2161000
+    "population": 2161000,
+    "koppenGroup": "C",
+    "climateTag": "Maritime Temperate",
+    "region": "Europe",
+    "hemisphere": "N",
+    "areaKm2": 816
   },
   {
     "name": "Patna",
@@ -4543,7 +6140,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-patna-in",
     "latitude": 25.5941,
     "longitude": 85.1376,
-    "population": 2046000
+    "population": 2046000,
+    "koppenGroup": "C",
+    "climateTag": "Humid Subtropical",
+    "region": "Asia",
+    "hemisphere": "N",
+    "areaKm2": 344
   },
   {
     "name": "Perth",
@@ -4556,7 +6158,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-perth-au",
     "latitude": -31.9505,
     "longitude": 115.8605,
-    "population": 2125000
+    "population": 2125000,
+    "koppenGroup": "C",
+    "climateTag": "Mediterranean",
+    "region": "Oceania",
+    "hemisphere": "S",
+    "areaKm2": 351
   },
   {
     "name": "Peshawar",
@@ -4569,7 +6176,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-peshawar-pk",
     "latitude": 34.0151,
     "longitude": 71.5249,
-    "population": 1970000
+    "population": 1970000,
+    "koppenGroup": "B",
+    "climateTag": "Semi-Arid",
+    "region": "Asia",
+    "hemisphere": "N",
+    "areaKm2": 338
   },
   {
     "name": "Philadelphia",
@@ -4585,7 +6197,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-philadelphia-us",
     "latitude": 39.9526,
     "longitude": -75.1652,
-    "population": 1567000
+    "population": 1567000,
+    "koppenGroup": "C",
+    "climateTag": "Humid Subtropical",
+    "region": "Americas",
+    "hemisphere": "N",
+    "areaKm2": 300
   },
   {
     "name": "Phnom Penh",
@@ -4598,7 +6215,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-phnom-penh-kh",
     "latitude": 11.5564,
     "longitude": 104.9282,
-    "population": 2281000
+    "population": 2281000,
+    "koppenGroup": "A",
+    "climateTag": "Tropical Savanna",
+    "region": "Asia",
+    "hemisphere": "N",
+    "areaKm2": 364
   },
   {
     "name": "Phoenix",
@@ -4611,7 +6233,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-phoenix-us",
     "latitude": 33.4484,
     "longitude": -112.074,
-    "population": 1644000
+    "population": 1644000,
+    "koppenGroup": "B",
+    "climateTag": "Hot Desert",
+    "region": "Americas",
+    "hemisphere": "N",
+    "areaKm2": 3701
   },
   {
     "name": "Pittsburgh",
@@ -4624,7 +6251,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-pittsburgh-us",
     "latitude": 40.4406,
     "longitude": -79.9959,
-    "population": 303000
+    "population": 303000,
+    "koppenGroup": "C",
+    "climateTag": "Humid Subtropical",
+    "region": "Americas",
+    "hemisphere": "N",
+    "areaKm2": 128
   },
   {
     "name": "Podgorica",
@@ -4637,7 +6269,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-podgorica-me",
     "latitude": 42.4304,
     "longitude": 19.2594,
-    "population": 150000
+    "population": 150000,
+    "koppenGroup": "D",
+    "climateTag": "Continental",
+    "region": "Europe",
+    "hemisphere": "N",
+    "areaKm2": 88
   },
   {
     "name": "Port Elizabeth",
@@ -4653,7 +6290,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-port-elizabeth-za",
     "latitude": -33.9608,
     "longitude": 25.6022,
-    "population": 1150000
+    "population": 1150000,
+    "koppenGroup": "B",
+    "climateTag": "Hot Desert",
+    "region": "Africa",
+    "hemisphere": "S",
+    "areaKm2": 255
   },
   {
     "name": "Port Harcourt",
@@ -4666,7 +6308,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-port-harcourt-ng",
     "latitude": 4.8156,
     "longitude": 7.0498,
-    "population": 3171000
+    "population": 3171000,
+    "koppenGroup": "A",
+    "climateTag": "Tropical Humid",
+    "region": "Africa",
+    "hemisphere": "N",
+    "areaKm2": 432
   },
   {
     "name": "Port Louis",
@@ -4679,7 +6326,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-port-louis-mu",
     "latitude": -20.1609,
     "longitude": 57.5012,
-    "population": 149000
+    "population": 149000,
+    "koppenGroup": "B",
+    "climateTag": "Hot Desert",
+    "region": "Africa",
+    "hemisphere": "S",
+    "areaKm2": 88
   },
   {
     "name": "Port Moresby",
@@ -4692,7 +6344,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-port-moresby-pg",
     "latitude": -9.4438,
     "longitude": 147.1803,
-    "population": 383000
+    "population": 383000,
+    "koppenGroup": "A",
+    "climateTag": "Tropical Humid",
+    "region": "Oceania",
+    "hemisphere": "S",
+    "areaKm2": 144
   },
   {
     "name": "Port Said",
@@ -4705,7 +6362,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-port-said-eg",
     "latitude": 31.2653,
     "longitude": 32.3019,
-    "population": 750000
+    "population": 750000,
+    "koppenGroup": "B",
+    "climateTag": "Hot Desert",
+    "region": "Africa",
+    "hemisphere": "N",
+    "areaKm2": 204
   },
   {
     "name": "Port Vila",
@@ -4718,7 +6380,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-port-vila-vu",
     "latitude": -17.7333,
     "longitude": 168.3273,
-    "population": 51000
+    "population": 51000,
+    "koppenGroup": "A",
+    "climateTag": "Tropical Savanna",
+    "region": "Oceania",
+    "hemisphere": "S",
+    "areaKm2": 60
   },
   {
     "name": "Port of Spain",
@@ -4731,7 +6398,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-port-of-spain-tt",
     "latitude": 10.6549,
     "longitude": -61.5019,
-    "population": 37000
+    "population": 37000,
+    "koppenGroup": "A",
+    "climateTag": "Tropical Savanna",
+    "region": "Americas",
+    "hemisphere": "N",
+    "areaKm2": 60
   },
   {
     "name": "Port-au-Prince",
@@ -4744,7 +6416,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-port-au-prince-ht",
     "latitude": 18.5944,
     "longitude": -72.3074,
-    "population": 1200000
+    "population": 1200000,
+    "koppenGroup": "A",
+    "climateTag": "Tropical Savanna",
+    "region": "Americas",
+    "hemisphere": "N",
+    "areaKm2": 261
   },
   {
     "name": "Portland",
@@ -4757,7 +6434,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-portland-us",
     "latitude": 45.5152,
     "longitude": -122.6784,
-    "population": 635000
+    "population": 635000,
+    "koppenGroup": "D",
+    "climateTag": "Continental",
+    "region": "Americas",
+    "hemisphere": "N",
+    "areaKm2": 187
   },
   {
     "name": "Porto",
@@ -4770,7 +6452,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-porto-pt",
     "latitude": 41.1579,
     "longitude": -8.6291,
-    "population": 231000
+    "population": 231000,
+    "koppenGroup": "C",
+    "climateTag": "Humid Subtropical",
+    "region": "Europe",
+    "hemisphere": "N",
+    "areaKm2": 111
   },
   {
     "name": "Porto Alegre",
@@ -4783,7 +6470,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-porto-alegre-br",
     "latitude": -30.0346,
     "longitude": -51.2177,
-    "population": 1492000
+    "population": 1492000,
+    "koppenGroup": "C",
+    "climateTag": "Humid Subtropical",
+    "region": "Americas",
+    "hemisphere": "S",
+    "areaKm2": 292
   },
   {
     "name": "Porto-Novo",
@@ -4796,7 +6488,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-porto-novo-bj",
     "latitude": 6.4969,
     "longitude": 2.6289,
-    "population": 264000
+    "population": 264000,
+    "koppenGroup": "A",
+    "climateTag": "Tropical Humid",
+    "region": "Africa",
+    "hemisphere": "N",
+    "areaKm2": 119
   },
   {
     "name": "Prague",
@@ -4812,7 +6509,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-prague-cz",
     "latitude": 50.0755,
     "longitude": 14.4378,
-    "population": 1335000
+    "population": 1335000,
+    "koppenGroup": "D",
+    "climateTag": "Continental",
+    "region": "Europe",
+    "hemisphere": "N",
+    "areaKm2": 276
   },
   {
     "name": "Praia",
@@ -4825,7 +6527,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-praia-cv",
     "latitude": 14.933,
     "longitude": -23.5133,
-    "population": 159000
+    "population": 159000,
+    "koppenGroup": "A",
+    "climateTag": "Tropical Savanna",
+    "region": "Asia",
+    "hemisphere": "N",
+    "areaKm2": 91
   },
   {
     "name": "Pretoria",
@@ -4841,7 +6548,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-pretoria-za",
     "latitude": -25.7479,
     "longitude": 28.2293,
-    "population": 2470000
+    "population": 2470000,
+    "koppenGroup": "B",
+    "climateTag": "Hot Desert",
+    "region": "Africa",
+    "hemisphere": "S",
+    "areaKm2": 380
   },
   {
     "name": "Puebla",
@@ -4854,7 +6566,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-puebla-mx",
     "latitude": 19.0414,
     "longitude": -98.2063,
-    "population": 1542000
+    "population": 1542000,
+    "koppenGroup": "A",
+    "climateTag": "Tropical Savanna",
+    "region": "Americas",
+    "hemisphere": "N",
+    "areaKm2": 297
   },
   {
     "name": "Pune",
@@ -4870,7 +6587,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-pune-in",
     "latitude": 18.5204,
     "longitude": 73.8567,
-    "population": 6987000
+    "population": 6987000,
+    "koppenGroup": "A",
+    "climateTag": "Tropical Savanna",
+    "region": "Asia",
+    "hemisphere": "N",
+    "areaKm2": 652
   },
   {
     "name": "Pyongyang",
@@ -4883,7 +6605,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-pyongyang-kp",
     "latitude": 39.0392,
     "longitude": 125.7625,
-    "population": 3084000
+    "population": 3084000,
+    "koppenGroup": "C",
+    "climateTag": "Humid Subtropical",
+    "region": "Asia",
+    "hemisphere": "N",
+    "areaKm2": 426
   },
   {
     "name": "Quebec City",
@@ -4900,7 +6627,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-quebec-city-ca",
     "latitude": 46.8139,
     "longitude": -71.208,
-    "population": 549000
+    "population": 549000,
+    "koppenGroup": "D",
+    "climateTag": "Continental",
+    "region": "Americas",
+    "hemisphere": "N",
+    "areaKm2": 174
   },
   {
     "name": "Quetta",
@@ -4913,7 +6645,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-quetta-pk",
     "latitude": 30.1798,
     "longitude": 66.975,
-    "population": 1001000
+    "population": 1001000,
+    "koppenGroup": "B",
+    "climateTag": "Hot Desert",
+    "region": "Asia",
+    "hemisphere": "N",
+    "areaKm2": 237
   },
   {
     "name": "Quezon City",
@@ -4926,7 +6663,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-quezon-city-ph",
     "latitude": 14.676,
     "longitude": 121.0437,
-    "population": 2960000
+    "population": 2960000,
+    "koppenGroup": "A",
+    "climateTag": "Tropical Savanna",
+    "region": "Asia",
+    "hemisphere": "N",
+    "areaKm2": 810
   },
   {
     "name": "Quito",
@@ -4939,7 +6681,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-quito-ec",
     "latitude": -0.1807,
     "longitude": -78.4678,
-    "population": 2011000
+    "population": 2011000,
+    "koppenGroup": "E",
+    "climateTag": "High-Altitude",
+    "region": "Americas",
+    "hemisphere": "S",
+    "areaKm2": 341
   },
   {
     "name": "Rabat",
@@ -4952,7 +6699,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-rabat-ma",
     "latitude": 34.0209,
     "longitude": -6.8416,
-    "population": 577000
+    "population": 577000,
+    "koppenGroup": "B",
+    "climateTag": "Semi-Arid",
+    "region": "Africa",
+    "hemisphere": "N",
+    "areaKm2": 178
   },
   {
     "name": "Raleigh",
@@ -4965,7 +6717,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-raleigh-us",
     "latitude": 35.7796,
     "longitude": -78.6382,
-    "population": 476000
+    "population": 476000,
+    "koppenGroup": "C",
+    "climateTag": "Humid Subtropical",
+    "region": "Americas",
+    "hemisphere": "N",
+    "areaKm2": 161
   },
   {
     "name": "Rawalpindi",
@@ -4978,7 +6735,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-rawalpindi-pk",
     "latitude": 33.5651,
     "longitude": 73.0169,
-    "population": 2098000
+    "population": 2098000,
+    "koppenGroup": "B",
+    "climateTag": "Semi-Arid",
+    "region": "Asia",
+    "hemisphere": "N",
+    "areaKm2": 349
   },
   {
     "name": "Recife",
@@ -4991,7 +6753,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-recife-br",
     "latitude": -8.0476,
     "longitude": -34.877,
-    "population": 1661000
+    "population": 1661000,
+    "koppenGroup": "A",
+    "climateTag": "Tropical Humid",
+    "region": "Americas",
+    "hemisphere": "S",
+    "areaKm2": 309
   },
   {
     "name": "Reykjavik",
@@ -5007,7 +6774,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-reykjavik-is",
     "latitude": 64.1466,
     "longitude": -21.9426,
-    "population": 133000
+    "population": 133000,
+    "koppenGroup": "D",
+    "climateTag": "Subpolar / Cold",
+    "region": "Europe",
+    "hemisphere": "N",
+    "areaKm2": 83
   },
   {
     "name": "Riga",
@@ -5020,7 +6792,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-riga-lv",
     "latitude": 56.9496,
     "longitude": 24.1052,
-    "population": 614000
+    "population": 614000,
+    "koppenGroup": "D",
+    "climateTag": "Subpolar / Cold",
+    "region": "Europe",
+    "hemisphere": "N",
+    "areaKm2": 184
   },
   {
     "name": "Rio de Janeiro",
@@ -5036,7 +6813,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-rio-de-janeiro-br",
     "latitude": -22.9068,
     "longitude": -43.1729,
-    "population": 6775000
+    "population": 6775000,
+    "koppenGroup": "C",
+    "climateTag": "Humid Subtropical",
+    "region": "Americas",
+    "hemisphere": "S",
+    "areaKm2": 2816
   },
   {
     "name": "Riyadh",
@@ -5049,7 +6831,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-riyadh-sa",
     "latitude": 24.7136,
     "longitude": 46.6753,
-    "population": 7676000
+    "population": 7676000,
+    "koppenGroup": "B",
+    "climateTag": "Hot Desert",
+    "region": "Asia",
+    "hemisphere": "N",
+    "areaKm2": 1179
   },
   {
     "name": "Rome",
@@ -5065,7 +6852,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-rome-it",
     "latitude": 41.9028,
     "longitude": 12.4964,
-    "population": 2873000
+    "population": 2873000,
+    "koppenGroup": "C",
+    "climateTag": "Mediterranean",
+    "region": "Europe",
+    "hemisphere": "N",
+    "areaKm2": 792
   },
   {
     "name": "Rosario",
@@ -5078,7 +6870,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-rosario-ar",
     "latitude": -32.9468,
     "longitude": -60.6393,
-    "population": 1193000
+    "population": 1193000,
+    "koppenGroup": "C",
+    "climateTag": "Humid Subtropical",
+    "region": "Americas",
+    "hemisphere": "S",
+    "areaKm2": 260
   },
   {
     "name": "Roseau",
@@ -5091,7 +6888,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-roseau-dm",
     "latitude": 15.3017,
     "longitude": -61.3881,
-    "population": 15000
+    "population": 15000,
+    "koppenGroup": "A",
+    "climateTag": "Tropical Savanna",
+    "region": "Asia",
+    "hemisphere": "N",
+    "areaKm2": 60
   },
   {
     "name": "Rotterdam",
@@ -5104,7 +6906,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-rotterdam-nl",
     "latitude": 51.9244,
     "longitude": 4.4777,
-    "population": 651000
+    "population": 651000,
+    "koppenGroup": "C",
+    "climateTag": "Maritime Temperate",
+    "region": "Europe",
+    "hemisphere": "N",
+    "areaKm2": 190
   },
   {
     "name": "Sacramento",
@@ -5117,7 +6924,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-sacramento-us",
     "latitude": 38.5816,
     "longitude": -121.4944,
-    "population": 528000
+    "population": 528000,
+    "koppenGroup": "C",
+    "climateTag": "Humid Subtropical",
+    "region": "Americas",
+    "hemisphere": "N",
+    "areaKm2": 170
   },
   {
     "name": "Saint Petersburg",
@@ -5134,7 +6946,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-saint-petersburg-ru",
     "latitude": 59.9343,
     "longitude": 30.3351,
-    "population": 5600000
+    "population": 5600000,
+    "koppenGroup": "D",
+    "climateTag": "Subpolar / Cold",
+    "region": "Europe",
+    "hemisphere": "N",
+    "areaKm2": 581
   },
   {
     "name": "Salt Lake City",
@@ -5150,7 +6967,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-salt-lake-city-us",
     "latitude": 40.7608,
     "longitude": -111.891,
-    "population": 204000
+    "population": 204000,
+    "koppenGroup": "C",
+    "climateTag": "Humid Subtropical",
+    "region": "Americas",
+    "hemisphere": "N",
+    "areaKm2": 104
   },
   {
     "name": "Salvador",
@@ -5166,7 +6988,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-salvador-br",
     "latitude": -12.9777,
     "longitude": -38.5016,
-    "population": 2900000
+    "population": 2900000,
+    "koppenGroup": "A",
+    "climateTag": "Tropical Savanna",
+    "region": "Americas",
+    "hemisphere": "S",
+    "areaKm2": 413
   },
   {
     "name": "San Antonio",
@@ -5179,7 +7006,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-san-antonio-us",
     "latitude": 29.4241,
     "longitude": -98.4936,
-    "population": 1472000
+    "population": 1472000,
+    "koppenGroup": "C",
+    "climateTag": "Humid Subtropical",
+    "region": "Americas",
+    "hemisphere": "N",
+    "areaKm2": 290
   },
   {
     "name": "San Diego",
@@ -5192,7 +7024,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-san-diego-us",
     "latitude": 32.7157,
     "longitude": -117.1611,
-    "population": 1381000
+    "population": 1381000,
+    "koppenGroup": "B",
+    "climateTag": "Hot Semi-Arid",
+    "region": "Americas",
+    "hemisphere": "N",
+    "areaKm2": 281
   },
   {
     "name": "San Francisco",
@@ -5208,7 +7045,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-san-francisco-us",
     "latitude": 37.7749,
     "longitude": -122.4194,
-    "population": 808000
+    "population": 808000,
+    "koppenGroup": "C",
+    "climateTag": "Mediterranean",
+    "region": "Americas",
+    "hemisphere": "N",
+    "areaKm2": 555
   },
   {
     "name": "San Jose",
@@ -5224,7 +7066,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-san-jose-us",
     "latitude": 37.3382,
     "longitude": -121.8863,
-    "population": 971000
+    "population": 971000,
+    "koppenGroup": "C",
+    "climateTag": "Humid Subtropical",
+    "region": "Americas",
+    "hemisphere": "N",
+    "areaKm2": 234
   },
   {
     "name": "San Jose",
@@ -5240,7 +7087,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-san-jose-cr",
     "latitude": 9.9281,
     "longitude": -84.0907,
-    "population": 342000
+    "population": 342000,
+    "koppenGroup": "A",
+    "climateTag": "Tropical Humid",
+    "region": "Americas",
+    "hemisphere": "N",
+    "areaKm2": 136
   },
   {
     "name": "San Juan",
@@ -5253,7 +7105,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-san-juan-pr",
     "latitude": 18.4655,
     "longitude": -66.1057,
-    "population": 342000
+    "population": 342000,
+    "koppenGroup": "A",
+    "climateTag": "Tropical Savanna",
+    "region": "Americas",
+    "hemisphere": "N",
+    "areaKm2": 136
   },
   {
     "name": "San Marino",
@@ -5266,7 +7123,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-san-marino-sm",
     "latitude": 43.9424,
     "longitude": 12.4578,
-    "population": 4000
+    "population": 4000,
+    "koppenGroup": "D",
+    "climateTag": "Continental",
+    "region": "Asia",
+    "hemisphere": "N",
+    "areaKm2": 60
   },
   {
     "name": "San Salvador",
@@ -5279,7 +7141,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-san-salvador-sv",
     "latitude": 13.6929,
     "longitude": -89.2182,
-    "population": 1100000
+    "population": 1100000,
+    "koppenGroup": "A",
+    "climateTag": "Tropical Savanna",
+    "region": "Americas",
+    "hemisphere": "N",
+    "areaKm2": 249
   },
   {
     "name": "Sana'a",
@@ -5295,7 +7162,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-sana-a-ye",
     "latitude": 15.3694,
     "longitude": 44.191,
-    "population": 3292000
+    "population": 3292000,
+    "koppenGroup": "B",
+    "climateTag": "Hot Desert",
+    "region": "Asia",
+    "hemisphere": "N",
+    "areaKm2": 441
   },
   {
     "name": "Santa Cruz de la Sierra",
@@ -5311,7 +7183,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-santa-cruz-de-la-sierra-bo",
     "latitude": -17.7833,
     "longitude": -63.1821,
-    "population": 1864000
+    "population": 1864000,
+    "koppenGroup": "A",
+    "climateTag": "Tropical Savanna",
+    "region": "Americas",
+    "hemisphere": "S",
+    "areaKm2": 328
   },
   {
     "name": "Santiago",
@@ -5327,7 +7204,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-santiago-cl",
     "latitude": -33.4489,
     "longitude": -70.6693,
-    "population": 6257000
+    "population": 6257000,
+    "koppenGroup": "C",
+    "climateTag": "Mediterranean",
+    "region": "Americas",
+    "hemisphere": "S",
+    "areaKm2": 1254
   },
   {
     "name": "Santo Domingo",
@@ -5340,7 +7222,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-santo-domingo-do",
     "latitude": 18.4861,
     "longitude": -69.9312,
-    "population": 2908000
+    "population": 2908000,
+    "koppenGroup": "A",
+    "climateTag": "Tropical Savanna",
+    "region": "Americas",
+    "hemisphere": "N",
+    "areaKm2": 413
   },
   {
     "name": "Sao Paulo",
@@ -5357,7 +7244,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-sao-paulo-br",
     "latitude": -23.5505,
     "longitude": -46.6333,
-    "population": 12396000
+    "population": 12396000,
+    "koppenGroup": "C",
+    "climateTag": "Humid Subtropical",
+    "region": "Americas",
+    "hemisphere": "S",
+    "areaKm2": 2493
   },
   {
     "name": "Sao Tome",
@@ -5373,7 +7265,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-sao-tome-st",
     "latitude": 0.3365,
     "longitude": 6.7273,
-    "population": 71000
+    "population": 71000,
+    "koppenGroup": "A",
+    "climateTag": "Tropical Humid",
+    "region": "Asia",
+    "hemisphere": "N",
+    "areaKm2": 60
   },
   {
     "name": "Sapporo",
@@ -5386,7 +7283,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-sapporo-jp",
     "latitude": 43.0618,
     "longitude": 141.3545,
-    "population": 1970000
+    "population": 1970000,
+    "koppenGroup": "D",
+    "climateTag": "Continental",
+    "region": "Asia",
+    "hemisphere": "N",
+    "areaKm2": 338
   },
   {
     "name": "Sarajevo",
@@ -5399,7 +7301,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-sarajevo-ba",
     "latitude": 43.8563,
     "longitude": 18.4131,
-    "population": 275000
+    "population": 275000,
+    "koppenGroup": "D",
+    "climateTag": "Continental",
+    "region": "Europe",
+    "hemisphere": "N",
+    "areaKm2": 121
   },
   {
     "name": "Seattle",
@@ -5412,7 +7319,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-seattle-us",
     "latitude": 47.6062,
     "longitude": -122.3321,
-    "population": 749000
+    "population": 749000,
+    "koppenGroup": "D",
+    "climateTag": "Continental",
+    "region": "Americas",
+    "hemisphere": "N",
+    "areaKm2": 204
   },
   {
     "name": "Seoul",
@@ -5425,7 +7337,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-seoul-kr",
     "latitude": 37.5665,
     "longitude": 126.978,
-    "population": 9776000
+    "population": 9776000,
+    "koppenGroup": "D",
+    "climateTag": "Continental",
+    "region": "Asia",
+    "hemisphere": "N",
+    "areaKm2": 777
   },
   {
     "name": "Seville",
@@ -5441,7 +7358,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-seville-es",
     "latitude": 37.3891,
     "longitude": -5.9845,
-    "population": 688000
+    "population": 688000,
+    "koppenGroup": "C",
+    "climateTag": "Humid Subtropical",
+    "region": "Europe",
+    "hemisphere": "N",
+    "areaKm2": 195
   },
   {
     "name": "Shanghai",
@@ -5454,7 +7376,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-shanghai-cn",
     "latitude": 31.2304,
     "longitude": 121.4737,
-    "population": 24870000
+    "population": 24870000,
+    "koppenGroup": "C",
+    "climateTag": "Humid Subtropical",
+    "region": "Asia",
+    "hemisphere": "N",
+    "areaKm2": 3682
   },
   {
     "name": "Shenzhen",
@@ -5467,7 +7394,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-shenzhen-cn",
     "latitude": 22.5431,
     "longitude": 114.0579,
-    "population": 17494000
+    "population": 17494000,
+    "koppenGroup": "C",
+    "climateTag": "Humid Subtropical",
+    "region": "Asia",
+    "hemisphere": "N",
+    "areaKm2": 1051
   },
   {
     "name": "Singapore",
@@ -5480,7 +7412,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-singapore-sg",
     "latitude": 1.3521,
     "longitude": 103.8198,
-    "population": 5686000
+    "population": 5686000,
+    "koppenGroup": "A",
+    "climateTag": "Tropical Humid",
+    "region": "Asia",
+    "hemisphere": "N",
+    "areaKm2": 1169
   },
   {
     "name": "Skopje",
@@ -5493,7 +7430,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-skopje-mk",
     "latitude": 41.9981,
     "longitude": 21.4254,
-    "population": 546000
+    "population": 546000,
+    "koppenGroup": "C",
+    "climateTag": "Humid Subtropical",
+    "region": "Europe",
+    "hemisphere": "N",
+    "areaKm2": 173
   },
   {
     "name": "Sofia",
@@ -5506,7 +7448,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-sofia-bg",
     "latitude": 42.6977,
     "longitude": 23.3219,
-    "population": 1242000
+    "population": 1242000,
+    "koppenGroup": "D",
+    "climateTag": "Continental",
+    "region": "Europe",
+    "hemisphere": "N",
+    "areaKm2": 266
   },
   {
     "name": "Srinagar",
@@ -5519,7 +7466,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-srinagar-in",
     "latitude": 34.0837,
     "longitude": 74.7973,
-    "population": 1273000
+    "population": 1273000,
+    "koppenGroup": "C",
+    "climateTag": "Humid Subtropical",
+    "region": "Asia",
+    "hemisphere": "N",
+    "areaKm2": 269
   },
   {
     "name": "St. George's",
@@ -5532,7 +7484,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-st-george-s-gd",
     "latitude": 12.0561,
     "longitude": -61.7488,
-    "population": 33000
+    "population": 33000,
+    "koppenGroup": "A",
+    "climateTag": "Tropical Savanna",
+    "region": "Asia",
+    "hemisphere": "N",
+    "areaKm2": 60
   },
   {
     "name": "St. Louis",
@@ -5548,7 +7505,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-st-louis-us",
     "latitude": 38.627,
     "longitude": -90.1994,
-    "population": 293000
+    "population": 293000,
+    "koppenGroup": "C",
+    "climateTag": "Humid Subtropical",
+    "region": "Americas",
+    "hemisphere": "N",
+    "areaKm2": 125
   },
   {
     "name": "Stockholm",
@@ -5561,7 +7523,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-stockholm-se",
     "latitude": 59.3293,
     "longitude": 18.0686,
-    "population": 975000
+    "population": 975000,
+    "koppenGroup": "D",
+    "climateTag": "Continental",
+    "region": "Europe",
+    "hemisphere": "N",
+    "areaKm2": 234
   },
   {
     "name": "Strasbourg",
@@ -5574,7 +7541,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-strasbourg-fr",
     "latitude": 48.5734,
     "longitude": 7.7521,
-    "population": 290000
+    "population": 290000,
+    "koppenGroup": "C",
+    "climateTag": "Maritime Temperate",
+    "region": "Europe",
+    "hemisphere": "N",
+    "areaKm2": 125
   },
   {
     "name": "Stuttgart",
@@ -5587,7 +7559,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-stuttgart-de",
     "latitude": 48.7758,
     "longitude": 9.1829,
-    "population": 634000
+    "population": 634000,
+    "koppenGroup": "D",
+    "climateTag": "Continental",
+    "region": "Europe",
+    "hemisphere": "N",
+    "areaKm2": 187
   },
   {
     "name": "Suez",
@@ -5600,7 +7577,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-suez-eg",
     "latitude": 29.9668,
     "longitude": 32.5498,
-    "population": 700000
+    "population": 700000,
+    "koppenGroup": "B",
+    "climateTag": "Hot Desert",
+    "region": "Africa",
+    "hemisphere": "N",
+    "areaKm2": 197
   },
   {
     "name": "Surabaya",
@@ -5613,7 +7595,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-surabaya-id",
     "latitude": -7.2575,
     "longitude": 112.7521,
-    "population": 2874000
+    "population": 2874000,
+    "koppenGroup": "A",
+    "climateTag": "Tropical Humid",
+    "region": "Asia",
+    "hemisphere": "S",
+    "areaKm2": 411
   },
   {
     "name": "Surat",
@@ -5626,7 +7613,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-surat-in",
     "latitude": 21.1702,
     "longitude": 72.8311,
-    "population": 6564000
+    "population": 6564000,
+    "koppenGroup": "C",
+    "climateTag": "Humid Subtropical",
+    "region": "Asia",
+    "hemisphere": "N",
+    "areaKm2": 631
   },
   {
     "name": "Suva",
@@ -5639,7 +7631,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-suva-fj",
     "latitude": -18.1416,
     "longitude": 178.4419,
-    "population": 94000
+    "population": 94000,
+    "koppenGroup": "A",
+    "climateTag": "Tropical Savanna",
+    "region": "Oceania",
+    "hemisphere": "S",
+    "areaKm2": 69
   },
   {
     "name": "Sydney",
@@ -5652,7 +7649,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-sydney-au",
     "latitude": -33.8688,
     "longitude": 151.2093,
-    "population": 5312000
+    "population": 5312000,
+    "koppenGroup": "C",
+    "climateTag": "Humid Subtropical",
+    "region": "Oceania",
+    "hemisphere": "S",
+    "areaKm2": 4415
   },
   {
     "name": "Taipei",
@@ -5665,7 +7667,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-taipei-tw",
     "latitude": 25.033,
     "longitude": 121.5654,
-    "population": 2602000
+    "population": 2602000,
+    "koppenGroup": "C",
+    "climateTag": "Humid Subtropical",
+    "region": "Asia",
+    "hemisphere": "N",
+    "areaKm2": 390
   },
   {
     "name": "Tallinn",
@@ -5678,7 +7685,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-tallinn-ee",
     "latitude": 59.437,
     "longitude": 24.7536,
-    "population": 437000
+    "population": 437000,
+    "koppenGroup": "D",
+    "climateTag": "Subpolar / Cold",
+    "region": "Europe",
+    "hemisphere": "N",
+    "areaKm2": 154
   },
   {
     "name": "Tampa",
@@ -5691,7 +7703,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-tampa-us",
     "latitude": 27.9506,
     "longitude": -82.4572,
-    "population": 403000
+    "population": 403000,
+    "koppenGroup": "C",
+    "climateTag": "Humid Subtropical",
+    "region": "Americas",
+    "hemisphere": "N",
+    "areaKm2": 148
   },
   {
     "name": "Tangier",
@@ -5707,7 +7724,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-tangier-ma",
     "latitude": 35.7595,
     "longitude": -5.834,
-    "population": 947000
+    "population": 947000,
+    "koppenGroup": "B",
+    "climateTag": "Semi-Arid",
+    "region": "Africa",
+    "hemisphere": "N",
+    "areaKm2": 231
   },
   {
     "name": "Tashkent",
@@ -5720,7 +7742,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-tashkent-uz",
     "latitude": 41.2995,
     "longitude": 69.2401,
-    "population": 2909000
+    "population": 2909000,
+    "koppenGroup": "B",
+    "climateTag": "Semi-Arid",
+    "region": "Asia",
+    "hemisphere": "N",
+    "areaKm2": 413
   },
   {
     "name": "Tbilisi",
@@ -5733,7 +7760,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-tbilisi-ge",
     "latitude": 41.7151,
     "longitude": 44.8271,
-    "population": 1150000
+    "population": 1150000,
+    "koppenGroup": "C",
+    "climateTag": "Humid Subtropical",
+    "region": "Asia",
+    "hemisphere": "N",
+    "areaKm2": 255
   },
   {
     "name": "Tegucigalpa",
@@ -5746,7 +7778,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-tegucigalpa-hn",
     "latitude": 14.0723,
     "longitude": -87.1921,
-    "population": 1157000
+    "population": 1157000,
+    "koppenGroup": "A",
+    "climateTag": "Tropical Savanna",
+    "region": "Americas",
+    "hemisphere": "N",
+    "areaKm2": 256
   },
   {
     "name": "Tehran",
@@ -5759,7 +7796,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-tehran-ir",
     "latitude": 35.6892,
     "longitude": 51.389,
-    "population": 9039000
+    "population": 9039000,
+    "koppenGroup": "B",
+    "climateTag": "Cold Semi-Arid",
+    "region": "Asia",
+    "hemisphere": "N",
+    "areaKm2": 1120
   },
   {
     "name": "Tel Aviv",
@@ -5775,7 +7817,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-tel-aviv-il",
     "latitude": 32.0853,
     "longitude": 34.7818,
-    "population": 460000
+    "population": 460000,
+    "koppenGroup": "B",
+    "climateTag": "Hot Semi-Arid",
+    "region": "Asia",
+    "hemisphere": "N",
+    "areaKm2": 158
   },
   {
     "name": "The Hague",
@@ -5791,7 +7838,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-the-hague-nl",
     "latitude": 52.0705,
     "longitude": 4.3007,
-    "population": 548000
+    "population": 548000,
+    "koppenGroup": "C",
+    "climateTag": "Maritime Temperate",
+    "region": "Europe",
+    "hemisphere": "N",
+    "areaKm2": 174
   },
   {
     "name": "Thimphu",
@@ -5804,7 +7856,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-thimphu-bt",
     "latitude": 27.4728,
     "longitude": 89.6393,
-    "population": 115000
+    "population": 115000,
+    "koppenGroup": "C",
+    "climateTag": "Humid Subtropical",
+    "region": "Asia",
+    "hemisphere": "N",
+    "areaKm2": 77
   },
   {
     "name": "Tianjin",
@@ -5817,7 +7874,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-tianjin-cn",
     "latitude": 39.3434,
     "longitude": 117.3616,
-    "population": 13866000
+    "population": 13866000,
+    "koppenGroup": "C",
+    "climateTag": "Humid Subtropical",
+    "region": "Asia",
+    "hemisphere": "N",
+    "areaKm2": 931
   },
   {
     "name": "Tijuana",
@@ -5830,7 +7892,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-tijuana-mx",
     "latitude": 32.5149,
     "longitude": -117.0382,
-    "population": 1810000
+    "population": 1810000,
+    "koppenGroup": "B",
+    "climateTag": "Hot Semi-Arid",
+    "region": "Americas",
+    "hemisphere": "N",
+    "areaKm2": 323
   },
   {
     "name": "Tirana",
@@ -5843,7 +7910,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-tirana-al",
     "latitude": 41.3275,
     "longitude": 19.8187,
-    "population": 557000
+    "population": 557000,
+    "koppenGroup": "C",
+    "climateTag": "Humid Subtropical",
+    "region": "Europe",
+    "hemisphere": "N",
+    "areaKm2": 175
   },
   {
     "name": "Tokyo",
@@ -5860,7 +7932,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-tokyo-jp",
     "latitude": 35.6762,
     "longitude": 139.6503,
-    "population": 14000000
+    "population": 14000000,
+    "koppenGroup": "C",
+    "climateTag": "Humid Subtropical",
+    "region": "Asia",
+    "hemisphere": "N",
+    "areaKm2": 1363
   },
   {
     "name": "Toronto",
@@ -5873,7 +7950,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-toronto-ca",
     "latitude": 43.6532,
     "longitude": -79.3832,
-    "population": 2794000
+    "population": 2794000,
+    "koppenGroup": "D",
+    "climateTag": "Continental",
+    "region": "Americas",
+    "hemisphere": "N",
+    "areaKm2": 405
   },
   {
     "name": "Toulouse",
@@ -5886,7 +7968,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-toulouse-fr",
     "latitude": 43.6047,
     "longitude": 1.4442,
-    "population": 498000
+    "population": 498000,
+    "koppenGroup": "C",
+    "climateTag": "Maritime Temperate",
+    "region": "Europe",
+    "hemisphere": "N",
+    "areaKm2": 165
   },
   {
     "name": "Tripoli",
@@ -5902,7 +7989,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-tripoli-ly",
     "latitude": 32.8872,
     "longitude": 13.1913,
-    "population": 1170000
+    "population": 1170000,
+    "koppenGroup": "B",
+    "climateTag": "Semi-Arid",
+    "region": "Africa",
+    "hemisphere": "N",
+    "areaKm2": 257
   },
   {
     "name": "Tucson",
@@ -5915,7 +8007,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-tucson-us",
     "latitude": 32.2226,
     "longitude": -110.9747,
-    "population": 546000
+    "population": 546000,
+    "koppenGroup": "B",
+    "climateTag": "Hot Desert",
+    "region": "Americas",
+    "hemisphere": "N",
+    "areaKm2": 173
   },
   {
     "name": "Tunis",
@@ -5928,7 +8025,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-tunis-tn",
     "latitude": 36.8065,
     "longitude": 10.1815,
-    "population": 2439000
+    "population": 2439000,
+    "koppenGroup": "B",
+    "climateTag": "Semi-Arid",
+    "region": "Africa",
+    "hemisphere": "N",
+    "areaKm2": 377
   },
   {
     "name": "Turin",
@@ -5944,7 +8046,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-turin-it",
     "latitude": 45.0703,
     "longitude": 7.6869,
-    "population": 870000
+    "population": 870000,
+    "koppenGroup": "C",
+    "climateTag": "Maritime Temperate",
+    "region": "Europe",
+    "hemisphere": "N",
+    "areaKm2": 221
   },
   {
     "name": "Ulaanbaatar",
@@ -5960,7 +8067,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-ulaanbaatar-mn",
     "latitude": 47.8864,
     "longitude": 106.9057,
-    "population": 1452000
+    "population": 1452000,
+    "koppenGroup": "D",
+    "climateTag": "Continental",
+    "region": "Asia",
+    "hemisphere": "N",
+    "areaKm2": 288
   },
   {
     "name": "Ushuaia",
@@ -5973,7 +8085,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-ushuaia-ar",
     "latitude": -54.8019,
     "longitude": -68.303,
-    "population": 82000
+    "population": 82000,
+    "koppenGroup": "E",
+    "climateTag": "Subpolar / Alpine",
+    "region": "Americas",
+    "hemisphere": "S",
+    "areaKm2": 65
   },
   {
     "name": "Utrecht",
@@ -5986,7 +8103,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-utrecht-nl",
     "latitude": 52.0907,
     "longitude": 5.1214,
-    "population": 358000
+    "population": 358000,
+    "koppenGroup": "C",
+    "climateTag": "Maritime Temperate",
+    "region": "Europe",
+    "hemisphere": "N",
+    "areaKm2": 139
   },
   {
     "name": "Vadodara",
@@ -6002,7 +8124,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-vadodara-in",
     "latitude": 22.3072,
     "longitude": 73.1812,
-    "population": 1822000
+    "population": 1822000,
+    "koppenGroup": "C",
+    "climateTag": "Humid Subtropical",
+    "region": "Asia",
+    "hemisphere": "N",
+    "areaKm2": 324
   },
   {
     "name": "Vaduz",
@@ -6015,7 +8142,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-vaduz-li",
     "latitude": 47.1415,
     "longitude": 9.5215,
-    "population": 5700
+    "population": 5700,
+    "koppenGroup": "D",
+    "climateTag": "Continental",
+    "region": "Asia",
+    "hemisphere": "N",
+    "areaKm2": 60
   },
   {
     "name": "Valencia",
@@ -6028,7 +8160,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-valencia-es",
     "latitude": 39.4699,
     "longitude": -0.3763,
-    "population": 800000
+    "population": 800000,
+    "koppenGroup": "C",
+    "climateTag": "Humid Subtropical",
+    "region": "Europe",
+    "hemisphere": "N",
+    "areaKm2": 211
   },
   {
     "name": "Valletta",
@@ -6041,7 +8178,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-valletta-mt",
     "latitude": 35.8989,
     "longitude": 14.5146,
-    "population": 6000
+    "population": 6000,
+    "koppenGroup": "C",
+    "climateTag": "Humid Subtropical",
+    "region": "Europe",
+    "hemisphere": "N",
+    "areaKm2": 60
   },
   {
     "name": "Valparaiso",
@@ -6057,7 +8199,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-valparaiso-cl",
     "latitude": -33.0472,
     "longitude": -71.6127,
-    "population": 296000
+    "population": 296000,
+    "koppenGroup": "C",
+    "climateTag": "Humid Subtropical",
+    "region": "Americas",
+    "hemisphere": "S",
+    "areaKm2": 126
   },
   {
     "name": "Vancouver",
@@ -6070,7 +8217,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-vancouver-ca",
     "latitude": 49.2827,
     "longitude": -123.1207,
-    "population": 662000
+    "population": 662000,
+    "koppenGroup": "D",
+    "climateTag": "Continental",
+    "region": "Americas",
+    "hemisphere": "N",
+    "areaKm2": 191
   },
   {
     "name": "Varanasi",
@@ -6087,7 +8239,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-varanasi-in",
     "latitude": 25.3176,
     "longitude": 82.9739,
-    "population": 1201000
+    "population": 1201000,
+    "koppenGroup": "C",
+    "climateTag": "Humid Subtropical",
+    "region": "Asia",
+    "hemisphere": "N",
+    "areaKm2": 261
   },
   {
     "name": "Vatican City",
@@ -6100,7 +8257,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-vatican-city-va",
     "latitude": 41.9029,
     "longitude": 12.4534,
-    "population": 825
+    "population": 825,
+    "koppenGroup": "C",
+    "climateTag": "Humid Subtropical",
+    "region": "Asia",
+    "hemisphere": "N",
+    "areaKm2": 792
   },
   {
     "name": "Venice",
@@ -6116,7 +8278,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-venice-it",
     "latitude": 45.4408,
     "longitude": 12.3155,
-    "population": 261000
+    "population": 261000,
+    "koppenGroup": "C",
+    "climateTag": "Maritime Temperate",
+    "region": "Europe",
+    "hemisphere": "N",
+    "areaKm2": 118
   },
   {
     "name": "Verkhoyansk",
@@ -6129,7 +8296,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-verkhoyansk-ru",
     "latitude": 67.55,
     "longitude": 133.385,
-    "population": 1300
+    "population": 1300,
+    "koppenGroup": "E",
+    "climateTag": "Polar / Tundra",
+    "region": "Europe",
+    "hemisphere": "N",
+    "areaKm2": 60
   },
   {
     "name": "Victoria",
@@ -6142,7 +8314,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-victoria-ca",
     "latitude": 48.4284,
     "longitude": -123.3656,
-    "population": 92000
+    "population": 92000,
+    "koppenGroup": "D",
+    "climateTag": "Continental",
+    "region": "Americas",
+    "hemisphere": "N",
+    "areaKm2": 69
   },
   {
     "name": "Victoria",
@@ -6155,7 +8332,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-victoria-sc",
     "latitude": -4.6191,
     "longitude": 55.4513,
-    "population": 26000
+    "population": 26000,
+    "koppenGroup": "A",
+    "climateTag": "Tropical Humid",
+    "region": "Asia",
+    "hemisphere": "S",
+    "areaKm2": 60
   },
   {
     "name": "Vienna",
@@ -6171,7 +8353,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-vienna-at",
     "latitude": 48.2082,
     "longitude": 16.3738,
-    "population": 1931000
+    "population": 1931000,
+    "koppenGroup": "D",
+    "climateTag": "Continental",
+    "region": "Europe",
+    "hemisphere": "N",
+    "areaKm2": 334
   },
   {
     "name": "Vientiane",
@@ -6184,7 +8371,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-vientiane-la",
     "latitude": 17.9757,
     "longitude": 102.6331,
-    "population": 948000
+    "population": 948000,
+    "koppenGroup": "A",
+    "climateTag": "Tropical Savanna",
+    "region": "Asia",
+    "hemisphere": "N",
+    "areaKm2": 231
   },
   {
     "name": "Vilnius",
@@ -6197,7 +8389,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-vilnius-lt",
     "latitude": 54.6872,
     "longitude": 25.2797,
-    "population": 592000
+    "population": 592000,
+    "koppenGroup": "D",
+    "climateTag": "Continental",
+    "region": "Europe",
+    "hemisphere": "N",
+    "areaKm2": 181
   },
   {
     "name": "Warsaw",
@@ -6213,7 +8410,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-warsaw-pl",
     "latitude": 52.2297,
     "longitude": 21.0122,
-    "population": 1790000
+    "population": 1790000,
+    "koppenGroup": "D",
+    "climateTag": "Continental",
+    "region": "Europe",
+    "hemisphere": "N",
+    "areaKm2": 321
   },
   {
     "name": "Washington",
@@ -6230,7 +8432,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-washington-us",
     "latitude": 38.9072,
     "longitude": -77.0369,
-    "population": 678000
+    "population": 678000,
+    "koppenGroup": "C",
+    "climateTag": "Humid Subtropical",
+    "region": "Americas",
+    "hemisphere": "N",
+    "areaKm2": 194
   },
   {
     "name": "Wellington",
@@ -6246,7 +8453,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-wellington-nz",
     "latitude": -41.2865,
     "longitude": 174.7762,
-    "population": 215000
+    "population": 215000,
+    "koppenGroup": "C",
+    "climateTag": "Humid Subtropical",
+    "region": "Oceania",
+    "hemisphere": "S",
+    "areaKm2": 107
   },
   {
     "name": "Windhoek",
@@ -6259,7 +8471,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-windhoek-na",
     "latitude": -22.5609,
     "longitude": 17.0658,
-    "population": 431000
+    "population": 431000,
+    "koppenGroup": "B",
+    "climateTag": "Hot Desert",
+    "region": "Africa",
+    "hemisphere": "S",
+    "areaKm2": 153
   },
   {
     "name": "Winnipeg",
@@ -6272,7 +8489,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-winnipeg-ca",
     "latitude": 49.8951,
     "longitude": -97.1384,
-    "population": 749000
+    "population": 749000,
+    "koppenGroup": "D",
+    "climateTag": "Continental",
+    "region": "Americas",
+    "hemisphere": "N",
+    "areaKm2": 204
   },
   {
     "name": "Wuhan",
@@ -6285,7 +8507,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-wuhan-cn",
     "latitude": 30.5928,
     "longitude": 114.3055,
-    "population": 12326000
+    "population": 12326000,
+    "koppenGroup": "C",
+    "climateTag": "Humid Subtropical",
+    "region": "Asia",
+    "hemisphere": "N",
+    "areaKm2": 876
   },
   {
     "name": "Xi'an",
@@ -6302,7 +8529,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-xi-an-cn",
     "latitude": 34.3416,
     "longitude": 108.9398,
-    "population": 12952000
+    "population": 12952000,
+    "koppenGroup": "C",
+    "climateTag": "Humid Subtropical",
+    "region": "Asia",
+    "hemisphere": "N",
+    "areaKm2": 899
   },
   {
     "name": "Yakutsk",
@@ -6315,7 +8547,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-yakutsk-ru",
     "latitude": 62.0355,
     "longitude": 129.6755,
-    "population": 355000
+    "population": 355000,
+    "koppenGroup": "D",
+    "climateTag": "Subpolar / Cold",
+    "region": "Europe",
+    "hemisphere": "N",
+    "areaKm2": 138
   },
   {
     "name": "Yamoussoukro",
@@ -6328,7 +8565,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-yamoussoukro-ci",
     "latitude": 6.8276,
     "longitude": -5.2893,
-    "population": 355000
+    "population": 355000,
+    "koppenGroup": "A",
+    "climateTag": "Tropical Humid",
+    "region": "Africa",
+    "hemisphere": "N",
+    "areaKm2": 138
   },
   {
     "name": "Yangon",
@@ -6344,7 +8586,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-yangon-mm",
     "latitude": 16.8661,
     "longitude": 96.1951,
-    "population": 5430000
+    "population": 5430000,
+    "koppenGroup": "A",
+    "climateTag": "Tropical Savanna",
+    "region": "Asia",
+    "hemisphere": "N",
+    "areaKm2": 572
   },
   {
     "name": "Yaounde",
@@ -6360,7 +8607,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-yaounde-cm",
     "latitude": 3.848,
     "longitude": 11.5021,
-    "population": 4159000
+    "population": 4159000,
+    "koppenGroup": "A",
+    "climateTag": "Tropical Humid",
+    "region": "Africa",
+    "hemisphere": "N",
+    "areaKm2": 498
   },
   {
     "name": "Yerevan",
@@ -6373,7 +8625,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-yerevan-am",
     "latitude": 40.1792,
     "longitude": 44.4991,
-    "population": 1093000
+    "population": 1093000,
+    "koppenGroup": "C",
+    "climateTag": "Humid Subtropical",
+    "region": "Asia",
+    "hemisphere": "N",
+    "areaKm2": 249
   },
   {
     "name": "Yokohama",
@@ -6386,7 +8643,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-yokohama-jp",
     "latitude": 35.4437,
     "longitude": 139.638,
-    "population": 3770000
+    "population": 3770000,
+    "koppenGroup": "C",
+    "climateTag": "Humid Subtropical",
+    "region": "Asia",
+    "hemisphere": "N",
+    "areaKm2": 473
   },
   {
     "name": "Zagreb",
@@ -6399,7 +8661,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-zagreb-hr",
     "latitude": 45.815,
     "longitude": 15.9819,
-    "population": 790000
+    "population": 790000,
+    "koppenGroup": "D",
+    "climateTag": "Continental",
+    "region": "Europe",
+    "hemisphere": "N",
+    "areaKm2": 210
   },
   {
     "name": "Zaragoza",
@@ -6415,7 +8682,12 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-zaragoza-es",
     "latitude": 41.6488,
     "longitude": -0.8891,
-    "population": 675000
+    "population": 675000,
+    "koppenGroup": "C",
+    "climateTag": "Humid Subtropical",
+    "region": "Europe",
+    "hemisphere": "N",
+    "areaKm2": 193
   },
   {
     "name": "Zurich",
@@ -6431,6 +8703,11 @@ export const WORLD_CITIES: WorldCity[] = [
     "id": "local-zurich-ch",
     "latitude": 47.3769,
     "longitude": 8.5417,
-    "population": 421000
+    "population": 421000,
+    "koppenGroup": "C",
+    "climateTag": "Maritime Temperate",
+    "region": "Europe",
+    "hemisphere": "N",
+    "areaKm2": 275
   }
 ];

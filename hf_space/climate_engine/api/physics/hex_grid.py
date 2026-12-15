@@ -1,0 +1,643 @@
+"""
+climate_engine/api/physics/hex_grid.py — H3 hex grid generation and UHI decay.
+"""
+from __future__ import annotations
+
+import logging
+import math
+import asyncio
+import json
+import os
+import re
+from typing import Optional
+from dataclasses import dataclass
+
+import httpx
+import h3
+
+from .utils import rate_limit_lock
+
+logger = logging.getLogger(__name__)
+
+_CITY_BOUNDS_PATH = os.path.join(os.path.dirname(__file__), "../../data/city_bounds.json")
+_CITY_COORDS_PATH = os.path.join(os.path.dirname(__file__), "../../data/city_coords.json")
+_CITY_POLYGONS_PATH = os.path.join(os.path.dirname(__file__), "../../data/city_polygons.json")
+try:
+    with open(_CITY_BOUNDS_PATH, "r") as _fb:
+        _METRO_BOUNDS: dict = json.load(_fb)
+    with open(_CITY_COORDS_PATH, "r") as _fc:
+        _METRO_COORDS: dict = json.load(_fc)
+except Exception:
+    _METRO_BOUNDS = {}
+    _METRO_COORDS = {}
+
+try:
+    with open(_CITY_POLYGONS_PATH, "r") as _fp:
+        _CITY_POLYGONS: dict = json.load(_fp)
+except Exception:
+    _CITY_POLYGONS = {}
+
+
+def _resolve_polygon_entry(key: str) -> Optional[dict]:
+    entry = _CITY_POLYGONS.get(key)
+    if not entry:
+        return None
+    if "alias" in entry:
+        return _CITY_POLYGONS.get(entry["alias"])
+    return entry
+
+
+def _find_verified_city_polygon(
+    city_name: str, center_lat: Optional[float], center_lng: Optional[float]
+) -> Optional[dict]:
+    """Match a city query or center coordinates against pre-loaded verified city polygons."""
+    if not _CITY_POLYGONS:
+        return None
+    parts = [p.strip().lower() for p in city_name.split(",") if p.strip()]
+    slug_city = re.sub(r"\s+", "_", re.sub(r"[^a-z0-9 ]", "", parts[0])) if parts else ""
+    slug_full = re.sub(r"\s+", "_", re.sub(r"[^a-z0-9 ]", "", f"{parts[0]} {parts[-1]}")) if len(parts) >= 2 else ""
+
+    if slug_full:
+        resolved = _resolve_polygon_entry(slug_full)
+        if resolved:
+            return resolved
+    for key in _CITY_POLYGONS:
+        if slug_city and (key == slug_city or key.startswith(f"{slug_city}_")):
+            resolved = _resolve_polygon_entry(key)
+            if resolved:
+                return resolved
+
+    if center_lat is not None and center_lng is not None:
+        best_entry = None
+        best_d2 = 0.15 ** 2
+        for key, raw in _CITY_POLYGONS.items():
+            resolved = _resolve_polygon_entry(key)
+            if not resolved:
+                continue
+            d2 = (float(resolved.get("center_lat", 999)) - center_lat) ** 2 + (float(resolved.get("center_lng", 999)) - center_lng) ** 2
+            if d2 <= best_d2:
+                best_d2 = d2
+                best_entry = resolved
+        if best_entry:
+            return best_entry
+    return None
+
+
+def _find_verified_metro_bounds(
+    city_name: str, center_lat: Optional[float], center_lng: Optional[float]
+) -> Optional[dict]:
+    """Match city query or downtown coordinates against verified metro bounding boxes."""
+    parts = [p.strip().lower() for p in city_name.split(",") if p.strip()]
+    slug_city = re.sub(r"\s+", "_", re.sub(r"[^a-z0-9 ]", "", parts[0])) if parts else ""
+    slug_full = re.sub(r"\s+", "_", re.sub(r"[^a-z0-9 ]", "", f"{parts[0]} {parts[-1]}")) if len(parts) >= 2 else ""
+
+    if slug_full and slug_full in _METRO_BOUNDS:
+        return _METRO_BOUNDS[slug_full]
+    for key, bbox in _METRO_BOUNDS.items():
+        if slug_city and (key == slug_city or key.startswith(f"{slug_city}_")):
+            return bbox
+
+    if center_lat is not None and center_lng is not None:
+        best_key = None
+        best_d2 = 0.12 ** 2
+        for key, coord in _METRO_COORDS.items():
+            if key not in _METRO_BOUNDS:
+                continue
+            d2 = (float(coord.get("lat", 999)) - center_lat) ** 2 + (float(coord.get("lng", 999)) - center_lng) ** 2
+            if d2 <= best_d2:
+                best_d2 = d2
+                best_key = key
+        if best_key:
+            return _METRO_BOUNDS[best_key]
+    return None
+
+
+# ── H3CoverageResult ──────────────────────────────────────────────────────────
+
+@dataclass(frozen=True)
+class H3CoverageResult:
+    """H3 hexagon coverage result with methodology tracking."""
+
+    hexagons: tuple[str, ...]
+    coverage_method: str
+    center_lat: float
+    center_lng: float
+    boundary_source: str
+    coverage_area_km2: Optional[float] = None
+    resolution_used: int = 9
+
+
+# ── GeoJSON coordinate extraction ─────────────────────────────────────────────
+
+def _point_in_ring(lat: float, lng: float, ring: list[list[float]]) -> bool:
+    """Ray-casting point-in-polygon check over [lon, lat] GeoJSON ring."""
+    inside = False
+    n = len(ring)
+    if n < 3:
+        return False
+    j = n - 1
+    for i in range(n):
+        xi, yi = ring[i][0], ring[i][1]
+        xj, yj = ring[j][0], ring[j][1]
+        intersect = ((yi > lat) != (yj > lat)) and (
+            lng < (xj - xi) * (lat - yi) / ((yj - yi) or 1e-12) + xi
+        )
+        if intersect:
+            inside = not inside
+        j = i
+    return inside
+
+
+def _ring_min_dist_km(ring: list[list[float]], ref_lat: float, ref_lng: float) -> float:
+    """Minimum surface distance (km) from a polygon ring to (ref_lat, ref_lng)."""
+    if _point_in_ring(ref_lat, ref_lng, ring):
+        return 0.0
+    cos_lat = max(0.1, math.cos(math.radians(ref_lat)))
+    min_d2 = float("inf")
+    for pt in ring:
+        dy = pt[1] - ref_lat
+        dx = (pt[0] - ref_lng) * cos_lat
+        d2 = dx * dx + dy * dy
+        if d2 < min_d2:
+            min_d2 = d2
+    return math.sqrt(min_d2) * 111.0 if min_d2 < float("inf") else float("inf")
+
+
+def _filter_contiguous_urban_polygons(
+    geojson: dict,
+    center_lat: Optional[float],
+    center_lng: Optional[float],
+    max_island_dist_km: float = 45.0,
+) -> dict:
+    """
+    Strip distant offshore islands (e.g., Tokyo's Izu/Ogasawara chains) from
+    MultiPolygon city boundaries while retaining mainland cores and nearby bay/harbor islands.
+    """
+    if geojson.get("type") != "MultiPolygon":
+        return geojson
+    coords = geojson.get("coordinates", [])
+    polys = [poly for poly in coords if poly and poly[0] and len(poly[0]) >= 4]
+    if len(polys) <= 1:
+        return geojson
+
+    if center_lat is not None and center_lng is not None and (
+        abs(center_lat) >= 0.001 or abs(center_lng) >= 0.001
+    ):
+        ref_lat, ref_lng = float(center_lat), float(center_lng)
+    else:
+        largest = max(polys, key=lambda p: _estimate_polygon_area_km2(p[0]))
+        ref_lat = sum(pt[1] for pt in largest[0]) / len(largest[0])
+        ref_lng = sum(pt[0] for pt in largest[0]) / len(largest[0])
+
+    scored: list[tuple[float, float, list]] = []
+    for poly in polys:
+        dist_km = _ring_min_dist_km(poly[0], ref_lat, ref_lng)
+        area_km2 = _estimate_polygon_area_km2(poly[0])
+        scored.append((dist_km, -area_km2, poly))
+
+    scored.sort(key=lambda item: (item[0] > 0.0, item[0], item[1]))
+    primary_dist, _, primary_poly = scored[0]
+
+    kept: list = [primary_poly]
+    for dist_km, _, poly in scored[1:]:
+        if dist_km <= max_island_dist_km:
+            kept.append(poly)
+
+    if len(kept) < len(polys):
+        logger.info(
+            "[hex_grid] Filtered MultiPolygon offshore islands (>%.0f km): kept %d/%d polygons near (%.4f, %.4f)",
+            max_island_dist_km, len(kept), len(polys), ref_lat, ref_lng,
+        )
+
+    if len(kept) == 1:
+        return {"type": "Polygon", "coordinates": kept[0]}
+    return {"type": "MultiPolygon", "coordinates": kept}
+
+
+def _extract_polygon_rings(geojson: dict) -> list[list[list[float]]]:
+    """Extract outer coordinate rings from GeoJSON Polygon or MultiPolygon."""
+    geom_type = geojson.get("type", "")
+    coords = geojson.get("coordinates", [])
+
+    if geom_type == "Polygon":
+        if coords and coords[0]:
+            return [coords[0]]
+    elif geom_type == "MultiPolygon":
+        # Sort rings largest-first and retain up to top 8 contiguous urban landmasses
+        rings = [poly[0] for poly in coords if poly and poly[0] and len(poly[0]) >= 4]
+        rings.sort(key=_estimate_polygon_area_km2, reverse=True)
+        if rings:
+            return rings[:8]
+
+    raise ValueError(f"Unsupported geometry type: {geom_type}")
+
+
+def _extract_polygon_coords(geojson: dict) -> list[list[float]]:
+    """Extract largest outer polygon ring from GeoJSON Polygon or MultiPolygon."""
+    return _extract_polygon_rings(geojson)[0]
+
+
+# ── Adaptive H3 Resolution ────────────────────────────────────────────────────
+
+_H3_CELL_AREA_KM2: dict[int, float] = {
+    9: 0.1053,
+    8: 0.7373,
+    7: 5.1609,
+    6: 36.1290,
+}
+_HEX_OVERFLOW_THRESHOLD = 7_500
+_HEX_HARD_CAP           = 8_000
+_HEX_RESOLUTION_MIN     = 6
+_MIN_VIABLE_HEXES       = 19  # H3 grid_disk(k=2) guarantees viable coverage on tiny islands/coasts
+
+
+def _estimate_polygon_area_km2(coords: list[list[float]]) -> float:
+    """
+    Shoelace area over [lon, lat] GeoJSON pairs, projected to km² via centre-latitude.
+    Fast O(n) estimate — no external dependencies.
+    """
+    n = len(coords)
+    if n < 3:
+        return 0.0
+    area_deg2 = 0.0
+    for i in range(n - 1):
+        area_deg2 += coords[i][0] * coords[i + 1][1]
+        area_deg2 -= coords[i + 1][0] * coords[i][1]
+    area_deg2 = abs(area_deg2) / 2.0
+    lat_c   = sum(c[1] for c in coords) / n
+    lat_rad = math.radians(lat_c)
+    return area_deg2 * 110.574 * (111.32 * math.cos(lat_rad))
+
+
+def _adaptive_polyfill(
+    geo_dict: dict,
+    coords: list[list[float]],
+    start_resolution: int = 9,
+) -> tuple[set, int]:
+    """
+    Run h3.polyfill at the highest resolution whose estimated cell count stays
+    within _HEX_OVERFLOW_THRESHOLD. Never executes an over-budget polyfill.
+
+    Returns (hex_set, resolution_used).
+    """
+    area_km2   = _estimate_polygon_area_km2(coords)
+    chosen_res = _HEX_RESOLUTION_MIN
+
+    for res in range(start_resolution, _HEX_RESOLUTION_MIN - 1, -1):
+        cell_area = _H3_CELL_AREA_KM2.get(res, _H3_CELL_AREA_KM2[9])
+        estimated = int(area_km2 / cell_area) if cell_area > 0 else 0
+        if estimated <= _HEX_OVERFLOW_THRESHOLD or res == _HEX_RESOLUTION_MIN:
+            chosen_res = res
+            break
+
+    if chosen_res < start_resolution:
+        logger.warning(
+            "[hex_grid] Resolution %d overflow detected. "
+            "Stepping down resolution to balance compute constraints. "
+            "(polygon %.1f km² → using Resolution %d)",
+            start_resolution, area_km2, chosen_res,
+        )
+
+    outer_latlng = [(c[1], c[0]) for c in coords]
+    poly = h3.LatLngPoly(outer_latlng)
+    hex_set = set(h3.h3shape_to_cells(poly, chosen_res))
+    return hex_set, chosen_res
+
+
+def _cap_hexagons(
+    hexagons: list[str],
+    cap: int = _HEX_HARD_CAP,
+    center_lat: Optional[float] = None,
+    center_lng: Optional[float] = None,
+) -> list[str]:
+    """
+    Cap cell count for lightweight JSON payloads while preserving the urban core.
+    When center coordinates are supplied, keeps the `cap` closest cells to the city
+    core so sprawling regional boundaries (emirates, island prefectures) never
+    crowd out downtown cells with distant exclaves or archipelagos.
+    """
+    if len(hexagons) <= cap:
+        return hexagons
+    if center_lat is not None and center_lng is not None:
+        cos_lat = max(0.1, math.cos(math.radians(center_lat)))
+
+        def _dist2(hx: str) -> float:
+            h_lat, h_lng = h3.cell_to_latlng(hx)
+            d_lat = h_lat - center_lat
+            d_lng = (h_lng - center_lng) * cos_lat
+            return d_lat * d_lat + d_lng * d_lng
+
+        return sorted(hexagons, key=_dist2)[:cap]
+    hexagons.sort()
+    stride = max(1, len(hexagons) // cap)
+    return hexagons[::stride][:cap]
+
+
+def _ensure_minimum_hex_disk(
+    hex_set: set[str], center_lat: float, center_lng: float, resolution: int
+) -> list[str]:
+    """Guarantee at least _MIN_VIABLE_HEXES and presence of core ring around the city center."""
+    center_cell = h3.latlng_to_cell(center_lat, center_lng, resolution)
+    if len(hex_set) < _MIN_VIABLE_HEXES:
+        disk = set(h3.grid_disk(center_cell, 4))  # 61 cells (~6 km² at res 9)
+        hex_set = hex_set | disk
+    else:
+        # Ensure at least the 7-cell downtown center ring is present alongside the boundary
+        hex_set = hex_set | set(h3.grid_disk(center_cell, 1))
+    return _cap_hexagons(list(hex_set), center_lat=center_lat, center_lng=center_lng)
+
+
+async def get_city_hexagons(
+    city_name: str,
+    resolution: int = 9,
+    center_lat: Optional[float] = None,
+    center_lng: Optional[float] = None,
+) -> H3CoverageResult:
+    """
+    Generate H3 hexagons covering a city boundary.
+
+    Three-tier live resolution cascade:
+      1. Nominatim OSM polygon / bounding-box → _adaptive_polyfill
+      2. Authoritative (center_lat, center_lng) or Open-Meteo coordinate → h3.grid_disk
+      3. All geocoders fail → ValueError propagated to caller
+    """
+    has_auth_center = (
+        center_lat is not None
+        and center_lng is not None
+        and (abs(center_lat) >= 0.001 or abs(center_lng) >= 0.001)
+    )
+
+    # ── Tier 0: Verified Organic City Boundary Polygon (zero external round-trip) ──
+    verified_poly = _find_verified_city_polygon(city_name, center_lat, center_lng)
+    if verified_poly and verified_poly.get("coordinates"):
+        coords = verified_poly["coordinates"]
+        ring = coords[0]
+        c_lat = float(verified_poly.get("center_lat", center_lat or 0.0))
+        c_lng = float(verified_poly.get("center_lng", center_lng or 0.0))
+        geo_dict = {"type": verified_poly.get("type", "Polygon"), "coordinates": coords}
+        hex_set, res_used = _adaptive_polyfill(geo_dict, ring, resolution)
+        hexagons = _ensure_minimum_hex_disk(hex_set, c_lat, c_lng, res_used)
+        if hexagons:
+            logger.info(
+                "[hex_grid] Verified polygon H3 coverage for '%s': %d hexagons (res %d, area=%s km²)",
+                city_name, len(hexagons), res_used, verified_poly.get("area_km2"),
+            )
+            return H3CoverageResult(
+                hexagons=tuple(hexagons),
+                coverage_method="verified_city_polygon",
+                center_lat=c_lat,
+                center_lng=c_lng,
+                boundary_source="verified_city_polygon",
+                coverage_area_km2=float(verified_poly["area_km2"]) if verified_poly.get("area_km2") is not None else None,
+                resolution_used=res_used,
+            )
+
+    url = (
+        f"https://nominatim.openstreetmap.org/search"
+        f"?q={city_name}&format=json&polygon_geojson=1&addressdetails=1&extratags=1&limit=5"
+        f"&featuretype=settlement&layer=address"
+    )
+    headers = {"User-Agent": "OpenPlanet-Climate-Engine/2.0"}
+
+    max_attempts = 3
+    results = None
+
+    for attempt in range(1, max_attempts + 1):
+        try:
+            async with rate_limit_lock:
+                async with httpx.AsyncClient(timeout=15.0, trust_env=False) as client:
+                    resp = await client.get(url, headers=headers)
+                    if resp.status_code == 429:
+                        await asyncio.sleep(2 ** attempt)
+                        continue
+                    resp.raise_for_status()
+                    results = resp.json()
+            break
+        except Exception as exc:
+            if attempt < max_attempts:
+                await asyncio.sleep(2 ** attempt)
+                logger.warning("Nominatim attempt %d for '%s' failed: %s", attempt, city_name, exc)
+            else:
+                logger.error("Nominatim completely failed for '%s': %s", city_name, exc)
+
+    if not results:
+        if has_auth_center:
+            c_lat, c_lng = float(center_lat), float(center_lng)
+            center_cell = h3.latlng_to_cell(c_lat, c_lng, resolution)
+            hex_collection = _cap_hexagons(list(h3.grid_disk(center_cell, 25)))
+            logger.info(
+                "[hex_grid] Authoritative grid_disk fallback for '%s': %d hexagons at (%.4f, %.4f)",
+                city_name, len(hex_collection), c_lat, c_lng,
+            )
+            return H3CoverageResult(
+                hexagons=tuple(hex_collection),
+                coverage_method="dynamic_hex_mesh_generation",
+                center_lat=c_lat,
+                center_lng=c_lng,
+                boundary_source="authoritative_coords",
+                resolution_used=resolution,
+            )
+
+        logger.warning(
+            "Nominatim returned no results for '%s' — shifting to Open-Meteo dynamic mesh router",
+            city_name,
+        )
+        try:
+            async with httpx.AsyncClient(timeout=10.0, trust_env=False) as client:
+                resp = await client.get(
+                    "https://geocoding-api.open-meteo.com/v1/search",
+                    params={
+                        "name": city_name.split(",")[0].strip(),
+                        "count": 1,
+                        "format": "json",
+                    },
+                )
+                resp.raise_for_status()
+                geo_results = resp.json().get("results", [])
+
+            if not geo_results:
+                raise ValueError(f"Open-Meteo: no geographic coordinate mesh for '{city_name}'")
+
+            c_lat = float(geo_results[0]["latitude"])
+            c_lng = float(geo_results[0]["longitude"])
+
+            center_cell = h3.latlng_to_cell(c_lat, c_lng, resolution)
+            radius_steps = 35
+            hex_collection = _cap_hexagons(list(h3.grid_disk(center_cell, radius_steps)))
+
+            logger.info(
+                "[hex_grid] Dynamic mesh for '%s': %d hexagons (k=%d, res=%d) "
+                "centred at (%.4f, %.4f)",
+                city_name, len(hex_collection), radius_steps, resolution,
+                c_lat, c_lng,
+            )
+            return H3CoverageResult(
+                hexagons=tuple(hex_collection),
+                coverage_method="dynamic_hex_mesh_generation",
+                center_lat=c_lat,
+                center_lng=c_lng,
+                boundary_source="open_meteo_geocoder",
+                resolution_used=resolution,
+            )
+
+        except Exception as geo_exc:
+            logger.error("Open-Meteo dynamic mesh failed for '%s': %s", city_name, geo_exc)
+
+        raise ValueError(
+            f"Geographic coordinate mesh could not resolve for '{city_name}'. "
+            "Please verify spelling or supply a major surrounding municipality."
+        )
+
+    best_result = None
+    # Prefer city/municipal-scale OSM polygons near authoritative center
+    # (admin_level 4–8, avoiding tiny inner wards/suburbs when city center matches).
+    _WARD_ADDRESSTYPES = frozenset({"suburb", "neighbourhood", "quarter", "city_district", "hamlet"})
+    _CITY_ADMIN_LEVELS = frozenset({"4", "5", "6", "7", "8"})
+
+    def _poly_score(r: dict) -> tuple[int, float]:
+        addr_type = str(r.get("addresstype") or "").lower()
+        admin_lvl = str((r.get("extratags") or {}).get("admin_level") or "")
+        is_tiny_ward = 1 if (addr_type in _WARD_ADDRESSTYPES or (admin_lvl and admin_lvl not in _CITY_ADMIN_LEVELS)) else 0
+        if has_auth_center:
+            dist2 = (float(r.get("lat", 0)) - float(center_lat)) ** 2 + (float(r.get("lon", 0)) - float(center_lng)) ** 2
+        else:
+            dist2 = 0.0
+        return (is_tiny_ward, dist2)
+
+    candidates_poly = [
+        r for r in results
+        if (r.get("class") == "boundary" or r.get("type") == "administrative")
+        and r.get("geojson", {}).get("type") in ("Polygon", "MultiPolygon")
+    ]
+    if candidates_poly:
+        best_result = min(candidates_poly, key=_poly_score)
+
+    if not best_result:
+        if has_auth_center:
+            best_result = min(
+                results,
+                key=lambda r: (float(r.get("lat", 0)) - float(center_lat)) ** 2 + (float(r.get("lon", 0)) - float(center_lng)) ** 2,
+            )
+        else:
+            best_result = results[0]
+
+    c_lat = float(best_result.get("lat", center_lat or 0))
+    c_lng = float(best_result.get("lon", center_lng or 0))
+    if has_auth_center:
+        # Preserve authoritative downtown coordinates so sprawling emirate/prefecture
+        # boundary centroids (e.g. exclave mountains) never displace the UHI core.
+        c_lat_auth, c_lng_auth = float(center_lat), float(center_lng)
+        if abs(c_lat - c_lat_auth) > 1.5 or abs(c_lng - c_lng_auth) > 1.5:
+            center_cell = h3.latlng_to_cell(c_lat_auth, c_lng_auth, resolution)
+            return H3CoverageResult(
+                hexagons=tuple(_cap_hexagons(list(h3.grid_disk(center_cell, 25)), center_lat=c_lat_auth, center_lng=c_lng_auth)),
+                coverage_method="dynamic_hex_mesh_generation",
+                center_lat=c_lat_auth,
+                center_lng=c_lng_auth,
+                boundary_source="authoritative_coords_guard",
+                resolution_used=resolution,
+            )
+        c_lat, c_lng = c_lat_auth, c_lng_auth
+
+    geojson = best_result.get("geojson")
+
+    if geojson and geojson.get("type") in ("Polygon", "MultiPolygon"):
+        try:
+            geojson = _filter_contiguous_urban_polygons(geojson, c_lat, c_lng)
+            rings = _extract_polygon_rings(geojson)
+            combined_hex: set[str] = set()
+            res_used = resolution
+            for ring in rings:
+                if len(ring) < 4:
+                    continue
+                geo_dict = {"type": "Polygon", "coordinates": [ring]}
+                sub_set, res_used = _adaptive_polyfill(geo_dict, ring, resolution)
+                combined_hex.update(sub_set)
+            hexagons = _ensure_minimum_hex_disk(combined_hex, c_lat, c_lng, res_used)
+            # If Nominatim returned only a tiny inner municipal ward (e.g. NDMC New Delhi
+            # 42 km² / City of London 2.9 km²) inside a verified metropolitan city bounds box,
+            # upgrade to full metropolitan H3 coverage so maps represent the urban area accurately.
+            metro_box = _find_verified_metro_bounds(city_name, c_lat, c_lng)
+            if metro_box and len(hexagons) < 800:
+                b_coords = [
+                    [float(metro_box["lng_min"]), float(metro_box["lat_min"])],
+                    [float(metro_box["lng_max"]), float(metro_box["lat_min"])],
+                    [float(metro_box["lng_max"]), float(metro_box["lat_max"])],
+                    [float(metro_box["lng_min"]), float(metro_box["lat_max"])],
+                    [float(metro_box["lng_min"]), float(metro_box["lat_min"])],
+                ]
+                b_dict = {"type": "Polygon", "coordinates": [b_coords]}
+                box_set, box_res = _adaptive_polyfill(b_dict, b_coords, resolution)
+                merged_hex = _ensure_minimum_hex_disk(box_set, c_lat, c_lng, box_res)
+                if len(merged_hex) > len(hexagons):
+                    logger.info(
+                        "[hex_grid] Expanded inner ward (%d hexes) to full metro bounds (%d hexes, res %d) for '%s'",
+                        len(hexagons), len(merged_hex), box_res, city_name,
+                    )
+                    return H3CoverageResult(
+                        hexagons=tuple(merged_hex),
+                        coverage_method="metro_bounds_expansion",
+                        center_lat=c_lat,
+                        center_lng=c_lng,
+                        boundary_source="verified_metro_bounds",
+                        resolution_used=box_res,
+                    )
+
+            if hexagons:
+                logger.info(
+                    "H3 coverage for '%s': %d hexagons (res %d) from %s boundary",
+                    city_name, len(hexagons), res_used, geojson["type"],
+                )
+                return H3CoverageResult(
+                    hexagons=tuple(hexagons),
+                    coverage_method=geojson["type"].lower(),
+                    center_lat=c_lat,
+                    center_lng=c_lng,
+                    boundary_source="nominatim_polygon",
+                    resolution_used=res_used,
+                )
+        except Exception as exc:
+            logger.warning("Polygon extraction failed for '%s': %s", city_name, exc)
+
+    bbox = best_result.get("boundingbox")
+    if bbox and len(bbox) == 4:
+        lat_min, lat_max, lon_min, lon_max = map(float, bbox)
+        bbox_coords = [
+            [lon_min, lat_min],
+            [lon_max, lat_min],
+            [lon_max, lat_max],
+            [lon_min, lat_max],
+            [lon_min, lat_min],
+        ]
+        geo_dict = {"type": "Polygon", "coordinates": [bbox_coords]}
+        hex_set, res_used = _adaptive_polyfill(geo_dict, bbox_coords, resolution)
+        hexagons = _ensure_minimum_hex_disk(hex_set, c_lat, c_lng, res_used)
+
+        lat_rad        = math.radians(abs(c_lat))
+        lng_km_per_deg = 111.32 * math.cos(lat_rad)
+        area_km2       = (abs(lat_max - lat_min) * 110.574) * (abs(lon_max - lon_min) * lng_km_per_deg)
+
+        logger.info(
+            "H3 coverage for '%s': %d hexagons (res %d) from bounding box (%.1f km²)",
+            city_name, len(hexagons), res_used, area_km2,
+        )
+        return H3CoverageResult(
+            hexagons=tuple(hexagons),
+            coverage_method="official_bounding_box",
+            center_lat=c_lat,
+            center_lng=c_lng,
+            boundary_source="nominatim_bbox",
+            coverage_area_km2=round(area_km2, 2),
+            resolution_used=res_used,
+        )
+
+    logger.info("No boundary data for '%s' — using core hex disk mesh", city_name)
+    hexagons = _ensure_minimum_hex_disk(set(), c_lat, c_lng, resolution)
+    return H3CoverageResult(
+        hexagons=tuple(hexagons),
+        coverage_method="dynamic_hex_mesh_generation",
+        center_lat=c_lat,
+        center_lng=c_lng,
+        boundary_source="core_hex_disk",
+        resolution_used=resolution,
+    )

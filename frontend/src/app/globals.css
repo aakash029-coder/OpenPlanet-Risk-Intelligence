@@ -7,24 +7,26 @@
    ══════════════════════════════════════════════════════════════════════════════ */
 
 :root {
-  --canvas:          #050608;
-  --panel:           #0A0A0C;
-  --raised:          #0F0F12;
-  --raised-hover:    #141418;
-  --hairline:        rgba(255, 255, 255, 0.06);
-  --hairline-strong: rgba(255, 255, 255, 0.12);
-  --text:            #EDEDEF;
-  --text-2:          #B4B4BD;  /* raised from #A1A1AA — WCAG AA on --canvas */
-  --muted:           #8C8C96;  /* raised from #52525B — readable AA for small labels */
-  --heat-1:          #2F6F8F;
-  --heat-2:          #B79237;
-  --heat-3:          #BE6A2E;
-  --heat-4:          #A23A30;
-  --heat-5:          #6E2020;
-  --positive:        #5E8C6A;
-  --reference:       #6E8CA8;
-  --copper:          #B08D57;
-  --copper-glow:     rgba(176, 141, 87, 0.15);
+  --canvas:          #07090D;
+  --panel:           #0D1117;
+  --raised:          #131922;
+  --raised-hover:    #19212D;
+  --hairline:        rgba(255, 255, 255, 0.08);
+  --hairline-strong: rgba(255, 255, 255, 0.16);
+  --text:            #F3F6FA;
+  --text-2:          #9AA5B4;
+  --muted:           #6B7686;
+  --amber:           #E89B3C;
+  --heat-critical:   #E05252;
+  --heat-1:          #4B9CD3;
+  --heat-2:          #E89B3C;
+  --heat-3:          #D97724;
+  --heat-4:          #E05252;
+  --heat-5:          #9E2A2B;
+  --positive:        #34B37E;
+  --reference:       #4B9CD3;
+  --copper:          #E89B3C;
+  --copper-glow:     rgba(232, 155, 60, 0.12);
 }
 
 html, body {
@@ -35,6 +37,7 @@ html, body {
 }
 
 body {
+  font-family: var(--font-sans), system-ui, sans-serif;
   color: var(--text);
   background: var(--canvas);
   margin: 0;
@@ -77,9 +80,7 @@ body {
 }
 
 .glass-nav {
-  backdrop-filter: blur(32px) saturate(200%) brightness(0.85);
-  -webkit-backdrop-filter: blur(32px) saturate(200%) brightness(0.85);
-  background: rgba(6, 6, 8, 0.88);
+  background: #07090D;
 }
 
 .glass-card {
@@ -105,11 +106,11 @@ body {
    Glow System — premium data highlights
    ══════════════════════════════════════════════════════════════════════════════ */
 
-.glow-red    { text-shadow: 0 0 32px rgba(162, 58, 48, 0.45), 0 0 8px rgba(162, 58, 48, 0.25); }
-.glow-amber  { text-shadow: 0 0 32px rgba(183, 146, 55, 0.45), 0 0 8px rgba(183, 146, 55, 0.25); }
-.glow-green  { text-shadow: 0 0 32px rgba(94, 140, 106, 0.45), 0 0 8px rgba(94, 140, 106, 0.25); }
-.glow-copper { text-shadow: 0 0 40px rgba(176, 141, 87, 0.5), 0 0 14px rgba(176, 141, 87, 0.25); }
-.glow-blue   { text-shadow: 0 0 32px rgba(47, 111, 143, 0.5), 0 0 10px rgba(47, 111, 143, 0.25); }
+.glow-red    { text-shadow: none; }
+.glow-amber  { text-shadow: none; }
+.glow-green  { text-shadow: none; }
+.glow-copper { text-shadow: none; }
+.glow-blue   { text-shadow: none; }
 
 /* ── Gradient text ── */
 .gradient-text {
@@ -203,20 +204,38 @@ body {
 .btn-primary {
   position: relative;
   overflow: hidden;
-  transition: background 0.15s ease, transform 0.1s ease, box-shadow 0.2s ease;
+  transition: background 0.15s ease, color 0.15s ease;
 }
-.btn-primary::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.06) 50%, transparent 100%);
-  background-size: 400px 100%;
-  opacity: 0;
-  transition: opacity 0.2s ease;
+.btn-primary:active { transform: scale(0.995); }
+
+/* ── Institutional range sliders (muted slate track, crisp off-white thumb) ── */
+input[type="range"].op-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 4px;
+  background: #26303f;
+  border-radius: 2px;
+  outline: none;
 }
-.btn-primary:hover::after { opacity: 1; }
-.btn-primary:hover { box-shadow: 0 0 24px rgba(255,255,255,0.04); }
-.btn-primary:active { transform: scale(0.99); }
+input[type="range"].op-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 9999px;
+  background: #e2e8f0;
+  border: 1px solid #090b0f;
+  cursor: pointer;
+}
+input[type="range"].op-slider::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border-radius: 9999px;
+  background: #e2e8f0;
+  border: 1px solid #090b0f;
+  cursor: pointer;
+}
 
 .btn-ghost {
   position: relative;
@@ -276,8 +295,35 @@ a:focus-visible,
    Typography
    ══════════════════════════════════════════════════════════════════════════════ */
 
-.font-mono { font-variant-numeric: tabular-nums; }
+.font-mono,
+code,
+pre {
+  font-variant-numeric: tabular-nums;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
 .katex-display { overflow-x: auto; overflow-y: hidden; padding: 0.5rem 0; }
+
+/* ── MapLibre Attribution — dark translucent terminal pill (keeps attribution readable) ── */
+.maplibregl-ctrl-attrib,
+.maplibregl-ctrl.maplibregl-ctrl-attrib {
+  background: rgba(10, 14, 20, 0.75) !important;
+  color: #94a3b8 !important;
+  border: 1px solid rgba(51, 65, 85, 0.6) !important;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  font-family: var(--font-mono), ui-monospace, monospace !important;
+  font-size: 9px !important;
+  padding: 2px 6px !important;
+}
+.maplibregl-ctrl-attrib a {
+  color: #cbd5e1 !important;
+}
+.maplibregl-ctrl-attrib-button {
+  background-color: rgba(148, 163, 184, 0.78) !important;
+}
 
 /* ── Premium divider ── */
 .divider-gradient {
@@ -336,35 +382,7 @@ a:focus-visible,
   }
 }
 
-/* ══════════════════════════════════════════════════════════════════════════════
-   World Map Background — glossy atmospheric overlay
-   ══════════════════════════════════════════════════════════════════════════════ */
-
-.world-map-bg {
-  position: fixed;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  pointer-events: none;
-  z-index: 0;
-  opacity: 0.18;
-  filter: saturate(0.12) contrast(1.1) brightness(0.95);
-  mix-blend-mode: luminosity;
-  transform: translate3d(0,0,0);
-}
-
-/* Glossy atmosphere overlay on top of the map */
-.world-map-overlay {
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  z-index: 1;
-  background:
-    radial-gradient(ellipse 80% 50% at 50% 0%, rgba(176,141,87,0.03) 0%, transparent 60%),
-    radial-gradient(ellipse 60% 40% at 50% 100%, rgba(47,111,143,0.02) 0%, transparent 50%),
-    linear-gradient(180deg, rgba(5,6,8,0.3) 0%, transparent 20%, transparent 80%, rgba(5,6,8,0.5) 100%);
-}
+/* Legacy background classes neutralized (solid #07090D institutional canvas) */
 
 /* ══════════════════════════════════════════════════════════════════════════════
    Premium Micro-interactions

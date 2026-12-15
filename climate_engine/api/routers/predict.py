@@ -38,12 +38,14 @@ from climate_engine.api.physics import (
     _gasparrini_mortality,
     mortality_confidence_level,
     compute_hybrid_economic_loss,
+    describe_economic_scope,
     _build_audit_trail,
     H3CoverageResult,
     get_city_hexagons,
     ISO3_MAP,
     classify_climate_intelligence,
     climate_intelligence_to_dict,
+    compute_biome_cooling,
 )
 from climate_engine.api.physics.koppen import classify_koppen_live
 from climate_engine.api.physics.accuracy_guard import verify_prediction
@@ -159,7 +161,9 @@ async def predict(request: Request, req: PredictionRequest, response: Response):
 
     # ── 1. Historical baseline ────────────────────────────────────────────────
     try:
-        baseline = await fetch_historical_baseline_full(lat, lng)
+        baseline = await fetch_historical_baseline_full(
+            lat, lng, target_elevation_m=elevation_m if elevation_src != "unresolved" else None
+        )
     except Exception as exc:
         raise _data_unavailable(
             f"ERA5 historical baseline unavailable for "
@@ -169,6 +173,7 @@ async def predict(request: Request, req: PredictionRequest, response: Response):
     p95 = baseline["p95_threshold_c"]
     ann_mean = baseline["annual_mean_c"]
     tx5d_baseline = baseline["tx5d_baseline_c"]
+    txx_baseline = baseline.get("txx_baseline_c", tx5d_baseline)
 
     # ── 1b. Köppen-Geiger baseline climate classification ─────────────────────
     # Uses ERA5 annual statistics for the 2011-2020 baseline period.
@@ -228,12 +233,17 @@ async def predict(request: Request, req: PredictionRequest, response: Response):
     koppen_code = koppen["koppen_code"]
     koppen_source = koppen["source"]
     city_climate_intelligence = koppen["macro"]
+    biome_cooling = compute_biome_cooling(
+        city_climate_intelligence, req.canopy, req.coolRoof, rh_p95=rh_p95
+    )
+    total_cooling = biome_cooling["dry_cooling_c"]
     logger.info(
-        "[predict] Köppen: %s (%s) [%s] warming_factor=%.2f×",
+        "[predict] Köppen: %s (%s) [%s] warming_factor=%.2f× cooling=%.3f°C",
         koppen_code,
         city_climate_intelligence.koppen_label,
         koppen_source,
         city_climate_intelligence.ipcc_warming_rate_factor,
+        total_cooling,
     )
 
     # ── 4. CMIP6 projections ──────────────────────────────────────────────────
@@ -267,6 +277,7 @@ async def predict(request: Request, req: PredictionRequest, response: Response):
         hw_step = max(3.0, (ref_proj["hw_days"] - baseline["hw_days_baseline"]) * (0.5 if ref_yr == 2040 else 1.0))
         projections[2050] = {
             "tx5d_c": round(ref_proj["tx5d_c"] + 1.2 * w_factor, 2),
+            "txx_c": round(ref_proj.get("txx_c", ref_proj["tx5d_c"]) + 1.2 * w_factor, 2),
             "hw_days": round(ref_proj["hw_days"] + hw_step, 1),
             "hw_days_raw": round(ref_proj.get("hw_days_raw", ref_proj["hw_days"]) + hw_step, 1),
             "mean_temp_c": round(ref_proj["mean_temp_c"] + 0.8 * w_factor, 2),
@@ -277,11 +288,8 @@ async def predict(request: Request, req: PredictionRequest, response: Response):
             chart_years.sort()
 
     # ── Enforce cross-horizon monotonicity under warming scenarios ────────────
-    # Tx5d and heatwave days must be non-decreasing 2030 → 2040 → 2050 and never
-    # below the observed baseline. Small ±2yr CMIP6 windows can invert ordering
-    # via internal variability; a running max from the baseline corrects this
-    # sampling noise without fabricating the trend (structural invariant, §6).
     _prev_tx5d = tx5d_baseline
+    _prev_txx = txx_baseline
     _prev_hw = baseline["hw_days_baseline"]
     _prev_hw_raw = baseline["hw_days_baseline"]
     for yr in chart_years:
@@ -289,12 +297,14 @@ async def predict(request: Request, req: PredictionRequest, response: Response):
             continue
         proj = projections[yr]
         mono_tx5d = max(proj["tx5d_c"], _prev_tx5d)
+        mono_txx = max(proj.get("txx_c", mono_tx5d), _prev_txx, mono_tx5d)
         mono_hw = max(proj["hw_days"], _prev_hw)
         mono_hw_raw = max(proj.get("hw_days_raw", proj["hw_days"]), _prev_hw_raw)
         proj["tx5d_c"] = round(mono_tx5d, 2)
+        proj["txx_c"] = round(mono_txx, 2)
         proj["hw_days"] = round(mono_hw, 1)
         proj["hw_days_raw"] = round(mono_hw_raw, 1)
-        _prev_tx5d, _prev_hw, _prev_hw_raw = mono_tx5d, mono_hw, mono_hw_raw
+        _prev_tx5d, _prev_txx, _prev_hw, _prev_hw_raw = mono_tx5d, mono_txx, mono_hw, mono_hw_raw
 
     # ── 6. Zone-aware chart series ────────────────────────────────────────────
     heatwave_chart: list = []
@@ -332,6 +342,7 @@ async def predict(request: Request, req: PredictionRequest, response: Response):
 
     tgt = projections[target_year]
     tx5d = tgt["tx5d_c"]
+    txx = tgt.get("txx_c", tx5d)
     hw_days_tgt = tgt["hw_days"]
     mean_temp_tgt = tgt["mean_temp_c"]
     temp_excess = max(0.0, tx5d - p95)
@@ -376,6 +387,11 @@ async def predict(request: Request, req: PredictionRequest, response: Response):
         hw_days=hw_days_tgt,
         gdp_per_capita=gdp_pc,
     )
+    econ_scope = describe_economic_scope(
+        t_mean=mean_temp_tgt,
+        tx5d=tx5d,
+        gdp_per_capita=gdp_pc,
+    )
 
     wbt_result_proj: WetBulbResult = _stull_wetbulb(
         temp_c=tx5d,
@@ -385,43 +401,43 @@ async def predict(request: Request, req: PredictionRequest, response: Response):
 
     if wb_profile:
         # Physical constraint: wet-bulb can never exceed dry-bulb (Twb ≤ Tdry).
-        wbt_proj = min(wb_profile["projected_wb_c"], tx5d)
-        wbt_live = min(wb_profile["baseline_wb_c"], tx5d_baseline)
+        wbt_proj = min(wb_profile["projected_wb_c"], txx)
+        wbt_live = min(wb_profile["baseline_wb_c"], txx_baseline)
         wbt_capped = wb_profile["capped"]
     else:
         wbt_proj = wbt_result_proj.wbt_celsius
         wbt_result_live: WetBulbResult = _stull_wetbulb(
-            temp_c=tx5d,
+            temp_c=tx5d_baseline,
             rh_pct=rh_live,
             zone=zone_obj_target.zone,
         )
         wbt_live = wbt_result_live.wbt_celsius
         wbt_capped = wbt_result_proj.capped_at_survivability_limit
 
-    # ── Runtime accuracy guard — verify EVERY prediction, anywhere on Earth ───
-    # Applies the same physical/sanity invariants the offline harness proves for
-    # the reference panel to this live result, so a user querying any of millions
-    # of global locations only ever receives verified data. Deterministic physical
-    # violations are clamped; anything unverifiable is withheld with a reason.
+    if total_cooling > 0:
+        wbt_proj = round(max(0.0, wbt_proj - biome_cooling["wbt_cooling_c"]), 2)
+
     guard_metrics = {
         "lat": lat, "lng": lng, "elevation_m": elevation_m,
         "koppen_main": koppen_code[0] if koppen_code else None,
         "baseline_annual_mean_c": ann_mean,
         "baseline_tx5d_c": tx5d_baseline,
+        "baseline_txx_c": txx_baseline,
         "baseline_hw_days": baseline["hw_days_baseline"],
         "tx5d_2030_c": projections.get(2030, {}).get("tx5d_c"),
         "tx5d_2050_c": projections.get(2050, {}).get("tx5d_c"),
+        "txx_2030_c": projections.get(2030, {}).get("txx_c"),
+        "txx_2050_c": projections.get(2050, {}).get("txx_c"),
         "hw_2030": projections.get(2030, {}).get("hw_days"),
         "hw_2050": projections.get(2050, {}).get("hw_days"),
         "wbt_proj_c": wbt_proj,
-        "dry_bulb_2050_c": projections.get(2050, {}).get("tx5d_c"),
+        "dry_bulb_2050_c": projections.get(2050, {}).get("txx_c", projections.get(2050, {}).get("tx5d_c")),
         "population": pop,
         "metro_gdp_usd": gdp,
         "national_gdp_usd": socio.get("national_gdp_usd"),
     }
     _gm, guard_report = verify_prediction(guard_metrics)
     verification = guard_report.to_dict()
-    # Honour any withheld field so an unverifiable value is never shown.
     if _gm.get("wbt_proj_c") is None:
         wbt_proj = None
     if _gm.get("elevation_m") is None:
@@ -432,11 +448,14 @@ async def predict(request: Request, req: PredictionRequest, response: Response):
             verification["status"], verification["corrections"], verification["withheld"],
         )
 
-    loss_str = (
-        f"${final_loss / 1e9:.2f}B"
-        if final_loss >= 1e9
-        else f"${final_loss / 1e6:.1f}M"
-    )
+    if final_loss >= 1e9:
+        loss_str = f"${final_loss / 1e9:.2f}B"
+    elif final_loss >= 1e6:
+        loss_str = f"${final_loss / 1e6:.1f}M"
+    elif final_loss > 0:
+        loss_str = f"${final_loss / 1e3:.0f}K"
+    else:
+        loss_str = "$0"
 
     audit = _build_audit_trail(
         pop=pop,
@@ -450,13 +469,15 @@ async def predict(request: Request, req: PredictionRequest, response: Response):
         rh=rh_p95,
         zone=zone_obj_target,
         true_wbt=true_wbt_proj,
+        txx=txx,
     )
 
     logger.info(
-        "[predict] Processed city=%r  year=%d  tx5d=%.1f°C  "
+        "[predict] Processed city=%r  year=%d  txx=%.1f°C  tx5d=%.1f°C  "
         "hw=%d  deaths=%.0f  loss=%s  zone=%s",
         location_hint,
         target_year,
+        txx,
         tx5d,
         int(hw_days_tgt),
         deaths,
@@ -465,13 +486,15 @@ async def predict(request: Request, req: PredictionRequest, response: Response):
     )
 
     # ── 8. H3 hex grid ────────────────────────────────────────────────────────
-    hex_grid_data, hex_coverage_method = await _generate_hex_grid_data(
+    hex_grid_data, hex_coverage_method, hex_grid_meta = await _generate_hex_grid_data(
         city_name=location_hint,
         city_wbt=wbt_proj,
-        city_temp=tx5d,
+        city_temp=txx,
         p95_rh=rh_p95,
         ann_mean=ann_mean,
         resolution=9,
+        center_lat_hint=lat,
+        center_lng_hint=lng,
     )
 
     # ── 9. Optional AI narrative ───────────────────────────────────────────────
@@ -483,7 +506,7 @@ async def predict(request: Request, req: PredictionRequest, response: Response):
             req.year,
             req.canopy,
             req.coolRoof,
-            round(tx5d, 1),
+            round(txx, 1),
             int(hw_days_tgt),
             deaths,
             final_loss,
@@ -522,11 +545,16 @@ async def predict(request: Request, req: PredictionRequest, response: Response):
         },
         "verification": verification,
         "metrics": {
-            "baseTemp": str(tx5d_baseline),
-            "temp": f"{tx5d:.1f}",
+            "baseTemp": str(txx_baseline),
+            "temp": f"{txx:.1f}",
+            "peak_txx": round(txx, 1),
+            "tx5d": f"{tx5d:.1f}",
+            "tx5d_baseline": str(tx5d_baseline),
             "deaths": f"{deaths:,}",
             "ci": f"{int(deaths * 0.85):,} – {int(deaths * 1.18):,}",
             "loss": loss_str,
+            "loss_label": econ_scope["label"],
+            "loss_scope": econ_scope["scope"],
             "heatwave": str(int(hw_days_tgt)),
             "wbt": wbt_str,
             "wbt_live": f"{wbt_live:.1f}",
@@ -544,13 +572,15 @@ async def predict(request: Request, req: PredictionRequest, response: Response):
         },
         "_data_confidence": {
             "peak_tx5d":     {"level": "high",   "source": "CMIP6 ensemble + ERA5 P95"},
+            "peak_txx":      {"level": "high",   "source": "CMIP6 ensemble + ERA5 annual max daily Tmax (ETCCDI TXx)"},
             "wet_bulb":      {"level": "high",   "source": "Stull 2011 + ERA5 humidity"},
             "heatwave_days": {"level": "high",   "source": "CMIP6 ensemble + ERA5 P95",
                               "definition": "Days/year exceeding the 2011-2020 local 95th-percentile daily max temperature (extreme-heat days vs the city's own historical baseline), not absolute-threshold heatwaves."},
             "deaths":        mort_conf,
             "economic_loss": {"level": "medium", "source": "Burke 2018 + ILO bipartite model",
-                              "note": "Indicative directional estimate. +-8% CI."},
-            "population":    {"level": "high" if pop_source == "verified_city_vault" else "medium",
+                              "label": econ_scope["label"],
+                              "note": econ_scope["scope"]},
+            "population":    {"level": "high" if "verified_city_vault" in pop_source else "medium",
                               "source": pop_source},
             "death_rate":    {"level": "high",   "source": "vault/UN Population Division"},
         },
@@ -558,6 +588,7 @@ async def predict(request: Request, req: PredictionRequest, response: Response):
             city_climate_intelligence,
             precise_code=koppen_code,
             classification_source=koppen_source,
+            rh_p95=rh_p95,
         ),
         "historicalEras": historical_eras,
         "hexGrid": hex_grid_data,
@@ -570,5 +601,8 @@ async def predict(request: Request, req: PredictionRequest, response: Response):
         "metadata": {
             "data_lineage": "statistical_fallback" if any_fallback else "empirical_api",
             "coverage_method": hex_coverage_method,
+            "grid_temp_min": hex_grid_meta.get("grid_temp_min"),
+            "grid_temp_max": hex_grid_meta.get("grid_temp_max"),
+            "color_scale_domain": hex_grid_meta.get("color_scale_domain"),
         },
     }

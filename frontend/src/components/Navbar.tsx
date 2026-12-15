@@ -1,58 +1,57 @@
-'use client'
+'use client';
 
-import Link from 'next/link'
-import { useState } from 'react'
-import { useSession, signOut, signIn } from 'next-auth/react'
+import Link from 'next/link';
+import { useState } from 'react';
+import { useSession, signOut, signIn } from 'next-auth/react';
+import { usePathname } from 'next/navigation';
 import { AUTH_PROVIDER_ID } from '@/lib/auth';
-import { usePathname } from 'next/navigation'
+import BrandLogo from './BrandLogo';
+
+const NAV_LINKS = [
+  { href: '/', label: 'Home' },
+  { href: '/discover', label: 'Discover' },
+  { href: '/about', label: 'About' },
+] as const;
 
 export default function Navbar() {
-  const { data: session } = useSession()
-  const pathname = usePathname()
-  const [mobileOpen, setMobileOpen] = useState(false)
+  const { data: session } = useSession();
+  const pathname = usePathname();
+  const [mobileOpen, setMobileOpen] = useState(false);
 
-  const isActive = (path: string) => pathname === path
+  const isActive = (path: string) => pathname === path;
 
   return (
     <>
       <nav
-        className="fixed top-0 left-0 right-0 z-[100] flex items-center justify-between px-5 md:px-10 lg:px-16 h-16 glass-nav border-b"
-        style={{ borderBottomColor: 'var(--hairline)', transform: 'translate3d(0,0,0)' }}
+        className="sticky top-0 left-0 right-0 z-50 flex items-center justify-between px-5 md:px-10 lg:px-12 h-14 shrink-0 bg-[#07090D] border-b border-white/[0.08]"
       >
         {/* Brand */}
-        <Link href="/" className="flex items-center gap-3 group shrink-0" onClick={() => setMobileOpen(false)}>
-          <div className="relative flex items-center justify-center w-8 h-8 overflow-hidden shrink-0"
-               style={{ border: '1px solid rgba(255,255,255,0.08)' }}>
-            <img src="/logo.jpeg" alt="OpenPlanet Logo" className="w-full h-full object-cover" />
-          </div>
-          <div className="flex flex-col">
-            <span className="text-sm font-sans font-semibold tracking-tight leading-none" style={{ color: 'var(--text)' }}>
-              OpenPlanet
-            </span>
-            <span className="text-[8px] font-mono tracking-[0.25em] leading-none uppercase mt-0.5" style={{ color: 'var(--muted)' }}>
-              Risk Intelligence
-            </span>
-          </div>
+        <Link
+          href="/"
+          className="flex items-center group shrink-0"
+          onClick={() => setMobileOpen(false)}
+          aria-label="OpenPlanet Risk Intelligence Home"
+        >
+          <BrandLogo size="md" />
         </Link>
 
         {/* Center nav — desktop */}
-        <div className="hidden md:flex items-center gap-12 absolute left-1/2 -translate-x-1/2">
-          {[
-            { href: '/',         label: 'Home'     },
-            { href: '/discover', label: 'Discover' },
-            { href: '/about',    label: 'About'    },
-          ].map(({ href, label }) => (
+        <div className="hidden md:flex items-center gap-9 absolute left-1/2 -translate-x-1/2">
+          {NAV_LINKS.map(({ href, label }) => (
             <Link
               key={href}
               href={href}
-              className="relative text-[11px] font-sans font-medium uppercase tracking-[0.18em] transition-colors duration-200 hover:text-white group"
-              style={{ color: isActive(href) ? 'var(--text)' : 'var(--text-2)' }}
+              className={`relative font-sans text-[13px] font-medium transition-colors duration-150 ${
+                isActive(href)
+                  ? 'text-[#F3F6FA]'
+                  : 'text-[#9AA5B4] hover:text-[#F3F6FA]'
+              }`}
             >
               {label}
               <span
-                className="absolute -bottom-1 left-0 right-0 h-px transition-all duration-200"
+                className="absolute -bottom-[19px] left-0 right-0 h-[2px] transition-opacity duration-150"
                 style={{
-                  background: 'linear-gradient(90deg, transparent, var(--hairline-strong), transparent)',
+                  background: '#F3F6FA',
                   opacity: isActive(href) ? 1 : 0,
                 }}
               />
@@ -63,45 +62,52 @@ export default function Navbar() {
         {/* Right: auth + hamburger */}
         <div className="flex items-center gap-2 shrink-0">
           {session ? (
-            <div className="flex items-center gap-3 px-3.5 py-2 hidden md:flex"
-                 style={{ border: '1px solid var(--hairline)', background: 'var(--raised)' }}>
-              <span className="text-[10px] font-mono font-bold tracking-widest uppercase" style={{ color: 'var(--text-2)' }}>
-                {session.user?.name?.split(' ')[0] || 'OPERATOR'}
+            <div className="hidden md:flex items-center gap-3 px-3 py-1.5 rounded-md border border-white/[0.08] bg-[#0D1117]">
+              <span className="text-[12px] font-sans font-medium text-[#9AA5B4]">
+                {session.user?.name?.split(' ')[0] || 'Operator'}
               </span>
-              <div className="w-px h-3" style={{ background: 'var(--hairline-strong)' }} />
+              <div className="w-px h-3 bg-white/[0.12]" />
               <button
                 onClick={() => signOut({ callbackUrl: '/' })}
-                className="text-[9px] font-mono uppercase tracking-widest transition-colors duration-150 hover:text-white"
-                style={{ color: 'var(--muted)' }}
+                className="text-[12px] font-sans font-medium text-[#9AA5B4] hover:text-[#F3F6FA] transition-colors duration-150"
               >
-                Logout
+                Log out
               </button>
             </div>
           ) : (
             <button
               onClick={() => signIn(AUTH_PROVIDER_ID)}
-              className="hidden md:flex items-center px-4 py-2 text-[9px] font-mono font-bold tracking-[0.2em] uppercase transition-all duration-150 hover:text-white btn-primary"
-              style={{ border: '1px solid var(--hairline)', color: 'var(--text-2)', background: 'var(--raised)', touchAction: 'manipulation' }}
+              className="hidden md:flex items-center px-3.5 py-1.5 rounded-md text-[13px] font-sans font-medium text-[#F3F6FA] bg-[#0D1117] border border-white/[0.10] hover:border-white/[0.20] hover:bg-[#131922] transition-colors duration-150"
+              style={{ touchAction: 'manipulation' }}
             >
-              Sign In
+              Sign in
             </button>
           )}
 
           {/* Hamburger — 44×44 touch target */}
           <button
-            className="md:hidden flex flex-col justify-center items-center w-11 h-11 gap-[5px] rounded-sm transition-colors duration-150 hover:bg-white/[0.04]"
-            onClick={() => setMobileOpen(p => !p)}
+            className="md:hidden flex flex-col justify-center items-center w-11 h-11 gap-[5px] rounded-md transition-colors duration-150 hover:bg-white/[0.05]"
+            onClick={() => setMobileOpen((p) => !p)}
             aria-label={mobileOpen ? 'Close menu' : 'Open menu'}
             aria-expanded={mobileOpen}
             aria-controls="mobile-nav-menu"
             style={{ touchAction: 'manipulation' }}
           >
-            <span className={`block w-5 h-[1.5px] rounded-full transition-all duration-200 ${mobileOpen ? 'rotate-45 translate-y-[6.5px]' : ''}`}
-                  style={{ background: 'var(--text-2)' }} />
-            <span className={`block w-5 h-[1.5px] rounded-full transition-all duration-200 ${mobileOpen ? 'opacity-0 scale-x-0' : ''}`}
-                  style={{ background: 'var(--text-2)' }} />
-            <span className={`block w-5 h-[1.5px] rounded-full transition-all duration-200 ${mobileOpen ? '-rotate-45 -translate-y-[6.5px]' : ''}`}
-                  style={{ background: 'var(--text-2)' }} />
+            <span
+              className={`block w-5 h-[1.5px] rounded-full bg-[#CBD5E1] transition-all duration-200 ${
+                mobileOpen ? 'rotate-45 translate-y-[6.5px]' : ''
+              }`}
+            />
+            <span
+              className={`block w-5 h-[1.5px] rounded-full bg-[#CBD5E1] transition-all duration-200 ${
+                mobileOpen ? 'opacity-0 scale-x-0' : ''
+              }`}
+            />
+            <span
+              className={`block w-5 h-[1.5px] rounded-full bg-[#CBD5E1] transition-all duration-200 ${
+                mobileOpen ? '-rotate-45 -translate-y-[6.5px]' : ''
+              }`}
+            />
           </button>
         </div>
       </nav>
@@ -110,59 +116,53 @@ export default function Navbar() {
       {mobileOpen && (
         <>
           <div
-            className="fixed inset-0 z-[98] bg-black/70 md:hidden"
+            className="fixed inset-0 z-40 bg-black/75 md:hidden"
             onClick={() => setMobileOpen(false)}
           />
           <div
             id="mobile-nav-menu"
-            className="fixed top-16 left-0 right-0 z-[99] md:hidden border-b animate-fadeSlideDown glass-nav"
-            style={{ borderBottomColor: 'var(--hairline)' }}
+            className="fixed top-14 left-0 right-0 z-50 md:hidden bg-[#07090D] border-b border-white/[0.08] animate-fadeSlideDown"
           >
             <div className="flex flex-col">
-              {[
-                { href: '/',         label: 'Home'     },
-                { href: '/discover', label: 'Discover' },
-                { href: '/about',    label: 'About'    },
-              ].map(({ href, label }) => (
+              {NAV_LINKS.map(({ href, label }) => (
                 <Link
                   key={href}
                   href={href}
                   onClick={() => setMobileOpen(false)}
-                  className="flex items-center px-6 min-h-[52px] text-[12px] font-mono font-bold uppercase tracking-[0.25em] transition-colors duration-150"
-                  style={{
-                    color: isActive(href) ? 'var(--text)' : 'var(--text-2)',
-                    borderBottom: '1px solid var(--hairline)',
-                  }}
+                  className={`flex items-center px-6 min-h-[50px] font-sans text-[14px] font-medium border-b border-white/[0.08] transition-colors ${
+                    isActive(href) ? 'text-[#F3F6FA] bg-[#0D1117]' : 'text-[#9AA5B4] hover:text-[#F3F6FA]'
+                  }`}
                 >
                   {label}
-                  {isActive(href) && (
-                    <span className="ml-auto w-1.5 h-1.5 rounded-full" style={{ background: 'var(--positive)' }} />
-                  )}
                 </Link>
               ))}
 
-              {/* Auth in mobile menu */}
               <div className="px-6 py-4">
                 {session ? (
                   <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-mono font-bold tracking-widest uppercase" style={{ color: 'var(--text-2)' }}>
-                      {session.user?.name?.split(' ')[0] || 'OPERATOR'}
+                    <span className="text-[13px] font-sans font-medium text-[#CBD5E1]">
+                      {session.user?.name?.split(' ')[0] || 'Operator'}
                     </span>
                     <button
-                      onClick={() => { signOut({ callbackUrl: '/' }); setMobileOpen(false); }}
-                      className="text-[10px] font-mono uppercase tracking-widest px-3 py-2 transition-colors hover:text-white"
-                      style={{ color: 'var(--muted)', border: '1px solid var(--hairline)' }}
+                      onClick={() => {
+                        signOut({ callbackUrl: '/' });
+                        setMobileOpen(false);
+                      }}
+                      className="text-[13px] font-sans font-medium px-3 py-2 rounded-md border border-white/[0.10] text-[#9AA5B4] hover:text-[#F3F6FA]"
                     >
-                      Logout
+                      Log out
                     </button>
                   </div>
                 ) : (
                   <button
-                    onClick={() => { signIn(AUTH_PROVIDER_ID); setMobileOpen(false); }}
-                    className="w-full flex items-center justify-center min-h-[44px] text-[10px] font-mono font-bold tracking-[0.2em] uppercase transition-all duration-150 hover:text-white btn-primary"
-                    style={{ border: '1px solid var(--hairline)', color: 'var(--text-2)', background: 'var(--raised)', touchAction: 'manipulation' }}
+                    onClick={() => {
+                      signIn(AUTH_PROVIDER_ID);
+                      setMobileOpen(false);
+                    }}
+                    className="w-full flex items-center justify-center min-h-[44px] rounded-md text-[13px] font-sans font-medium border border-white/[0.12] bg-[#0D1117] text-[#F3F6FA] hover:bg-[#131922]"
+                    style={{ touchAction: 'manipulation' }}
                   >
-                    Sign In with Google
+                    Sign in
                   </button>
                 )}
               </div>
@@ -171,5 +171,5 @@ export default function Navbar() {
         </>
       )}
     </>
-  )
+  );
 }

@@ -8,7 +8,7 @@ from typing import Optional
 
 from .climate_zone import ZoneClassification, detect_climate_archetype
 from .mortality import _HEAT_BETA, _saturating_temp_excess, _AF_MAX
-from .economics import compute_hybrid_economic_loss
+from .economics import compute_hybrid_economic_loss, describe_economic_scope
 from .wetbulb import _stull_wetbulb
 
 
@@ -24,6 +24,7 @@ def _build_audit_trail(
     rh: float,
     zone: Optional[ZoneClassification] = None,
     true_wbt: Optional[float] = None,
+    txx: Optional[float] = None,
 ) -> dict:
     """Build a transparent, human-readable audit trail for all scientific formulas."""
     if zone is None:
@@ -36,7 +37,9 @@ def _build_audit_trail(
     hwf = round(min(hw_days / 365.0, 1.0), 4)
     deaths_result = int(pop * (death_rate / 1000.0) * hwf * af * vuln)
 
-    econ_loss = compute_hybrid_economic_loss(gdp, mean_temp, tx5d, hw_days, gdp_per_capita=(gdp / max(1.0, pop)))
+    gdp_pc = gdp / max(1.0, pop)
+    econ_loss = compute_hybrid_economic_loss(gdp, mean_temp, tx5d, hw_days, gdp_per_capita=gdp_pc)
+    econ_scope = describe_economic_scope(mean_temp, tx5d, gdp_per_capita=gdp_pc)
     wbt_result = _stull_wetbulb(tx5d, rh, zone.zone)
     wbt_display = true_wbt if true_wbt is not None else wbt_result.wbt_celsius
 
@@ -74,11 +77,14 @@ def _build_audit_trail(
         },
         "economics": {
             "formula": "Hybrid Bipartite Model (Burke Baseline + ILO Extreme Shocks)",
+            "scope_label": econ_scope["label"],
+            "scope": econ_scope["scope"],
             "zone_adjustment": zone.zone.value,
             "variables": {
                 "GDP": round(gdp),
                 "T_mean": round(mean_temp, 2),
                 "Tx5d": round(tx5d, 2),
+                "TXx": round(txx if txx is not None else tx5d, 2),
                 "HW_days": round(hw_days, 1),
             },
             "adjustment_notes": [

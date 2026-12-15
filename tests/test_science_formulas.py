@@ -174,3 +174,121 @@ def test_economic_loss_archetype_adjustments():
         city_gdp=50e9, t_mean=27.0, tx5d=42.0, hw_days=60.0, gdp_per_capita=2500
     )
     assert kolkata > 0
+
+
+# ── Peak TXx, Southern Hemisphere seasonality, SSP scaling & Biome cooling ────
+
+def test_txx_normal_exceeds_tx5d_and_tracks_annual_max():
+    from climate_engine.services.cmip6_service import _tx5d_normal, _txx_normal
+
+    # Synthetic 2-year daily Tmax with distinct single-day spike (28.0°C) vs 5-day heatwave (~24.0°C)
+    times = [f"2018-07-{d:02d}" for d in range(1, 31)] + [f"2019-07-{d:02d}" for d in range(1, 31)]
+    # Make >= 200 days per year so full-year check is standard or test directly (< 200 falls back to all years)
+    tmax = [20.0] * 10 + [24.0, 24.0, 28.0, 24.0, 24.0] + [20.0] * 15
+    tmax_two = tmax + tmax
+
+    tx5d = _tx5d_normal(times, tmax_two, lat=53.3)
+    txx = _txx_normal(times, tmax_two, lat=53.3)
+    assert txx is not None and tx5d is not None
+    assert txx == pytest.approx(28.0, abs=1e-6)
+    assert tx5d == pytest.approx(24.8, abs=1e-6)
+    assert txx > tx5d
+
+
+def test_southern_hemisphere_climate_year_groups_djf_contiguously():
+    from climate_engine.services.cmip6_service import _climate_year, _warm_season_months
+
+    # Dec 2019 & Jan 2020 must share season-year "2020" in Southern Hemisphere (lat < 0)
+    assert _climate_year("2019-12-20", lat=-33.87) == "2020"
+    assert _climate_year("2020-01-15", lat=-33.87) == "2020"
+    # Northern Hemisphere stays calendar year
+    assert _climate_year("2019-12-20", lat=53.33) == "2019"
+
+    nh_months = _warm_season_months(53.33)
+    sh_months = _warm_season_months(-33.87)
+    assert 7 in nh_months and 1 not in nh_months
+    assert 1 in sh_months and 12 in sh_months and 7 not in sh_months
+    assert len(_warm_season_months(1.35)) == 12  # Equatorial full year
+
+
+def test_ssp_pathway_monotonic_warming():
+    from climate_engine.services.cmip6_service import (
+        _ipcc_deterministic_projection,
+        _ipcc_minimum_delta,
+        _ssp_scale_factor,
+    )
+
+    assert _ssp_scale_factor("ssp126") < _ssp_scale_factor("ssp245") < _ssp_scale_factor("ssp585")
+    assert _ipcc_minimum_delta("ssp126", 2050, 1.2) < _ipcc_minimum_delta("ssp245", 2050, 1.2) < _ipcc_minimum_delta("ssp585", 2050, 1.2)
+
+    baseline = {
+        "tx5d_baseline_c": 21.5,
+        "txx_baseline_c": 26.5,
+        "hw_days_baseline": 18.0,
+        "annual_mean_c": 10.2,
+    }
+    p126 = _ipcc_deterministic_projection(baseline, "ssp126", 2050, 1.2, 0.0)
+    p245 = _ipcc_deterministic_projection(baseline, "ssp245", 2050, 1.2, 0.0)
+    p585 = _ipcc_deterministic_projection(baseline, "ssp585", 2050, 1.2, 0.0)
+
+    assert p126["txx_c"] < p245["txx_c"] < p585["txx_c"]
+    assert p126["txx_c"] >= baseline["txx_baseline_c"]
+
+
+def test_economic_scope_labels_and_cool_floor():
+    from climate_engine.api.physics.economics import describe_economic_scope
+
+    dublin_scope = describe_economic_scope(t_mean=10.2, tx5d=23.9, gdp_per_capita=85_000)
+    sg_scope = describe_economic_scope(t_mean=27.8, tx5d=35.0, gdp_per_capita=85_000)
+    delhi_scope = describe_economic_scope(t_mean=25.5, tx5d=44.5, gdp_per_capita=2_500)
+
+    assert "Outdoor" in dublin_scope["label"]
+    assert "0.38" in sg_scope["label"]
+    assert "Burke" in delhi_scope["scope"]
+
+
+def test_biome_cooling_is_climate_gated():
+    from climate_engine.api.physics.climate_intelligence import (
+        classify_climate_intelligence,
+        compute_biome_cooling,
+    )
+
+    dublin_ci = classify_climate_intelligence(53.33, 10.1, 88.0, 22.0)
+    dubai_ci = classify_climate_intelligence(25.20, 28.5, 40.0, 44.5)
+    lagos_ci = classify_climate_intelligence(6.45, 27.2, 90.0, 34.0)
+
+    c_dublin = compute_biome_cooling(dublin_ci, canopy_pct=30, cool_roof_pct=50, rh_p95=88.0)
+    c_dubai = compute_biome_cooling(dubai_ci, canopy_pct=30, cool_roof_pct=50, rh_p95=40.0)
+    c_lagos = compute_biome_cooling(lagos_ci, canopy_pct=30, cool_roof_pct=50, rh_p95=90.0)
+
+    # Clear-sky arid roofs cool dry-bulb more per slider % than humid oceanic roofs
+    assert c_dubai["albedo_max_c"] > c_dublin["albedo_max_c"]
+    # Humid basin dampens net wet-bulb efficiency below dry-bulb cooling
+    assert c_lagos["wbt_cooling_c"] < c_lagos["dry_cooling_c"]
+
+
+def test_hex_grid_domain_and_coastal_small_island_fallback():
+    import asyncio
+    from climate_engine.api._helpers import _compute_color_scale_domain, _generate_hex_grid_data
+
+    # Dynamic domain never clamps Dublin (~21..26.5°C) to tropical 34–46°C
+    dom = _compute_color_scale_domain([21.5, 23.0, 26.4])
+    assert dom[0] <= 21.0 and dom[1] >= 27.0 and dom[1] < 34.0
+
+    # Small coastal island (Malé, Maldives) must produce non-empty valid hexes with temp_c
+    hexes, coverage, meta = asyncio.run(
+        _generate_hex_grid_data(
+            city_name="Nonexistent_Tiny_Atoll_Test",
+            city_wbt=27.5,
+            city_temp=33.8,
+            p95_rh=86.0,
+            ann_mean=28.0,
+            center_lat_hint=4.1755,
+            center_lng_hint=73.5093,
+        )
+    )
+    assert len(hexes) >= 19
+    assert all(math.isfinite(h["temp_c"]) for h in hexes)
+    assert meta["grid_temp_max"] <= 33.8 + 0.05
+    assert meta["color_scale_domain"][0] <= meta["grid_temp_min"]
+    assert meta["color_scale_domain"][1] >= meta["grid_temp_max"]

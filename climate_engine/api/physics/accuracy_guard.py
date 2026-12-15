@@ -146,30 +146,37 @@ def verify_prediction(metrics: Dict[str, Any]) -> tuple[Dict[str, Any], GuardRep
             r._add("baseline_temp_vs_latitude", band_ok, "advisory",
                    "" if band_ok else f"baseline {bmean}°C unusual for latitude {lat:.1f} (altitude?)")
 
-    # 4 ── Projection monotonicity & baseline floor (correctable).
-    base = metrics.get("baseline_tx5d_c")
-    tx30 = metrics.get("tx5d_2030_c")
-    tx50 = metrics.get("tx5d_2050_c")
-    if _finite(base) and _finite(tx30) and _finite(tx50):
-        new30 = max(tx30, base)
-        new50 = max(tx50, new30)
-        if new30 != tx30 or new50 != tx50:
-            metrics["tx5d_2030_c"], metrics["tx5d_2050_c"] = round(new30, 2), round(new50, 2)
-            corrected = True
-            r.corrections.append("projection clamped to baseline-floor + monotonic")
-        r._add("projection_monotonic_ge_baseline", True, "corrected")
+    # ── Projection monotonicity & baseline floor (correctable) ────────────────
+    # Checks both Tx5d and Peak TXx when present.
+    def _enforce_mono(b_key: str, k30: str, k50: str, out_key: str, label: str) -> None:
+        nonlocal corrected, degraded
+        b_val = metrics.get(b_key)
+        v30 = metrics.get(k30)
+        v50 = metrics.get(k50)
+        if _finite(b_val) and _finite(v30) and _finite(v50):
+            n30 = max(v30, b_val)
+            n50 = max(v50, n30)
+            if n30 != v30 or n50 != v50:
+                metrics[k30], metrics[k50] = round(n30, 2), round(n50, 2)
+                corrected = True
+                r.corrections.append(f"{label} clamped to baseline-floor + monotonic")
+            r._add(f"{out_key}_monotonic_ge_baseline", True, "corrected")
 
-        delta = metrics["tx5d_2050_c"] - base
-        ok = 0.0 <= delta <= MAX_WARMING_DELTA_C
-        r._add("warming_delta_plausible", ok, "advisory" if ok else "critical",
-               "" if ok else f"2050 warming Δ {delta:.2f}°C outside [0, {MAX_WARMING_DELTA_C}]")
-        if not ok:
-            r.withheld.append("projection_2050")
+            delta = metrics[k50] - b_val
+            ok = 0.0 <= delta <= MAX_WARMING_DELTA_C
+            r._add(f"{out_key}_warming_delta_plausible", ok, "advisory" if ok else "critical",
+                   "" if ok else f"2050 {label} warming Δ {delta:.2f}°C outside [0, {MAX_WARMING_DELTA_C}]")
+            if not ok:
+                r.withheld.append(f"{out_key}_2050")
+                degraded = True
+        elif any(v is not None for v in (b_val, v30, v50)):
+            r._add(f"{out_key}_finite", False, "critical", f"non-finite {label} projection value")
+            r.withheld.append(out_key)
             degraded = True
-    elif any(v is not None for v in (base, tx30, tx50)):
-        r._add("projection_finite", False, "critical", "non-finite projection value")
-        r.withheld.append("projection")
-        degraded = True
+
+    _enforce_mono("baseline_tx5d_c", "tx5d_2030_c", "tx5d_2050_c", "projection", "Tx5d projection")
+    if any(metrics.get(k) is not None for k in ("baseline_txx_c", "txx_2030_c", "txx_2050_c")):
+        _enforce_mono("baseline_txx_c", "txx_2030_c", "txx_2050_c", "txx_projection", "Peak TXx")
 
     # 5 ── Heatwave days non-decreasing (correctable).
     bhw = metrics.get("baseline_hw_days")

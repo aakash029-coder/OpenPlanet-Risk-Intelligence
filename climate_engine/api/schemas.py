@@ -133,8 +133,11 @@ class CompareAnalysisRequest(BaseModel):
 
 class ResponseMetadata(BaseModel):
     """Data lineage and geospatial coverage marker for compliance and audit tracing."""
-    data_lineage:    Literal["empirical_api", "statistical_fallback"]
-    coverage_method: Optional[str] = None
+    data_lineage:       Literal["empirical_api", "statistical_fallback"]
+    coverage_method:    Optional[str] = None
+    grid_temp_min:      Optional[float] = None
+    grid_temp_max:      Optional[float] = None
+    color_scale_domain: Optional[List[float]] = None
 
 
 class SimulationResponse(BaseModel):

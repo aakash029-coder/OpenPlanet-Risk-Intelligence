@@ -1,239 +1,280 @@
 'use client';
 
-import React, { useState } from "react";
+import React, { useState } from 'react';
 
 const FAQS = [
   {
-    q: "What does OpenPlanet actually do?",
-    a: "OpenPlanet is a climate risk intelligence platform that provides high-resolution heat projections for any city on Earth. It estimates heat-related mortality, economic losses, and heatwave exposure using peer-reviewed epidemiological models, then lets you model the impact of interventions like urban tree cover and cool roofs."
+    q: 'What does OpenPlanet actually do?',
+    a: 'OpenPlanet is a climate risk intelligence platform that provides high-resolution heat projections for any city on Earth. It estimates heat-related mortality, economic losses, and heatwave exposure using peer-reviewed epidemiological models, then lets you model the impact of interventions like urban tree cover and cool roofs.',
   },
   {
-    q: "Where does OpenPlanet get its climate data?",
-    a: "The engine uses ERA5 reanalysis data via the Open-Meteo API for historical baselines (1991–2020), and a 2-model CMIP6 ensemble (MRI-AGCM3-2-S, MPI-ESM1-2-XR) for projections up to 2050. Projections are strictly capped at 2050 — we do not extrapolate to 2075 or 2100, maintaining strict adherence to available peer-reviewed CMIP6 outputs. Socioeconomic data (population, GDP, healthcare access) is sourced from the OpenPlanet Verified City Vault — hardcoded 2023-2024 UN/World Bank/census values for 59+ major cities."
+    q: 'Where does OpenPlanet get its climate data?',
+    a: 'The engine uses ERA5 reanalysis data via the Open-Meteo API for historical baselines (1991–2020), and a 2-model CMIP6 ensemble (MRI-AGCM3-2-S, MPI-ESM1-2-XR) for projections up to 2050. Socioeconomic attributes combine verified census/World Bank records with geocoding fallback.',
   },
   {
-    q: "Are the projections predictions of the future?",
-    a: "No. They are research-grade estimates based on statistical models under specific emissions scenarios (SSP2-4.5 and SSP5-8.5). Mortality estimates carry a ±15% confidence interval and economic estimates carry ±8%. They are directional indicators for planning and analysis — not deterministic forecasts and not investment advice."
+    q: 'Are the projections deterministic predictions of the future?',
+    a: 'No. They are research-grade statistical estimates under SSP2-4.5 and SSP5-8.5 pathways. Mortality carries a ±15% interval and economic loss carries ±8% SE—directional guidance for urban planning, not deterministic forecasts or financial advice.',
   },
   {
-    q: "Who is OpenPlanet designed for?",
-    a: "OpenPlanet is built for anyone who makes decisions about places — city planners assessing heatwave risk, climate researchers who need auditable projections, investors and risk teams quantifying GDP-at-risk, and curious individuals who want to understand what climate change means for a specific city."
+    q: 'Who is OpenPlanet designed for?',
+    a: 'Municipal resilience planners, public health researchers, infrastructure analysts, and educators who need transparent, reproducible city-scale heat exposure data.',
   },
   {
-    q: "How accurate are the climate risk models?",
-    a: "The mortality model follows Gasparrini et al. (2017) published in Lancet Planetary Health (β = 0.0801). The economic model follows Burke et al. (2018) in Nature combined with ILO (2019) labor productivity data. Wet-bulb temperature uses the Stull (2011) empirical formula capped at 35°C per Sherwood & Huber (2010). All constants are documented and traceable. Post-2050 projections use IPCC AR6 regional deltas, not direct CMIP6 output — this is disclosed throughout."
+    q: 'How accurate are the climate risk models?',
+    a: 'Mortality follows Gasparrini et al. (2017, Lancet Planetary Health, β = 0.0801). Economic loss follows Burke et al. (2018, Nature) combined with ILO (2019) outdoor labor shock. Wet-bulb temperature uses Stull (2011) capped at 35°C per Sherwood & Huber (2010). Historical validation stays within 2× across 5/5 benchmark heatwaves.',
   },
   {
-    q: "Can I export or download the data?",
-    a: "Yes. Every city analysis includes a full Excel export — a 4-sheet audit model with a plain-language README, an editable Control Panel where you can change any input and watch outputs recalculate instantly, a Core Engine sheet with the complete peer-reviewed mathematics, and a Constants & Provenance sheet with full citations. The file is compatible with both Microsoft Excel and Google Sheets."
+    q: 'Can I export or audit the calculations?',
+    a: 'Yes. Every city view exposes interactive formula derivations alongside Excel workbook exports with peer-reviewed constants, inputs, and calculation provenance.',
   },
-  {
-    q: "How can I collaborate or give feedback?",
-    a: "If you have feedback, found a bug, or want to suggest a new feature, we'd love to hear from you. Just drop us a message using the contact form on this page."
-  }
 ];
 
 export default function SupportPage() {
-  const [status, setStatus] = useState<"idle" | "submitting" | "success" | "error">("idle");
-  const [errorMessage, setErrorMessage] = useState<string>("");
+  const [status, setStatus] = useState<'idle' | 'submitting' | 'success' | 'error'>('idle');
+  const [errorMessage, setErrorMessage] = useState<string>('');
   const [openFaq, setOpenFaq] = useState<number | null>(0);
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    setStatus("submitting");
-    setErrorMessage("");
+    setStatus('submitting');
+    setErrorMessage('');
     const form = e.currentTarget;
     const formData = new FormData(form);
 
     const payload = {
-      name: formData.get("name")?.toString() || "",
-      email: formData.get("email")?.toString() || "",
-      organization: formData.get("organization")?.toString() || "",
-      category: formData.get("category")?.toString() || "",
-      message: formData.get("message")?.toString() || "",
+      name: formData.get('name')?.toString() || '',
+      email: formData.get('email')?.toString() || '',
+      organization: formData.get('organization')?.toString() || '',
+      category: formData.get('category')?.toString() || '',
+      message: formData.get('message')?.toString() || '',
     };
 
     const configuredEndpoint = process.env.NEXT_PUBLIC_CONTACT_ENDPOINT?.trim();
-    // Enforce same-origin relative API path or current origin to prevent accidental data exfiltration
-    let endpoint = "/api/contact";
+    let endpoint = '/api/contact';
     if (configuredEndpoint) {
-      if (configuredEndpoint.startsWith("/")) {
+      if (configuredEndpoint.startsWith('/')) {
         endpoint = configuredEndpoint;
-      } else if (typeof window !== "undefined" && configuredEndpoint.startsWith(window.location.origin)) {
+      } else if (typeof window !== 'undefined' && configuredEndpoint.startsWith(window.location.origin)) {
         endpoint = configuredEndpoint;
       }
     }
 
     try {
       const response = await fetch(endpoint, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
         body: JSON.stringify(payload),
       });
 
       const data = await response.json().catch(() => null);
 
       if (response.ok) {
-        setStatus("success");
+        setStatus('success');
         form.reset();
       } else {
-        setStatus("error");
-        setErrorMessage(data?.error || "Message failed to send. Please try again.");
+        setStatus('error');
+        setErrorMessage(data?.error || 'Message failed to send. Please try again.');
       }
     } catch {
-      setStatus("error");
-      setErrorMessage("Network error connecting to contact service.");
+      setStatus('error');
+      setErrorMessage('Network error connecting to contact service.');
     }
   };
 
   return (
-    <div className="min-h-screen bg-black text-white p-6 md:p-12 lg:p-16 font-mono selection:bg-white/10">
-      <div className="max-w-7xl mx-auto space-y-12 animate-in fade-in slide-in-from-bottom-4 duration-1000">
-        
-        {/* ── HEADER ── */}
-        <div className="border-b border-white/10 pb-8 mt-12">
-          <h1 className="text-3xl md:text-4xl font-bold uppercase tracking-[0.2em] text-white">
-            FAQ & <span className="text-white">Support</span>
+    <div className="min-h-screen bg-[#07090D] text-[#F3F6FA] font-sans">
+      <div className="max-w-[1320px] mx-auto px-5 md:px-10 lg:px-12 py-12 md:py-16 space-y-10">
+        {/* Header */}
+        <header className="border-b border-white/[0.08] pb-7">
+          <h1
+            className="font-serif font-medium tracking-[-0.015em] text-[#F3F6FA]"
+            style={{ fontSize: 'clamp(1.9rem, 3.2vw, 2.75rem)' }}
+          >
+            Support &amp; Frequently Asked Questions
           </h1>
-        </div>
+          <p className="font-sans text-[14.5px] text-[#9AA5B4] mt-2 max-w-2xl">
+            Technical reference on data provenance, model scope, privacy requests, and direct maintainer support.
+          </p>
+        </header>
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16">
-          
-          {/* ── LEFT COLUMN: KNOWLEDGE BASE (FAQ) ── */}
-          <div className="lg:col-span-7 space-y-8">
-            <div className="flex items-center gap-3 mb-6">
-              <div className="w-1.5 h-1.5 bg-[#0ea5e9] rounded-full"></div>
-              <h2 className="text-[11px] text-[#0ea5e9] uppercase tracking-[0.3em] font-bold">Frequently Asked Questions</h2>
-            </div>
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12">
+          {/* Left: FAQ */}
+          <div className="lg:col-span-7 space-y-5">
+            <h2 className="font-sans text-[15px] font-semibold text-[#F3F6FA]">
+              Frequently Asked Questions
+            </h2>
 
-            <div className="space-y-4">
+            <div className="space-y-3">
               {FAQS.map((faq, idx) => (
-                <div 
-                  key={idx} 
-                  className={`border rounded-lg transition-all duration-300 overflow-hidden ${openFaq === idx ? 'border-white/10 bg-white/[0.02]' : 'border-white/5 bg-black/40 hover:border-white/20'}`}
+                <div
+                  key={idx}
+                  className={`border rounded-lg transition-colors overflow-hidden ${
+                    openFaq === idx
+                      ? 'border-white/[0.16] bg-[#0D1117]'
+                      : 'border-white/[0.08] bg-[#0D1117]/60 hover:border-white/[0.14]'
+                  }`}
                 >
                   <button
+                    type="button"
                     onClick={() => setOpenFaq(openFaq === idx ? null : idx)}
-                    className="w-full text-left px-6 py-5 flex justify-between items-center focus:outline-none"
+                    className="w-full text-left px-5 py-4 flex justify-between items-center gap-4 focus:outline-none"
                   >
-                    <span className={`text-xs uppercase tracking-widest pr-4 leading-relaxed ${openFaq === idx ? 'text-white font-bold' : 'text-slate-200'}`}>
+                    <span className="font-sans text-[14px] font-medium text-[#F3F6FA]">
                       {faq.q}
                     </span>
-                    <span className={`text-xl text-zinc-400 font-light transition-transform duration-300 ${openFaq === idx ? 'rotate-45 text-white' : ''}`}>
+                    <span
+                      className={`text-lg text-[#9AA5B4] transition-transform duration-200 shrink-0 ${
+                        openFaq === idx ? 'rotate-45 text-[#F3F6FA]' : ''
+                      }`}
+                    >
                       +
                     </span>
                   </button>
-                  
-                  <div 
-                    className={`transition-all duration-500 ease-in-out ${openFaq === idx ? 'max-h-96 opacity-100' : 'max-h-0 opacity-0'}`}
-                  >
-                    <p className="px-6 pb-6 text-xs text-slate-400 leading-loose tracking-wide border-t border-white/5 pt-4 mt-1">
+
+                  {openFaq === idx && (
+                    <div className="px-5 pb-5 pt-3 border-t border-white/[0.06] font-sans text-[13.5px] leading-relaxed text-[#9AA5B4]">
                       {faq.a}
-                    </p>
-                  </div>
+                    </div>
+                  )}
                 </div>
               ))}
             </div>
           </div>
 
-          {/* ── RIGHT COLUMN: SECURE UPLINK FORM ── */}
+          {/* Right: Contact Form */}
           <div className="lg:col-span-5">
-            <div className="sticky top-24">
-              <div className="flex items-center gap-3 mb-6">
-                <div className="w-1.5 h-1.5 bg-[#10b981] rounded-full"></div>
-                <h2 className="text-[11px] text-[#10b981] uppercase tracking-[0.3em] font-bold">Contact Us</h2>
-              </div>
+            <div className="rounded-lg border border-white/[0.08] bg-[#0D1117] p-6 md:p-7">
+              <h2 className="font-sans text-[15px] font-semibold text-[#F3F6FA] mb-1">
+                Contact Maintainers
+              </h2>
+              <p className="font-sans text-[12.5px] text-[#9AA5B4] mb-6">
+                Submit bug reports, research inquiries, or privacy requests.
+              </p>
 
-              <div className="bg-[#08080a] border border-white/[0.06] p-8 rounded-2xl shadow-2xl relative overflow-hidden">
-
-                {status === "success" ? (
-                  <div className="text-center py-16 animate-in zoom-in duration-500">
-                    <div className="w-16 h-16 bg-white/[0.03] border border-white/[0.06] flex items-center justify-center rounded-full mx-auto mb-6 text-emerald-500">
-                      <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 13l4 4L19 7"></path></svg>
-                    </div>
-                    <h3 className="text-sm font-bold uppercase tracking-[0.2em] text-white mb-3">Message Sent!</h3>
-                    <p className="text-[10px] text-slate-400 uppercase tracking-widest leading-relaxed">
-                      Thanks for reaching out. <br/> We&apos;ll get back to you as soon as possible.
-                    </p>
-                    <button 
-                      onClick={() => setStatus("idle")}
-                      className="mt-8 px-8 py-3 bg-white/5 border border-white/10 hover:bg-white/10 transition-colors rounded-lg text-[10px] font-bold uppercase tracking-widest"
-                    >
-                      Send Another Message
-                    </button>
+              {status === 'success' ? (
+                <div className="text-center py-10 space-y-4">
+                  <div className="w-12 h-12 rounded-full bg-[#34B37E]/15 border border-[#34B37E]/30 flex items-center justify-center mx-auto text-[#34B37E]">
+                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 13l4 4L19 7" />
+                    </svg>
                   </div>
-                ) : (
-                  <form onSubmit={handleSubmit} className="space-y-6 relative z-10">
-                    
-                    <div className="space-y-2">
-                      <label className="block text-[10px] text-slate-400 uppercase tracking-widest">Name *</label>
-                      <input type="text" name="name" required className="w-full bg-[#0a0f1d]/90 border border-slate-700 p-3.5 text-xs text-white placeholder-slate-600 outline-none rounded-lg focus:border-white/20 transition-colors uppercase tracking-widest" placeholder="John Doe" />
-                    </div>
+                  <h3 className="font-sans text-[16px] font-semibold text-[#F3F6FA]">Message sent</h3>
+                  <p className="font-sans text-[13px] text-[#9AA5B4]">
+                    Thank you for reaching out. We will respond as soon as possible.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setStatus('idle')}
+                    className="px-5 py-2.5 rounded-md border border-white/[0.12] bg-[#131922] hover:bg-[#19212D] text-[13px] font-sans font-medium text-[#F3F6FA] transition-colors"
+                  >
+                    Send Another Message
+                  </button>
+                </div>
+              ) : (
+                <form onSubmit={handleSubmit} className="space-y-4">
+                  <div className="space-y-1.5">
+                    <label htmlFor="support-name" className="block font-sans text-[12px] font-medium text-[#CBD5E1]">
+                      Name *
+                    </label>
+                    <input
+                      id="support-name"
+                      type="text"
+                      name="name"
+                      required
+                      placeholder="Jane Doe"
+                      className="w-full h-10 px-3.5 rounded-md bg-[#131922] border border-white/[0.12] focus:border-white/[0.35] font-sans text-[13.5px] text-[#F3F6FA] placeholder-[#6B7686] outline-none transition-colors"
+                    />
+                  </div>
 
-                    <div className="space-y-2">
-                      <label className="block text-[10px] text-slate-400 uppercase tracking-widest">Email *</label>
-                      <input type="email" name="email" required className="w-full bg-[#0a0f1d]/90 border border-slate-700 p-3.5 text-xs text-white placeholder-slate-600 outline-none rounded-lg focus:border-white/20 transition-colors uppercase tracking-widest" placeholder="john@example.com" />
-                    </div>
+                  <div className="space-y-1.5">
+                    <label htmlFor="support-email" className="block font-sans text-[12px] font-medium text-[#CBD5E1]">
+                      Email *
+                    </label>
+                    <input
+                      id="support-email"
+                      type="email"
+                      name="email"
+                      required
+                      placeholder="jane@institution.org"
+                      className="w-full h-10 px-3.5 rounded-md bg-[#131922] border border-white/[0.12] focus:border-white/[0.35] font-sans text-[13.5px] text-[#F3F6FA] placeholder-[#6B7686] outline-none transition-colors"
+                    />
+                  </div>
 
-                    <div className="space-y-2">
-                      <label className="block text-[10px] text-slate-400 uppercase tracking-widest">Organization (Optional)</label>
-                      <input type="text" name="organization" className="w-full bg-[#0a0f1d]/90 border border-slate-700 p-3.5 text-xs text-white placeholder-slate-600 outline-none rounded-lg focus:border-white/20 transition-colors uppercase tracking-widest" placeholder="University or Company" />
-                    </div>
+                  <div className="space-y-1.5">
+                    <label htmlFor="support-org" className="block font-sans text-[12px] font-medium text-[#CBD5E1]">
+                      Organization (Optional)
+                    </label>
+                    <input
+                      id="support-org"
+                      type="text"
+                      name="organization"
+                      placeholder="University, Municipality, or Research Lab"
+                      className="w-full h-10 px-3.5 rounded-md bg-[#131922] border border-white/[0.12] focus:border-white/[0.35] font-sans text-[13.5px] text-[#F3F6FA] placeholder-[#6B7686] outline-none transition-colors"
+                    />
+                  </div>
 
-                    <div className="space-y-2">
-                      <label className="block text-[10px] text-slate-400 uppercase tracking-widest">Category *</label>
-                      <select name="category" required defaultValue="" className="w-full bg-[#0a0f1d]/90 border border-slate-700 p-3.5 text-xs text-white outline-none rounded-lg focus:border-white/20 transition-colors uppercase tracking-widest appearance-none cursor-pointer">
-                        <option value="" disabled>Select an option...</option>
-                        <option value="Feedback / Suggestion">Feedback / Suggestion</option>
-                        <option value="Bug Report">Bug Report</option>
-                        <option value="Data Question">Data Question</option>
-                        <option value="Partnership / Collaboration">Partnership / Collaboration</option>
-                        <option value="Privacy Request">Privacy Request (Data / Deletion)</option>
-                        <option value="Other">Other</option>
-                      </select>
-                    </div>
-
-                    <div className="space-y-2 pt-2">
-                      <label className="block text-[10px] text-slate-400 uppercase tracking-widest">Message *</label>
-                      <textarea
-                        name="message"
-                        required
-                        rows={4}
-                        className="w-full bg-[#0a0f1d]/90 border border-slate-700 p-3.5 text-xs text-white placeholder-slate-600 outline-none rounded-lg focus:border-white/20 transition-colors uppercase tracking-widest custom-scrollbar resize-none leading-relaxed"
-                        placeholder="How can we help you today?"
-                      ></textarea>
-                    </div>
-
-                    <p className="text-[9px] text-slate-400 leading-relaxed">
-                      Privacy & data requests: Select &ldquo;Privacy Request&rdquo; to reach the maintainers securely, or email directly at <a href="mailto:aakash@openplanetrisk.com" className="text-cyan-400 underline">aakash@openplanetrisk.com</a>.
-                      To protect your privacy, please do not post personal details or emails in public issues.
-                    </p>
-
-                    {status === "error" && (
-                      <div className="bg-red-500/10 border border-red-500/20 rounded-lg px-4 py-3 flex gap-4 items-center">
-                        <span className="text-red-500 font-bold text-[10px]">ERR:</span>
-                        <span className="text-red-400 text-[10px] uppercase tracking-widest">
-                          {errorMessage || "Message failed to send. Please try again."}
-                        </span>
-                      </div>
-                    )}
-
-                    <button
-                      type="submit"
-                      disabled={status === "submitting"}
-                      className="w-full pt-2"
+                  <div className="space-y-1.5">
+                    <label htmlFor="support-cat" className="block font-sans text-[12px] font-medium text-[#CBD5E1]">
+                      Category *
+                    </label>
+                    <select
+                      id="support-cat"
+                      name="category"
+                      required
+                      defaultValue=""
+                      className="w-full h-10 px-3.5 rounded-md bg-[#131922] border border-white/[0.12] focus:border-white/[0.35] font-sans text-[13.5px] text-[#F3F6FA] outline-none transition-colors cursor-pointer"
                     >
-                      <div className="w-full px-6 py-4 bg-white border-transparent text-black text-[10px] font-bold uppercase tracking-[0.3em] rounded-lg hover:bg-zinc-100 disabled:opacity-50 transition-all text-center">
-                        {status === "submitting" ? "SENDING MESSAGE..." : "SEND MESSAGE"}
-                      </div>
-                    </button>
+                      <option value="" disabled>Select an option…</option>
+                      <option value="Feedback / Suggestion">Feedback / Suggestion</option>
+                      <option value="Bug Report">Bug Report</option>
+                      <option value="Data Question">Data Question</option>
+                      <option value="Partnership / Collaboration">Partnership / Collaboration</option>
+                      <option value="Privacy Request">Privacy Request (Data / Deletion)</option>
+                      <option value="Other">Other</option>
+                    </select>
+                  </div>
 
-                  </form>
-                )}
-              </div>
+                  <div className="space-y-1.5">
+                    <label htmlFor="support-msg" className="block font-sans text-[12px] font-medium text-[#CBD5E1]">
+                      Message *
+                    </label>
+                    <textarea
+                      id="support-msg"
+                      name="message"
+                      required
+                      rows={4}
+                      placeholder="How can we help?"
+                      className="w-full p-3.5 rounded-md bg-[#131922] border border-white/[0.12] focus:border-white/[0.35] font-sans text-[13.5px] text-[#F3F6FA] placeholder-[#6B7686] outline-none transition-colors resize-none leading-relaxed"
+                    />
+                  </div>
+
+                  <p className="font-sans text-[12px] text-[#9AA5B4] leading-relaxed">
+                    Privacy &amp; data requests: Select &ldquo;Privacy Request&rdquo; above or email{' '}
+                    <a href="mailto:aakash@openplanetrisk.com" className="text-[#4B9CD3] hover:underline">
+                      aakash@openplanetrisk.com
+                    </a>
+                    . Do not post personal details in public GitHub issues.
+                  </p>
+
+                  {status === 'error' && (
+                    <div className="rounded-md bg-[#E05252]/10 border border-[#E05252]/30 px-3.5 py-2.5">
+                      <p className="font-sans text-[12.5px] text-[#E05252]">
+                        {errorMessage || 'Message failed to send. Please try again.'}
+                      </p>
+                    </div>
+                  )}
+
+                  <button
+                    type="submit"
+                    disabled={status === 'submitting'}
+                    className="w-full h-11 rounded-md bg-[#F8FAFC] hover:bg-white text-[#07090D] font-sans text-[13px] font-semibold disabled:opacity-50 transition-colors cursor-pointer"
+                  >
+                    {status === 'submitting' ? 'Sending Message…' : 'Send Message'}
+                  </button>
+                </form>
+              )}
             </div>
           </div>
-
         </div>
       </div>
     </div>

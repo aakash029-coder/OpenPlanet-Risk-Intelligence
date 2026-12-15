@@ -20,7 +20,7 @@ const MapModule = dynamic(() => import("@/components/MapModule"), {
         <div className="absolute inset-1.5 rounded-full border border-white/[0.04] border-t-white/20 animate-spin"
              style={{ animationDirection: 'reverse', animationDuration: '0.7s' }} />
       </div>
-      <span className="mt-5 font-mono text-[10px] uppercase tracking-[0.25em]" style={{ color: 'var(--muted)' }}>
+      <span className="mt-5 font-sans text-[12px] font-medium text-[#8B95A5]">
         Loading map…
       </span>
     </div>
@@ -75,9 +75,15 @@ function DashboardPageInner() {
     setShowWarningModal(false);
   };
 
-  useEffect(() => {
-    setVisitedTabs(prev => { const s = new Set(prev); s.add(activeTab); return s; });
-  }, [activeTab]);
+  const handleTabSelect = useCallback((tab: Tab) => {
+    setActiveTab(tab);
+    setVisitedTabs(prev => {
+      if (prev.has(tab)) return prev;
+      const next = new Set(prev);
+      next.add(tab);
+      return next;
+    });
+  }, []);
 
   // Snap viewport to top on every tab transition
   useEffect(() => {
@@ -94,7 +100,7 @@ function DashboardPageInner() {
   };
 
   return (
-    <div className="relative font-sans overflow-x-hidden flex flex-col w-full min-h-screen"
+    <div className="relative font-sans flex flex-col w-full flex-1 min-h-[calc(100vh-56px)]"
          style={{ background: 'var(--canvas)', color: 'var(--text)' }}>
 
       {/* Mobile warning modal */}
@@ -126,7 +132,7 @@ function DashboardPageInner() {
                     Desktop Recommended
                   </h3>
                   <p className="text-[11px] leading-relaxed font-sans" style={{ color: 'var(--muted)' }}>
-                    OpenPlanet's high-resolution maps and data models are optimised for desktop.
+                    OpenPlanet&apos;s high-resolution maps and data models are optimised for desktop.
                     The full experience may be limited on mobile.
                   </p>
                 </div>
@@ -144,15 +150,14 @@ function DashboardPageInner() {
 
       {/* Dashboard tab nav */}
       <nav aria-label="Dashboard sections"
-           className="w-full glass-nav border-b pt-16 sticky top-0 z-[40]"
-           style={{ borderBottomColor: 'var(--hairline)' }}>
-        <div className="w-full overflow-x-auto scrollbar-none relative snap-x">
+           className="w-full h-11 shrink-0 sticky top-14 z-40 border-b border-white/[0.08] bg-[#07090D]">
+        <div className="w-full h-full overflow-x-auto scrollbar-none relative snap-x">
           {/* Right-edge fade hints at more tabs on narrow viewports */}
           <div className="absolute right-0 top-0 bottom-0 w-10 pointer-events-none lg:hidden z-10"
                style={{ background: 'linear-gradient(to right, transparent, var(--canvas))' }} />
           {/* pr-12 on mobile clears the 40px fade so the last tab is never cut off */}
-          <div className="flex items-center justify-between pl-4 pr-12 md:px-10 lg:px-16 min-w-max md:min-w-0 w-full">
-            <div className="flex items-center">
+          <div className="flex items-center justify-between h-full pl-4 pr-12 md:px-10 lg:px-16 min-w-max md:min-w-0 w-full">
+            <div className="flex items-center h-full">
               {TABS.map((tab) => {
                 const isLocked = !targetCity && tab !== 'Dashboard';
                 const isActive = activeTab === tab;
@@ -161,30 +166,21 @@ function DashboardPageInner() {
                     key={tab}
                     disabled={isLocked}
                     aria-current={isActive ? 'page' : undefined}
-                    onClick={() => setActiveTab(tab)}
-                    className={`relative snap-start whitespace-nowrap transition-all duration-200 px-3 md:px-5 font-sans text-[10px] md:text-[11px] uppercase tracking-[0.12em] font-medium flex items-center min-h-[52px]
-                      ${isActive      ? '' : ''}
-                      ${isLocked      ? 'cursor-not-allowed' : 'hover:text-white'}
+                    onClick={() => handleTabSelect(tab)}
+                    className={`relative snap-start whitespace-nowrap transition-colors duration-150 px-3 md:px-4 font-sans text-[13px] font-medium flex items-center h-full
+                      ${isActive      ? 'text-[#eef2f6]' : ''}
+                      ${isLocked      ? 'cursor-not-allowed text-[#8b95a5]/60' : 'text-[#8b95a5] hover:text-[#eef2f6]'}
                     `}
-                    style={{
-                      color: isActive ? 'var(--text)' : isLocked ? 'var(--muted)' : 'var(--text-2)',
-                    }}
                   >
                     {tab}
                     {/* Active indicator */}
                     <span
-                      className="absolute bottom-0 left-0 right-0 h-[2px] transition-all duration-200"
-                      style={{
-                        background: isActive
-                          ? 'linear-gradient(90deg, transparent, rgba(255,255,255,0.5), transparent)'
-                          : 'transparent',
-                        opacity: isActive ? 1 : 0,
-                      }}
+                      className="absolute bottom-0 left-0 right-0 h-[2px] transition-opacity duration-150 bg-[#eef2f6]"
+                      style={{ opacity: isActive ? 1 : 0 }}
                     />
                     {/* Lock indicator */}
                     {isLocked && (
-                      <svg className="ml-1.5 w-2.5 h-2.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"
-                           style={{ color: 'var(--muted)', opacity: 0.5 }}>
+                      <svg className="ml-1.5 w-3 h-3 text-[#8b95a5]/70" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
                               d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
                       </svg>
@@ -196,23 +192,22 @@ function DashboardPageInner() {
 
             {targetCity && (
               <div className="ml-4 flex items-center gap-2 shrink-0">
-                <div className="flex items-center gap-2 px-3 py-1.5"
+                <div className="flex items-center px-3 py-1 rounded-[4px]"
                      style={{ border: '1px solid var(--hairline)', background: 'var(--raised)' }}>
-                  <span className="w-1.5 h-1.5 rounded-full" style={{ background: 'var(--positive)' }} />
-                  <span className="font-mono text-[10px] uppercase tracking-[0.14em]" style={{ color: 'var(--positive)' }}>
+                  <span className="font-sans text-xs font-medium" style={{ color: 'var(--text)' }}>
                     {targetCity}
                   </span>
                 </div>
                 <button
                   onClick={handleCopyLink}
                   aria-label="Copy shareable link"
-                  className="flex items-center gap-1.5 px-2.5 py-1.5 font-mono uppercase tracking-[0.14em] transition-colors duration-150 hover:text-white"
-                  style={{ fontSize: '0.625rem', color: linkCopied ? 'var(--positive)' : 'var(--text-2)', border: '1px solid var(--hairline)', background: 'var(--raised)' }}
+                  className="flex items-center gap-1.5 px-2.5 py-1 rounded-[4px] font-sans text-xs font-medium transition-colors duration-150 hover:text-white"
+                  style={{ color: linkCopied ? 'var(--positive)' : 'var(--muted)', border: '1px solid var(--hairline)', background: 'var(--raised)' }}
                 >
                   {linkCopied ? (
-                    <><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5" /></svg>Copied</>
+                    <><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5" /></svg>Copied</>
                   ) : (
-                    <><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" /><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" /></svg>Copy link</>
+                    <><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" /><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" /></svg>Copy link</>
                   )}
                 </button>
               </div>
@@ -225,11 +220,11 @@ function DashboardPageInner() {
       <div className="w-full h-full flex flex-col flex-grow">
         <div className={activeTab === "Dashboard" ? "block w-full" : "hidden"}>
           <ErrorBoundary>
-            <MapModule onTargetLocked={(city: string) => setTargetCity(city)} />
+            <MapModule onTargetLocked={(city: string) => setTargetCity(city)} isVisible={activeTab === 'Dashboard'} />
           </ErrorBoundary>
         </div>
 
-        <div className={(activeTab === "Deep Dive" || activeTab === "Compare") ? "max-w-[1400px] w-full mx-auto px-5 md:px-10 py-14 md:py-16" : "hidden"}>
+        <div className={(activeTab === "Deep Dive" || activeTab === "Compare") ? "max-w-[1320px] w-full mx-auto px-4 sm:px-6 lg:px-10 py-6 md:py-8" : "hidden"}>
           {visitedTabs.has('Deep Dive') && targetCity && (
             <div className={activeTab === "Deep Dive" ? "block" : "hidden"}>
               <ErrorBoundary>
@@ -253,22 +248,22 @@ function DashboardPageInner() {
         )}
 
         {targetCity && (
-          <div className="max-w-md w-full mx-auto px-5 pb-16 mt-auto">
+          <div className="max-w-sm w-full mx-auto px-5 pt-4 pb-6">
             {NEXT_TAB_MAP[activeTab] ? (
               <button
-                onClick={() => setActiveTab(NEXT_TAB_MAP[activeTab]!)}
-                className="w-full min-h-[52px] text-[10px] font-mono font-bold tracking-[0.2em] uppercase transition-all duration-150 hover:text-white flex items-center justify-center gap-3 btn-primary"
+                onClick={() => handleTabSelect(NEXT_TAB_MAP[activeTab]!)}
+                className="w-full min-h-[44px] rounded-md text-[13px] font-sans font-medium transition-colors duration-150 hover:text-white hover:border-white/[0.20] flex items-center justify-center gap-2"
                 style={{ border: '1px solid var(--hairline)', color: 'var(--text-2)', background: 'var(--raised)' }}
               >
-                {NEXT_TAB_MAP[activeTab]} →
+                Continue to {NEXT_TAB_MAP[activeTab]} →
               </button>
             ) : (
               <button
                 onClick={handleReset}
-                className="w-full min-h-[52px] text-[10px] font-mono font-bold tracking-[0.2em] uppercase transition-all duration-150 hover:text-white flex items-center justify-center gap-3 btn-primary"
+                className="w-full min-h-[44px] rounded-md text-[13px] font-sans font-medium transition-colors duration-150 hover:text-white hover:border-white/[0.20] flex items-center justify-center gap-2"
                 style={{ border: '1px solid var(--hairline)', color: 'var(--text-2)', background: 'var(--raised)' }}
               >
-                ↺ New analysis
+                ↺ Start new analysis
               </button>
             )}
           </div>
@@ -276,12 +271,11 @@ function DashboardPageInner() {
       </div>
 
       {/* Disclaimer */}
-      <div className="flex flex-col items-center justify-center text-center gap-2 mt-16 pt-8 pb-12 relative z-20"
-           style={{ borderTop: '1px solid var(--hairline)' }}>
-        <p className="text-[9px] font-mono uppercase tracking-[0.25em] font-bold" style={{ color: 'var(--muted)' }}>
-          Disclaimer
+      <div className="flex flex-col items-center justify-center text-center gap-1 mt-2 pt-5 pb-7 relative z-20 border-t border-white/[0.08]">
+        <p className="text-[11px] font-sans font-semibold text-[#9AA5B4]">
+          Scientific Disclaimer
         </p>
-        <p className="text-[10px] leading-relaxed max-w-4xl px-6 font-serif text-body-ui" style={{ color: 'var(--muted)' }}>
+        <p className="text-[12px] leading-relaxed max-w-4xl px-6 font-sans text-[#6B7686]">
           OpenPlanet is a computational estimation engine based on global meta-analyses (Gasparrini 2017, Burke 2018).
           Designed for directional risk visualization and strategic planning, not localized actuarial or medical forecasting.
           All outputs are model-driven estimates and do not constitute professional operational advice.

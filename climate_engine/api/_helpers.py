@@ -145,13 +145,38 @@ def _data_unavailable(detail: str) -> HTTPException:
 #   decay_per_km        — fractional reduction per km from centre
 # ─────────────────────────────────────────────────────────────────────────────
 
-_UHI_DECAY_PARAMS: dict[ClimateZone, tuple[float, float]] = {
-    ClimateZone.HYPER_ARID:          (0.14, 0.018),
-    ClimateZone.LETHAL_HUMID:        (0.06, 0.025),
-    ClimateZone.EXTREME_CONTINENTAL: (0.10, 0.024),
-    ClimateZone.PERMAFROST:          (0.04, 0.038),
-    ClimateZone.STANDARD:            (0.08, 0.028),
+# Biome-calibrated UHI amplitude & lateral decay parameters (°C span from urban
+# core down to suburban/rural edge; Arnfield 2003, Oke 1982, Roth 2007).
+# Format: (risk_core_offset, risk_decay_per_km, uhi_max_drop_c, uhi_c_per_km)
+_UHI_DECAY_PARAMS: dict[ClimateZone, tuple[float, float, float, float]] = {
+    ClimateZone.HYPER_ARID:          (0.14, 0.018, 4.5, 0.22),
+    ClimateZone.LETHAL_HUMID:        (0.06, 0.025, 2.8, 0.16),
+    ClimateZone.EXTREME_CONTINENTAL: (0.10, 0.024, 3.8, 0.20),
+    ClimateZone.PERMAFROST:          (0.04, 0.038, 2.2, 0.18),
+    ClimateZone.STANDARD:            (0.08, 0.028, 3.2, 0.18),
 }
+
+
+def compute_urban_uhi_delta(zone: ClimateZone, population: float) -> float:
+    """Estimate core-to-rural Urban Heat Island intensity (°C) via Oke (1982) scaling."""
+    base_span = _UHI_DECAY_PARAMS[zone][2]
+    pop_scale = 0.72 + 0.14 * math.log10(max(100_000.0, float(population or 100_000.0)) / 100_000.0)
+    return round(min(6.0, max(0.8, base_span * pop_scale)), 1)
+
+_MIN_VIABLE_LAND_HEXES = 19
+
+
+def _compute_color_scale_domain(temps: list[float], min_span_c: float = 5.0) -> list[float]:
+    """Compute a clean, rounded [min, max] legend domain bracketing actual hex °C values."""
+    if not temps:
+        return [15.0, 25.0]
+    t_min = math.floor(min(temps))
+    t_max = math.ceil(max(temps))
+    if t_max - t_min < min_span_c:
+        mid = 0.5 * (t_min + t_max)
+        t_min = math.floor(mid - min_span_c / 2.0)
+        t_max = math.ceil(mid + min_span_c / 2.0)
+    return [float(t_min), float(t_max)]
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -160,56 +185,125 @@ _UHI_DECAY_PARAMS: dict[ClimateZone, tuple[float, float]] = {
 
 async def _generate_hex_grid_data(
     city_name: str,
-    city_wbt: float,
+    city_wbt: Optional[float],
     city_temp: float,
     p95_rh: float = 65.0,
     ann_mean: float = 15.0,
     resolution: int = 9,
-) -> tuple[list[dict], str]:
+    center_lat_hint: Optional[float] = None,
+    center_lng_hint: Optional[float] = None,
+) -> tuple[list[dict], str, dict]:
     """
-    Generate H3 hex grid with Köppen-calibrated UHI distance-decay modelling.
-    1. Filters out water using global_land_mask.
-    2. Classifies climate archetype from ann_mean + p95_rh.
-    3. Applies Oke (1982) / Arnfield (2003) zone-specific decay params.
+    Generate H3 hex grid with Köppen-calibrated UHI distance-decay modelling and
+    physical °C hex temperatures anchored to the city's projected Peak TXx.
+
+    1. Resolves H3 cells via Nominatim polygon or authoritative-coords grid disk.
+    2. Filters ocean cells using global_land_mask, with small-island/coastal fallback
+       so tiny islands/peninsulas (Malé, Funafuti, Reykjavik) never collapse to 0 hexes.
+    3. Computes physical per-hex `temp_c` anchored at `city_temp` (`Peak TXx`) in the
+       urban core with Oke (1982)/Arnfield (2003) radial cooling outward.
     """
     try:
-        hex_coverage: H3CoverageResult = await get_city_hexagons(city_name, resolution)
+        hex_coverage: H3CoverageResult = await get_city_hexagons(
+            city_name, resolution, center_lat=center_lat_hint, center_lng=center_lng_hint
+        )
         center_lat = hex_coverage.center_lat
         center_lng = hex_coverage.center_lng
 
-        zone_obj = detect_climate_archetype(mean_temp=ann_mean, p95_rh=p95_rh, tx5d=city_temp)
-        uhi_core, uhi_slope = _UHI_DECAY_PARAMS[zone_obj.zone]
+        zone_obj = detect_climate_archetype(
+            mean_temp=ann_mean, p95_rh=p95_rh, tx5d=city_temp, true_wbt=city_wbt
+        )
+        uhi_core, uhi_slope, uhi_drop_max, uhi_c_per_km = _UHI_DECAY_PARAMS[zone_obj.zone]
 
-        base_intensity = min(0.85, max(0.1, (city_wbt - 15.0) / 20.0))
+        wbt_ref = float(city_wbt) if city_wbt is not None else min(city_temp - 3.0, 22.0)
+        base_intensity = min(0.85, max(0.1, (wbt_ref - 15.0) / 20.0))
 
-        hex_grid_data: list[dict] = []
+        # Coastal / small-island protection: preserve core cells if 1km land-mask
+        # drops below _MIN_VIABLE_LAND_HEXES.
+        land_candidates: list[tuple[str, float, float]] = []
+        all_candidates: list[tuple[str, float, float]] = []
         for hx in hex_coverage.hexagons:
             lat, lng = h3.cell_to_latlng(hx)
+            all_candidates.append((hx, lat, lng))
+            if globe.is_land(lat, lng):
+                land_candidates.append((hx, lat, lng))
 
-            if not globe.is_land(lat, lng):
-                continue
+        if len(land_candidates) >= _MIN_VIABLE_LAND_HEXES:
+            active_cells = land_candidates
+        elif len(all_candidates) >= _MIN_VIABLE_LAND_HEXES:
+            active_cells = all_candidates
+        else:
+            c_cell = h3.latlng_to_cell(center_lat, center_lng, resolution)
+            disk_cells = list(h3.grid_disk(c_cell, 4))
+            active_cells = [(hx, *h3.cell_to_latlng(hx)) for hx in disk_cells]
 
+        hex_grid_data: list[dict] = []
+        hex_temps: list[float] = []
+        for hx, lat, lng in active_cells:
             dy = lat - center_lat
             dx = (lng - center_lng) * math.cos(math.radians(center_lat))
             dist_km = math.sqrt(dx * dx + dy * dy) * 111.0
+
+            uhi_cooling_c = min(uhi_drop_max, dist_km * uhi_c_per_km)
+            hex_temp_c = round(city_temp - uhi_cooling_c, 2)
+            hex_temps.append(hex_temp_c)
 
             uhi_decay_factor = max(-0.25, uhi_core - (dist_km * uhi_slope))
             final_risk = min(1.0, max(0.05, base_intensity + uhi_decay_factor))
 
             hex_grid_data.append({
                 "position": [lng, lat],
+                "temp_c": hex_temp_c,
                 "risk_weight": round(final_risk, 3),
                 "hex_id": hx,
             })
 
+        domain = _compute_color_scale_domain(hex_temps)
+        grid_meta = {
+            "grid_temp_min": round(min(hex_temps), 2) if hex_temps else None,
+            "grid_temp_max": round(max(hex_temps), 2) if hex_temps else None,
+            "color_scale_domain": domain,
+        }
+
         logger.info(
-            "[hex_grid] Generated %d modelled hexagons for '%s' (coverage=%s)",
+            "[hex_grid] Generated %d modelled hexagons for '%s' (coverage=%s, temp=[%.1f, %.1f]°C)",
             len(hex_grid_data),
             city_name,
             hex_coverage.coverage_method,
+            grid_meta["grid_temp_min"] or 0.0,
+            grid_meta["grid_temp_max"] or 0.0,
         )
-        return hex_grid_data, hex_coverage.coverage_method
+        return hex_grid_data, hex_coverage.coverage_method, grid_meta
 
     except Exception as exc:
         logger.warning("[hex_grid] Failed for '%s': %s", city_name, exc)
-        return [], "unavailable"
+        # Final safety fallback around authoritative center if coords are available
+        if center_lat_hint is not None and center_lng_hint is not None and (
+            abs(center_lat_hint) >= 0.001 or abs(center_lng_hint) >= 0.001
+        ):
+            try:
+                c_cell = h3.latlng_to_cell(center_lat_hint, center_lng_hint, resolution)
+                disk = list(h3.grid_disk(c_cell, 3))
+                fallback_hexes = []
+                hex_temps = []
+                for hx in disk:
+                    lat, lng = h3.cell_to_latlng(hx)
+                    dy = lat - center_lat_hint
+                    dx = (lng - center_lng_hint) * math.cos(math.radians(center_lat_hint))
+                    dist_km = math.sqrt(dx * dx + dy * dy) * 111.0
+                    t_c = round(city_temp - min(3.0, dist_km * 0.18), 2)
+                    hex_temps.append(t_c)
+                    fallback_hexes.append({
+                        "position": [lng, lat],
+                        "temp_c": t_c,
+                        "risk_weight": round(max(0.1, 0.5 - dist_km * 0.02), 3),
+                        "hex_id": hx,
+                    })
+                return fallback_hexes, "fallback_grid_disk", {
+                    "grid_temp_min": round(min(hex_temps), 2),
+                    "grid_temp_max": round(max(hex_temps), 2),
+                    "color_scale_domain": _compute_color_scale_domain(hex_temps),
+                }
+            except Exception:
+                pass
+        return [], "unavailable", {"grid_temp_min": None, "grid_temp_max": None, "color_scale_domain": None}

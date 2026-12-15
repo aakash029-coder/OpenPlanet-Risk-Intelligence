@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useSyncExternalStore, useEffect } from 'react';
 import { GoogleAnalytics } from '@next/third-parties/google';
 
 export const CONSENT_KEY = 'op_consent_analytics';
@@ -85,23 +85,25 @@ export function openConsentSettings() {
   window.dispatchEvent(new Event('op_open_consent_settings'));
 }
 
+function subscribeConsent(cb: () => void) {
+  window.addEventListener('op_consent_change', cb);
+  return () => window.removeEventListener('op_consent_change', cb);
+}
+
 export default function AnalyticsConsent() {
-  const [consented, setConsented] = useState<boolean | null>(null);
+  const consented = useSyncExternalStore<boolean | null>(
+    subscribeConsent,
+    getAnalyticsConsent,
+    () => null,
+  );
   const gaId = process.env.NEXT_PUBLIC_GA_ID || process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID;
 
   useEffect(() => {
-    setConsented(getAnalyticsConsent());
-    const handler = () => {
-      const c = getAnalyticsConsent();
-      setConsented(c);
-      if (c === false && gaId) {
-        (window as unknown as Record<string, unknown>)[`ga-disable-${gaId}`] = true;
-        clearAnalyticsCookies();
-      }
-    };
-    window.addEventListener('op_consent_change', handler);
-    return () => window.removeEventListener('op_consent_change', handler);
-  }, [gaId]);
+    if (consented === false && gaId) {
+      (window as unknown as Record<string, unknown>)[`ga-disable-${gaId}`] = true;
+      clearAnalyticsCookies();
+    }
+  }, [consented, gaId]);
 
   // Only load analytics if GA ID is configured AND user has explicitly consented
   if (!gaId || consented !== true) {

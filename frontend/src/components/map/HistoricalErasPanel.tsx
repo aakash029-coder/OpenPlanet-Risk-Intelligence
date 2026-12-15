@@ -9,6 +9,8 @@ type EraData = {
 
 export interface HistoricalErasPanelProps {
   historicalEras: Record<string, EraData>;
+  projectedPeakTemp?: number | null;
+  targetYear?: number | string;
 }
 
 function SustainedHeatLabel() {
@@ -21,26 +23,34 @@ function SustainedHeatLabel() {
   };
   return (
     <div className="flex items-center gap-1.5 mb-1">
-      <p className="text-[9px] font-mono text-slate-500 uppercase tracking-widest">Sustained Heat Average</p>
+      <p className="font-sans text-[12px] font-medium text-[#9AA5B4]">
+        Sustained Heat Average (Tx5d)
+      </p>
       <span
         ref={btnRef}
-        className="flex items-center justify-center w-3 h-3 rounded-full border border-slate-600 text-[7px] text-slate-400 cursor-help"
+        className="flex items-center justify-center w-3.5 h-3.5 rounded-full border border-white/[0.16] text-[9px] font-sans text-[#9AA5B4] cursor-help"
         onMouseEnter={showTip}
         onMouseLeave={() => setTipPos(null)}
-      >i</span>
+      >
+        i
+      </span>
       {tipPos && (
         <div
-          className="fixed w-72 p-2.5 bg-[#060f1e] border border-slate-700 text-slate-400 text-[8px] leading-relaxed rounded shadow-xl z-[9999] -translate-x-1/2 -translate-y-full pointer-events-none"
+          className="fixed w-72 p-3 bg-[#0D1117] border border-white/[0.14] text-[#9AA5B4] font-sans text-[11.5px] leading-relaxed rounded-md shadow-xl z-[9999] -translate-x-1/2 -translate-y-full pointer-events-none"
           style={{ top: tipPos.top, left: tipPos.left }}
         >
-          Note: This represents the decadal average of the hottest consecutive 5-day periods (Tx5d) across a 31km spatial grid. It smooths out 1-day anomalous spikes to provide stable actuarial baselines for economic models.
+          Decadal mean of each calendar year&apos;s maximum 5-day rolling Tmax (Tx5d), smoothing single-day spikes into a stable actuarial baseline.
         </div>
       )}
     </div>
   );
 }
 
-export default function HistoricalErasPanel({ historicalEras }: HistoricalErasPanelProps) {
+export default function HistoricalErasPanel({
+  historicalEras,
+  projectedPeakTemp,
+  targetYear = 2050,
+}: HistoricalErasPanelProps) {
   const baseTx5d = parseFloat(historicalEras.era1?.peak_temp ?? '0');
   const era2Tx5d = parseFloat(historicalEras.era2?.peak_temp ?? '0');
   const era3Tx5d = parseFloat(historicalEras.era3?.peak_temp ?? '0');
@@ -55,122 +65,132 @@ export default function HistoricalErasPanel({ historicalEras }: HistoricalErasPa
   const delta3Icon = delta3Val < 0 ? '▼' : '▲';
   const delta3Text = `${delta3Icon} ${delta3Val >= 0 ? `+${delta3}` : delta3}°C`;
 
+  const referenceMax = Math.max(
+    projectedPeakTemp && Number.isFinite(projectedPeakTemp) ? projectedPeakTemp : 0,
+    baseTx5d,
+    era2Tx5d,
+    era3Tx5d,
+    1,
+  );
+  const hasProjectedRef = Boolean(projectedPeakTemp && Number.isFinite(projectedPeakTemp));
+
+  const cards = [
+    {
+      title: 'Baseline Era',
+      period: historicalEras.era1?.label || '1995–2004',
+      peak: historicalEras.era1?.peak_temp,
+      peakNum: baseTx5d,
+      mean: historicalEras.era1?.avg_mean_temp,
+      color: '#4B9CD3',
+      delta: null as string | null,
+      deltaNegative: false,
+    },
+    {
+      title: 'Mid-Record Era',
+      period: historicalEras.era2?.label || '2005–2014',
+      peak: historicalEras.era2?.peak_temp,
+      peakNum: era2Tx5d,
+      mean: historicalEras.era2?.avg_mean_temp,
+      color: '#E89B3C',
+      delta: delta2Text,
+      deltaNegative: delta2Val < 0,
+    },
+    {
+      title: 'Current Climate',
+      period: historicalEras.era3?.label || '2015–2024',
+      peak: historicalEras.era3?.peak_temp,
+      peakNum: era3Tx5d,
+      mean: historicalEras.era3?.avg_mean_temp,
+      color: '#E05252',
+      delta: delta3Text,
+      deltaNegative: delta3Val < 0,
+    },
+  ];
+
   return (
-    <div className="w-full max-w-[1440px] mt-2 relative overflow-visible animate-fadeIn"
-         style={{ border: '1px solid var(--hairline)', background: 'var(--panel)' }}>
-      {/* Header */}
-      <div className="flex items-center gap-3 px-5 md:px-8 py-4 border-b" style={{ borderColor: 'var(--hairline)' }}>
-        <div className="w-px h-4" style={{ background: 'linear-gradient(180deg, transparent, var(--muted), transparent)' }} />
-        <p className="text-[10px] font-mono uppercase tracking-[0.25em] font-semibold" style={{ color: 'var(--muted)' }}>
+    <div className="w-full max-w-[1440px] mt-3 relative overflow-visible animate-fadeIn">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 px-1 pb-3">
+        <h2 className="font-sans text-[15px] font-semibold text-[#F3F6FA]">
           Historical Climate Record
-        </p>
-        <div className="flex-1 h-px" style={{ background: 'linear-gradient(90deg, var(--hairline), transparent)' }} />
+        </h2>
+        <span className="font-sans tabular-nums text-[12px] text-[#8B95A5]">
+          ERA5 observed non-overlapping decades{hasProjectedRef ? ` · Scaled to ${targetYear} projected peak (${projectedPeakTemp!.toFixed(1)}°C)` : ''}
+        </span>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-3" style={{ borderTop: '1px solid var(--hairline)' }}>
-        {/* Era 1 — Baseline */}
-        <div className="relative flex flex-col p-5 md:p-7 overflow-visible" style={{ borderBottom: '1px solid var(--hairline)' }}>
-          <div className="absolute top-0 left-0 right-0 h-px"
-               style={{ background: 'linear-gradient(90deg, transparent, rgba(47,111,143,0.5), transparent)' }} />
-          <div className="flex items-center justify-between mb-5">
-            <div className="flex items-center gap-2">
-              <div className="w-1.5 h-1.5 rounded-full" style={{ background: 'var(--heat-1)' }} />
-              <p className="text-[9px] font-mono uppercase tracking-[0.2em] font-bold" style={{ color: 'var(--heat-1)' }}>
-                Climate Baseline
-              </p>
-            </div>
-            <span className="text-[9px] font-mono px-2 py-0.5" style={{ color: 'var(--muted)', border: '1px solid var(--hairline)' }}>
-              {historicalEras.era1?.label || '1995–2004'}
-            </span>
-          </div>
-          <div className="space-y-4">
-            <div>
-              <SustainedHeatLabel />
-              <p className="text-[36px] md:text-[40px] font-mono font-bold leading-none tabular-nums glow-blue" style={{ color: 'var(--heat-1)' }}>
-                {historicalEras.era1?.peak_temp}°C
-              </p>
-            </div>
-            <div>
-              <p className="text-[9px] font-mono uppercase tracking-widest mb-1" style={{ color: 'var(--muted)' }}>Mean Temperature</p>
-              <p className="text-xl font-mono tabular-nums" style={{ color: 'var(--text-2)' }}>{historicalEras.era1?.avg_mean_temp}°C</p>
-            </div>
-          </div>
-        </div>
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        {cards.map((c) => {
+          const fillPct = Math.max(8, Math.min(100, (c.peakNum / referenceMax) * 100));
+          return (
+            <div
+              key={c.title}
+              className="relative flex flex-col justify-between p-5 rounded-xl bg-[#0D1117] border border-white/[0.08] hover:border-white/[0.15] transition-colors overflow-visible"
+            >
+              <div>
+                <div className="flex items-center justify-between gap-2 mb-4">
+                  <p className="font-sans text-[13px] font-semibold" style={{ color: c.color }}>
+                    {c.title}
+                  </p>
+                  <div className="flex items-center gap-2">
+                    <span className="font-sans tabular-nums text-[11px] font-medium px-2 py-0.5 rounded-md border border-white/[0.08] bg-[#131922] text-[#9AA5B4]">
+                      {c.period}
+                    </span>
+                    {c.delta && (
+                      <span
+                        className="font-sans tabular-nums text-[11px] font-semibold px-2 py-0.5 rounded-md border"
+                        style={{
+                          color: c.deltaNegative ? '#4B9CD3' : c.color,
+                          borderColor: c.deltaNegative ? 'rgba(75,156,211,0.3)' : `${c.color}44`,
+                          backgroundColor: c.deltaNegative ? 'rgba(75,156,211,0.1)' : `${c.color}14`,
+                        }}
+                      >
+                        {c.delta}
+                      </span>
+                    )}
+                  </div>
+                </div>
 
-        {/* Era 2 — Mid-Record */}
-        <div className="relative flex flex-col p-5 md:p-7 overflow-visible"
-             style={{ borderBottom: '1px solid var(--hairline)', borderLeft: '0px', borderRight: '0px' }}>
-          <div className="absolute top-0 left-0 right-0 h-px"
-               style={{ background: 'linear-gradient(90deg, transparent, rgba(183,146,55,0.5), transparent)' }} />
-          <div className="flex items-center justify-between mb-5">
-            <div className="flex items-center gap-2">
-              <div className="w-1.5 h-1.5 rounded-full" style={{ background: 'var(--heat-2)' }} />
-              <p className="text-[9px] font-mono uppercase tracking-[0.2em] font-bold" style={{ color: 'var(--heat-2)' }}>
-                Mid-Record
-              </p>
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="text-[9px] font-mono px-2 py-0.5" style={{ color: 'var(--muted)', border: '1px solid var(--hairline)' }}>
-                {historicalEras.era2?.label || '2005–2014'}
-              </span>
-              <div className="flex items-center gap-1.5 px-2 py-0.5"
-                   style={{ border: '1px solid rgba(183,146,55,0.3)', background: 'rgba(183,146,55,0.06)' }}>
-                <span className="text-[9px] font-mono font-bold" style={{ color: 'var(--heat-2)' }}>
-                  {delta2Text}
-                </span>
+                <div className="flex items-end justify-between gap-4">
+                  <div>
+                    <SustainedHeatLabel />
+                    <p
+                      className="text-[32px] md:text-[34px] font-sans font-semibold leading-none tabular-nums tracking-[-0.02em]"
+                      style={{ color: c.color }}
+                    >
+                      {c.peak}°C
+                    </p>
+                  </div>
+                  <div className="text-right">
+                    <p className="font-sans text-[11.5px] text-[#8B95A5] mb-0.5">
+                      Mean Temp
+                    </p>
+                    <p className="text-[17px] font-sans font-medium tabular-nums text-[#F3F6FA]">
+                      {c.mean}°C
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="mt-5 pt-3 border-t border-white/[0.06]">
+                <div className="flex items-center justify-between text-[11px] font-sans tabular-nums text-[#8B95A5] mb-1.5">
+                  <span>Era Peak Ratio</span>
+                  <span>
+                    {c.peak}°C / {referenceMax.toFixed(1)}°C
+                  </span>
+                </div>
+                <div className="w-full h-1.5 rounded-full bg-white/[0.06] overflow-hidden">
+                  <div
+                    className="h-full rounded-full transition-all duration-500"
+                    style={{
+                      width: `${fillPct.toFixed(1)}%`,
+                      background: c.color,
+                    }}
+                  />
+                </div>
               </div>
             </div>
-          </div>
-          <div className="space-y-4">
-            <div>
-              <SustainedHeatLabel />
-              <p className="text-[36px] md:text-[40px] font-mono font-bold leading-none tabular-nums glow-amber" style={{ color: 'var(--heat-2)' }}>
-                {historicalEras.era2?.peak_temp}°C
-              </p>
-            </div>
-            <div>
-              <p className="text-[9px] font-mono uppercase tracking-widest mb-1" style={{ color: 'var(--muted)' }}>Mean Temperature</p>
-              <p className="text-xl font-mono tabular-nums" style={{ color: 'var(--text-2)' }}>{historicalEras.era2?.avg_mean_temp}°C</p>
-            </div>
-          </div>
-        </div>
-
-        {/* Era 3 — Current Climate */}
-        <div className="relative flex flex-col p-5 md:p-7 overflow-visible">
-          <div className="absolute top-0 left-0 right-0 h-px"
-               style={{ background: 'linear-gradient(90deg, transparent, rgba(162,58,48,0.5), transparent)' }} />
-          <div className="flex items-center justify-between mb-5">
-            <div className="flex items-center gap-2">
-              <div className="w-1.5 h-1.5 rounded-full" style={{ background: 'var(--heat-4)' }} />
-              <p className="text-[9px] font-mono uppercase tracking-[0.2em] font-bold" style={{ color: 'var(--heat-4)' }}>
-                Current Climate
-              </p>
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="text-[9px] font-mono px-2 py-0.5" style={{ color: 'var(--muted)', border: '1px solid var(--hairline)' }}>
-                {historicalEras.era3?.label || '2015–2024'}
-              </span>
-              <div className="flex items-center gap-1.5 px-2 py-0.5"
-                   style={{ border: '1px solid rgba(162,58,48,0.3)', background: 'rgba(162,58,48,0.06)' }}>
-                <span className="text-[9px] font-mono font-bold" style={{ color: 'var(--heat-4)' }}>
-                  {delta3Text}
-                </span>
-              </div>
-            </div>
-          </div>
-          <div className="space-y-4">
-            <div>
-              <SustainedHeatLabel />
-              <p className="text-[36px] md:text-[40px] font-mono font-bold leading-none tabular-nums glow-red" style={{ color: 'var(--heat-4)' }}>
-                {historicalEras.era3?.peak_temp}°C
-              </p>
-            </div>
-            <div>
-              <p className="text-[9px] font-mono uppercase tracking-widest mb-1" style={{ color: 'var(--muted)' }}>Mean Temperature</p>
-              <p className="text-xl font-mono tabular-nums" style={{ color: 'var(--text-2)' }}>{historicalEras.era3?.avg_mean_temp}°C</p>
-            </div>
-          </div>
-        </div>
+          );
+        })}
       </div>
     </div>
   );

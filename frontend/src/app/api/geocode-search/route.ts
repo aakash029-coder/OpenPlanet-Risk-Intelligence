@@ -1,6 +1,48 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getEngineBaseUrl } from '@/lib/engine';
 
+interface RawCandidate {
+  id: string;
+  name: string;
+  display_name: string;
+  country: string;
+  country_code?: string;
+  latitude: number;
+  longitude: number;
+  source?: string;
+}
+
+function canonicalizeAndDeduplicate(items: RawCandidate[]): RawCandidate[] {
+  const seen = new Set<string>();
+  const out: RawCandidate[] = [];
+  for (const item of items) {
+    let name = (item.name || '').trim();
+    const country = (item.country || '').trim();
+    const cc = (item.country_code || '').toUpperCase();
+    let lat = Number(item.latitude);
+    let lng = Number(item.longitude);
+
+    const low = name.toLowerCase();
+    if ((low === 'delhi' || low === 'new delhi' || low === 'delhi ncr' || low === 'nct delhi') && (cc === 'IN' || country.toLowerCase() === 'india')) {
+      name = 'New Delhi';
+      lat = 28.6139;
+      lng = 77.2090;
+    }
+
+    const dedup = `${name.toLowerCase()}|${country.toLowerCase()}`;
+    if (!name || seen.has(dedup)) continue;
+    seen.add(dedup);
+    out.push({
+      ...item,
+      name,
+      display_name: country ? `${name}, ${country}` : item.display_name || name,
+      latitude: lat,
+      longitude: lng,
+    });
+  }
+  return out;
+}
+
 export async function GET(req: NextRequest) {
   const q = req.nextUrl.searchParams.get('q') ?? '';
 
@@ -28,7 +70,7 @@ export async function GET(req: NextRequest) {
     if (upstream.ok) {
       const data = await upstream.json();
       if (data.results && Array.isArray(data.results) && data.results.length > 0) {
-        return NextResponse.json(data);
+        return NextResponse.json({ results: canonicalizeAndDeduplicate(data.results) });
       }
     }
   } catch {
@@ -64,7 +106,7 @@ export async function GET(req: NextRequest) {
             source: 'openmeteo',
           }));
         if (results.length > 0) {
-          return NextResponse.json({ results });
+          return NextResponse.json({ results: canonicalizeAndDeduplicate(results) });
         }
       }
     }
@@ -111,7 +153,7 @@ export async function GET(req: NextRequest) {
             };
           });
         if (results.length > 0) {
-          return NextResponse.json({ results });
+          return NextResponse.json({ results: canonicalizeAndDeduplicate(results) });
         }
       }
     }

@@ -23,16 +23,20 @@ logger = logging.getLogger(__name__)
 ROOT = Path(__file__).resolve().parents[1]
 REPO_ID = "albus2903/openplanet-engine"
 
-# Local path → path inside HF Space repo
-FILES_TO_SYNC: list[tuple[str, str]] = [
-    ("climate_engine/api/main.py",                    "climate_engine/api/main.py"),
-    ("climate_engine/api/physics.py",                 "climate_engine/api/physics.py"),
-    ("climate_engine/services/historical_service.py", "climate_engine/services/historical_service.py"),
-    ("climate_engine/services/cmip6_service.py",      "climate_engine/services/cmip6_service.py"),
-    ("climate_engine/services/socioeconomic_service.py", "climate_engine/services/socioeconomic_service.py"),
-    ("climate_engine/data/socio_vault.json",          "climate_engine/data/socio_vault.json"),
-    ("climate_engine/data/city_vault.json",           "climate_engine/data/city_vault.json"),
-]
+# Dynamically enumerated runtime files inside climate_engine/ (synced with check_hf_sync.py)
+try:
+    from check_hf_sync import iter_canonical_files, main as _sync_check  # type: ignore
+except ImportError:
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from check_hf_sync import iter_canonical_files, main as _sync_check  # type: ignore
+
+
+def get_files_to_sync() -> list[tuple[str, str]]:
+    """Build local → HF Space repo file mappings dynamically from climate_engine/."""
+    return [(rel, rel) for rel in iter_canonical_files(ROOT)]
+
+
+FILES_TO_SYNC: list[tuple[str, str]] = get_files_to_sync()
 
 
 def _load_dotenv() -> None:

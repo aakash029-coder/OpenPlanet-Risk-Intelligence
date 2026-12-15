@@ -266,3 +266,177 @@ def test_koppen_classification_source_is_authoritative(request, city):
     assert out["koppen_source"] == "era5_monthly_normals", (
         f"{city['name']}: Köppen fell back to {out['koppen_source']} (expected era5_monthly_normals)"
     )
+
+
+# ── Phase 4: 8-City Global Generalization Pipeline Suite (Offline Deterministic) ─
+
+_EIGHT_CITY_PROFILES = [
+    {
+        "name": "Dublin, Ireland",
+        "lat": 53.3331, "lng": -6.2489, "elev": 14.0,
+        "ann_mean": 10.1, "p95": 18.8, "tx5d_base": 21.8, "txx_base": 26.8, "hw_base": 18.0,
+        "rh_p95": 88.0, "koppen": "Cfb", "pop": 1_059_000, "metro_gdp": 149.4e9, "gdp_pc": 85_000,
+        "txx_bounds": (24.0, 34.0), "warming_factor": 1.15,
+    },
+    {
+        "name": "New Delhi, India",
+        "lat": 28.6139, "lng": 77.2090, "elev": 216.0,
+        "ann_mean": 25.3, "p95": 41.2, "tx5d_base": 43.3, "txx_base": 45.6, "hw_base": 22.0,
+        "rh_p95": 48.0, "koppen": "BSh", "pop": 32_000_000, "metro_gdp": 115.0e9, "gdp_pc": 2_500,
+        "txx_bounds": (44.0, 52.0), "warming_factor": 1.35,
+    },
+    {
+        "name": "Dubai, UAE",
+        "lat": 25.2048, "lng": 55.2708, "elev": 5.0,
+        "ann_mean": 28.5, "p95": 42.8, "tx5d_base": 44.6, "txx_base": 46.8, "hw_base": 26.0,
+        "rh_p95": 41.0, "koppen": "BWh", "pop": 3_500_000, "metro_gdp": 185.0e9, "gdp_pc": 49_000,
+        "txx_bounds": (45.0, 53.0), "warming_factor": 1.40,
+    },
+    {
+        "name": "Sydney, Australia",
+        "lat": -33.8688, "lng": 151.2093, "elev": 39.0,
+        "ann_mean": 18.2, "p95": 28.5, "tx5d_base": 31.2, "txx_base": 38.2, "hw_base": 20.0,
+        "rh_p95": 82.0, "koppen": "Cfa", "pop": 5_300_000, "metro_gdp": 380.0e9, "gdp_pc": 65_000,
+        "txx_bounds": (36.0, 45.0), "warming_factor": 1.25,
+    },
+    {
+        "name": "Reykjavik, Iceland",
+        "lat": 64.1355, "lng": -21.8954, "elev": 37.0,
+        "ann_mean": 5.2, "p95": 13.5, "tx5d_base": 16.5, "txx_base": 20.1, "hw_base": 17.0,
+        "rh_p95": 86.0, "koppen": "Cfc", "pop": 240_000, "metro_gdp": 19.0e9, "gdp_pc": 78_000,
+        "txx_bounds": (18.0, 27.0), "warming_factor": 1.55,
+    },
+    {
+        "name": "La Paz, Bolivia",
+        "lat": -16.4897, "lng": -68.1193, "elev": 3640.0,
+        "ann_mean": 9.8, "p95": 17.8, "tx5d_base": 19.2, "txx_base": 22.1, "hw_base": 19.0,
+        "rh_p95": 68.0, "koppen": "Cwc", "pop": 2_050_000, "metro_gdp": 8.4e9, "gdp_pc": 3_700,
+        "txx_bounds": (20.0, 28.0), "warming_factor": 1.30,
+    },
+    {
+        "name": "Lagos, Nigeria",
+        "lat": 6.4541, "lng": 3.3947, "elev": 10.0,
+        "ann_mean": 27.2, "p95": 33.4, "tx5d_base": 34.4, "txx_base": 36.2, "hw_base": 24.0,
+        "rh_p95": 91.0, "koppen": "Aw", "pop": 15_400_000, "metro_gdp": 41.0e9, "gdp_pc": 1_800,
+        "txx_bounds": (35.0, 42.0), "warming_factor": 1.15,
+    },
+    {
+        "name": "Tokyo, Japan",
+        "lat": 35.6762, "lng": 139.6503, "elev": 40.0,
+        "ann_mean": 16.3, "p95": 33.2, "tx5d_base": 35.4, "txx_base": 37.8, "hw_base": 21.0,
+        "rh_p95": 84.0, "koppen": "Cfa", "pop": 37_000_000, "metro_gdp": 1_650.0e9, "gdp_pc": 34_000,
+        "txx_bounds": (36.0, 44.0), "warming_factor": 1.30,
+    },
+]
+
+
+@pytest.mark.parametrize("city", _EIGHT_CITY_PROFILES, ids=[c["name"] for c in _EIGHT_CITY_PROFILES])
+def test_eight_city_global_pipeline_consistency(city):
+    """
+    End-to-end deterministic verification across 8 diverse global cities:
+    TXx bounds + SSP monotonicity, H3 hex grid non-empty & matching legend scale,
+    biome adaptation guidance without Mumbai/Chennai hardcoding, and finite impacts.
+    """
+    from climate_engine.api._helpers import _generate_hex_grid_data
+    from climate_engine.api.physics.climate_intelligence import (
+        climate_intelligence_to_dict,
+    )
+    from climate_engine.api.physics.economics import compute_hybrid_economic_loss
+    from climate_engine.api.physics.koppen import koppen_to_macro
+    from climate_engine.api.physics.mortality import _gasparrini_mortality
+    from climate_engine.services.cmip6_service import _ipcc_deterministic_projection
+
+    baseline = {
+        "annual_mean_c": city["ann_mean"],
+        "p95_threshold_c": city["p95"],
+        "tx5d_baseline_c": city["tx5d_base"],
+        "txx_baseline_c": city["txx_base"],
+        "hw_days_baseline": city["hw_base"],
+    }
+
+    p245 = _ipcc_deterministic_projection(baseline, "ssp245", 2050, city["warming_factor"], 0.0)
+    p585 = _ipcc_deterministic_projection(baseline, "ssp585", 2050, city["warming_factor"], 0.0)
+
+    lo_t, hi_t = city["txx_bounds"]
+    assert lo_t <= p245["txx_c"] <= hi_t, f"{city['name']}: SSP245 TXx {p245['txx_c']} out of bounds"
+    assert baseline["txx_baseline_c"] <= p245["txx_c"] <= p585["txx_c"]
+
+    # Health & Economic consistency
+    deaths = _gasparrini_mortality(city["pop"], 8.5, p245["delta_tx5d_c"], p245["hw_days"], 1.0)
+    loss = compute_hybrid_economic_loss(
+        city["metro_gdp"], p245["mean_temp_c"], p245["tx5d_c"], p245["hw_days"], city["gdp_pc"]
+    )
+    assert math.isfinite(deaths) and deaths >= 0.0
+    assert math.isfinite(loss) and loss > 0.0  # Even La Paz / Reykjavik get realistic non-zero floor
+
+    # Biome & Köppen guidance
+    macro = koppen_to_macro(city["koppen"])
+    ci_dict = climate_intelligence_to_dict(macro, precise_code=city["koppen"], rh_p95=city["rh_p95"])
+    note = ci_dict["biome_adaptation_note"]
+    assert "Mumbai" not in note and "Chennai" not in note
+
+    # H3 hex grid & dynamic legend domain (must bracket hex temps with zero tropical clamping)
+    hexes, _cov, grid_meta = asyncio.run(
+        _generate_hex_grid_data(
+            city_name=city["name"],
+            city_wbt=min(p245["txx_c"] - 3.0, 29.0),
+            city_temp=p245["txx_c"],
+            p95_rh=city["rh_p95"],
+            ann_mean=city["ann_mean"],
+            center_lat_hint=city["lat"],
+            center_lng_hint=city["lng"],
+        )
+    )
+    assert len(hexes) >= 19, f"{city['name']}: collapsed hex grid ({len(hexes)})"
+    temps = [h["temp_c"] for h in hexes]
+    assert all(isinstance(t, (int, float)) and math.isfinite(t) for t in temps)
+    assert abs(max(temps) - p245["txx_c"]) <= 0.5
+    dom = grid_meta["color_scale_domain"]
+    assert dom[0] <= min(temps) and dom[1] >= max(temps)
+    if p245["txx_c"] < 32.0:
+        assert dom[1] < 34.0, f"{city['name']}: cool city domain leaked high cap {dom}"
+
+
+def test_new_delhi_unification_bounds_and_warming_delta():
+    """Verify New Delhi resolves to full metro coordinates/pop/bounds (>800 hexes) and realistic 2050 warming."""
+    from climate_engine.api._helpers import _CITY_COORDS, _coords_vault_key, _generate_hex_grid_data
+    from climate_engine.services.cmip6_service import _ipcc_deterministic_projection
+    from climate_engine.services.socioeconomic import _city_vault_key, fetch_live_socioeconomics
+
+    key = _coords_vault_key("New Delhi, India")
+    assert key == "new_delhi_india"
+    coord = _CITY_COORDS[key]
+    assert abs(coord["lat"] - 28.6139) < 0.02
+    assert abs(coord["lng"] - 77.2090) < 0.02
+
+    assert _city_vault_key("New Delhi, India") == "new_delhi_india"
+    socio = asyncio.run(fetch_live_socioeconomics("New Delhi, India"))
+    assert socio["population"] >= 20_000_000
+
+    # Verified real OSM relation 1942586 NCT Delhi polygon yields non-rectangular organic H3 coverage
+    from climate_engine.api.physics.hex_grid import _CITY_POLYGONS, get_city_hexagons
+    poly_entry = _CITY_POLYGONS["new_delhi_india"]
+    assert poly_entry.get("osm_relation_id") == 1942586
+    assert len(poly_entry["coordinates"][0]) > 50
+    cov = asyncio.run(get_city_hexagons("New Delhi, India", 9, coord["lat"], coord["lng"]))
+    assert cov.coverage_method == "verified_city_polygon"
+    assert cov.boundary_source == "verified_city_polygon"
+    assert len(cov.hexagons) > 800
+    assert cov.coverage_area_km2 == 1484.0
+    import h3
+    pts = [h3.cell_to_latlng(hx) for hx in cov.hexagons]
+    lats = [p[0] for p in pts]
+    lngs = [p[1] for p in pts]
+    assert min(lats) >= 28.38 and max(lats) <= 28.90
+    assert min(lngs) >= 76.82 and max(lngs) <= 77.36
+    # Verify non-rectangular silhouette: corner cells outside NCT border must NOT be present
+    nw_corner = [p for p in pts if p[0] > 28.83 and p[1] < 76.92]
+    se_corner = [p for p in pts if p[0] < 28.44 and p[1] > 77.30]
+    assert len(nw_corner) == 0 and len(se_corner) == 0
+
+    # Realistic IPCC AR6 warming floor for BSh (warming_factor=1.35)
+    base = {"annual_mean_c": 24.44, "p95_threshold_c": 40.9, "tx5d_baseline_c": 43.14, "txx_baseline_c": 44.0, "hw_days_baseline": 18.2}
+    p245 = _ipcc_deterministic_projection(base, "ssp245", 2050, 1.35, 0.0)
+    p585 = _ipcc_deterministic_projection(base, "ssp585", 2050, 1.35, 0.0)
+    assert p245["txx_c"] - base["txx_baseline_c"] >= 1.0
+    assert p585["txx_c"] > p245["txx_c"]

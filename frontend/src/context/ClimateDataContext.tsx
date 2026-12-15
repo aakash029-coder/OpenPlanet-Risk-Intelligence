@@ -50,7 +50,9 @@ function getCacheKey(
   canopy: number,
   albedo: number
 ): string {
-  return `${city.toLowerCase().trim()}_${lat}_${lng}_${ssp}_${canopy}_${albedo}`;
+  const latKey = Number.isFinite(lat) ? lat.toFixed(2) : '0.00';
+  const lngKey = Number.isFinite(lng) ? lng.toFixed(2) : '0.00';
+  return `${city.toLowerCase().trim()}_${latKey}_${lngKey}_${ssp}_${canopy}_${albedo}`;
 }
 
 function getCached(key: string): CityClimateData | null {
@@ -120,12 +122,13 @@ export function ClimateDataProvider({ children }: { children: React.ReactNode })
   const [canopy, setCanopy] = useState(0);
   const [coolRoof, setCoolRoof] = useState(0);
 
-  // In-flight request guards — prevent duplicate concurrent fetches
+  // In-flight request guards & cancellation controllers
   const inFlight = useRef(new Set<string>());
+  const primaryAbortRef = useRef<AbortController | null>(null);
 
   // ── Fetch climate-risk data for a city ────────────────────────────────────
 
-  const fetchCityData = useCallback(async (params: FetchParams): Promise<CityClimateData | null> => {
+  const fetchCityData = useCallback(async (params: FetchParams, signal?: AbortSignal): Promise<CityClimateData | null> => {
     const key = getCacheKey(
       params.city_name,
       params.lat,
@@ -149,6 +152,7 @@ export function ClimateDataProvider({ children }: { children: React.ReactNode })
       const resp = await fetch("/api/engine", {
         method:  "POST",
         headers: { "Content-Type": "application/json" },
+        signal,
         body: JSON.stringify({
           endpoint: "/api/climate-risk",
           payload: {
@@ -200,16 +204,25 @@ export function ClimateDataProvider({ children }: { children: React.ReactNode })
   // ── Public actions ────────────────────────────────────────────────────────
 
   const fetchPrimaryCity = useCallback(async (params: FetchParams) => {
+    if (primaryAbortRef.current) {
+      primaryAbortRef.current.abort();
+    }
+    const controller = new AbortController();
+    primaryAbortRef.current = controller;
+
     setPrimaryLoading(true);
     setPrimaryError(null);
     try {
-      const data = await fetchCityData(params);
-      if (data) setPrimaryData(data);
+      const data = await fetchCityData(params, controller.signal);
+      if (data && !controller.signal.aborted) setPrimaryData(data);
     } catch (e: unknown) {
+      if (e instanceof DOMException && e.name === "AbortError") return;
       const msg = e instanceof Error ? e.message : "Unknown error";
       setPrimaryError(msg);
     } finally {
-      setPrimaryLoading(false);
+      if (primaryAbortRef.current === controller) {
+        setPrimaryLoading(false);
+      }
     }
   }, [fetchCityData]);
 
@@ -331,6 +344,43 @@ export function getSourceLabel(source: string): string {
   if (source.includes("ipcc_ar6"))       return "IPCC AR6 WG1 Delta Method";
   if (source.includes("extrapolation"))  return "IPCC AR6 Extrapolation";
   return "Open-Meteo ERA5";
+}
+
+/**
+ * Biome-specific adaptation guidance fallback by Köppen-Geiger class.
+ * Ensures zero single-city hardcoding when climateIntelligence metadata is loading.
+ */
+export function getBiomeAdaptationNote(
+  climateIntelligence?: Record<string, unknown> | null,
+): string {
+  const backendNote = climateIntelligence?.biome_adaptation_note;
+  if (typeof backendNote === "string" && backendNote.trim().length > 0) {
+    return backendNote.trim();
+  }
+  const code = String(climateIntelligence?.koppen_class ?? "");
+  const grp = code[0] ?? "";
+  if (code === "Af" || code === "Am") {
+    return "In persistently humid equatorial biomes, dense tree canopy delivers radiative shade cooling while evapotranspirative moisture slightly dampens wet-bulb gains; pair ventilated green corridors with high-albedo roofs.";
+  }
+  if (grp === "A") {
+    return "In monsoon and savanna biomes, pre-monsoon dry heat peaks respond strongly to reflective cool roofs and shaded streetscapes, while humid months require ventilated shade corridors.";
+  }
+  if (grp === "B") {
+    return "In arid and semi-arid biomes, high-albedo cool roofs produce the largest peak temperature reductions by reflecting solar load, while drought-adapted shade canopy cuts street-level heat stress.";
+  }
+  if (code.startsWith("Cs")) {
+    return "In dry-summer Mediterranean climates, reflective roofing and drought-resilient urban tree cover blunt prolonged summer heat domes and moderate nocturnal heat islands.";
+  }
+  if (code.startsWith("Cf")) {
+    return "In temperate oceanic and coastal biomes with lower air-conditioning penetration, street-level tree canopy and reflective roofs attenuate acute summer heat spikes and indoor overheating.";
+  }
+  if (code === "Dfc" || code === "Dfd" || grp === "E") {
+    return "In subarctic, boreal, and high-altitude biomes, summer heat extremes are brief while winter cold dominates; targeted heat-health early warning and shaded civic spaces outperform heavy year-round reflectivity.";
+  }
+  if (grp === "D") {
+    return "In continental climates with large seasonal swings, deciduous urban canopy provides summer shade while permitting winter solar gain, complemented by cool and vegetated roof assemblies.";
+  }
+  return "Select a city to view Köppen-Geiger biome-calibrated cooling efficiency and urban adaptation guidance.";
 }
 
 /**

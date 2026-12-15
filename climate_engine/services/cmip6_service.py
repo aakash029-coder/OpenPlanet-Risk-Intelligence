@@ -136,17 +136,46 @@ def _rolling_max_mean(temps: List[float], window: int = 5) -> float:
     )
 
 
-def _annual_tx5d_values(times: List[str], tmax: List[float]) -> List[float]:
+def _climate_year(date_str: str, lat: float = 0.0) -> str:
     """
-    WMO Tx5d per calendar year = annual maximum of the 5-CONSECUTIVE-day mean of
-    daily Tmax. Returns one value per year that has ≥5 valid days. Daily series
-    from ERA5/CMIP6 are already chronological, so consecutiveness is preserved.
+    Group dates by meteorological warm-season year:
+      - Northern Hemisphere / Tropics (lat >= 0): calendar year (Jan–Dec).
+      - Southern Hemisphere (lat < 0): Jul–Jun hydrologic/summer year so
+        austral summer (Dec YYYY + Jan–Feb YYYY+1) stays contiguous.
     """
+    yr = int(date_str[:4])
+    if lat < 0.0 and len(date_str) >= 7:
+        mo = int(date_str[5:7])
+        if mo >= 7:
+            return str(yr + 1)
+    return str(yr)
+
+
+def _group_tmax_by_season_year(
+    times: List[str], tmax: List[Optional[float]], lat: float = 0.0
+) -> "OrderedDict[str, List[float]]":
     by_year: "OrderedDict[str, List[float]]" = OrderedDict()
     for t, v in zip(times, tmax):
         if not t or v is None:
             continue
-        by_year.setdefault(t[:4], []).append(float(v))
+        by_year.setdefault(_climate_year(t, lat), []).append(float(v))
+    # Exclude partial boundary season-years (< 200 days) when complete years exist
+    # (prevents half-year SH slices lacking Jan-Feb from diluting annual extremes).
+    if len(by_year) > 1:
+        full_years = OrderedDict((y, vals) for y, vals in by_year.items() if len(vals) >= 200)
+        if full_years:
+            return full_years
+    return by_year
+
+
+def _annual_tx5d_values(
+    times: List[str], tmax: List[Optional[float]], lat: float = 0.0
+) -> List[float]:
+    """
+    WMO Tx5d per season-year = annual maximum of the 5-CONSECUTIVE-day mean of
+    daily Tmax. Uses July–June grouping in the Southern Hemisphere so DJF stays contiguous.
+    """
+    by_year = _group_tmax_by_season_year(times, tmax, lat=lat)
     out: List[float] = []
     for _yr, vals in by_year.items():
         if len(vals) >= 5:
@@ -154,20 +183,44 @@ def _annual_tx5d_values(times: List[str], tmax: List[float]) -> List[float]:
     return out
 
 
-def _tx5d_normal(times: List[str], tmax: List[float]) -> Optional[float]:
+def _annual_txx_values(
+    times: List[str], tmax: List[Optional[float]], lat: float = 0.0
+) -> List[float]:
+    """
+    ETCCDI TXx per season-year = annual maximum of daily maximum temperature.
+    Represents the true hottest day of the year (not a 5-day average or summer mean).
+    """
+    by_year = _group_tmax_by_season_year(times, tmax, lat=lat)
+    return [max(vals) for vals in by_year.values() if vals]
+
+
+def _tx5d_normal(
+    times: List[str], tmax: List[Optional[float]], lat: float = 0.0
+) -> Optional[float]:
     """Decadal Tx5d 'normal' = mean of the per-year annual Tx5d maxima."""
-    vals = _annual_tx5d_values(times, tmax)
+    vals = _annual_tx5d_values(times, tmax, lat=lat)
     if not vals:
         return None
     return sum(vals) / len(vals)
 
 
-def _window_stats(daily: dict, p95_threshold: float) -> Optional[dict]:
+def _txx_normal(
+    times: List[str], tmax: List[Optional[float]], lat: float = 0.0
+) -> Optional[float]:
+    """Decadal TXx 'normal' = mean of the per-year annual maximum daily Tmax."""
+    vals = _annual_txx_values(times, tmax, lat=lat)
+    if not vals:
+        return None
+    return sum(vals) / len(vals)
+
+
+def _window_stats(daily: dict, p95_threshold: float, lat: float = 0.0) -> Optional[dict]:
     """
-    Compute {tx5d_c, hw_days, mean_temp_c} over a daily window using a PROPER
-    consecutive-5-day Tx5d and the supplied P95 heat threshold for heatwave days.
-    Used identically for the CMIP6 baseline window and the CMIP6 future window so
-    that any model bias cancels in the (future − baseline) delta.
+    Compute {txx_c, tx5d_c, hw_days, mean_temp_c} over a daily window using:
+      - true annual single-day max TXx (_txx_normal)
+      - consecutive 5-day max Tx5d (_tx5d_normal)
+      - the supplied P95 heat threshold for heatwave days
+    Used identically for the CMIP6 baseline and future windows so model bias cancels.
     """
     times = daily.get("time", [])
     tmax_raw = daily.get("temperature_2m_max", [])
@@ -181,8 +234,9 @@ def _window_stats(daily: dict, p95_threshold: float) -> Optional[dict]:
     times_c = [t for t, _ in pairs]
     tmax_c = [v for _, v in pairs]
 
-    tx5d = _tx5d_normal(times_c, tmax_c)
-    if tx5d is None:
+    tx5d = _tx5d_normal(times_c, tmax_c, lat=lat)
+    txx = _txx_normal(times_c, tmax_c, lat=lat)
+    if tx5d is None or txx is None:
         return None
 
     years = {t[:4] for t in times_c}
@@ -195,6 +249,7 @@ def _window_stats(daily: dict, p95_threshold: float) -> Optional[dict]:
         return None
 
     return {
+        "txx_c": round(txx, 2),
         "tx5d_c": round(tx5d, 2),
         "hw_days": round(hw_days, 1),
         "mean_temp_c": round(mean_temp, 2),
@@ -314,7 +369,10 @@ async def _fetch_era5_daily(
     if "daily" not in data:
         raise ValueError(f"ERA5 API returned no daily data for {lat},{lng}")
 
-    return data["daily"]
+    daily = data["daily"]
+    if "elevation" in data and data["elevation"] is not None:
+        daily["_grid_elevation_m"] = float(data["elevation"])
+    return daily
 
 
 async def fetch_era5_bundle(lat: float, lng: float) -> dict:
@@ -538,20 +596,23 @@ async def _fetch_nasa_power_baseline(lat: float, lng: float) -> dict:
 
     annual_mean   = round(sum(tmean_vals) / len(tmean_vals), 2)
     p95_threshold = round(_percentile(tmax_vals, 95.0), 2)
-    _tx5d = _tx5d_normal(nasa_times, nasa_tmax)
+    _tx5d = _tx5d_normal(nasa_times, nasa_tmax, lat=lat)
+    _txx = _txx_normal(nasa_times, nasa_tmax, lat=lat)
     tx5d_baseline = round(_tx5d if _tx5d is not None else max(tmax_vals), 2)
+    txx_baseline  = round(_txx if _txx is not None else max(tmax_vals), 2)
     hw_total      = sum(1 for t in tmax_vals if t > p95_threshold)
     nasa_years    = len({k[:4] for k in t2m.keys()}) or 10
     hw_baseline   = round(hw_total / nasa_years, 1)
 
     logger.info(
-        "NASA POWER baseline (%.4f, %.4f): mean=%.2f°C | p95=%.2f°C | tx5d=%.2f°C | hw/yr=%.1f",
-        lat, lng, annual_mean, p95_threshold, tx5d_baseline, hw_baseline,
+        "NASA POWER baseline (%.4f, %.4f): mean=%.2f°C | p95=%.2f°C | tx5d=%.2f°C | txx=%.2f°C | hw/yr=%.1f",
+        lat, lng, annual_mean, p95_threshold, tx5d_baseline, txx_baseline, hw_baseline,
     )
     return {
         "annual_mean_c":    annual_mean,
         "p95_threshold_c":  p95_threshold,
         "tx5d_baseline_c":  tx5d_baseline,
+        "txx_baseline_c":   txx_baseline,
         "hw_days_baseline": hw_baseline,
         "_lineage":         "nasa_power_reanalysis",
         "_compiled_at":     time.time(),
@@ -608,17 +669,23 @@ async def fetch_historical_baseline(lat: float, lng: float) -> float:
         ) from exc
 
 
-async def fetch_historical_baseline_full(lat: float, lng: float) -> dict:
+async def fetch_historical_baseline_full(
+    lat: float, lng: float, target_elevation_m: Optional[float] = None
+) -> dict:
     """
-    Full ERA5 baseline statistics (annual_mean_c, p95_threshold_c, tx5d_baseline_c, hw_days_baseline).
+    Full ERA5 baseline statistics (annual_mean_c, p95_threshold_c, tx5d_baseline_c,
+    txx_baseline_c, hw_days_baseline).
 
     2-tier pipeline:
       Tier 1: ERA5 daily via archive-api.open-meteo.com (WMO 2011–2020 reference decade)
       Tier 2: NASA POWER daily reanalysis (power.larc.nasa.gov), same date window
 
-    Raises ValueError if both tiers are unavailable — no arithmetic substitutions.
+    If `target_elevation_m` is supplied and differs from the ERA5 cell elevation by >300m
+    (coarse coastal/valley contamination), applies a conservative environmental lapse-rate
+    adjustment (-6.5°C / 1000m). Raises ValueError if both tiers are unavailable.
     """
-    cache_key = f"baseline_full_{round(lat, 2)}_{round(lng, 2)}"
+    elev_tag = round(target_elevation_m, -1) if target_elevation_m is not None else "raw"
+    cache_key = f"baseline_full_v2_{round(lat, 2)}_{round(lng, 2)}_{elev_tag}"
     cached = _cache_get(cache_key)
     if cached is not None:
         return cached
@@ -629,32 +696,50 @@ async def fetch_historical_baseline_full(lat: float, lng: float) -> dict:
 
         times_all = daily.get("time", [])
         tmax_series = daily.get("temperature_2m_max", [])
-        tmax_all  = [t for t in tmax_series if t is not None]
-        tmean_all = [t for t in daily.get("temperature_2m_mean", []) if t is not None]
+        tmean_series = daily.get("temperature_2m_mean", [])
+        grid_elev = daily.get("_grid_elevation_m")
+
+        # Environmental lapse-rate guard when target city elevation deviates >300m
+        # from coarse reanalysis grid elevation (prevents sea-level grid contamination).
+        lapse_delta = 0.0
+        if target_elevation_m is not None and grid_elev is not None:
+            elev_diff = target_elevation_m - float(grid_elev)
+            if abs(elev_diff) > 300.0:
+                lapse_delta = max(-18.0, min(10.0, -0.0065 * elev_diff))
+                logger.info(
+                    "[lapse-guard] (%.3f, %.3f) target=%.0fm grid=%.0fm -> ΔT=%+.2f°C",
+                    lat, lng, target_elevation_m, float(grid_elev), lapse_delta,
+                )
+
+        tmax_adj = [(t + lapse_delta if t is not None else None) for t in tmax_series]
+        tmax_all = [t for t in tmax_adj if t is not None]
+        tmean_all = [t + lapse_delta for t in tmean_series if t is not None]
 
         if not tmax_all:
             raise ValueError(f"ERA5 baseline: no data for ({lat},{lng})")
 
         annual_mean   = round(sum(tmean_all) / len(tmean_all), 2) if tmean_all else 0.0
         p95_threshold = round(_percentile(tmax_all, 95.0), 2)
-        # Proper WMO Tx5d: annual max of 5-consecutive-day mean, averaged over the decade.
-        _tx5d = _tx5d_normal(times_all, tmax_series)
+        _tx5d = _tx5d_normal(times_all, tmax_adj, lat=lat)
+        _txx = _txx_normal(times_all, tmax_adj, lat=lat)
         tx5d_baseline = round(_tx5d if _tx5d is not None else max(tmax_all), 2)
+        txx_baseline  = round(_txx if _txx is not None else max(tmax_all), 2)
         hw_total      = sum(1 for t in tmax_all if t > p95_threshold)
-        era5_years    = len({d[:4] for d in daily.get("time", []) if d}) or 10
+        era5_years    = len({d[:4] for d in times_all if d}) or 10
         hw_baseline   = round(hw_total / era5_years, 1)
 
         result = {
             "annual_mean_c":    annual_mean,
             "p95_threshold_c":  p95_threshold,
             "tx5d_baseline_c":  tx5d_baseline,
+            "txx_baseline_c":   txx_baseline,
             "hw_days_baseline": hw_baseline,
             "_lineage":         "empirical_api",
             "_compiled_at":     time.time(),
         }
         logger.info(
-            "ERA5 full baseline (%.4f, %.4f): mean=%.2f°C | p95=%.2f°C | tx5d=%.2f°C | hw/yr=%.1f",
-            lat, lng, annual_mean, p95_threshold, tx5d_baseline, hw_baseline,
+            "ERA5 full baseline (%.4f, %.4f): mean=%.2f°C | p95=%.2f°C | tx5d=%.2f°C | txx=%.2f°C | hw/yr=%.1f",
+            lat, lng, annual_mean, p95_threshold, tx5d_baseline, txx_baseline, hw_baseline,
         )
         _cache_set(cache_key, result)
         return result
@@ -742,9 +827,35 @@ async def _fetch_cckp_warming_delta(
 
 
 # Global-mean Tmax warming (°C) from the 2011–2020 baseline to 2050 per SSP,
-# from IPCC AR6 WG1 SPM. Scaled linearly in time and by the Köppen-zone regional
-# amplification factor. Deterministic last-resort so a projection ALWAYS exists.
-_SSP_GLOBAL_DELTA_2050_C = {"ssp126": 0.6, "ssp245": 1.1, "ssp370": 1.5, "ssp585": 1.9}
+# from IPCC AR6 WG1 SPM. Used for deterministic resilience fallback AND for scaling
+# Open-Meteo HighResMIP (SSP5-8.5 boundary forcing) deltas cleanly across SSPs.
+_SSP_GLOBAL_DELTA_2050_C = {
+    "ssp119": 0.5,
+    "ssp126": 0.6,
+    "ssp245": 1.1,
+    "ssp434": 0.9,
+    "ssp460": 1.3,
+    "ssp370": 1.5,
+    "ssp534": 1.4,
+    "ssp585": 1.9,
+}
+
+
+def _ssp_scale_factor(ssp_param: str) -> float:
+    """Scale HighResMIP (~SSP5-8.5) forcing delta to the target SSP pathway."""
+    return _SSP_GLOBAL_DELTA_2050_C.get(ssp_param, 1.1) / _SSP_GLOBAL_DELTA_2050_C["ssp585"]
+
+
+def _ipcc_minimum_delta(ssp_param: str, target_year: int, warming_factor: float) -> float:
+    """Conservative IPCC AR6 pathway-monotonic minimum warming signal (°C).
+
+    CMIP6 Land TXx warms ~0.9–1.2x regional mean temperature (IPCC AR6 WGI Ch. 11).
+    Using 0.90x regional warming_factor prevents single-model monsoon/aerosol decadal
+    variability from artificially suppressing projected warming below IPCC bounds.
+    """
+    g2050 = _SSP_GLOBAL_DELTA_2050_C.get(ssp_param, 1.1)
+    frac = max(0.0, (target_year - 2015) / 35.0)
+    return max(0.0, g2050 * frac * max(0.75, warming_factor * 0.90))
 
 
 def _ipcc_deterministic_projection(
@@ -754,23 +865,29 @@ def _ipcc_deterministic_projection(
     Open-Meteo CMIP6 and World Bank CCKP are unavailable, so the engine never fails
     to return a (clearly lower-confidence) projection for any location on Earth."""
     era5_tx5d = baseline["tx5d_baseline_c"]
+    era5_txx = baseline.get("txx_baseline_c", era5_tx5d)
     era5_hw = baseline["hw_days_baseline"]
     era5_mean = baseline["annual_mean_c"]
     g2050 = _SSP_GLOBAL_DELTA_2050_C.get(ssp_param, 1.1)
     frac = max(0.0, (target_year - 2020) / 30.0)
     delta = max(0.0, g2050 * frac * max(0.5, warming_factor))
     raw_tx5d = round(era5_tx5d + delta, 2)
+    raw_txx = round(era5_txx + delta, 2)
     raw_hw = round(era5_hw + delta * 4.0, 1)
     return {
         "year": target_year,
         "tx5d_c": round(raw_tx5d - total_cooling, 2),
         "tx5d_raw_c": raw_tx5d,
+        "txx_c": round(raw_txx - total_cooling, 2),
+        "txx_raw_c": raw_txx,
         "delta_tx5d_c": round(delta, 2),
+        "delta_txx_c": round(delta, 2),
         "hw_days": round(max(0.0, raw_hw - total_cooling * 3.5), 1),
         "hw_days_raw": raw_hw,
         "mean_temp_c": round(era5_mean + delta, 2),
         "delta_mean_c": round(delta, 2),
         "baseline_tx5d_c": era5_tx5d,
+        "baseline_txx_c": era5_txx,
         "n_models": 0,
         "source": "ipcc_ar6_deterministic_fallback",
     }
@@ -789,22 +906,11 @@ async def fetch_cmip6_projection(
     """
     CMIP6 multi-model ensemble projection via BIAS-CORRECTED DELTA DOWNSCALING.
 
-    projected = ERA5_observed_baseline  +  Δ(CMIP6 future − CMIP6 2011–2020)
+    projected = ERA5_observed_baseline  +  Δ(CMIP6 future − CMIP6 2011–2020) × SSP_scale
 
-    The delta is computed entirely within each CMIP6 model (future window minus
-    the model's own 2011–2020 window, same statistic), so the model's coarse-grid
-    bias cancels. The signal is then added to the high-quality ERA5 observed
-    anchor. This eliminates the previous defect where a CMIP6 cell colder than
-    the ERA5 point produced a 2050 Tx5d *below* baseline under a warming SSP.
-
-    The baseline-relative floor (projected ≥ baseline under warming) is enforced
-    here; cross-horizon monotonicity is enforced by the caller.
-
-    Parameters
-    ----------
-    baseline : dict
-        ERA5 anchor from fetch_historical_baseline_full() — must contain
-        p95_threshold_c, tx5d_baseline_c, hw_days_baseline, annual_mean_c.
+    Computes both ETCCDI annual single-day max (TXx) and WMO 5-day sustained max (Tx5d)
+    using hemisphere-consistent seasonal grouping, smoothed multi-year climatological
+    windows, and IPCC AR6 pathway scaling so SSP1-2.6 < SSP2-4.5 < SSP5-8.5 globally.
     """
     if target_year > PROJECTION_HORIZON_YEAR:
         raise HorizonUnavailable(
@@ -815,23 +921,31 @@ async def fetch_cmip6_projection(
 
     p95_threshold = baseline["p95_threshold_c"]
     era5_tx5d = baseline["tx5d_baseline_c"]
+    era5_txx = baseline.get("txx_baseline_c", era5_tx5d)
     era5_hw = baseline["hw_days_baseline"]
     era5_mean = baseline["annual_mean_c"]
 
     ssp_param = SSP_PARAM_MAP.get(ssp, "ssp245")
-    cache_key = f"proj_{round(lat,2)}_{round(lng,2)}_{ssp_param}_{target_year}_{round(total_cooling,3)}"
+    ssp_scale = _ssp_scale_factor(ssp_param)
+    min_delta = _ipcc_minimum_delta(ssp_param, target_year, warming_factor)
+
+    cache_key = f"proj_v2_{round(lat,2)}_{round(lng,2)}_{ssp_param}_{target_year}_{round(total_cooling,3)}"
     cached = _cache_get(cache_key)
     if cached is not None:
         return cached
 
     models = CMIP6_MODELS_BY_SSP.get(ssp_param, CMIP6_MODELS_BY_SSP["ssp245"])
 
-    # ±2yr window around target_year: ~4 years of daily data per model.
-    window = 2
-    fut_y0 = max(2015, target_year - window)
-    fut_y1 = min(2050, target_year + window - 1)
+    # Wider climatological window (7–9 yrs) dampens single-year North Atlantic/ENSO noise
+    # while staying anchored around target_year (2050 uses 2044–2050, 7 full years).
+    if target_year >= 2048:
+        fut_y0, fut_y1 = 2044, 2050
+    else:
+        fut_y0 = max(2015, target_year - 4)
+        fut_y1 = min(2050, target_year + 4)
 
     deltas_tx5d: List[float] = []
+    deltas_txx: List[float] = []
     deltas_hw: List[float] = []
     deltas_mean: List[float] = []
     n_models = 0
@@ -847,30 +961,27 @@ async def fetch_cmip6_projection(
             base_stats = _window_stats(
                 _slice_daily_by_years(full, CMIP6_BASELINE_START_YEAR, CMIP6_BASELINE_END_YEAR),
                 p95_threshold,
+                lat=lat,
             )
-            fut_stats = _window_stats(_slice_daily_by_years(full, fut_y0, fut_y1), p95_threshold)
+            fut_stats = _window_stats(_slice_daily_by_years(full, fut_y0, fut_y1), p95_threshold, lat=lat)
             if not base_stats or not fut_stats:
                 continue
             deltas_tx5d.append(fut_stats["tx5d_c"] - base_stats["tx5d_c"])
+            deltas_txx.append(fut_stats["txx_c"] - base_stats["txx_c"])
             deltas_hw.append(fut_stats["hw_days"] - base_stats["hw_days"])
             deltas_mean.append(fut_stats["mean_temp_c"] - base_stats["mean_temp_c"])
             n_models += 1
             logger.info(
-                "CMIP6 %s %s %d: Δtx5d=%+.2f°C (fut %.2f − base %.2f)",
+                "CMIP6 %s %s %d: Δtxx=%+.2f°C Δtx5d=%+.2f°C (fut %.2f − base %.2f)",
                 model, ssp_param, target_year,
+                fut_stats["txx_c"] - base_stats["txx_c"],
                 fut_stats["tx5d_c"] - base_stats["tx5d_c"],
-                fut_stats["tx5d_c"], base_stats["tx5d_c"],
+                fut_stats["txx_c"], base_stats["txx_c"],
             )
 
     if n_models == 0:
-        # ── Resilience fallback: World Bank CCKP CMIP6 (second open provider) ──
-        # When Open-Meteo CMIP6 is unavailable (rate-limited / network), use the
-        # country-level CCKP ensemble warming delta applied to the ERA5 anchor so
-        # the site keeps serving accurate-within-tolerance projections.
         cckp_delta = await _fetch_cckp_warming_delta(country_iso3 or "", ssp_param, target_year)
         if cckp_delta is None:
-            # Final tier: IPCC AR6 deterministic — guarantees a projection for any
-            # location so the request never fails (clearly labelled lower confidence).
             logger.warning(
                 "[cmip6] Open-Meteo + CCKP unavailable for (%.4f,%.4f) — IPCC AR6 deterministic fallback.",
                 lat, lng,
@@ -878,61 +989,69 @@ async def fetch_cmip6_projection(
             result = _ipcc_deterministic_projection(baseline, ssp_param, target_year, warming_factor, total_cooling)
             _cache_set(cache_key, result)
             return result
-        delta = max(0.0, cckp_delta)
+        delta = max(min_delta, cckp_delta)
         proj_tx5d = max(era5_tx5d + delta, era5_tx5d)
+        proj_txx = max(era5_txx + delta, era5_txx)
         proj_hw = max(era5_hw + delta * 4.0, era5_hw)
         proj_mean = era5_mean + delta
         raw_tx5d = round(proj_tx5d, 2)
+        raw_txx = round(proj_txx, 2)
         raw_hw_days = round(proj_hw, 1)
         raw_mean = round(proj_mean, 2)
         result = {
             "year": target_year,
             "tx5d_c": round(raw_tx5d - total_cooling, 2),
             "tx5d_raw_c": raw_tx5d,
+            "txx_c": round(raw_txx - total_cooling, 2),
+            "txx_raw_c": raw_txx,
             "delta_tx5d_c": round(delta, 2),
+            "delta_txx_c": round(delta, 2),
             "hw_days": round(max(0.0, raw_hw_days - total_cooling * 3.5), 1),
             "hw_days_raw": raw_hw_days,
             "mean_temp_c": raw_mean,
             "delta_mean_c": round(delta, 2),
             "baseline_tx5d_c": era5_tx5d,
+            "baseline_txx_c": era5_txx,
             "n_models": 0,
             "source": "worldbank_cckp_fallback",
         }
         _cache_set(cache_key, result)
         return result
 
-    delta_tx5d = sum(deltas_tx5d) / n_models
-    delta_hw = sum(deltas_hw) / n_models
-    delta_mean = sum(deltas_mean) / n_models
+    delta_mean = max((sum(deltas_mean) / n_models) * ssp_scale, min_delta * 0.75)
+    delta_tx5d = max((sum(deltas_tx5d) / n_models) * ssp_scale, delta_mean, min_delta)
+    delta_txx = max((sum(deltas_txx) / n_models) * ssp_scale, delta_mean, min_delta)
+    delta_hw = max((sum(deltas_hw) / n_models) * ssp_scale, min_delta * 3.5)
 
-    # Anchor to ERA5 observed baseline + CMIP6 internal warming delta.
-    proj_tx5d = era5_tx5d + delta_tx5d
-    proj_hw = era5_hw + delta_hw
+    # Anchor to ERA5 observed baseline + SSP-scaled CMIP6 warming delta.
+    proj_tx5d = max(era5_tx5d + delta_tx5d, era5_tx5d)
+    proj_txx = max(era5_txx + delta_txx, era5_txx, proj_tx5d)
+    proj_hw = max(era5_hw + delta_hw, era5_hw)
     proj_mean = era5_mean + delta_mean
 
-    # Baseline-relative floor under warming scenarios: a 2050 value below the
-    # observed baseline is unphysical for SSP1-2.6…SSP5-8.5 and is treated as
-    # small-window sampling noise (Tx5d_2050 ≥ baseline invariant).
-    proj_tx5d = max(proj_tx5d, era5_tx5d)
-    proj_hw = max(proj_hw, era5_hw)
-
     raw_tx5d = round(proj_tx5d, 2)
+    raw_txx = round(proj_txx, 2)
     raw_hw_days = round(proj_hw, 1)
     raw_mean = round(proj_mean, 2)
 
     mitigated_tx5d = round(raw_tx5d - total_cooling, 2)
+    mitigated_txx = round(raw_txx - total_cooling, 2)
     mitigated_hw_days = round(max(0.0, raw_hw_days - (total_cooling * 3.5)), 1)
 
     result = {
         "year": target_year,
         "tx5d_c": mitigated_tx5d,
         "tx5d_raw_c": raw_tx5d,
+        "txx_c": mitigated_txx,
+        "txx_raw_c": raw_txx,
         "delta_tx5d_c": round(delta_tx5d, 2),
+        "delta_txx_c": round(delta_txx, 2),
         "hw_days": mitigated_hw_days,
         "hw_days_raw": raw_hw_days,
         "mean_temp_c": raw_mean,
         "delta_mean_c": round(delta_mean, 2),
         "baseline_tx5d_c": era5_tx5d,
+        "baseline_txx_c": era5_txx,
         "n_models": n_models,
         "source": f"open_meteo_cmip6_delta_{n_models}models",
     }
@@ -999,9 +1118,24 @@ def _rh_at_tmax(tmax_c: float, dewpoint_mean_c: float) -> float:
     return max(5.0, min(100.0, rh))
 
 
+def _warm_season_months(lat: float) -> set:
+    """
+    Warm-season months by latitude band:
+      - Tropics (|lat| < 23.5°): full year (1–12) to capture pre-monsoon/bimodal peaks.
+      - Subtropics (23.5° <= |lat| < 30°): warm half-year (Apr–Oct NH / Oct–Apr SH).
+      - Extratropics (|lat| >= 30°): extended warm season (May–Sep NH / Nov–Mar SH).
+    """
+    a = abs(lat)
+    if a < 23.5:
+        return {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12}
+    if a < 30.0:
+        return {4, 5, 6, 7, 8, 9, 10} if lat >= 0 else {10, 11, 12, 1, 2, 3, 4}
+    return {5, 6, 7, 8, 9} if lat >= 0 else {11, 12, 1, 2, 3}
+
+
 def _summer_months(lat: float) -> set:
-    """Meteorological summer for the hemisphere (JJA north, DJF south)."""
-    return {6, 7, 8} if lat >= 0 else {12, 1, 2}
+    """Backward-compatible alias to _warm_season_months."""
+    return _warm_season_months(lat)
 
 
 def _stull_p95_from_daily(daily: dict, summer: set) -> Optional[float]:
@@ -1092,10 +1226,11 @@ async def fetch_wetbulb_profile(
             if p is not None:
                 fut_stull_vals.append(p)
 
-    # ── Combine: anchor to ERA5 observed, add CMIP6 warming delta ────────────
+    # ── Combine: anchor to ERA5 observed, add SSP-scaled CMIP6 warming delta ──
+    ssp_scale = _ssp_scale_factor(ssp_param)
     if fut_stull_vals and wb_base_stull is not None:
         wb_fut_stull = sum(fut_stull_vals) / len(fut_stull_vals)
-        delta = wb_fut_stull - wb_base_stull
+        delta = max(0.0, (wb_fut_stull - wb_base_stull) * ssp_scale)
     else:
         # No usable future signal — report current observed wet-bulb, no warming.
         logger.warning(

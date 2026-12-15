@@ -83,6 +83,12 @@ class ClimateIntelligence:
     # Literature citation for the warming rate factor
     ipcc_reference: str
 
+    # Biome-specific urban adaptation guidance & physical slider parameters
+    biome_adaptation_note: str = ""
+    canopy_cooling_max_c: float = 1.2
+    albedo_cooling_max_c: float = 0.8
+    wbt_cooling_efficiency: float = 0.75
+
 
 # ── Zone definitions — peer-reviewed parameters ────────────────────────────────
 # Warming rate factors from [IPCC_AR6] Table 11.1 and regional boxed sections.
@@ -116,6 +122,14 @@ _TROPICAL_HUMID = ClimateIntelligence(
         "(Gasparrini et al. 2017)."
     ),
     ipcc_reference="IPCC AR6 WG1 Ch. 11.3.3 (SEA, EAF) — Table 11.1; tropical land warms ~1.05× vs ocean-moderated global mean",
+    biome_adaptation_note=(
+        "In persistently humid equatorial biomes, dense tree canopy delivers radiative shade "
+        "cooling while evapotranspirative moisture slightly dampens wet-bulb gains; pair ventilated "
+        "green corridors with high-albedo roofs to avoid trapping boundary-layer humidity."
+    ),
+    canopy_cooling_max_c=0.95,
+    albedo_cooling_max_c=0.85,
+    wbt_cooling_efficiency=0.45,
 )
 
 _TROPICAL_SAVANNA = ClimateIntelligence(
@@ -144,6 +158,14 @@ _TROPICAL_SAVANNA = ClimateIntelligence(
         "lengthening pre-monsoon heat exposure windows for vulnerable populations."
     ),
     ipcc_reference="IPCC AR6 WG1 Ch. 11.3 (SAS, WAF) — slight amplification over land vs ocean",
+    biome_adaptation_note=(
+        "In monsoon and savanna biomes, pre-monsoon dry heat peaks respond strongly to reflective "
+        "cool roofs and shaded streetscapes; during high-humidity monsoon months, prioritize airflow "
+        "and mist-free shading so canopy humidity does not elevate wet-bulb stress."
+    ),
+    canopy_cooling_max_c=1.05,
+    albedo_cooling_max_c=0.95,
+    wbt_cooling_efficiency=0.55,
 )
 
 _ARID_HOT_DESERT = ClimateIntelligence(
@@ -175,6 +197,14 @@ _ARID_HOT_DESERT = ClimateIntelligence(
         ">800 hours/year above the ISO outdoor work limit by 2050."
     ),
     ipcc_reference="IPCC AR6 WG1 Ch. 11.9 (NAF/WAS heat extremes) Table 11.1 — 1.2–1.4× range; 1.3 used",
+    biome_adaptation_note=(
+        "In clear-sky hot desert biomes, high-albedo cool roofs produce the largest peak temperature "
+        "reductions by reflecting intense solar radiation; drought-adapted xeriscape shade canopy "
+        "cuts daytime street-level thermal load without imposing wet-bulb humidity penalties."
+    ),
+    canopy_cooling_max_c=0.95,
+    albedo_cooling_max_c=1.20,
+    wbt_cooling_efficiency=0.85,
 )
 
 _ARID_HOT_STEPPE = ClimateIntelligence(
@@ -204,6 +234,14 @@ _ARID_HOT_STEPPE = ClimateIntelligence(
         "(IPCC AR6 Ch. 11.6 — land-surface coupling hotspots)."
     ),
     ipcc_reference="IPCC AR6 WG1 Ch. 11.6 (land surface coupling) — 1.1–1.3× range; 1.2 used",
+    biome_adaptation_note=(
+        "In semi-arid steppe climates, dry soils amplify afternoon heat spikes; high-albedo roofing "
+        "paired with drought-tolerant urban tree belts lowers sensible heat flux and attenuates "
+        "surface thermal storage."
+    ),
+    canopy_cooling_max_c=1.05,
+    albedo_cooling_max_c=1.10,
+    wbt_cooling_efficiency=0.80,
 )
 
 _MEDITERRANEAN = ClimateIntelligence(
@@ -240,6 +278,14 @@ _MEDITERRANEAN = ClimateIntelligence(
         "IPCC AR6 WG1 Ch. 11.3.6 + SPM Figure SPM.5 — MED warming hotspot; "
         "1.5× factor from Box 11.1 regional projections"
     ),
+    biome_adaptation_note=(
+        "In dry-summer Mediterranean climates, high solar insolation makes high-albedo roofing and "
+        "drought-resilient urban tree cover highly effective at blunting prolonged summer heat domes "
+        "and moderating nocturnal urban heat island retention."
+    ),
+    canopy_cooling_max_c=1.15,
+    albedo_cooling_max_c=1.05,
+    wbt_cooling_efficiency=0.80,
 )
 
 _TEMPERATE_OCEANIC = ClimateIntelligence(
@@ -273,6 +319,14 @@ _TEMPERATE_OCEANIC = ClimateIntelligence(
         "in WCE under SSP5-8.5 by 2050 (Ch. 11.3.5)."
     ),
     ipcc_reference="IPCC AR6 WG1 Ch. 11.3.5 (WCE, ENA) — near global mean rate; 1.0× used",
+    biome_adaptation_note=(
+        "In temperate oceanic and mild coastal biomes with low air-conditioning penetration, "
+        "street-level tree canopy and reflective roofs mitigate acute summer heat-dome spikes and "
+        "reduce unacclimatized indoor overheating without wet-bulb humidity penalties."
+    ),
+    canopy_cooling_max_c=1.20,
+    albedo_cooling_max_c=0.80,
+    wbt_cooling_efficiency=0.75,
 )
 
 _CONTINENTAL_HUMID = ClimateIntelligence(
@@ -309,6 +363,14 @@ _CONTINENTAL_HUMID = ClimateIntelligence(
         "IPCC AR6 WG1 Atlas §3.3 (CNA) + Ch. 11.6 (land-surface coupling); "
         "1.1–1.2× range; 1.15 used for humid continental subtype"
     ),
+    biome_adaptation_note=(
+        "In continental interiors with extreme seasonal temperature swings, deciduous urban canopy "
+        "provides summer shade while permitting winter solar gain when leafless; green roofs and "
+        "targeted cool surfaces dampen multi-day summer heat domes."
+    ),
+    canopy_cooling_max_c=1.20,
+    albedo_cooling_max_c=0.75,
+    wbt_cooling_efficiency=0.75,
 )
 
 _BOREAL = ClimateIntelligence(
@@ -345,6 +407,14 @@ _BOREAL = ClimateIntelligence(
         "IPCC AR6 WG1 Ch. 11.2 (High latitudes) + FAQ 11.1 Arctic amplification; "
         "1.5–2.0× range for subarctic subzone; 1.8 used"
     ),
+    biome_adaptation_note=(
+        "In subarctic, boreal, and high-altitude biomes, summer extremes remain relatively brief "
+        "while winter cold dominates; targeted heat-health early warning and shaded civic spaces "
+        "outperform permanent high-albedo roofing that can increase winter heating demand."
+    ),
+    canopy_cooling_max_c=0.90,
+    albedo_cooling_max_c=0.45,
+    wbt_cooling_efficiency=0.75,
 )
 
 _POLAR = ClimateIntelligence(
@@ -379,6 +449,14 @@ _POLAR = ClimateIntelligence(
         "IPCC AR6 WG1 SPM FAQ 11.1 + Ch. 11.2 (Arctic amplification); "
         "2.4–3.0× range cited; 2.5 used as central estimate"
     ),
+    biome_adaptation_note=(
+        "In polar tundra and high-alpine zones, heat-stress adaptation centers on building passive "
+        "ventilation, cold-adapted emergency alerts, and infrastructure resilience rather than "
+        "tropical-style reflective surfaces or dense tree canopy."
+    ),
+    canopy_cooling_max_c=0.60,
+    albedo_cooling_max_c=0.35,
+    wbt_cooling_efficiency=0.75,
 )
 
 
@@ -501,10 +579,42 @@ def classify_climate_intelligence(
     return _TEMPERATE_OCEANIC
 
 
+def compute_biome_cooling(
+    ci: ClimateIntelligence,
+    canopy_pct: float,
+    cool_roof_pct: float,
+    rh_p95: float = 65.0,
+) -> dict:
+    """
+    Compute biome-gated dry-bulb and wet-bulb cooling offsets from adaptation sliders.
+    Humid basins (high RH + humid Koppen class) dampen net wet-bulb reduction while
+    clear-sky arid zones amplify albedo effectiveness.
+    """
+    canopy_frac = max(0.0, min(1.0, float(canopy_pct) / 100.0))
+    albedo_frac = max(0.0, min(1.0, float(cool_roof_pct) / 100.0))
+    # Slider max for canopy is typically 50%; full 100% slider scales linearly.
+    canopy_delta = canopy_frac * ci.canopy_cooling_max_c
+    albedo_delta = albedo_frac * ci.albedo_cooling_max_c
+    dry_cooling = round(canopy_delta + albedo_delta, 3)
+
+    humidity_dampener = 0.85 if (rh_p95 >= 78.0 and ci.koppen_class in (KoppenMacro.TROPICAL_HUMID, KoppenMacro.TROPICAL_SAVANNA)) else 1.0
+    wbt_eff = ci.wbt_cooling_efficiency * humidity_dampener
+    wbt_cooling = round(dry_cooling * wbt_eff, 3)
+
+    return {
+        "dry_cooling_c": dry_cooling,
+        "wbt_cooling_c": wbt_cooling,
+        "wbt_efficiency": round(wbt_eff, 2),
+        "canopy_max_c": ci.canopy_cooling_max_c,
+        "albedo_max_c": ci.albedo_cooling_max_c,
+    }
+
+
 def climate_intelligence_to_dict(
     ci: ClimateIntelligence,
     precise_code: Optional[str] = None,
     classification_source: Optional[str] = None,
+    rh_p95: Optional[float] = None,
 ) -> dict:
     """
     Serialize ClimateIntelligence to a JSON-safe dict for API responses.
@@ -515,6 +625,19 @@ def climate_intelligence_to_dict(
     still come from the mapped macro zone.
     """
     code = precise_code or ci.koppen_class.value
+    biome_note = ci.biome_adaptation_note
+    # Refine Cfa humid subtropical coastal high-RH note dynamically when humid basin
+    if (
+        code == "Cfa"
+        and rh_p95 is not None
+        and rh_p95 >= 80.0
+    ):
+        biome_note = (
+            "In humid subtropical coastal basins, pairing street tree canopy with open "
+            "ventilation corridors and reflective roofs balances daytime shade cooling "
+            "against surface humidity accumulation."
+        )
+
     out = {
         "koppen_class": code,
         "koppen_macro": ci.koppen_class.value,
@@ -527,6 +650,12 @@ def climate_intelligence_to_dict(
         "primary_risk_drivers": list(ci.primary_risk_drivers),
         "projection_context": ci.projection_context,
         "ipcc_reference": ci.ipcc_reference,
+        "biome_adaptation_note": biome_note,
+        "adaptation_params": {
+            "canopy_max_c": ci.canopy_cooling_max_c,
+            "albedo_max_c": ci.albedo_cooling_max_c,
+            "wbt_efficiency": ci.wbt_cooling_efficiency,
+        },
     }
     if classification_source:
         out["classification_source"] = classification_source

@@ -41,6 +41,10 @@ const SUB_CITY_ROLLUP = {
   bronx: { city: 'New York', country: 'United States' },
   'staten island': { city: 'New York', country: 'United States' },
   'new cairo': { city: 'Cairo', country: 'Egypt' },
+  delhi: { city: 'New Delhi', country: 'India' },
+  'delhi ncr': { city: 'New Delhi', country: 'India' },
+  'nct delhi': { city: 'New Delhi', country: 'India' },
+  dilli: { city: 'New Delhi', country: 'India' },
 };
 
 const STANDALONE_STATES_REGIONS = new Set([
@@ -93,9 +97,37 @@ function isStandaloneState(cityName) {
   return STANDALONE_STATES_REGIONS.has(norm);
 }
 
-function searchLocalCities(rawQuery, limit = 8) {
+function searchLocalCities(rawQuery, limit = 8, filters = undefined) {
   const trimmed = rawQuery.trim();
-  if (!trimmed) return [];
+  const hasFilter = Boolean(
+    (filters?.koppenGroup && filters.koppenGroup !== 'ALL') ||
+    (filters?.region && filters.region !== 'GLOBAL')
+  );
+  const matchesFilter = (c) => {
+    if (!filters) return true;
+    if (filters.koppenGroup && filters.koppenGroup !== 'ALL' && c.koppenGroup !== filters.koppenGroup) return false;
+    if (filters.region && filters.region !== 'GLOBAL' && c.region !== filters.region) return false;
+    return true;
+  };
+  if (!trimmed) {
+    if (!hasFilter) return [];
+    return WORLD_CITIES.filter(matchesFilter)
+      .sort((a, b) => (b.population || 0) - (a.population || 0))
+      .slice(0, limit)
+      .map((city) => ({
+        id: city.id,
+        name: cleanCityName(city.name),
+        country: city.country,
+        country_code: city.country_code,
+        latitude: city.latitude,
+        longitude: city.longitude,
+        display_name: formatCityCountry(cleanCityName(city.name), city.country),
+        koppenGroup: city.koppenGroup,
+        climateTag: city.climateTag,
+        region: city.region,
+        areaKm2: city.areaKm2,
+      }));
+  }
 
   const parts = trimmed.split(',').map((p) => normalizeText(p)).filter(Boolean);
   const primary = parts[0] || '';
@@ -113,6 +145,7 @@ function searchLocalCities(rawQuery, limit = 8) {
   const matches = [];
 
   for (const city of WORLD_CITIES) {
+    if (!matchesFilter(city)) continue;
     const cleanName = cleanCityName(city.name);
     const normName = normalizeText(cleanName);
     const normCountry = normalizeText(city.country);
@@ -363,4 +396,37 @@ test('Deduplication & Merging — mergeSuggestions formats strictly as "City, Co
   assert.equal(merged[1].display_name, 'Chicago, United States');
   assert.equal(merged[2].display_name, 'Varanasi, India');
   assert.ok(!merged.some(m => m.name === 'California'), 'California standalone state should be dropped');
+});
+
+test('New Delhi unification — shows New Delhi, India without duplicate Delhi, India', () => {
+  const resDelhi = searchLocalCities('delhi', 8);
+  assert.ok(resDelhi.length >= 1);
+  assert.equal(resDelhi[0].display_name, 'New Delhi, India');
+  assert.ok(!resDelhi.some(r => r.display_name === 'Delhi, India'), 'Duplicate Delhi, India must not appear');
+  assert.ok(Math.abs(resDelhi[0].latitude - 28.6139) < 0.02);
+  assert.ok(Math.abs(resDelhi[0].longitude - 77.2090) < 0.02);
+
+  // Merging a remote "Delhi, India" entry deduplicates into "New Delhi, India"
+  const merged = mergeSuggestions(resDelhi, [
+    { id: 'om-delhi', name: 'Delhi', country: 'India', latitude: 28.65, longitude: 77.23, display_name: 'Delhi, India' },
+  ], 8);
+  const delhiEntries = merged.filter(m => /delhi/i.test(m.display_name));
+  assert.equal(delhiEntries.length, 1);
+  assert.equal(delhiEntries[0].display_name, 'New Delhi, India');
+});
+
+test('Global Climate & Region filters return tagged cities in under 10ms', () => {
+  const t0 = performance.now();
+  const aridAsia = searchLocalCities('', 10, { koppenGroup: 'B', region: 'Asia' });
+  const temperateEurope = searchLocalCities('', 10, { koppenGroup: 'C', region: 'Europe' });
+  const elapsedMs = performance.now() - t0;
+
+  assert.ok(elapsedMs < 10.0, `Expected <10ms filter query, took ${elapsedMs.toFixed(2)}ms`);
+  assert.ok(aridAsia.length >= 3);
+  assert.ok(aridAsia.every(c => c.koppenGroup === 'B' && c.region === 'Asia'));
+  assert.ok(aridAsia.some(c => c.name === 'New Delhi' || c.name === 'Dubai'));
+
+  assert.ok(temperateEurope.length >= 3);
+  assert.ok(temperateEurope.every(c => c.koppenGroup === 'C' && c.region === 'Europe'));
+  assert.ok(temperateEurope.some(c => c.name === 'London' || c.name === 'Dublin' || c.name === 'Paris'));
 });

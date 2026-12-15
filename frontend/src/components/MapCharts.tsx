@@ -1,10 +1,12 @@
 import React from 'react';
 import {
   ResponsiveContainer,
-  LineChart,
-  Line,
+  AreaChart,
+  Area,
+  ReferenceLine,
   BarChart,
   Bar,
+  LabelList,
   XAxis,
   YAxis,
   CartesianGrid,
@@ -13,30 +15,14 @@ import {
 import { fmtLoss } from './MapHelpers';
 import type { Projection } from '@/context/ClimateDataContext';
 
+const HISTORICAL_P95_BASELINE_DAYS = 18;
+
 export const LoadingSpinner = () => (
-  <div className="flex flex-col items-center justify-center w-full py-32" style={{ background: 'var(--canvas)' }}>
-    <div className="relative w-16 h-16 mb-8">
-      {/* Outer ring */}
-      <div className="absolute inset-0 rounded-full border border-cyan-500/10 border-t-cyan-500/60 animate-spin" style={{ animationDuration: '1.2s' }} />
-      {/* Inner ring */}
-      <div className="absolute inset-2 rounded-full border border-indigo-500/10 border-t-indigo-400/60 animate-spin" style={{ animationDuration: '0.8s', animationDirection: 'reverse' }} />
-      {/* Core dot */}
-      <div className="absolute inset-0 flex items-center justify-center">
-        <div className="w-2 h-2 rounded-full bg-cyan-400 shadow-[0_0_12px_rgba(34,211,238,0.8)] animate-pulse" />
-      </div>
-    </div>
-    <span className="font-mono text-[9px] text-cyan-500/70 tracking-[0.6em] uppercase animate-pulse">
-      Computing Spatial Risk Array
+  <div className="flex flex-col items-center justify-center w-full py-24 bg-[#07090D]">
+    <div className="w-8 h-8 rounded-full border-2 border-white/[0.10] border-t-[#F3F6FA] animate-spin mb-4" />
+    <span className="font-sans text-[13px] font-medium text-[#9AA5B4]">
+      Computing spatial risk array…
     </span>
-    <div className="mt-4 flex gap-1">
-      {[0, 1, 2, 3, 4].map(i => (
-        <div
-          key={i}
-          className="w-1 h-1 rounded-full bg-cyan-500/40"
-          style={{ animation: `pulse 1.4s ease-in-out ${i * 0.2}s infinite` }}
-        />
-      ))}
-    </div>
   </div>
 );
 
@@ -53,125 +39,235 @@ export const AiCard = ({
 }) => {
   if (!text) return null;
   const clean = (s: string) => s.replace(/\*\*.*?\*\*:?/g, '').replace(/^:\s*/, '').trim();
+  const body = text.includes('**EFFECT:**') && text.includes('**SOLUTION:**')
+    ? clean(text.split('**EFFECT:**')[0])
+    : clean(text);
 
   const severityMeta =
     severity === 'CRITICAL'
-      ? { color: 'text-red-400', bg: 'bg-red-500/8', border: 'border-red-500/20', dot: 'bg-red-400' }
+      ? { color: '#E05252' }
       : severity === 'HIGH'
-      ? { color: 'text-amber-400', bg: 'bg-amber-500/8', border: 'border-amber-500/20', dot: 'bg-amber-400' }
+      ? { color: '#E89B3C' }
       : severity === 'STRONG'
-      ? { color: 'text-emerald-400', bg: 'bg-emerald-500/8', border: 'border-emerald-500/20', dot: 'bg-emerald-400' }
-      : { color: 'text-slate-400', bg: 'bg-slate-500/8', border: 'border-slate-500/20', dot: 'bg-slate-400' };
+      ? { color: '#34B37E' }
+      : { color: '#9AA5B4' };
 
-  if (text.includes('**EFFECT:**') && text.includes('**SOLUTION:**')) {
-    const [rawCause] = text.split('**EFFECT:**');
-    return (
-      <div className={`relative border ${severityMeta.border} p-4 h-full flex flex-col gap-3 overflow-hidden group hover:border-opacity-80 transition-all duration-300`} style={{ background: 'var(--raised)' }}>
-        <div className={`absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-current to-transparent opacity-30 ${severityMeta.color}`} />
-        <div className="flex items-start gap-2.5 pb-3 border-b border-slate-800/50">
-          {icon && <div className="shrink-0 mt-0.5">{icon}</div>}
-          <div className="min-w-0">
-            {severity && (
-              <div className="flex items-center gap-1.5 mb-1">
-                <div className={`w-1.5 h-1.5 rounded-full ${severityMeta.dot}`} />
-                <p className={`text-[8px] font-mono uppercase tracking-[0.15em] font-bold ${severityMeta.color}`}>{severity}</p>
-              </div>
-            )}
-            <p className="text-[10px] font-mono text-slate-200 uppercase tracking-[0.15em] font-bold leading-tight">{title}</p>
+  return (
+    <div className="border border-white/[0.08] bg-[#131922] p-4 rounded-xl h-full flex flex-col gap-3">
+      <div className="flex items-start justify-between gap-2 pb-2.5 border-b border-white/[0.06]">
+        <div className="flex items-center gap-2 min-w-0">
+          {icon && <div className="shrink-0">{icon}</div>}
+          <p className="font-sans text-[13px] font-semibold text-[#F3F6FA] leading-tight">
+            {title}
+          </p>
+        </div>
+        {severity && (
+          <span
+            className="font-sans text-[10px] font-semibold uppercase tracking-[0.06em] shrink-0"
+            style={{ color: severityMeta.color }}
+          >
+            {severity}
+          </span>
+        )}
+      </div>
+      <p className="font-sans text-[12.5px] leading-relaxed text-[#9AA5B4] flex-grow">
+        {body}
+      </p>
+    </div>
+  );
+};
+
+const HeatwaveTooltip = ({
+  active,
+  payload,
+  label,
+}: {
+  active?: boolean;
+  payload?: Array<{ value?: number }>;
+  label?: string;
+}) => {
+  if (!active || !payload?.length) return null;
+  const val = Number(payload[0]?.value ?? 0);
+  const pctVsBase = Math.round(((val - HISTORICAL_P95_BASELINE_DAYS) / HISTORICAL_P95_BASELINE_DAYS) * 100);
+  return (
+    <div className="px-3.5 py-2.5 rounded-lg border border-white/[0.14] bg-[#0B0F17]/95 backdrop-blur-md shadow-xl">
+      <p className="font-sans tabular-nums text-[11px] font-medium text-[#8B95A5] mb-1">
+        {label} · Projected
+      </p>
+      <p className="font-sans tabular-nums text-[15px] font-semibold text-[#E89B3C]">
+        {Math.round(val)} days / yr
+      </p>
+      <p className="font-sans tabular-nums text-[11px] text-[#CBD5E1] mt-0.5">
+        {pctVsBase >= 0 ? `+${pctVsBase}%` : `${pctVsBase}%`} vs P95 baseline ({HISTORICAL_P95_BASELINE_DAYS}d)
+      </p>
+    </div>
+  );
+};
+
+const EconomicTooltip = ({
+  active,
+  payload,
+  label,
+}: {
+  active?: boolean;
+  payload?: Array<{ value?: number }>;
+  label?: string;
+}) => {
+  if (!active || !payload?.length) return null;
+  const valMillions = Number(payload[0]?.value ?? 0);
+  const usd = valMillions * 1_000_000;
+  return (
+    <div className="px-3.5 py-2.5 rounded-lg border border-white/[0.14] bg-[#0B0F17]/95 backdrop-blur-md shadow-xl">
+      <p className="font-sans tabular-nums text-[11px] font-medium text-[#8B95A5] mb-1">
+        {label} · Baseline Loss
+      </p>
+      <p className="font-sans tabular-nums text-[15px] font-semibold text-[#E86D52]">
+        {fmtLoss(usd)} / yr
+      </p>
+      <p className="font-sans tabular-nums text-[11px] text-[#CBD5E1] mt-0.5">
+        ±8% SE range: {fmtLoss(usd * 0.92)} – {fmtLoss(usd * 1.08)}
+      </p>
+    </div>
+  );
+};
+
+const SegmentedBar = ({ pct, color }: { pct: number; color: string }) => {
+  const segments = 10;
+  const filledSegments = Math.round((Math.min(100, Math.max(0, pct)) / 100) * segments);
+  return (
+    <div className="grid grid-cols-10 gap-1 w-full">
+      {Array.from({ length: segments }).map((_, idx) => {
+        const active = idx < filledSegments;
+        return (
+          <div
+            key={idx}
+            className="h-2 rounded-sm transition-colors duration-300"
+            style={{
+              backgroundColor: active ? color : 'rgba(255,255,255,0.06)',
+              opacity: active ? 0.65 + (idx / segments) * 0.35 : 1,
+            }}
+          />
+        );
+      })}
+    </div>
+  );
+};
+
+const AdaptationImpactSummary = ({
+  reductionPct,
+  mitigatedData,
+  projection,
+  canopy,
+  albedo,
+  canopyMax = 1.2,
+  albedoMax = 0.8,
+}: {
+  reductionPct: number;
+  mitigatedData: any;
+  projection: Projection | null;
+  canopy: number;
+  albedo: number;
+  canopyMax?: number;
+  albedoMax?: number;
+}) => {
+  const safePct = Number.isNaN(reductionPct) ? 0 : Math.min(Math.max(reductionPct, 0), 100);
+  const canopyCool = (canopy / 100) * canopyMax;
+  const albedoCool = (albedo / 100) * albedoMax;
+  const totalCooling = canopyCool + albedoCool;
+  const isActive = canopy > 0 || albedo > 0;
+  const canopyBarPct = Math.min(100, Math.round((canopy / 50) * 100));
+  const albedoBarPct = Math.min(100, Math.round((albedo / 100) * 100));
+
+  return (
+    <div className="border border-white/[0.08] bg-[#131922] p-5 rounded-xl h-full flex flex-col justify-between gap-4">
+      <div>
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="font-sans text-[14px] font-semibold text-[#F3F6FA]">
+            Adaptation Impact
+          </h3>
+          <span
+            className={`font-sans tabular-nums text-[11px] font-semibold px-2.5 py-0.5 rounded-full border ${
+              isActive
+                ? 'bg-[#34B37E]/10 border-[#34B37E]/30 text-[#34B37E]'
+                : 'bg-white/[0.04] border-white/[0.10] text-[#9AA5B4]'
+            }`}
+          >
+            {isActive ? `Active · −${safePct}% risk` : 'Baseline'}
+          </span>
+        </div>
+        <div className="flex items-baseline justify-between mt-2">
+          <p className="font-sans text-[12px] text-[#8B95A5]">
+            Combined peak cooling
+          </p>
+          <p className="font-sans tabular-nums text-[20px] font-semibold text-[#F3F6FA]">
+            {totalCooling > 0 ? `−${totalCooling.toFixed(2)}°C` : '0.00°C'}
+          </p>
+        </div>
+      </div>
+
+      <div className="space-y-3">
+        <div>
+          <div className="flex justify-between text-[12px] mb-1.5 font-sans tabular-nums">
+            <span className="text-[#CBD5E1]">Urban Canopy (+{canopy}%)</span>
+            <span className={canopy > 0 ? 'text-[#34B37E] font-medium' : 'text-[#6B7686]'}>
+              −{canopyCool.toFixed(2)}°C
+            </span>
+          </div>
+          <SegmentedBar pct={canopyBarPct} color="#34B37E" />
+        </div>
+
+        <div>
+          <div className="flex justify-between text-[12px] mb-1.5 font-sans tabular-nums">
+            <span className="text-[#CBD5E1]">Albedo Roofs (+{albedo}%)</span>
+            <span className={albedo > 0 ? 'text-[#4B9CD3] font-medium' : 'text-[#6B7686]'}>
+              −{albedoCool.toFixed(2)}°C
+            </span>
+          </div>
+          <SegmentedBar pct={albedoBarPct} color="#4B9CD3" />
+        </div>
+      </div>
+
+      {!isActive ? (
+        <p className="font-sans text-[11.5px] leading-relaxed text-[#8B95A5] rounded-lg border border-white/[0.06] bg-[#0D1117] px-3 py-2.5">
+          Adjust <span className="text-[#CBD5E1] font-medium">Canopy</span> or{' '}
+          <span className="text-[#CBD5E1] font-medium">Albedo Roofs</span> sliders in Projection Controls to model peak cooling and avoided losses.
+        </p>
+      ) : (
+        <div className="grid grid-cols-2 gap-3 pt-1">
+          <div className="rounded-lg border border-white/[0.06] bg-[#0D1117] px-3 py-2">
+            <p className="font-sans text-[11px] text-[#8B95A5]">Lives protected / yr</p>
+            <p className="font-sans tabular-nums text-[16px] font-semibold text-[#F3F6FA] mt-0.5">
+              {mitigatedData?.savedDeaths || '0'}
+            </p>
+          </div>
+          <div className="rounded-lg border border-white/[0.06] bg-[#0D1117] px-3 py-2">
+            <p className="font-sans text-[11px] text-[#8B95A5]">GDP protected / yr</p>
+            <p className="font-sans tabular-nums text-[16px] font-semibold text-[#F3F6FA] mt-0.5">
+              {mitigatedData?.savedLoss || (projection ? '$0' : '—')}
+            </p>
           </div>
         </div>
-        <p className="text-slate-400 text-[11px] leading-relaxed font-sans flex-grow">{clean(rawCause)}</p>
-      </div>
-    );
-  }
-
-  return (
-    <div className={`relative border ${severityMeta.border} p-4 h-full flex flex-col gap-3 overflow-hidden hover:border-opacity-80 transition-all duration-300`} style={{ background: 'var(--raised)' }}>
-      <div className={`absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-current to-transparent opacity-20 ${severityMeta.color}`} />
-      <div className="flex items-start gap-2.5 pb-3 border-b border-slate-800/50">
-        {icon && <div className="shrink-0 mt-0.5">{icon}</div>}
-        <div className="min-w-0">
-          {severity && (
-            <div className="flex items-center gap-1.5 mb-1">
-              <div className={`w-1.5 h-1.5 rounded-full ${severityMeta.dot}`} />
-              <p className={`text-[8px] font-mono uppercase tracking-[0.15em] font-bold ${severityMeta.color}`}>{severity}</p>
-            </div>
-          )}
-          <p className="text-[10px] font-mono text-slate-200 uppercase tracking-[0.15em] font-bold leading-tight">{title}</p>
-        </div>
-      </div>
-      <p className="text-slate-400 text-[11px] leading-relaxed font-sans flex-grow">{clean(text)}</p>
-    </div>
-  );
-};
-
-const HeatwaveTooltip = ({ active, payload, label }: any) => {
-  if (!active || !payload?.length) return null;
-  const val = payload[0]?.value;
-  return (
-    <div className="px-3.5 py-2.5" style={{ background: 'var(--panel)', border: '1px solid var(--hairline-strong)', borderRadius: 0 }}>
-      <p className="text-[9px] font-mono uppercase tracking-widest mb-1.5" style={{ color: 'var(--muted)' }}>{label}</p>
-      <p className="text-[15px] font-mono font-bold tabular-nums" style={{ color: 'var(--heat-1)' }}>
-        {val}<span className="text-[10px] ml-0.5" style={{ color: 'var(--muted)' }}>d</span>
-      </p>
-    </div>
-  );
-};
-
-const MitigationDonut = ({ reductionPct }: { reductionPct: number }) => {
-  const r = 36;
-  const circ = 2 * Math.PI * r;
-  const safePct = isNaN(reductionPct) ? 0 : Math.min(Math.max(reductionPct, 0), 100);
-  const dash = (safePct / 100) * circ;
-
-  return (
-    <div className="relative border border-emerald-900/30 p-5 h-full flex flex-col items-center justify-center overflow-hidden" style={{ background: 'var(--raised)' }}>
-      {/* Subtle glow backdrop */}
-      <div className="absolute inset-0 bg-emerald-500/3" />
-      <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-emerald-500/30 to-transparent" />
-
-      <p className="text-[9px] font-mono text-slate-500 uppercase tracking-[0.2em] mb-5 font-bold z-10">
-        Mitigation Efficiency
-      </p>
-
-      <div className="relative w-28 h-28 z-10">
-        {/* Background glow */}
-        <div className="absolute inset-0 rounded-full bg-emerald-500/5 blur-xl" />
-        <svg className="w-full h-full -rotate-90" viewBox="0 0 80 80">
-          {/* Track */}
-          <circle cx="40" cy="40" r={r} fill="none" stroke="#0f2a1a" strokeWidth="7" />
-          {/* Progress */}
-          <circle
-            cx="40" cy="40" r={r} fill="none"
-            stroke="url(#emeraldGrad)" strokeWidth="7"
-            strokeDasharray={`${dash} ${circ}`}
-            strokeLinecap="round"
-            className="transition-all duration-1000 ease-out"
-          />
-          <defs>
-            <linearGradient id="emeraldGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-              <stop offset="0%" stopColor="#059669" />
-              <stop offset="100%" stopColor="#34d399" />
-            </linearGradient>
-          </defs>
-        </svg>
-        <div className="absolute inset-0 flex flex-col items-center justify-center">
-          <span className="text-[24px] font-mono font-bold text-white tracking-tighter leading-none">{safePct}%</span>
-          <span className="text-[7px] font-mono text-emerald-500/70 uppercase tracking-widest mt-1">Reduction</span>
-        </div>
-      </div>
-
-      <div className="mt-5 z-10 flex items-center gap-2 bg-emerald-950/30 border border-emerald-900/30 px-3 py-1.5">
-        <div className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-        <span className="text-[8px] font-mono text-emerald-400 uppercase tracking-widest">Active Simulation</span>
-      </div>
+      )}
     </div>
   );
 };
 
 /* ─── Shared chart axis/grid styles ─── */
-const axisProps = { stroke: 'rgba(255,255,255,0.04)', tick: { fill: '#52525B', fontSize: 9, fontFamily: 'ui-monospace, monospace' } };
-const gridProps = { strokeDasharray: '2 4', stroke: 'rgba(255,255,255,0.04)', vertical: false };
+const axisProps = {
+  stroke: 'rgba(255,255,255,0.08)',
+  tickLine: false,
+  axisLine: false,
+  tick: {
+    fill: '#8B95A5',
+    fontSize: 11,
+    fontFamily: 'var(--font-sans), system-ui, sans-serif',
+  },
+};
+const gridProps = {
+  strokeDasharray: '2 4',
+  stroke: 'rgba(255,255,255,0.06)',
+  vertical: false,
+};
 
 export const AnalyticsSection = ({
   isLoading,
@@ -182,6 +278,10 @@ export const AnalyticsSection = ({
   mitigatedData,
   projection,
   baseDeathsNum,
+  canopy = 0,
+  coolRoof = 0,
+  ssp = 'SSP2-4.5',
+  biomeCoolingParams,
 }: {
   isLoading: boolean;
   isInitialized: boolean;
@@ -191,18 +291,20 @@ export const AnalyticsSection = ({
   mitigatedData: any;
   projection: Projection | null;
   baseDeathsNum: number;
+  canopy?: number;
+  coolRoof?: number;
+  ssp?: string;
+  biomeCoolingParams?: { canopyMax: number; albedoMax: number };
 }) => {
-
   const overallReduction = (() => {
     if (!mitigatedData || !baseDeathsNum || isNaN(baseDeathsNum) || baseDeathsNum === 0) return 0;
     const saved = parseFloat(mitigatedData.savedDeathsNum) || 0;
     return Math.round((saved / baseDeathsNum) * 100);
   })();
 
-  // Ensure Heatwave Frequency trend line plots all data points cleanly through 2050
   const normalizedHeatwave = React.useMemo(() => {
     if (!chartData?.heatwave || chartData.heatwave.length === 0) return [];
-    const list = chartData.heatwave.map((d: any) => ({ ...d }));
+    const list = chartData.heatwave.map((d: any) => ({ ...d, val: Math.round(Number(d.val ?? 0)) }));
     const has2050 = list.some((d: any) => String(d.year) === '2050');
     if (!has2050) {
       const p2050 = projection && projection.year === 2050 ? Math.round(projection.heatwave_days) : null;
@@ -218,308 +320,306 @@ export const AnalyticsSection = ({
   if (isLoading) return <LoadingSpinner />;
   if (!isInitialized) return null;
 
-  // Baseline values always from the single source of truth (primaryData projection)
-  const renderDeaths   = projection ? Math.round(projection.attributable_deaths).toLocaleString() : '--';
-  const renderLoss     = projection ? fmtLoss(projection.economic_decay_usd) : '--';
-  const renderTemp     = projection ? projection.peak_tx5d_c.toFixed(1) : '--';
+  const renderDeaths = projection ? Math.round(projection.attributable_deaths).toLocaleString() : '--';
+  const renderLoss = projection ? fmtLoss(projection.economic_decay_usd) : '--';
+  const renderTemp = projection ? (projection.peak_txx_c ?? projection.peak_tx5d_c).toFixed(1) : '--';
   const renderHeatwave = projection ? Math.round(projection.heatwave_days).toString() : '--';
 
-  return (
-    <div className="w-full space-y-0">
+  const hw2050 =
+    normalizedHeatwave.find((d: any) => String(d.year) === '2050')?.val ??
+    normalizedHeatwave[normalizedHeatwave.length - 1]?.val ??
+    0;
+  const hwDeltaPct = Math.round(((hw2050 - HISTORICAL_P95_BASELINE_DAYS) / HISTORICAL_P95_BASELINE_DAYS) * 100);
 
+  const econ2050Millions =
+    chartData.economic?.find((d: any) => String(d.year) === '2050')?.noAction ??
+    chartData.economic?.[chartData.economic.length - 1]?.noAction ??
+    0;
+
+  return (
+    <div className="w-full space-y-0 bg-[#0D1117]">
       {/* ── CHARTS AREA ── */}
       {(chartData?.heatwave?.length > 0 || chartData?.economic?.length > 0) && (
-        <section className="px-4 md:px-8 lg:px-10 py-10 w-full" style={{ borderBottom: '1px solid var(--hairline)' }}>
-          {/* Section header */}
-          <div className="flex items-center gap-3 mb-6">
-            <div className="flex items-center gap-2">
-              <div className="w-px h-4" style={{ background: 'linear-gradient(180deg, transparent, var(--heat-1), transparent)' }} />
-              <span className="font-mono text-[9px] uppercase tracking-[0.25em] font-semibold" style={{ color: 'var(--muted)' }}>Trend Projections</span>
-            </div>
-            <div className="flex-1 h-px" style={{ background: 'linear-gradient(90deg, var(--hairline), transparent)' }} />
+        <section className="px-5 md:px-7 py-7 w-full border-b border-white/[0.08]">
+          <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
+            <h2 className="font-sans text-[16px] font-semibold text-[#F3F6FA]">
+              Projected Trajectory &amp; Mitigation
+            </h2>
+            <span className="font-sans tabular-nums text-[12px] font-medium px-2.5 py-1 rounded-md border border-white/[0.08] bg-[#131922] text-[#9AA5B4]">
+              {ssp} · 2030–2050
+            </span>
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-
-            {/* HEATWAVE LINE CHART */}
+            {/* HEATWAVE AREA-SPLINE CHART */}
             {chartData.heatwave.length > 0 && (
-              <div className="p-5 flex flex-col hover:border-white/10 transition-colors duration-300" style={{ border: '1px solid var(--hairline)', background: 'var(--raised)' }}>
-                <div className="flex items-center gap-2 mb-1">
-                  <div className="w-px h-3 bg-blue-500 self-stretch" />
-                  <p className="font-sans text-eye uppercase tracking-[0.14em] font-semibold" style={{ color: 'var(--muted)' }}>
-                    Heatwave Frequency
-                  </p>
+              <div className="p-5 rounded-xl border border-white/[0.08] bg-[#131922] flex flex-col">
+                <div className="flex items-start justify-between gap-3 mb-3">
+                  <div>
+                    <h3 className="font-sans text-[14px] font-semibold text-[#F3F6FA]">
+                      Heatwave Frequency
+                    </h3>
+                    <p className="font-sans text-[12px] text-[#8B95A5] mt-0.5">
+                      Annual days above P95
+                    </p>
+                  </div>
+                  <div className="text-right shrink-0">
+                    <p className="font-sans tabular-nums text-[18px] font-semibold text-[#E89B3C] leading-none">
+                      {hw2050}d
+                    </p>
+                    <p className="font-sans tabular-nums text-[11px] text-[#9AA5B4] mt-1">
+                      {hwDeltaPct >= 0 ? `+${hwDeltaPct}%` : `${hwDeltaPct}%`} vs baseline
+                    </p>
+                  </div>
                 </div>
-                <p className="text-[8px] font-mono text-slate-600 mb-4 ml-4">Annual days above historical P95</p>
-                <div className="w-full relative" style={{ height: 'clamp(180px, 28vw, 240px)', borderTop: '1px solid var(--hairline)' }}>
-                  {normalizedHeatwave.length === 0 ? (
-                    <div className="h-full w-full flex items-center justify-center font-sans text-[11px]" style={{ color: 'var(--muted)' }}>
-                      No data — run a projection to populate this chart
-                    </div>
-                  ) : (
-                  <ResponsiveContainer width="100%" height="100%">
-                    <LineChart data={normalizedHeatwave} margin={{ top: 10, right: 24, bottom: 5, left: -8 }}>
+
+                <div className="w-full relative pt-3 border-t border-white/[0.06]" style={{ height: 'clamp(190px, 28vw, 236px)' }}>
+                  <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={190} initialDimension={{ width: 420, height: 224 }}>
+                    <AreaChart data={normalizedHeatwave} margin={{ top: 14, right: 18, bottom: 5, left: -12 }}>
+                      <defs>
+                        <linearGradient id="hwAreaFill" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="0%" stopColor="#E89B3C" stopOpacity={0.28} />
+                          <stop offset="100%" stopColor="#E89B3C" stopOpacity={0.0} />
+                        </linearGradient>
+                      </defs>
                       <CartesianGrid {...gridProps} />
                       <XAxis dataKey="year" {...axisProps} interval={0} />
-                      <YAxis {...axisProps} unit="d" />
+                      <YAxis
+                        {...axisProps}
+                        width={42}
+                        domain={[0, (dataMax: number) => Math.max(24, Math.ceil((dataMax + 6) / 5) * 5)]}
+                        tickFormatter={(v) => `${v}d`}
+                      />
+                      <ReferenceLine
+                        y={HISTORICAL_P95_BASELINE_DAYS}
+                        stroke="rgba(148,163,184,0.35)"
+                        strokeDasharray="4 4"
+                        label={{
+                          value: 'Baseline 18d',
+                          position: 'insideTopRight',
+                          fill: '#8B95A5',
+                          fontSize: 10,
+                          fontFamily: 'var(--font-sans), system-ui, sans-serif',
+                        }}
+                      />
                       <RechartsTooltip content={<HeatwaveTooltip />} />
-                      <Line
-                        type="monotone" dataKey="val" stroke="#B79237" strokeWidth={2.5}
-                        dot={{ r: 3.5, fill: '#060f1e', strokeWidth: 2, stroke: '#B79237' }}
-                        activeDot={{ r: 5, fill: '#B79237', strokeWidth: 0 }}
+                      <Area
+                        type="monotone"
+                        dataKey="val"
+                        stroke="#E89B3C"
+                        strokeWidth={2.5}
+                        fill="url(#hwAreaFill)"
+                        dot={{ r: 4, fill: '#0D1117', strokeWidth: 2, stroke: '#E89B3C' }}
+                        activeDot={{ r: 6, fill: '#E89B3C', stroke: '#F3F6FA', strokeWidth: 2 }}
                         connectNulls
                       />
-                    </LineChart>
+                    </AreaChart>
                   </ResponsiveContainer>
-                  )}
                 </div>
               </div>
             )}
 
-            {/* ECONOMIC BAR CHART */}
+            {/* ECONOMIC RISK GRADIENT BAR CHART */}
             {chartData.economic.length > 0 && (
-              <div className="p-5 flex flex-col hover:border-white/10 transition-colors duration-300" style={{ border: '1px solid var(--hairline)', background: 'var(--raised)' }}>
-                <div className="flex items-center gap-2 mb-1">
-                  <div className="w-px h-3 bg-red-500 self-stretch" />
-                  <p className="font-sans text-eye uppercase tracking-[0.14em] font-semibold" style={{ color: 'var(--muted)' }}>
-                    Economic Risk
-                  </p>
+              <div className="p-5 rounded-xl border border-white/[0.08] bg-[#131922] flex flex-col">
+                <div className="flex items-start justify-between gap-3 mb-3">
+                  <div>
+                    <h3 className="font-sans text-[14px] font-semibold text-[#F3F6FA]">
+                      Economic Risk
+                    </h3>
+                    <p className="font-sans text-[12px] text-[#8B95A5] mt-0.5">
+                      Annual labor &amp; macro loss
+                    </p>
+                  </div>
+                  <div className="text-right shrink-0">
+                    <p className="font-sans tabular-nums text-[18px] font-semibold text-[#E86D52] leading-none">
+                      {fmtLoss(Number(econ2050Millions) * 1_000_000)}
+                    </p>
+                    <p className="font-sans tabular-nums text-[11px] text-[#9AA5B4] mt-1">
+                      2050 baseline
+                    </p>
+                  </div>
                 </div>
-                <p className="text-[8px] font-mono text-slate-600 mb-4 ml-4">Baseline GDP/productivity loss projection</p>
-                <div className="w-full relative" style={{ height: 'clamp(180px, 28vw, 240px)', borderTop: '1px solid var(--hairline)' }}>
-                  {chartData.economic.length === 0 ? (
-                    <div className="h-full w-full flex items-center justify-center font-sans text-[11px]" style={{ color: 'var(--muted)' }}>
-                      No data — run a projection to populate this chart
-                    </div>
-                  ) : (
-                  <ResponsiveContainer width="100%" height="100%">
+
+                <div className="w-full relative pt-3 border-t border-white/[0.06]" style={{ height: 'clamp(190px, 28vw, 236px)' }}>
+                  <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={190} initialDimension={{ width: 420, height: 224 }}>
                     <BarChart
                       data={chartData.economic.map((d: any) => ({ ...d, adapt: d.adapt ?? null }))}
-                      margin={{ top: 10, right: 16, bottom: 5, left: -8 }}
+                      margin={{ top: 24, right: 16, bottom: 5, left: 0 }}
                     >
+                      <defs>
+                        <linearGradient id="econBarGrad" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="0%" stopColor="#D95B43" />
+                          <stop offset="100%" stopColor="#8C2D23" />
+                        </linearGradient>
+                      </defs>
                       <CartesianGrid {...gridProps} />
                       <XAxis dataKey="year" {...axisProps} interval={0} />
-                      <YAxis {...axisProps} />
-                      <RechartsTooltip
-                        contentStyle={{ background: 'var(--panel)', border: '1px solid rgba(255,255,255,0.10)', borderRadius: 0, fontSize: '11px', fontFamily: 'ui-monospace, monospace', padding: '10px 14px', color: 'var(--text)' }}
-                        formatter={(v: any, name: any) => [`${Number(v).toFixed(0)}`, name]}
+                      <YAxis
+                        {...axisProps}
+                        width={54}
+                        tickFormatter={(v) => fmtLoss(Number(v) * 1_000_000)}
                       />
-                      <Bar dataKey="noAction" name="Baseline (No Action)" fill="#A23A30" radius={[0, 0, 0, 0]} />
+                      <RechartsTooltip content={<EconomicTooltip />} cursor={{ fill: 'rgba(255,255,255,0.03)' }} />
+                      <Bar
+                        dataKey="noAction"
+                        name="Baseline (No Action)"
+                        fill="url(#econBarGrad)"
+                        radius={[6, 6, 0, 0]}
+                        maxBarSize={56}
+                      >
+                        <LabelList
+                          dataKey="noAction"
+                          position="top"
+                          formatter={(v: any) => fmtLoss(Number(v) * 1_000_000)}
+                          style={{
+                            fill: '#CBD5E1',
+                            fontSize: 11,
+                            fontWeight: 500,
+                            fontFamily: 'var(--font-sans), system-ui, sans-serif',
+                          }}
+                        />
+                      </Bar>
                     </BarChart>
                   </ResponsiveContainer>
-                  )}
                 </div>
               </div>
             )}
 
-            {/* MITIGATION DONUT */}
-            {mitigatedData && <MitigationDonut reductionPct={overallReduction} />}
+            {/* ADAPTATION IMPACT PANEL */}
+            {mitigatedData && (
+              <AdaptationImpactSummary
+                reductionPct={overallReduction}
+                mitigatedData={mitigatedData}
+                projection={projection}
+                canopy={canopy}
+                albedo={coolRoof}
+                canopyMax={biomeCoolingParams?.canopyMax ?? 1.2}
+                albedoMax={biomeCoolingParams?.albedoMax ?? 0.8}
+              />
+            )}
           </div>
         </section>
       )}
 
-      {/* ── AI ANALYSIS AREA ── */}
+      {/* ── ANALYST SUMMARY AREA ── */}
       {aiAnalysis && (
-        <section className="px-4 md:px-8 lg:px-10 py-10 w-full">
-
-          {/* Section header */}
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-7">
-            <div className="flex items-center gap-3">
-              <div className="flex items-center justify-center w-6 h-6">
-                <div className="w-2 h-2 rounded-full" style={{ background: 'var(--heat-2)' }} />
-              </div>
-              <div>
-                <p className="text-[11px] font-mono uppercase tracking-[0.25em] font-bold" style={{ color: 'var(--text)' }}>
-                  Analyst Summary
+        <section className="px-5 md:px-7 py-8 w-full">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-5">
+            <div>
+              <h2 className="font-sans text-[15px] font-semibold text-[#F3F6FA]">
+                Analyst Summary
+              </h2>
+              {selectedCity && (
+                <p className="font-sans text-[12.5px] text-[#9AA5B4] mt-0.5">
+                  Climate risk profile · {selectedCity.name}
                 </p>
-                {selectedCity && (
-                  <p className="font-serif text-body-ui mt-0.5" style={{ color: 'var(--text-2)' }}>
-                    Climate risk profile · {selectedCity.name}
-                  </p>
-                )}
-              </div>
+              )}
             </div>
-            <div className="flex items-center gap-2 py-1.5 px-3" style={{ border: '1px solid var(--hairline)', background: 'var(--raised)' }}>
-              <div className="w-1.5 h-1.5 rounded-full" style={{ background: 'var(--heat-1)' }} />
-              <p className="text-[8px] font-mono uppercase tracking-widest" style={{ color: 'var(--muted)' }}>
-                CMIP6 ensemble · computed projection
-              </p>
-            </div>
+            <span className="font-sans tabular-nums text-[11.5px] px-2.5 py-1 rounded-md border border-white/[0.08] bg-[#131922] text-[#9AA5B4] w-fit">
+              CMIP6 ensemble · computed projection
+            </span>
           </div>
 
-          {/* AI Cards grid */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-3 mb-8">
-            <AiCard
-              text={aiAnalysis.mortality} title="Mortality Risk" severity="CRITICAL"
-              icon={
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#ef4444" strokeWidth="1.5" strokeLinecap="round">
-                  <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2z" />
-                  <path d="M12 8v4m0 4h.01" />
-                </svg>
-              }
-            />
-            <AiCard
-              text={aiAnalysis.economic} title="Economic Impact" severity="HIGH"
-              icon={
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#f59e0b" strokeWidth="1.5" strokeLinecap="round">
-                  <rect x="2" y="7" width="20" height="14" rx="2" />
-                  <path d="M16 7V5a2 2 0 00-2-2h-4a2 2 0 00-2 2v2" />
-                </svg>
-              }
-            />
-            <AiCard
-              text={aiAnalysis.infrastructure} title="Infrastructure" severity="HIGH"
-              icon={
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#f59e0b" strokeWidth="1.5" strokeLinecap="round">
-                  <path d="M3 9l9-7 9 7v11a2 2 0 01-2 2H5a2 2 0 01-2-2z" />
-                  <polyline points="9 22 9 12 15 12 15 22" />
-                </svg>
-              }
-            />
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-3 mb-6">
+            <AiCard text={aiAnalysis.mortality} title="Mortality Risk" severity="CRITICAL" />
+            <AiCard text={aiAnalysis.economic} title="Economic Impact" severity="HIGH" />
+            <AiCard text={aiAnalysis.infrastructure} title="Infrastructure" severity="HIGH" />
 
-            {/* Mitigation Potential */}
-            <div className="relative border border-emerald-900/30 p-4 h-full flex flex-col gap-3 overflow-hidden" style={{ background: 'var(--raised)' }}>
-              <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-emerald-500/30 to-transparent" />
-              <div className="flex items-start gap-2.5 pb-3 border-b border-slate-800/50">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#10b981" strokeWidth="1.5" strokeLinecap="round">
-                  <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" />
-                </svg>
-                <div>
-                  <div className="flex items-center gap-1.5 mb-1">
-                    <div className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-                    <p className="text-[8px] font-mono text-emerald-400 uppercase tracking-[0.15em] font-bold">STRONG</p>
-                  </div>
-                  <p className="text-[10px] font-mono text-slate-200 uppercase tracking-[0.15em] font-bold leading-tight">Mitigation Potential</p>
-                </div>
+            <div className="border border-white/[0.08] bg-[#131922] p-4 rounded-xl h-full flex flex-col gap-3">
+              <div className="flex items-start justify-between gap-2 pb-2.5 border-b border-white/[0.06]">
+                <p className="font-sans text-[13px] font-semibold text-[#F3F6FA]">
+                  Mitigation Potential
+                </p>
+                <span className="font-sans text-[10px] font-semibold uppercase tracking-[0.06em] text-[#34B37E]">
+                  STRONG
+                </span>
               </div>
-              <p className="text-slate-400 text-[11px] leading-relaxed font-sans flex-grow">
+              <p className="font-sans text-[12.5px] leading-relaxed text-[#9AA5B4] flex-grow">
                 {mitigatedData && mitigatedData.savedDeaths !== '0'
                   ? `Integrated mitigation could prevent ~${mitigatedData.savedDeaths} deaths and save ${mitigatedData.savedLoss ?? 'significant'} in economic losses.`
                   : aiAnalysis.mitigation
                   ? aiAnalysis.mitigation.replace(/\*\*.*?\*\*:?/g, '').replace(/^:\s*/, '').trim()
-                  : 'Adjust sliders to compute mitigation impact.'}
+                  : 'Adjust adaptation sliders to compute mitigation impact.'}
               </p>
             </div>
 
-            {/* Data Confidence */}
-            <div className="relative border border-indigo-900/30 p-4 h-full flex flex-col gap-3 overflow-hidden" style={{ background: 'var(--raised)' }}>
-              <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-indigo-500/30 to-transparent" />
-              <div className="flex items-start gap-2.5 pb-3 border-b border-slate-800/50">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#6366f1" strokeWidth="1.5" strokeLinecap="round">
-                  <circle cx="11" cy="11" r="8" /><path d="M21 21l-4.35-4.35" />
-                </svg>
-                <div>
-                  <div className="flex items-center gap-1.5 mb-1">
-                    <div className="w-1.5 h-1.5 rounded-full bg-indigo-400" />
-                    <p className="text-[8px] font-mono text-indigo-400 uppercase tracking-[0.15em] font-bold">HIGH</p>
-                  </div>
-                  <p className="text-[10px] font-mono text-slate-200 uppercase tracking-[0.15em] font-bold leading-tight">Data Confidence</p>
-                </div>
+            <div className="border border-white/[0.08] bg-[#131922] p-4 rounded-xl h-full flex flex-col gap-3">
+              <div className="flex items-start justify-between gap-2 pb-2.5 border-b border-white/[0.06]">
+                <p className="font-sans text-[13px] font-semibold text-[#F3F6FA]">
+                  Data Confidence
+                </p>
+                <span className="font-sans text-[10px] font-semibold uppercase tracking-[0.06em] text-[#4B9CD3]">
+                  HIGH
+                </span>
               </div>
-              <p className="text-slate-400 text-[11px] leading-relaxed font-sans flex-grow">
-                High confidence in temperature & heat stress projections (CMIP6 Ensemble).
+              <p className="font-sans text-[12.5px] leading-relaxed text-[#9AA5B4] flex-grow">
+                High confidence in temperature and heat stress projections across CMIP6 multi-model ensembles.
               </p>
             </div>
           </div>
 
-          {/* ── BASELINE vs MITIGATION TABLE ── */}
           {mitigatedData && (
-            <div className="relative border border-slate-800/40 overflow-hidden" style={{ background: 'var(--raised)' }}>
-              {/* Header */}
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-5 py-4 border-b border-slate-800/40 bg-slate-900/20">
-                <div className="w-2 h-2 rounded-full bg-cyan-500" />
-                <p className="text-[10px] font-mono text-slate-200 uppercase tracking-[0.2em] font-bold">
+            <div className="border border-white/[0.08] bg-[#131922] rounded-xl overflow-hidden">
+              <div className="flex items-center justify-between px-5 py-3.5 border-b border-white/[0.08]">
+                <h3 className="font-sans text-[13px] font-semibold text-[#F3F6FA]">
                   Baseline vs Mitigation Impact
-                </p>
-                <div className="ml-auto flex items-center gap-1.5">
-                  <div className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-                  <span className="text-[8px] font-mono text-emerald-400 uppercase tracking-widest">Live Math</span>
-                </div>
+                </h3>
+                <span className="font-sans text-[11.5px] font-medium text-[#34B37E]">
+                  Live physics calculation
+                </span>
               </div>
 
-              {/* Metrics grid — 2-col on mobile/tablet, 4-col on desktop */}
-              <div className="grid grid-cols-2 lg:grid-cols-4" style={{ gap: 0 }}>
+              <div className="grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-white/[0.08]">
                 {[
                   {
                     label: 'Attributable Deaths',
                     baseline: renderDeaths,
                     mitigated: mitigatedData.deaths || renderDeaths,
                     saved: `${mitigatedData.savedDeaths || '0'} lives`,
-                    baseColor: 'text-red-400',
-                    accentColor: 'text-red-400',
-                    icon: null,
-                    iconLabel: 'Deaths',
+                    baseColor: '#E05252',
                   },
                   {
                     label: 'Economic Loss',
                     baseline: renderLoss,
                     mitigated: mitigatedData.loss || renderLoss,
-                    saved: mitigatedData.savedLoss || '0',
-                    baseColor: 'text-amber-400',
-                    accentColor: 'text-amber-400',
-                    icon: null,
-                    iconLabel: 'Economic',
+                    saved: mitigatedData.savedLoss || '$0',
+                    baseColor: '#E89B3C',
                   },
                   {
                     label: 'Peak Temperature',
                     baseline: `${renderTemp}°C`,
                     mitigated: `${mitigatedData.temp || renderTemp}°C`,
                     saved: `${mitigatedData.tempDelta || '0.0'}°C`,
-                    baseColor: 'text-orange-400',
-                    accentColor: 'text-orange-400',
-                    icon: null,
-                    iconLabel: 'Temp',
+                    baseColor: '#D97724',
                   },
                   {
                     label: 'Heatwave Days',
                     baseline: `${renderHeatwave}d`,
                     mitigated: `${mitigatedData.heatwave || renderHeatwave}d`,
                     saved: `${mitigatedData.hwDelta || '0'}d`,
-                    baseColor: 'text-yellow-400',
-                    accentColor: 'text-yellow-400',
-                    icon: null,
-                    iconLabel: 'HW',
+                    baseColor: '#E89B3C',
                   },
                 ].map((item) => (
-                  <div key={item.label} className="flex flex-col p-4 md:p-5 gap-3 md:gap-4 relative group"
-                       style={{ borderRight: '1px solid var(--hairline)', borderBottom: '1px solid var(--hairline)' }}>
-                    {/* Hover highlight */}
-                    <div className="absolute inset-0 bg-white/[0.01] opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none" />
-
-                    {/* Label */}
-                    <div className="flex items-center gap-2">
-                      <p className="text-[8px] font-mono text-slate-500 uppercase tracking-[0.15em] font-bold leading-tight">
-                        {item.label}
-                      </p>
-                    </div>
-
-                    {/* Baseline row */}
-                    <div className="space-y-1">
-                      <p className="text-[8px] font-mono text-slate-600 uppercase tracking-widest">Without mitigation</p>
-                      <p className={`text-[20px] md:text-[22px] font-mono font-bold tabular-nums leading-none ${item.baseColor}`}>
+                  <div key={item.label} className="flex flex-col p-4 md:p-5 gap-3">
+                    <p className="font-sans text-[12px] font-medium text-[#9AA5B4]">
+                      {item.label}
+                    </p>
+                    <div>
+                      <p className="font-sans text-[11px] text-[#6B7686]">Without mitigation</p>
+                      <p className="text-[20px] font-sans font-semibold tabular-nums mt-0.5" style={{ color: item.baseColor }}>
                         {item.baseline}
                       </p>
                     </div>
-
-                    {/* Divider with arrow */}
-                    <div className="flex items-center gap-2">
-                      <div className="flex-1 h-px bg-slate-800" />
-                      <span className="text-[8px] text-emerald-500/60">↓</span>
-                      <div className="flex-1 h-px bg-slate-800" />
-                    </div>
-
-                    {/* Mitigated row */}
-                    <div className="space-y-1">
-                      <p className="text-[8px] font-mono text-slate-600 uppercase tracking-widest">With mitigation</p>
-                      <p className="text-[20px] md:text-[22px] font-mono font-bold tabular-nums leading-none text-slate-300">
+                    <div>
+                      <p className="font-sans text-[11px] text-[#6B7686]">With mitigation</p>
+                      <p className="text-[20px] font-sans font-semibold tabular-nums text-[#F3F6FA] mt-0.5">
                         {item.mitigated}
                       </p>
                     </div>
-
-                    {/* Saved pill */}
-                    <div className="flex items-center justify-between bg-emerald-950/25 border border-emerald-900/25 px-3 py-2 mt-auto">
-                      <span className="text-[8px] font-mono text-slate-500 uppercase tracking-widest">Saved</span>
-                      <span className="text-[11px] font-mono text-emerald-400 font-bold tracking-tight">
+                    <div className="flex items-center justify-between rounded-md bg-[#0D1117] border border-white/[0.06] px-3 py-1.5 mt-auto">
+                      <span className="font-sans text-[11px] text-[#9AA5B4]">Saved</span>
+                      <span className="font-sans text-[12px] text-[#34B37E] font-semibold tabular-nums">
                         ↓ {item.saved}
                       </span>
                     </div>

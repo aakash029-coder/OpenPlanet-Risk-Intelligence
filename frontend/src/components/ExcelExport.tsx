@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 
 /**
  * ExcelExport.tsx — OpenPlanet World-Tier Audit Model
@@ -82,41 +82,116 @@ export function downloadExcelAuditModel(data: ExcelExportData): void {
   XLSX.writeFile(wb, filename);
 }
 
+function WorkbookIcon({ className = 'w-[15px] h-[15px] shrink-0' }: { className?: string }) {
+  return (
+    <svg
+      className={className}
+      width="15"
+      height="15"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+      <polyline points="14 2 14 8 20 8" />
+      <path d="M12 12v6" />
+      <path d="m9.5 15.5 2.5 2.5 2.5-2.5" />
+    </svg>
+  );
+}
+
 // ── Button components ─────────────────────────────────────────────────
 export function ExcelExportIconButton({
-  data, disabled = false,
-}: { data: ExcelExportData | null; disabled?: boolean }) {
+  data,
+  disabled = false,
+}: {
+  data: ExcelExportData | null;
+  disabled?: boolean;
+}) {
+  const [exporting, setExporting] = useState(false);
   if (!data) return null;
+
+  const handleExport = () => {
+    if (exporting || disabled) return;
+    setExporting(true);
+    setTimeout(() => {
+      try {
+        downloadExcelAuditModel(data);
+      } finally {
+        setTimeout(() => setExporting(false), 350);
+      }
+    }, 16);
+  };
+
   return (
     <button
-      onClick={() => downloadExcelAuditModel(data)}
-      disabled={disabled}
-      title="Export Financial Audit Model (.XLSX)"
-      className="inline-flex items-center gap-2 px-3 py-1.5 text-xs font-mono font-bold text-emerald-300 bg-emerald-950/40 hover:bg-emerald-900/60 border border-emerald-500/40 hover:border-emerald-400 rounded-md transition-all shadow-[0_0_15px_rgba(16,185,129,0.15)] hover:shadow-[0_0_20px_rgba(16,185,129,0.3)] disabled:opacity-30 disabled:cursor-not-allowed"
+      type="button"
+      onClick={handleExport}
+      disabled={disabled || exporting}
+      title="Export Financial Audit Model (.xlsx)"
+      className="inline-flex items-center justify-center gap-2 px-3.5 py-2 min-h-[40px] sm:min-h-[36px] rounded-lg bg-[#141B26] border border-white/[0.14] text-slate-100 hover:bg-[#1C2534] hover:border-white/[0.24] text-[13px] font-sans font-medium transition-colors whitespace-nowrap disabled:opacity-40 disabled:cursor-not-allowed"
+      style={{ touchAction: 'manipulation' }}
     >
-      <span className="text-sm">📥</span>
-      <span className="uppercase tracking-widest">Download .XLSX</span>
+      {exporting ? (
+        <span className="w-[15px] h-[15px] rounded-full border-2 border-white/25 border-t-white animate-spin shrink-0" />
+      ) : (
+        <WorkbookIcon />
+      )}
+      <span>{exporting ? 'Generating workbook…' : 'Export Excel (.xlsx)'}</span>
     </button>
   );
 }
 
 export function ExcelExportFullButton({
-  data, disabled = false,
-}: { data: ExcelExportData | null; disabled?: boolean }) {
+  data,
+  disabled = false,
+}: {
+  data: ExcelExportData | null;
+  disabled?: boolean;
+}) {
+  const [exporting, setExporting] = useState(false);
   if (!data) return null;
+
+  const handleExport = () => {
+    if (exporting || disabled) return;
+    setExporting(true);
+    setTimeout(() => {
+      try {
+        downloadExcelAuditModel(data);
+      } finally {
+        setTimeout(() => setExporting(false), 350);
+      }
+    }, 16);
+  };
+
   return (
-    <button
-      onClick={() => downloadExcelAuditModel(data)}
-      disabled={disabled}
-      className="flex items-center gap-3 px-8 py-4 bg-emerald-900/20 border border-emerald-500/40 text-emerald-300 font-mono text-[11px] uppercase tracking-[0.3em] rounded-xl hover:bg-emerald-900/40 hover:border-emerald-400 transition-all shadow-[0_0_20px_rgba(16,185,129,0.1)] hover:shadow-[0_0_30px_rgba(16,185,129,0.2)] disabled:opacity-30 disabled:cursor-not-allowed"
-    >
-      <span className="text-lg">📥</span>
-      <div className="flex flex-col items-start">
-        <span>Export Complete Math Model</span>
-        <span className="text-[8px] text-emerald-500/60 normal-case tracking-normal mt-0.5">
-          4-sheet Excel · Live formulas · Gasparrini + Burke + Stull · Google Sheets compatible
-        </span>
+    <div className="w-full bg-[#0D1117] border border-white/[0.10] rounded-xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <div className="min-w-0">
+        <p className="font-sans text-[14.5px] sm:text-[15px] font-semibold text-[#F3F6FA]">
+          Complete Mathematical Model Workbook
+        </p>
+        <p className="font-sans text-[13px] text-[#9AA5B4] mt-1 leading-relaxed">
+          4-sheet .xlsx with live auditable formulas (Gasparrini · Burke · Stull) — compatible with Excel &amp; Google Sheets
+        </p>
       </div>
-    </button>
+      <button
+        type="button"
+        onClick={handleExport}
+        disabled={disabled || exporting}
+        className="inline-flex items-center justify-center gap-2 px-4 py-2.5 min-h-[42px] rounded-lg bg-[#F3F6FA] text-[#07090D] hover:bg-white text-[13px] font-sans font-semibold transition-colors shadow-sm shrink-0 w-full sm:w-auto whitespace-nowrap disabled:opacity-40 disabled:cursor-not-allowed"
+        style={{ touchAction: 'manipulation' }}
+      >
+        {exporting ? (
+          <span className="w-[15px] h-[15px] rounded-full border-2 border-[#07090D]/25 border-t-[#07090D] animate-spin shrink-0" />
+        ) : (
+          <WorkbookIcon />
+        )}
+        <span>{exporting ? 'Generating workbook…' : 'Export Model (.xlsx)'}</span>
+      </button>
+    </div>
   );
 }

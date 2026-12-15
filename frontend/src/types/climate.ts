@@ -53,9 +53,12 @@ export interface Projection {
   source: string;
   heatwave_days: number;
   peak_tx5d_c: number;
+  peak_txx_c?: number;
   mean_temp_c: number;
   attributable_deaths: number;
   economic_decay_usd: number;
+  loss_label?: string;
+  loss_scope?: string;
   wbt_max_c: number;
   uhi_intensity_c: number;
   grid_stress_factor: number;
@@ -71,6 +74,10 @@ export interface ClimateBaseline {
 
 export interface ResponseMetadata {
   data_lineage: 'empirical_api' | 'statistical_fallback';
+  coverage_method?: string;
+  grid_temp_min?: number | null;
+  grid_temp_max?: number | null;
+  color_scale_domain?: [number, number] | null;
 }
 
 export interface CityClimateData {
@@ -85,6 +92,7 @@ export interface CityClimateData {
   // ERA5 baseline (real historical data)
   threshold_c: number;         // ERA5 P95 — heatwave threshold
   tx5d_baseline_c: number;     // WMO Tx5d historical baseline
+  txx_baseline_c?: number;     // ETCCDI TXx historical baseline
   cooling_offset_c: number;
 
   // Socioeconomics (GeoNames + World Bank)

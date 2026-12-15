@@ -1,374 +1,298 @@
 'use client';
 
-import { useState } from 'react';
-import { useSession, signIn } from 'next-auth/react';
-import { useRouter } from 'next/navigation';
-import { AUTH_PROVIDER_ID } from '@/lib/auth';
+import React, { useMemo, useState } from 'react';
+import Link from 'next/link';
+import { Search, ArrowUpRight, MapPin } from 'lucide-react';
+import {
+  browseGlobalCities,
+  searchLocalCities,
+  cleanCityName,
+  formatCityCountry,
+  type KoppenFilter,
+  type RegionFilter,
+} from '@/lib/citySearch';
 
-const BASE = {
-  city: 'Paris',
-  country: 'France',
-  year: 2050,
-  ssp: 'SSP2-4.5',
-  peakTemp: 42.1,
-  baselineTemp: 24.2,
-  heatwaveDays: 31,
-  deaths: 4800,
-  economicLoss: 28400000000,
-  population: 2161000,
-  wbt: 29.4,
-};
+const CLIMATE_FILTERS: ReadonlyArray<{ id: KoppenFilter; label: string }> = [
+  { id: 'ALL', label: 'All Climates' },
+  { id: 'A', label: 'Tropical (A)' },
+  { id: 'B', label: 'Arid (B)' },
+  { id: 'C', label: 'Temperate (C)' },
+  { id: 'D', label: 'Continental (D)' },
+  { id: 'E', label: 'Polar / Alpine (E)' },
+];
 
-function fmtUSD(n: number): string {
-  if (n >= 1e9) return '$' + (n / 1e9).toFixed(1) + 'B';
-  if (n >= 1e6) return '$' + (n / 1e6).toFixed(0) + 'M';
-  return '$' + n.toLocaleString();
-}
+const REGION_FILTERS: ReadonlyArray<{ id: RegionFilter; label: string }> = [
+  { id: 'GLOBAL', label: 'Global' },
+  { id: 'Asia', label: 'Asia' },
+  { id: 'Europe', label: 'Europe' },
+  { id: 'Americas', label: 'Americas' },
+  { id: 'Africa', label: 'Africa' },
+  { id: 'Oceania', label: 'Oceania' },
+];
 
 export default function DiscoverPage() {
-  const { data: session } = useSession();
-  const router = useRouter();
-  const [showAuthModal, setShowAuthModal] = useState(false);
+  const [query, setQuery] = useState('');
+  const [koppenFilter, setKoppenFilter] = useState<KoppenFilter>('ALL');
+  const [regionFilter, setRegionFilter] = useState<RegionFilter>('GLOBAL');
 
-  const [canopy, setCanopy] = useState(15);
-  const [albedo, setAlbedo] = useState(40);
+  const cities = useMemo(() => {
+    const trimmed = query.trim();
+    const filters = { koppenGroup: koppenFilter, region: regionFilter };
+    if (!trimmed) {
+      return browseGlobalCities(36, filters);
+    }
+    return searchLocalCities(trimmed, 36, filters);
+  }, [query, koppenFilter, regionFilter]);
 
-  const cooling = (canopy / 100) * 1.2 + (albedo / 100) * 0.8;
-  const effectHW = Math.max(0, BASE.heatwaveDays - cooling * 3.5);
-  const hwRatio = BASE.heatwaveDays > 0 ? effectHW / BASE.heatwaveDays : 1;
-  const combined = hwRatio * Math.max(0, 1 - cooling * 0.08);
+  const fallbackSuggestions = useMemo(
+    () => (cities.length === 0 ? browseGlobalCities(6) : []),
+    [cities.length],
+  );
 
-  const mitTemp = Math.max(0, BASE.peakTemp - cooling);
-  const mitHW = Math.round(effectHW);
-  const mitDeaths = Math.round(BASE.deaths * combined);
-  const mitLoss = BASE.economicLoss * combined;
-
-  const savedDeaths = BASE.deaths - mitDeaths;
-  const savedLoss = BASE.economicLoss - mitLoss;
-  const savedTemp = cooling;
-  const deathPctSaved = ((savedDeaths / BASE.deaths) * 100).toFixed(0);
-
-  const handleOpenDashboard = (e: React.MouseEvent) => {
-    e.preventDefault();
-    if (session) router.push('/dashboard');
-    else setShowAuthModal(true);
-  };
-
-  const handleGuestClick = () => {
-    setShowAuthModal(false);
-    router.push('/dashboard');
-  };
+  const liveSearchQuery = query.trim();
+  const liveDashboardHref = liveSearchQuery
+    ? `/dashboard?${new URLSearchParams({ city: liveSearchQuery, year: '2050', ssp: 'SSP2-4.5' }).toString()}`
+    : '/dashboard';
 
   return (
-    <div className="flex flex-col w-full min-h-screen relative">
-      <main className="flex-grow w-full max-w-[1400px] mx-auto px-4 md:px-8 pt-8 pb-16 flex flex-col gap-6">
-
-        <div className="w-full bg-black/50 border border-white/10 rounded-2xl p-5 md:p-8 relative overflow-hidden">
-          <div className="absolute top-0 left-0 right-0 h-px bg-gradient-to-r from-transparent via-indigo-500/50 to-transparent" />
-          <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-            <div>
-              <p className="text-[10px] font-mono text-indigo-400 uppercase tracking-[0.3em] mb-1">Interactive Demo</p>
-              <h1 className="text-xl md:text-2xl font-bold text-white tracking-tight">
-                Paris, France · 2050 · SSP2-4.5
-              </h1>
-              <p className="text-xs text-slate-500 mt-1">
-                Pre-loaded with real CMIP6 projections. Adjust the sliders to see what intervention achieves.
-              </p>
-            </div>
-            <div className="flex items-center gap-2 text-[10px] font-mono text-slate-500 bg-white/[0.03] border border-white/5 rounded-xl px-4 py-3">
-              <span className="w-1.5 h-1.5 rounded-full bg-slate-600 shrink-0" />
-              Demo locked · Run any city in Dashboard
-            </div>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 flex-grow">
-
-          <div className="lg:col-span-4 flex flex-col gap-4">
-
-            <div className="bg-slate-900/60 border border-white/10 rounded-2xl p-5">
-              <p className="text-[9px] font-mono text-slate-500 uppercase tracking-[0.3em] mb-3">Phase 01 — Without intervention</p>
-              <h2 className="text-white font-bold text-lg mb-1">Baseline risk</h2>
-              <p className="text-xs text-slate-500 leading-relaxed">
-                What happens to Paris if nothing changes. Projected values for 2050 under a moderate emissions pathway.
-              </p>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div className="bg-orange-500/5 border border-orange-500/20 rounded-xl p-3.5">
-                <p className="text-xl font-mono font-bold text-orange-400 leading-none mb-1.5">{BASE.peakTemp}°C</p>
-                <p className="text-[9px] font-mono text-slate-400 uppercase tracking-widest leading-tight">Peak temperature</p>
-                <p className="text-[8px] font-mono text-slate-600 mt-1 italic">vs 24.2°C historical</p>
-              </div>
-              <div className="bg-red-500/5 border border-red-500/20 rounded-xl p-3.5">
-                <p className="text-xl font-mono font-bold text-red-400 leading-none mb-1.5">{BASE.heatwaveDays}d/yr</p>
-                <p className="text-[9px] font-mono text-slate-400 uppercase tracking-widest leading-tight">Heatwave days</p>
-                <p className="text-[8px] font-mono text-slate-600 mt-1 italic">days above P95 threshold</p>
-              </div>
-              <div className="bg-rose-500/5 border border-rose-500/20 rounded-xl p-3.5">
-                <p className="text-xl font-mono font-bold text-rose-400 leading-none mb-1.5">{BASE.deaths.toLocaleString()}</p>
-                <p className="text-[9px] font-mono text-slate-400 uppercase tracking-widest leading-tight">Attributable deaths</p>
-                <p className="text-[8px] font-mono text-slate-600 mt-1 italic">Gasparrini (2017) est.</p>
-              </div>
-              <div className="bg-amber-500/5 border border-amber-500/20 rounded-xl p-3.5">
-                <p className="text-xl font-mono font-bold text-amber-300 leading-none mb-1.5">{fmtUSD(BASE.economicLoss)}</p>
-                <p className="text-[9px] font-mono text-slate-400 uppercase tracking-widest leading-tight">Economic loss</p>
-                <p className="text-[8px] font-mono text-slate-600 mt-1 italic">Burke (2018) + ILO est.</p>
-              </div>
-            </div>
-
-            <div className="bg-orange-950/30 border border-orange-500/20 rounded-xl p-4">
-              <div className="flex items-center gap-2 mb-2">
-                <span className="w-2 h-2 rounded-full bg-orange-400 animate-pulse shrink-0" />
-                <p className="text-[10px] font-mono text-orange-300 uppercase tracking-widest font-bold">Wet-bulb temperature</p>
-              </div>
-              <p className="text-2xl font-mono font-bold text-orange-300 mb-1">{BASE.wbt}°C</p>
-              <p className="text-[10px] font-mono text-slate-500 leading-relaxed">
-                Danger zone begins at 28°C. At 31°C+ unprotected outdoor exposure becomes fatal within hours.
-              </p>
-              <p className="text-[8px] font-mono text-slate-600 mt-2 italic">Stull (2011) · Sherwood and Huber (2010)</p>
-            </div>
-
-            <div className="bg-slate-900/40 border border-white/5 rounded-xl p-4">
-              <p className="text-[9px] font-mono text-slate-600 leading-relaxed">
-                All figures are research-grade estimates. Mortality plus or minus 15% CI. Economics plus or minus 8% CI.
-                Not a forecast. Not investment advice.
-              </p>
-            </div>
-
-          </div>
-
-          <div className="lg:col-span-8 bg-black/40 border border-white/10 rounded-2xl p-6 md:p-8 flex flex-col gap-6">
-
-            <div>
-              <p className="text-[9px] font-mono text-emerald-400 uppercase tracking-[0.3em] mb-1">Phase 02 — With intervention</p>
-              <h2 className="text-lg font-bold text-white mb-1">What can we change?</h2>
-              <p className="text-xs text-slate-500 leading-relaxed max-w-xl">
-                Adjust urban tree cover and reflective roofing. See the direct impact on temperature, deaths, and economic loss.
-                Formulas match the full engine exactly.
-              </p>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="bg-emerald-500/5 border border-emerald-500/20 rounded-xl p-5">
-                <div className="flex justify-between items-start mb-1">
-                  <div>
-                    <p className="text-[11px] font-mono text-white font-bold uppercase tracking-widest">Urban tree cover</p>
-                    <p className="text-[9px] text-slate-500 mt-0.5">Bowler et al. (2010) · 1.2°C per 100%</p>
-                  </div>
-                  <span className="text-sm font-mono text-emerald-400 font-bold">+{canopy}%</span>
-                </div>
-                <input
-                  type="range"
-                  min="0"
-                  max="50"
-                  step="1"
-                  value={canopy}
-                  onChange={(e) => setCanopy(Number(e.target.value))}
-                  className="w-full accent-emerald-500 mt-3"
-                  style={{ touchAction: 'manipulation' }}
-                />
-                <div className="flex justify-between text-[8px] font-mono text-slate-600 mt-1">
-                  <span>No change</span>
-                  <span>+50%</span>
-                </div>
-              </div>
-
-              <div className="bg-indigo-500/5 border border-indigo-500/20 rounded-xl p-5">
-                <div className="flex justify-between items-start mb-1">
-                  <div>
-                    <p className="text-[11px] font-mono text-white font-bold uppercase tracking-widest">Cool / reflective roofs</p>
-                    <p className="text-[9px] text-slate-500 mt-0.5">Santamouris (2015) · 0.8°C per 100%</p>
-                  </div>
-                  <span className="text-sm font-mono text-indigo-400 font-bold">+{albedo}%</span>
-                </div>
-                <input
-                  type="range"
-                  min="0"
-                  max="100"
-                  step="1"
-                  value={albedo}
-                  onChange={(e) => setAlbedo(Number(e.target.value))}
-                  className="w-full accent-indigo-500 mt-3"
-                  style={{ touchAction: 'manipulation' }}
-                />
-                <div className="flex justify-between text-[8px] font-mono text-slate-600 mt-1">
-                  <span>No change</span>
-                  <span>+100%</span>
-                </div>
-              </div>
-            </div>
-
-            <div className="bg-white/[0.02] border border-white/5 rounded-xl p-4 flex flex-wrap gap-4 items-center">
-              <div>
-                <p className="text-[8px] font-mono text-slate-600 uppercase tracking-widest mb-1">Total cooling</p>
-                <p className="text-xl font-mono text-cyan-300 font-bold">-{cooling.toFixed(2)}°C</p>
-              </div>
-              <div className="h-8 w-px bg-white/5" />
-              <p className="text-[10px] font-mono text-slate-500 flex-1">
-                = canopy ({((canopy / 100) * 1.2).toFixed(2)}°C) + albedo ({((albedo / 100) * 0.8).toFixed(2)}°C)
-              </p>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-
-              <div className="bg-slate-900/50 border border-white/5 rounded-xl p-4 space-y-2.5">
-                <p className="text-[8px] font-mono text-slate-500 uppercase tracking-widest">Deaths / year</p>
-                <div className="flex items-baseline justify-between">
-                  <span className="text-[8px] font-mono text-slate-600">Without</span>
-                  <span className="text-base font-mono font-bold text-rose-400">{BASE.deaths.toLocaleString()}</span>
-                </div>
-                <div className="flex items-baseline justify-between">
-                  <span className="text-[8px] font-mono text-slate-600">With</span>
-                  <span className="text-base font-mono font-bold text-slate-300">{mitDeaths.toLocaleString()}</span>
-                </div>
-                <div className="bg-emerald-950/30 border border-emerald-500/20 rounded-lg px-2.5 py-2 flex items-baseline justify-between">
-                  <span className="text-[8px] font-mono text-slate-600 uppercase">lives saved</span>
-                  <span className="text-sm font-mono font-bold text-emerald-400">-{savedDeaths.toLocaleString()}</span>
-                </div>
-              </div>
-
-              <div className="bg-slate-900/50 border border-white/5 rounded-xl p-4 space-y-2.5">
-                <p className="text-[8px] font-mono text-slate-500 uppercase tracking-widest">Economic loss</p>
-                <div className="flex items-baseline justify-between">
-                  <span className="text-[8px] font-mono text-slate-600">Without</span>
-                  <span className="text-base font-mono font-bold text-amber-300">{fmtUSD(BASE.economicLoss)}</span>
-                </div>
-                <div className="flex items-baseline justify-between">
-                  <span className="text-[8px] font-mono text-slate-600">With</span>
-                  <span className="text-base font-mono font-bold text-slate-300">{fmtUSD(mitLoss)}</span>
-                </div>
-                <div className="bg-emerald-950/30 border border-emerald-500/20 rounded-lg px-2.5 py-2 flex items-baseline justify-between">
-                  <span className="text-[8px] font-mono text-slate-600 uppercase">recovered</span>
-                  <span className="text-sm font-mono font-bold text-emerald-400">-{fmtUSD(savedLoss)}</span>
-                </div>
-              </div>
-
-              <div className="bg-slate-900/50 border border-white/5 rounded-xl p-4 space-y-2.5">
-                <p className="text-[8px] font-mono text-slate-500 uppercase tracking-widest">Peak temperature</p>
-                <div className="flex items-baseline justify-between">
-                  <span className="text-[8px] font-mono text-slate-600">Without</span>
-                  <span className="text-base font-mono font-bold text-orange-400">{BASE.peakTemp}°C</span>
-                </div>
-                <div className="flex items-baseline justify-between">
-                  <span className="text-[8px] font-mono text-slate-600">With</span>
-                  <span className="text-base font-mono font-bold text-slate-300">{mitTemp.toFixed(1)}°C</span>
-                </div>
-                <div className="bg-emerald-950/30 border border-emerald-500/20 rounded-lg px-2.5 py-2 flex items-baseline justify-between">
-                  <span className="text-[8px] font-mono text-slate-600 uppercase">cooler</span>
-                  <span className="text-sm font-mono font-bold text-cyan-400">-{savedTemp.toFixed(2)}°C</span>
-                </div>
-              </div>
-
-              <div className="bg-slate-900/50 border border-white/5 rounded-xl p-4 space-y-2.5">
-                <p className="text-[8px] font-mono text-slate-500 uppercase tracking-widest">Heatwave days</p>
-                <div className="flex items-baseline justify-between">
-                  <span className="text-[8px] font-mono text-slate-600">Without</span>
-                  <span className="text-base font-mono font-bold text-red-400">{BASE.heatwaveDays}d</span>
-                </div>
-                <div className="flex items-baseline justify-between">
-                  <span className="text-[8px] font-mono text-slate-600">With</span>
-                  <span className="text-base font-mono font-bold text-slate-300">{mitHW}d</span>
-                </div>
-                <div className="bg-emerald-950/30 border border-emerald-500/20 rounded-lg px-2.5 py-2 flex items-baseline justify-between">
-                  <span className="text-[8px] font-mono text-slate-600 uppercase">fewer days</span>
-                  <span className="text-sm font-mono font-bold text-cyan-400">-{BASE.heatwaveDays - mitHW}d</span>
-                </div>
-              </div>
-
-            </div>
-
-            <div className="bg-emerald-950/20 border border-emerald-500/20 rounded-xl p-5 flex flex-col sm:flex-row sm:items-center gap-4">
-              <div className="shrink-0">
-                <p className="text-4xl font-mono font-bold text-emerald-300">{deathPctSaved}%</p>
-                <p className="text-[9px] font-mono text-slate-500 uppercase tracking-widest mt-1">mortality reduction</p>
-              </div>
-              <div className="h-px sm:h-10 sm:w-px bg-emerald-500/20 shrink-0" />
-              <p className="text-xs text-slate-400 leading-relaxed">
-                At +{canopy}% tree cover and +{albedo}% cool roofs, {savedDeaths.toLocaleString()} fewer
-                people die from heat in Paris every year by 2050.
-                This uses the same calculation as the full engine —
-                Gasparrini (2017) mortality model scaled by heatwave reduction.
-              </p>
-            </div>
-
-            <p className="text-[9px] font-mono text-slate-600 leading-relaxed">
-              Formula: Deaths = Base x hwRatio x (1 - cooling x 0.08) where
-              cooling = (canopy/100)x1.2 + (albedo/100)x0.8,
-              hwRatio = effectiveHW / baseHW.
-              Source: Bowler (2010) · Santamouris (2015) · Gasparrini (2017).
-              Plus or minus 15% confidence interval applies.
-            </p>
-
-          </div>
-        </div>
-
-        <div className="w-full bg-black/40 border border-white/5 rounded-2xl p-6 md:p-8 flex flex-col sm:flex-row items-center justify-between gap-6">
-          <div>
-            <h3 className="text-base font-bold text-white mb-1">Run this for your city.</h3>
-            <p className="text-xs text-slate-500">
-              Real CMIP6 data · Any city on Earth · Full methodology visible
-            </p>
-          </div>
-          <button
-            onClick={handleOpenDashboard}
-            className="shrink-0 px-8 py-3.5 rounded-xl text-[11px] font-mono font-bold text-white uppercase tracking-[0.2em] bg-gradient-to-r from-indigo-600/80 to-cyan-600/80 border border-indigo-500/30 hover:from-indigo-500 hover:to-cyan-500 hover:scale-105 transition-all"
-          >
-            Open Dashboard
-          </button>
-        </div>
-
-      </main>
-
-      {/* ── AUTH MODAL ── */}
-      {showAuthModal && (
-        <div 
-          className="fixed inset-0 z-[999] flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-300"
-          onClick={() => setShowAuthModal(false)}
-        >
-          <div 
-            className="relative w-full max-w-md bg-[#050b14]/95 border border-white/10 rounded-2xl shadow-[0_0_60px_rgba(0,0,0,0.8)] p-8 overflow-hidden animate-in zoom-in-95 duration-300 backdrop-blur-xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="absolute -top-20 -left-20 w-48 h-48 bg-red-500/10 blur-[80px] pointer-events-none" />
-            <button
-              onClick={() => setShowAuthModal(false)}
-              className="absolute top-5 right-5 text-slate-500 hover:text-white transition-colors z-20"
+    <div className="w-full min-h-screen bg-[#07090D] text-[#F3F6FA]">
+      <div className="max-w-[1320px] mx-auto px-5 md:px-10 lg:px-12 py-10 md:py-14 space-y-8">
+        {/* Header */}
+        <header className="border-b border-white/[0.08] pb-7 flex flex-col lg:flex-row lg:items-end justify-between gap-6">
+          <div className="max-w-2xl">
+            <h1
+              className="font-serif font-medium tracking-[-0.015em] text-[#F3F6FA]"
+              style={{ fontSize: 'clamp(1.9rem, 3.2vw, 2.75rem)' }}
             >
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
-              </svg>
-            </button>
-            <div className="relative z-10">
-              <p className="text-[10px] font-mono text-slate-500 uppercase tracking-[0.3em] mb-1">Access</p>
-              <h2 className="text-lg font-bold text-white mb-8">OpenPlanet</h2>
-              
-              <div className="space-y-3">
+              Global City Explorer
+            </h1>
+            <p className="font-sans text-[14.5px] leading-relaxed text-[#9AA5B4] mt-2">
+              Browse major metropolitan hubs across climate zones and hemispheres, or search any municipality to launch live ERA5 and CMIP6 projections in one click.
+            </p>
+          </div>
+
+          <Link
+            href="/dashboard"
+            className="px-4 py-2.5 rounded-md bg-[#F8FAFC] hover:bg-white text-[#07090D] font-sans text-[13px] font-semibold inline-flex items-center gap-2 shrink-0 transition-colors w-fit"
+          >
+            <span>Open Dashboard</span>
+            <ArrowUpRight size={14} />
+          </Link>
+        </header>
+
+        {/* Controls: Search + Climate + Region Filters */}
+        <section className="rounded-lg border border-white/[0.08] bg-[#0D1117] p-5 space-y-4">
+          <div className="flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between">
+            <div className="relative flex-1 max-w-md">
+              <Search
+                size={15}
+                className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#6B7686] pointer-events-none"
+              />
+              <input
+                type="text"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                aria-label="Filter cities by name or country"
+                placeholder="Search city or country (e.g., New Delhi, Sydney, Dublin)..."
+                className="w-full h-10 pl-10 pr-4 rounded-md bg-[#131922] border border-white/[0.12] hover:border-white/[0.20] focus:border-white/[0.35] font-sans text-[13px] text-[#F3F6FA] placeholder-[#6B7686] outline-none transition-colors"
+              />
+            </div>
+
+            <div className="font-sans tabular-nums text-[12.5px] text-[#9AA5B4]">
+              Showing <span className="text-[#F3F6FA] font-semibold">{cities.length}</span> indexed cities
+            </div>
+          </div>
+
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pt-3 border-t border-white/[0.06]">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="font-sans text-[12px] text-[#6B7686] mr-1.5">Climate:</span>
+              {CLIMATE_FILTERS.map((cf) => (
                 <button
-                  onClick={() => signIn(AUTH_PROVIDER_ID, { callbackUrl: '/dashboard' })}
-                  className="w-full flex items-center justify-center gap-3 px-6 py-3.5 bg-white text-gray-800 font-medium text-sm rounded-xl hover:bg-gray-100 transition-all"
-                  style={{ touchAction: 'manipulation' }}
+                  key={cf.id}
+                  type="button"
+                  onClick={() => setKoppenFilter(cf.id)}
+                  className={`px-2.5 py-1 rounded text-[12px] font-sans font-medium border transition-colors ${
+                    koppenFilter === cf.id
+                      ? 'bg-[#F8FAFC] text-[#07090D] border-[#F8FAFC]'
+                      : 'bg-[#131922] text-[#9AA5B4] border-white/[0.08] hover:text-[#F3F6FA]'
+                  }`}
                 >
-                  <svg width="18" height="18" viewBox="0 0 24 24"><path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/><path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/><path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05"/><path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"/></svg>
-                  Continue with Google
+                  {cf.label}
                 </button>
-                <div className="flex items-center gap-3">
-                  <div className="flex-1 h-px bg-white/5" />
-                  <span className="text-[10px] font-mono text-slate-600 uppercase tracking-widest">or</span>
-                  <div className="flex-1 h-px bg-white/5" />
-                </div>
+              ))}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="font-sans text-[12px] text-[#6B7686] mr-1.5">Region:</span>
+              {REGION_FILTERS.map((rf) => (
                 <button
-                  onClick={handleGuestClick}
-                  className="w-full px-6 py-3.5 bg-transparent border border-white/10 text-slate-400 font-mono text-[10px] font-bold uppercase tracking-[0.2em] rounded-xl hover:border-white/20 hover:text-white transition-all"
-                  style={{ touchAction: 'manipulation' }}
+                  key={rf.id}
+                  type="button"
+                  onClick={() => setRegionFilter(rf.id)}
+                  className={`px-2.5 py-1 rounded text-[12px] font-sans font-medium border transition-colors ${
+                    regionFilter === rf.id
+                      ? 'bg-[#F8FAFC] text-[#07090D] border-[#F8FAFC]'
+                      : 'bg-[#131922] text-[#9AA5B4] border-white/[0.08] hover:text-[#F3F6FA]'
+                  }`}
                 >
-                  Continue as Guest →
+                  {rf.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* City Cards Grid OR helpful live-geocoding CTA + suggestions */}
+        {cities.length === 0 ? (
+          <div className="space-y-6">
+            <div className="rounded-lg border border-white/[0.12] bg-[#0D1117] p-6 md:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div>
+                <h2 className="font-sans text-[16px] font-semibold text-[#F3F6FA]">
+                  {liveSearchQuery
+                    ? `“${liveSearchQuery}” is outside the quick index`
+                    : 'No indexed cities match that narrow filter pair'}
+                </h2>
+                <p className="font-sans text-[13px] text-[#9AA5B4] mt-1">
+                  OpenPlanet geocodes any town, district, or municipality globally via Open-Meteo &amp; OpenStreetMap directly inside the Dashboard.
+                </p>
+              </div>
+              <div className="flex items-center gap-2.5 shrink-0">
+                {liveSearchQuery && (
+                  <Link
+                    href={liveDashboardHref}
+                    className="px-4 py-2.5 rounded-md bg-[#F8FAFC] hover:bg-white text-[#07090D] font-sans text-[13px] font-semibold inline-flex items-center gap-2 transition-colors"
+                  >
+                    <span>Analyze &ldquo;{liveSearchQuery}&rdquo; live in Dashboard</span>
+                    <ArrowUpRight size={14} />
+                  </Link>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setQuery('');
+                    setKoppenFilter('ALL');
+                    setRegionFilter('GLOBAL');
+                  }}
+                  className="px-4 py-2.5 rounded-md border border-white/[0.12] bg-[#131922] text-[13px] font-sans font-medium text-[#F3F6FA] hover:bg-[#19212D] transition-colors"
+                >
+                  Show All Global Cities
                 </button>
               </div>
             </div>
+
+            {fallbackSuggestions.length > 0 && (
+              <div>
+                <p className="font-sans text-[13px] font-medium text-[#9AA5B4] mb-3">
+                  Suggested global hubs
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {fallbackSuggestions.map((city) => {
+                    const displayName = formatCityCountry(cleanCityName(city.name), city.country);
+                    const href = `/dashboard?${new URLSearchParams({
+                      city: displayName,
+                      lat: String(city.latitude),
+                      lng: String(city.longitude),
+                      year: '2050',
+                      ssp: 'SSP2-4.5',
+                    }).toString()}`;
+                    return (
+                      <Link
+                        key={city.id}
+                        href={href}
+                        className="group rounded-lg border border-white/[0.08] bg-[#0D1117] hover:border-white/[0.20] hover:bg-[#131922] p-5 flex flex-col justify-between gap-4 transition-colors"
+                      >
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5 text-[#9AA5B4] mb-1">
+                              <MapPin size={12} className="shrink-0" />
+                              <span className="font-sans text-[11.5px] truncate">
+                                {city.region ?? 'Global'} · {city.hemisphere === 'S' ? 'Southern' : 'Northern'} Hemisphere
+                              </span>
+                            </div>
+                            <h3 className="font-sans text-[16px] font-semibold text-[#F3F6FA] group-hover:text-white truncate">
+                              {displayName}
+                            </h3>
+                          </div>
+                          {city.koppenGroup && (
+                            <span className="font-mono text-[11px] font-semibold px-2 py-0.5 rounded border border-white/[0.10] bg-[#07090D] text-[#CBD5E1] shrink-0">
+                              {city.koppenGroup}
+                            </span>
+                          )}
+                        </div>
+                        <div className="flex items-center justify-between pt-3 border-t border-white/[0.06]">
+                          <p className="font-mono tabular-nums text-[11px] text-[#6B7686]">
+                            {Math.abs(city.latitude).toFixed(2)}°{city.latitude >= 0 ? 'N' : 'S'},{' '}
+                            {Math.abs(city.longitude).toFixed(2)}°{city.longitude >= 0 ? 'E' : 'W'}
+                          </p>
+                          <span className="font-sans text-[12px] font-medium text-[#CBD5E1] group-hover:text-white inline-flex items-center gap-1 shrink-0">
+                            Analyze <ArrowUpRight size={13} />
+                          </span>
+                        </div>
+                      </Link>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
           </div>
-        </div>
-      )}
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {cities.map((city) => {
+              const displayName = formatCityCountry(cleanCityName(city.name), city.country);
+              const href = `/dashboard?${new URLSearchParams({
+                city: displayName,
+                lat: String(city.latitude),
+                lng: String(city.longitude),
+                year: '2050',
+                ssp: 'SSP2-4.5',
+              }).toString()}`;
+
+              return (
+                <Link
+                  key={city.id}
+                  href={href}
+                  className="group rounded-lg border border-white/[0.08] bg-[#0D1117] hover:border-white/[0.20] hover:bg-[#131922] p-5 flex flex-col justify-between gap-4 transition-colors"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5 text-[#9AA5B4] mb-1">
+                        <MapPin size={12} className="shrink-0" />
+                        <span className="font-sans text-[11.5px] truncate">
+                          {city.region ?? 'Global'} · {city.hemisphere === 'S' ? 'Southern' : 'Northern'} Hemisphere
+                        </span>
+                      </div>
+                      <h2 className="font-sans text-[16px] font-semibold text-[#F3F6FA] group-hover:text-white truncate">
+                        {displayName}
+                      </h2>
+                    </div>
+                    {city.koppenGroup && (
+                      <span className="font-mono text-[11px] font-semibold px-2 py-0.5 rounded border border-white/[0.10] bg-[#07090D] text-[#CBD5E1] shrink-0">
+                        {city.koppenGroup}
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="flex items-center justify-between pt-3 border-t border-white/[0.06]">
+                    <div>
+                      <p className="font-sans text-[12px] text-[#9AA5B4]">
+                        {city.climateTag || 'Climate telemetry indexed'}
+                      </p>
+                      <p className="font-mono tabular-nums text-[11px] text-[#6B7686] mt-0.5">
+                        {Math.abs(city.latitude).toFixed(2)}°{city.latitude >= 0 ? 'N' : 'S'},{' '}
+                        {Math.abs(city.longitude).toFixed(2)}°{city.longitude >= 0 ? 'E' : 'W'}
+                      </p>
+                    </div>
+                    <span className="font-sans text-[12px] font-medium text-[#CBD5E1] group-hover:text-white inline-flex items-center gap-1 shrink-0">
+                      Analyze
+                      <ArrowUpRight size={13} />
+                    </span>
+                  </div>
+                </Link>
+              );
+            })}
+          </div>
+        )}
+      </div>
     </div>
   );
 }

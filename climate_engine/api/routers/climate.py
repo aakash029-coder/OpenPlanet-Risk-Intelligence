@@ -28,14 +28,19 @@ from climate_engine.api.physics import (
     _gasparrini_mortality,
     mortality_confidence_level,
     compute_hybrid_economic_loss,
+    describe_economic_scope,
     _build_audit_trail,
+    climate_intelligence_to_dict,
+    compute_biome_cooling,
 )
+from climate_engine.api.physics.koppen import classify_koppen_live
 from climate_engine.api._helpers import (
     _data_unavailable,
     _normalize_ssp,
     _is_high_emission,
     _iso2_to_iso3,
     _generate_hex_grid_data,
+    compute_urban_uhi_delta,
 )
 
 logger = logging.getLogger(__name__)
@@ -73,7 +78,9 @@ async def climate_risk(request: Request, req: ClimateRiskRequest, response: Resp
         )
 
     try:
-        baseline = await fetch_historical_baseline_full(req.lat, req.lng)
+        baseline = await fetch_historical_baseline_full(
+            req.lat, req.lng, target_elevation_m=req.elevation if req.elevation != 0.0 else None
+        )
     except Exception as exc:
         raise _data_unavailable(
             f"ERA5 historical baseline unavailable for "
@@ -83,6 +90,7 @@ async def climate_risk(request: Request, req: ClimateRiskRequest, response: Resp
     p95 = baseline["p95_threshold_c"]
     ann_mean = baseline["annual_mean_c"]
     tx5d_baseline = baseline["tx5d_baseline_c"]
+    txx_baseline = baseline.get("txx_baseline_c", tx5d_baseline)
 
     # ── Socioeconomics ────────────────────────────────────────────────────────
     location_query = req.location_hint.strip()
@@ -117,13 +125,29 @@ async def climate_risk(request: Request, req: ClimateRiskRequest, response: Resp
             f"World Bank death rate / ERA5 humidity fetch failed: {exc}"
         )
 
+    # ── Köppen-Geiger & biome-gated adaptation parameters ───────────────────
+    koppen = await classify_koppen_live(
+        req.lat, req.lng, ann_mean_c=ann_mean, rh_p95=rh_p95, p95_temp_c=p95
+    )
+    koppen_code = koppen["koppen_code"]
+    koppen_source = koppen["source"]
+    city_climate_intelligence = koppen["macro"]
+    biome_cooling = compute_biome_cooling(
+        city_climate_intelligence, req.canopy_offset_pct, req.albedo_offset_pct, rh_p95=rh_p95
+    )
+    total_cooling = biome_cooling["dry_cooling_c"]
+
     # ── CMIP6 base projections ────────────────────────────────────────────────
     res_2030, res_2050 = await asyncio.gather(
         fetch_cmip6_projection(
-            req.lat, req.lng, ssp_code, 2030, baseline, total_cooling
+            req.lat, req.lng, ssp_code, 2030, baseline, total_cooling,
+            country_iso3=iso3,
+            warming_factor=city_climate_intelligence.ipcc_warming_rate_factor,
         ),
         fetch_cmip6_projection(
-            req.lat, req.lng, ssp_code, 2050, baseline, total_cooling
+            req.lat, req.lng, ssp_code, 2050, baseline, total_cooling,
+            country_iso3=iso3,
+            warming_factor=city_climate_intelligence.ipcc_warming_rate_factor,
         ),
         return_exceptions=True,
     )
@@ -157,6 +181,7 @@ async def climate_risk(request: Request, req: ClimateRiskRequest, response: Resp
             proj = base_projs[year]
 
             tx5d = proj["tx5d_c"]
+            txx = proj.get("txx_c", tx5d)
             hw_days = proj["hw_days"]
             mean_temp = proj["mean_temp_c"]
             temp_excess = max(0.0, tx5d - p95)
@@ -190,6 +215,11 @@ async def climate_risk(request: Request, req: ClimateRiskRequest, response: Resp
                 hw_days=hw_days,
                 gdp_per_capita=gdp_pc,
             )
+            econ_scope = describe_economic_scope(
+                t_mean=mean_temp,
+                tx5d=tx5d,
+                gdp_per_capita=gdp_pc,
+            )
 
             cdd = round(max(0.0, mean_temp - 18.0) * hw_days, 1)
 
@@ -199,6 +229,8 @@ async def climate_risk(request: Request, req: ClimateRiskRequest, response: Resp
                 zone=zone_obj.zone,
             )
             wbt = true_wbt_yr if true_wbt_yr is not None else wbt_result.wbt_celsius
+            if total_cooling > 0:
+                wbt = round(max(0.0, wbt - biome_cooling["wbt_cooling_c"]), 2)
 
             audit = _build_audit_trail(
                 pop=pop,
@@ -212,6 +244,7 @@ async def climate_risk(request: Request, req: ClimateRiskRequest, response: Resp
                 rh=rh_p95,
                 zone=zone_obj,
                 true_wbt=true_wbt_yr,
+                txx=txx,
             )
 
             if wbt >= 31:
@@ -226,10 +259,14 @@ async def climate_risk(request: Request, req: ClimateRiskRequest, response: Resp
                 "source": proj["source"],
                 "heatwave_days": int(hw_days),
                 "peak_tx5d_c": round(tx5d, 2),
+                "peak_txx_c": round(txx, 2),
                 "mean_temp_c": round(mean_temp, 2),
                 "attributable_deaths": deaths,
                 "economic_decay_usd": round(econ_loss, 2),
+                "loss_label": econ_scope["label"],
+                "loss_scope": econ_scope["scope"],
                 "wbt_max_c": wbt,
+                "uhi_intensity_c": compute_urban_uhi_delta(zone_obj.zone, pop),
                 "grid_stress_factor": cdd,
                 "survivability_status": survivability_status,
                 "n_models": proj.get("n_models", 1),
@@ -257,13 +294,16 @@ async def climate_risk(request: Request, req: ClimateRiskRequest, response: Resp
         location_query,
     )
 
-    hex_grid_data, hex_coverage_method = await _generate_hex_grid_data(
+    final_txx = projection_records[-1].get("peak_txx_c", tx5d) if projection_records else tx5d
+    hex_grid_data, hex_coverage_method, hex_grid_meta = await _generate_hex_grid_data(
         city_name=location_query,
         city_wbt=wbt,
-        city_temp=tx5d,
+        city_temp=final_txx,
         p95_rh=rh_p95,
         ann_mean=ann_mean,
         resolution=9,
+        center_lat_hint=req.lat,
+        center_lng_hint=req.lng,
     )
 
     any_fallback = (
@@ -281,26 +321,37 @@ async def climate_risk(request: Request, req: ClimateRiskRequest, response: Resp
     return {
         "threshold_c": p95,
         "tx5d_baseline_c": tx5d_baseline,
+        "txx_baseline_c": txx_baseline,
         "cooling_offset_c": round(total_cooling, 2),
         "gdp_usd": gdp,
         "population": pop,
         "projections": projection_records,
         "baseline": {"baseline_mean_c": ann_mean},
         "era5_humidity_p95": rh_p95,
+        "climateIntelligence": climate_intelligence_to_dict(
+            city_climate_intelligence,
+            precise_code=koppen_code,
+            classification_source=koppen_source,
+            rh_p95=rh_p95,
+        ),
         "hexGrid": hex_grid_data,
         "_data_confidence": {
             "peak_tx5d":     {"level": "high",   "source": "CMIP6 ensemble + ERA5 P95"},
+            "peak_txx":      {"level": "high",   "source": "CMIP6 ensemble + ERA5 annual max daily Tmax (ETCCDI TXx)"},
             "wet_bulb":      {"level": "high",   "source": "Stull 2011 + ERA5 humidity"},
             "heatwave_days": {"level": "high",   "source": "CMIP6 ensemble + ERA5 P95",
                               "definition": "Days/year exceeding the 2011-2020 local 95th-percentile daily max temperature (extreme-heat days vs the city's own historical baseline), not absolute-threshold heatwaves."},
             "deaths":        cr_mort_conf,
             "economic_loss": {"level": "medium", "source": "Burke 2018 + ILO bipartite model",
                               "note": "Indicative directional estimate. +-8% CI."},
-            "population":    {"level": "high" if cr_pop_source == "verified_city_vault" else "medium",
+            "population":    {"level": "high" if "verified_city_vault" in cr_pop_source else "medium",
                               "source": cr_pop_source},
         },
         "metadata": {
             "data_lineage": "statistical_fallback" if any_fallback else "empirical_api",
             "coverage_method": hex_coverage_method,
+            "grid_temp_min": hex_grid_meta.get("grid_temp_min"),
+            "grid_temp_max": hex_grid_meta.get("grid_temp_max"),
+            "color_scale_domain": hex_grid_meta.get("color_scale_domain"),
         },
     }

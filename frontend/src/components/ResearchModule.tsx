@@ -25,12 +25,13 @@ function MobileSection({ title, defaultOpen = true, children }: {
   return (
     <div>
       <button
+        type="button"
         onClick={() => setOpen(o => !o)}
-        className="md:hidden w-full flex items-center justify-between px-4 py-3 mb-1 border border-white/[0.05]"
-        style={{ background: 'var(--raised)' }}
+        className="md:hidden w-full flex items-center justify-between px-4 py-3 min-h-[44px] mb-2 rounded-xl border border-white/[0.08] bg-[#0D1117]"
+        style={{ touchAction: 'manipulation' }}
       >
-        <span className="text-[10px] font-mono text-slate-400 uppercase tracking-widest">{title}</span>
-        <span className="font-mono text-slate-500 text-base leading-none">{open ? '−' : '+'}</span>
+        <span className="text-[13px] font-sans font-semibold text-[#F3F6FA]">{title}</span>
+        <span className="font-sans text-[#9AA5B4] text-base leading-none">{open ? '−' : '+'}</span>
       </button>
       <div className={open ? 'block' : 'hidden md:block'}>{children}</div>
     </div>
@@ -187,7 +188,7 @@ export default function ResearchModule({ baseTarget }: { baseTarget: string }) {
     const combined   = hwR * Math.max(0, 1 - cooling * 0.08);
     // wbt_max_c is always set by the backend Stull formula — use directly
     const rawWBT     = selectedProj.wbt_max_c;
-    const baseUHI    = selectedProj.uhi_intensity_c ?? (result.baseline?.baseline_mean_c ? (selectedProj.peak_tx5d_c - result.baseline.baseline_mean_c) : 2.1);
+    const baseUHI    = selectedProj.uhi_intensity_c ?? 2.1;
     const baseCdd    = selectedProj.grid_stress_factor ?? ((selectedProj.peak_tx5d_c - 18) * selectedProj.heatwave_days);
     const mitDeaths  = Math.round(selectedProj.attributable_deaths * combined);
     const savedDeaths = Math.round(selectedProj.attributable_deaths - mitDeaths);
@@ -248,47 +249,58 @@ export default function ResearchModule({ baseTarget }: { baseTarget: string }) {
       <CalcModal
         open={calcModal.open && calcModal.key === "mortality"}
         onClose={() => setCalcModal(m => ({ ...m, open: false }))}
-        auditSection={mortalityAudit} title="Mortality"
-        disclaimer="Simplified Gasparrini et al. 2017 — for research estimation only."
+        kind="mortality"
+        auditSection={mortalityAudit}
+        title="Mortality"
+        cityName={result?.city_name || baseTarget}
+        year={selectedYear}
+        ssp={ssp}
+        computedValue={selectedProj?.attributable_deaths ?? null}
+        disclaimer="Gasparrini et al. (2017) — directional epidemiological projection for research planning."
       />
       <CalcModal
         open={calcModal.open && calcModal.key === "economics"}
         onClose={() => setCalcModal(m => ({ ...m, open: false }))}
-        auditSection={economicsAudit} title="Economics"
-        disclaimer="Simplified Burke (2018) + ILO (2019) framework — for estimation only."
+        kind="economics"
+        auditSection={economicsAudit}
+        title="Economics"
+        cityName={result?.city_name || baseTarget}
+        year={selectedYear}
+        ssp={ssp}
+        computedValue={selectedProj?.economic_decay_usd ?? null}
+        scopeOverride={selectedProj?.loss_scope ?? null}
+        disclaimer="Burke et al. (2018) + ILO (2019) — directional macroeconomic and labor-loss projection."
       />
 
       {/* ── HEADER ── */}
-      <div className="flex flex-col sm:flex-row sm:justify-between sm:items-end border-b border-white/[0.05] pb-5 gap-4">
-        <div>
-          <h2 className="font-sans text-eye uppercase tracking-[0.14em] font-semibold mb-2" style={{ color: 'var(--muted)' }}>Deep Dive Research Protocol</h2>
-          <h1 className="text-2xl sm:text-3xl font-mono font-bold text-white uppercase tracking-tighter truncate max-w-2xl">
+      <div className="flex flex-col sm:flex-row sm:justify-between sm:items-end border-b border-white/[0.08] pb-4 gap-3">
+        <div className="min-w-0">
+          <h1 className="font-serif text-[clamp(1.75rem,3vw,2.45rem)] leading-[1.12] font-normal text-[#F3F6FA] tracking-[-0.02em] truncate max-w-2xl">
             {baseTarget.split(",")[0]}
           </h1>
           {result && (
-            <p className="text-[10px] font-mono text-slate-500 uppercase tracking-widest mt-2">
+            <p className="text-[13px] font-sans tabular-nums text-[#9AA5B4] mt-1.5">
               {formatCoord(result.lat, result.lng)}
-              {result.elevation ? ` · ELEV: ${result.elevation}m` : ''}
+              {result.elevation ? ` · ${result.elevation}m elevation` : ''}
             </p>
           )}
         </div>
-        <div className="text-right">
-          <p className="text-[9px] font-mono text-slate-500 uppercase tracking-widest">Scientific Version</p>
-          <p className="text-[10px] font-mono text-slate-300 uppercase">v2.0.4-PRO</p>
+        <div className="text-left sm:text-right shrink-0">
+          <p className="text-[11.5px] font-sans text-[#8B95A5]">Physics Engine</p>
+          <p className="text-[13px] font-sans font-medium tabular-nums text-[#CBD5E1]">ERA5 · CMIP6 Ensemble</p>
         </div>
       </div>
 
       {/* ── CONTROLS ── */}
-      <div className="border border-white/[0.05] p-5" style={{ background: 'var(--raised)' }}>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 mb-4">
+      <div className="border border-white/[0.08] bg-[#0D1117] rounded-xl p-4 sm:p-5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 mb-3">
           <div>
-            <label className="block text-[10px] font-mono text-slate-400 uppercase tracking-widest mb-2">SSP Scenario</label>
+            <label className="block text-[12.5px] font-sans font-medium text-[#CBD5E1] mb-2">SSP Scenario</label>
             <select
               value={ssp}
               onChange={e => setSsp(e.target.value)}
               disabled={primaryLoading}
-              className="w-full bg-white/[0.03] border border-white/[0.05] p-2.5 text-[11px] font-mono text-slate-200 outline-none focus:border-indigo-500 transition-colors disabled:opacity-50"
-              style={{ border: '1px solid var(--hairline)' }}
+              className="w-full bg-[#131922] border border-white/[0.12] rounded-lg px-3 py-2.5 min-h-[42px] text-[13px] font-sans text-[#F3F6FA] outline-none disabled:opacity-50"
             >
               <option value="SSP2-4.5">SSP2-4.5 (Moderate)</option>
               <option value="SSP5-8.5">SSP5-8.5 (High Risk)</option>
@@ -296,66 +308,68 @@ export default function ResearchModule({ baseTarget }: { baseTarget: string }) {
           </div>
           <div className="space-y-2">
             <div className="flex justify-between">
-              <label className="text-[10px] font-mono text-slate-400 uppercase">Canopy</label>
-              <span className="text-[10px] font-mono text-emerald-400">+{canopy}%</span>
+              <label className="text-[12.5px] font-sans font-medium text-[#CBD5E1]">Urban Canopy</label>
+              <span className="text-[12.5px] font-sans font-semibold tabular-nums text-[#34B37E]">+{canopy}%</span>
             </div>
             <input
               type="range" min={0} max={50} value={canopy}
               onChange={e => setCanopy(Number(e.target.value))}
-              className="w-full accent-emerald-500 cursor-pointer"
+              className="op-slider"
               style={{ touchAction: "manipulation" }}
             />
           </div>
           <div className="space-y-2">
             <div className="flex justify-between">
-              <label className="text-[10px] font-mono text-slate-400 uppercase">Albedo</label>
-              <span className="text-[10px] font-mono text-indigo-400">+{albedo}%</span>
+              <label className="text-[12.5px] font-sans font-medium text-[#CBD5E1]">Albedo Roofs</label>
+              <span className="text-[12.5px] font-sans font-semibold tabular-nums text-[#4B9CD3]">+{albedo}%</span>
             </div>
             <input
               type="range" min={0} max={100} value={albedo}
               onChange={e => setAlbedo(Number(e.target.value))}
-              className="w-full accent-indigo-500 cursor-pointer"
+              className="op-slider"
               style={{ touchAction: "manipulation" }}
             />
           </div>
           <div className="flex flex-col justify-end">
             {primaryLoading ? (
-              <div className="w-full bg-indigo-600/10 border border-indigo-500/30 text-indigo-400 py-2.5 text-[10px] font-mono uppercase tracking-[0.2em] flex items-center justify-center gap-2">
-                <div className="w-2 h-2 border border-indigo-400/40 border-t-indigo-400 rounded-full animate-spin" />
-                FETCHING...
+              <div className="w-full min-h-[42px] rounded-lg bg-[#131922] border border-white/[0.12] text-[#CBD5E1] py-2 text-[12.5px] font-sans font-medium flex items-center justify-center gap-2">
+                <div className="w-3.5 h-3.5 border-2 border-white/25 border-t-[#F3F6FA] rounded-full animate-spin" />
+                Fetching…
               </div>
             ) : primaryError ? (
-              <div className="w-full bg-red-600/10 border border-red-500/30 text-red-400 py-2.5 text-[10px] font-mono uppercase tracking-[0.2em] flex items-center justify-center gap-2">
-                ENGINE ERROR
+              <div className="w-full min-h-[42px] rounded-lg bg-[#E05252]/10 border border-[#E05252]/30 text-[#E05252] py-2 text-[12.5px] font-sans font-medium flex items-center justify-center">
+                Engine error
               </div>
             ) : (
-              <div className="w-full bg-emerald-600/10 border border-emerald-500/30 text-emerald-400 py-2.5 text-[10px] font-mono uppercase tracking-[0.2em] flex items-center justify-center gap-2">
-                <span className="w-2 h-2 bg-emerald-400 rounded-full" />ENGINE SYNCED
+              <div className="w-full min-h-[42px] rounded-lg bg-[#131922] border border-white/[0.10] text-[#34B37E] py-2 text-[12.5px] font-sans font-medium flex items-center justify-center">
+                Engine synced
               </div>
             )}
           </div>
         </div>
-        <div className="font-mono text-[9px] text-zinc-500 uppercase tracking-wider border border-white/[0.05] bg-zinc-950/40 px-3 py-2 mt-3">
-          CMIP6 CORE · MRI-AGCM3-2-S · MPI-ESM1-2-XR · δT &lt; 1.4°C INTER-MODEL SPREAD
+        <div className="font-sans tabular-nums text-[12px] text-[#8B95A5] border border-white/[0.06] bg-[#07090D] rounded-lg px-3.5 py-2 mt-3">
+          CMIP6 Ensemble · MRI-AGCM3-2-S · MPI-ESM1-2-XR · Inter-model spread δT &lt; 1.4°C
         </div>
       </div>
 
       {/* ── YEAR SELECTOR ── */}
       {result && result.projections.length > 0 && (
-        <div className="sticky top-[48px] z-20 -mx-5 px-5 py-2" style={{ background: 'var(--canvas)' }}>
+        <div className="sticky top-[100px] z-20 -mx-4 sm:-mx-5 px-4 sm:px-5 py-2.5 bg-[#07090D]/95 backdrop-blur-sm border-b border-white/[0.06]">
           <div className="flex gap-2 flex-wrap">
             {result.projections.map(p => (
               <button
                 key={p.year}
+                type="button"
                 onClick={() => setSelectedYear(p.year)}
-                className={`px-3.5 py-2 text-[10px] font-mono uppercase tracking-widest border transition-colors ${
+                className={`px-4 py-2 min-h-[40px] sm:min-h-[36px] rounded-lg text-[13px] font-sans tabular-nums border transition-colors ${
                   selectedYear === p.year
-                    ? "border-cyan-500/50 bg-cyan-950/30 text-[#0ea5e9]"
-                    : "border-white/[0.05] text-slate-500 hover:text-slate-300 hover:border-white/[0.09]"
+                    ? "border-[#F8FAFC] bg-[#F8FAFC] text-[#07090D] font-semibold"
+                    : "border-white/[0.10] bg-[#0D1117] text-[#9AA5B4] hover:text-[#F3F6FA] hover:border-white/[0.20]"
                 }`}
+                style={{ touchAction: 'manipulation' }}
               >
                 {p.year}
-                <span className="ml-2 text-[8px] text-slate-600">
+                <span className={`ml-2 text-[11px] font-medium ${selectedYear === p.year ? "text-[#07090D]/70" : "text-[#8B95A5]"}`}>
                   {p.source.includes("cmip6") ? "CMIP6" : "AR6"}
                 </span>
               </button>
@@ -366,28 +380,22 @@ export default function ResearchModule({ baseTarget }: { baseTarget: string }) {
 
       {/* Loading state */}
       {primaryLoading && !result && (
-        <div className="w-full h-64 flex flex-col items-center justify-center border border-white/[0.05]" style={{ background: 'var(--raised)' }}>
-          <div className="w-8 h-8 border-2 border-indigo-500/20 border-t-indigo-500 rounded-full animate-spin mb-4" />
-          <span className="font-mono text-[10px] text-indigo-400 tracking-[0.3em] uppercase">
-            Running Physics Engine...
+        <div className="w-full h-64 flex flex-col items-center justify-center border border-white/[0.08] rounded-xl bg-[#0D1117]">
+          <div className="w-8 h-8 border-2 border-white/[0.12] border-t-[#F3F6FA] rounded-full animate-spin mb-4" />
+          <span className="font-sans text-[13px] font-medium text-[#9AA5B4]">
+            Running Climate Risk Engine…
           </span>
         </div>
       )}
 
       {/* Error state */}
       {primaryError && (
-        <div className="border border-amber-900/40 p-5" style={{ background: 'rgba(120,53,15,0.08)' }}>
-          <div className="flex items-center gap-2 mb-3">
-            <div className="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0" />
-            <p className="font-mono text-[9px] uppercase tracking-[0.2em] font-bold"
-               style={{ color: 'var(--heat-2)' }}>
-              UPSTREAM NODE DISRUPTION
-            </p>
-          </div>
-          <p className="font-mono text-[9px] leading-relaxed" style={{ color: 'var(--muted)' }}>
-            Copernicus data gateway currently handling extreme request load threshold.
-            Falling back to localized historical downscaling cache layers.
-            Please toggle execution loop again within 15 seconds.
+        <div className="border border-amber-500/25 rounded-xl p-5 bg-amber-950/15">
+          <p className="font-sans text-[13px] font-semibold text-[#E89B3C] mb-1.5">
+            Upstream Data Gateway Delay
+          </p>
+          <p className="font-sans text-[13px] leading-relaxed text-[#9AA5B4]">
+            The climate data gateway is experiencing high load. Retry the projection shortly.
           </p>
         </div>
       )}
@@ -396,33 +404,30 @@ export default function ResearchModule({ baseTarget }: { baseTarget: string }) {
         <>
           {/* ── BASELINE vs MITIGATION ── */}
           {hasMitigation && (
-            <div className="border border-emerald-800/30 p-5" style={{ background: 'var(--raised)' }}>
-              <div className="flex items-center gap-2 mb-4">
-                <div className="w-2 h-2 rounded-full bg-emerald-500" />
-                <p className="font-sans text-eye uppercase tracking-[0.14em] font-semibold" style={{ color: 'var(--muted)' }}>
-                  Baseline vs Mitigation · {selectedYear} · +{canopy}% canopy · +{albedo}% albedo
-                </p>
-              </div>
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+            <div className="border border-white/[0.10] rounded-xl p-5 bg-[#0D1117]">
+              <p className="font-sans text-[13px] font-semibold text-[#F3F6FA] mb-4">
+                Baseline vs Mitigation · <span className="tabular-nums text-[#9AA5B4] font-normal">{selectedYear} · +{canopy}% canopy · +{albedo}% albedo</span>
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
                 {[
-                  { label: "Deaths",        baseline: selectedProj.attributable_deaths.toLocaleString(), mitigated: dynamicData.deaths.toLocaleString(),   saved: `−${dynamicData.savedDeaths.toLocaleString()} lives`,                     baseColor: "text-red-400"    },
-                  { label: "Economic Loss", baseline: fmtUSD(selectedProj.economic_decay_usd),           mitigated: fmtUSD(dynamicData.loss),               saved: `−${fmtUSD(dynamicData.savedLoss)}`,                                     baseColor: "text-amber-400"  },
-                  { label: "Peak Temp",     baseline: `${fmt(selectedProj.peak_tx5d_c)}°C`,              mitigated: `${fmt(dynamicData.peakTemp)}°C`,       saved: `−${fmt(selectedProj.peak_tx5d_c - dynamicData.peakTemp)}°C`,           baseColor: "text-orange-400" },
-                  { label: "Heatwave Days", baseline: `${selectedProj.heatwave_days}d`,                  mitigated: `${dynamicData.hwDays}d`,               saved: `−${Math.max(0, selectedProj.heatwave_days - dynamicData.hwDays)}d`,    baseColor: "text-yellow-400" },
+                  { label: "Attributable Deaths", baseline: selectedProj.attributable_deaths.toLocaleString(), mitigated: dynamicData.deaths.toLocaleString(), saved: `−${dynamicData.savedDeaths.toLocaleString()} lives`, baseColor: "text-[#E05252]" },
+                  { label: "Economic Loss", baseline: fmtUSD(selectedProj.economic_decay_usd), mitigated: fmtUSD(dynamicData.loss), saved: `−${fmtUSD(dynamicData.savedLoss)}`, baseColor: "text-[#E89B3C]" },
+                  { label: "Peak Temperature", baseline: `${fmt(selectedProj.peak_tx5d_c)}°C`, mitigated: `${fmt(dynamicData.peakTemp)}°C`, saved: `−${fmt(selectedProj.peak_tx5d_c - dynamicData.peakTemp)}°C`, baseColor: "text-[#E89B3C]" },
+                  { label: "Heatwave Days", baseline: `${selectedProj.heatwave_days}d`, mitigated: `${dynamicData.hwDays}d`, saved: `−${Math.max(0, selectedProj.heatwave_days - dynamicData.hwDays)}d`, baseColor: "text-[#CBD5E1]" },
                 ].map(item => (
-                  <div key={item.label} className="space-y-2">
-                    <p className="text-[8px] font-mono text-slate-600 uppercase tracking-[0.12em]">{item.label}</p>
+                  <div key={item.label} className="bg-[#131922] border border-white/[0.08] rounded-xl p-4 space-y-2.5">
+                    <p className="text-[12px] font-sans font-medium text-[#9AA5B4]">{item.label}</p>
                     <div className="flex items-baseline justify-between">
-                      <span className="text-[8px] font-mono text-slate-600">Without</span>
-                      <span className={`text-[13px] font-mono font-bold tabular-nums ${item.baseColor}`}>{item.baseline}</span>
+                      <span className="text-[11.5px] font-sans text-[#8B95A5]">Baseline</span>
+                      <span className={`text-[14px] font-sans font-semibold tabular-nums ${item.baseColor}`}>{item.baseline}</span>
                     </div>
                     <div className="flex items-baseline justify-between">
-                      <span className="text-[8px] font-mono text-slate-600">With</span>
-                      <span className="text-[13px] font-mono font-bold tabular-nums text-slate-300">{item.mitigated}</span>
+                      <span className="text-[11.5px] font-sans text-[#8B95A5]">Mitigated</span>
+                      <span className="text-[14px] font-sans font-semibold tabular-nums text-[#F3F6FA]">{item.mitigated}</span>
                     </div>
-                    <div className="flex items-center justify-between bg-emerald-950/25 px-2.5 py-1.5 border border-emerald-800/20">
-                      <span className="text-[8px] font-mono text-slate-600">Saved</span>
-                      <span className="text-[11px] font-mono text-emerald-400 font-bold">{item.saved}</span>
+                    <div className="flex items-center justify-between bg-[#0D1117] px-3 py-1.5 rounded-lg border border-white/[0.06]">
+                      <span className="text-[11.5px] font-sans text-[#9AA5B4]">Saved</span>
+                      <span className="text-[12px] font-sans tabular-nums text-[#34B37E] font-semibold">{item.saved}</span>
                     </div>
                   </div>
                 ))}
@@ -431,50 +436,50 @@ export default function ResearchModule({ baseTarget }: { baseTarget: string }) {
           )}
 
           {/* ── WBT + UHI + INFRASTRUCTURE ── */}
-          <MobileSection title="Physiological &amp; Infrastructure">
+          <MobileSection title="Physiological & Infrastructure">
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
             {/* WBT */}
-            <div className="border border-white/[0.05] p-5 flex flex-col" style={{ background: 'var(--raised)' }}>
-              <h3 className="font-sans text-eye uppercase tracking-[0.14em] font-semibold mb-4" style={{ color: 'var(--muted)' }}>Physiological Limit Monitor</h3>
-              <div className={`flex flex-col items-center justify-center py-8 border-y border-white/[0.05] my-4 flex-grow ${wbtStatus.bg}`}>
-                <span className={`text-4xl font-mono font-bold tabular-nums ${wbtStatus.color}`}>{formatWetBulb(dynamicData.wbt)}</span>
-                <span className="text-[10px] font-mono text-slate-500 mt-2 tracking-widest">WET-BULB TEMPERATURE</span>
-                <div className={`mt-3 px-4 py-1 border ${wbtStatus.border} ${wbtStatus.color} ${wbtStatus.bg} text-[9px] font-mono font-bold`}>
+            <div className="border border-white/[0.08] bg-[#0D1117] rounded-xl p-5 flex flex-col">
+              <h3 className="font-sans text-[14px] font-semibold text-[#F3F6FA] mb-4">Physiological Limit Monitor</h3>
+              <div className={`flex flex-col items-center justify-center py-8 border border-white/[0.06] rounded-xl my-2 flex-grow ${wbtStatus.bg}`}>
+                <span className={`text-4xl font-sans font-semibold tabular-nums ${wbtStatus.color}`}>{formatWetBulb(dynamicData.wbt)}</span>
+                <span className="text-[12px] font-sans text-[#9AA5B4] mt-2">Wet-Bulb Temperature</span>
+                <div className={`mt-3 px-3.5 py-1 rounded-full border ${wbtStatus.border} ${wbtStatus.color} ${wbtStatus.bg} text-[11.5px] font-sans font-semibold`}>
                   {wbtStatus.label}
                 </div>
                 {hasMitigation && (
-                  <p className="text-[9px] font-mono text-slate-600 mt-3 italic">
+                  <p className="text-[12px] font-sans tabular-nums text-[#8B95A5] mt-3">
                     Baseline: {selectedProj.wbt_max_c != null ? formatWetBulb(selectedProj.wbt_max_c) : '—'}
                   </p>
                 )}
               </div>
-              <p className="text-[9px] font-mono text-slate-500 leading-relaxed">
-                Values ≥ 31°C critical. Capped at 35°C per Sherwood &amp; Huber (2010) PNAS.
+              <p className="text-[12px] font-sans text-[#9AA5B4] leading-relaxed mt-3">
+                Values ≥ 31°C are critical. Physiological survivability caps at 35°C (Sherwood &amp; Huber 2010).
               </p>
               {result.baseline?.baseline_mean_c && (
-                <p className="text-[8px] font-mono text-slate-600 italic mt-2">
-                  ERA5 baseline: {fmt(result.baseline.baseline_mean_c)}°C (1991-2020)
+                <p className="text-[12px] font-sans tabular-nums text-[#8B95A5] mt-2">
+                  ERA5 historical mean: {fmt(result.baseline.baseline_mean_c)}°C (1991–2020)
                 </p>
               )}
               <SourceLine source="Stull (2011) · ERA5 P95 Humidity" />
             </div>
 
             {/* UHI */}
-            <div className="border border-white/[0.05] p-5 flex flex-col" style={{ background: 'var(--raised)' }}>
-              <h3 className="font-sans text-eye uppercase tracking-[0.14em] font-semibold mb-4" style={{ color: 'var(--muted)' }}>Heat Attribution (UHI)</h3>
+            <div className="border border-white/[0.08] bg-[#0D1117] rounded-xl p-5 flex flex-col">
+              <h3 className="font-sans text-[14px] font-semibold text-[#F3F6FA] mb-4">Heat Attribution (UHI)</h3>
               <div className="space-y-5 flex-grow">
                 {[
-                  { label: "ERA5 Historical Mean",  val: `${fmt(result.baseline?.baseline_mean_c)}°C`,                         color: "text-slate-300",  bar: "bg-indigo-500",  w: "60%",                                                              source: "ERA5 1991-2020"                    },
-                  { label: "Urban Heat Island",     val: `+${fmt(dynamicData.uhi)}°C`,                                          color: "text-orange-400", bar: "bg-orange-500", w: `${Math.min(100, Math.max(10, (dynamicData.uhi / 8) * 100))}%`,     source: "Oke (1982) cap: 8°C"              },
-                  { label: "Albedo/Canopy Offset",  val: `-${fmt((canopy / 100) * 1.2 + (albedo / 100) * 0.8)}°C`,              color: "text-emerald-400",bar: "bg-emerald-500",w: `${Math.min(100, (canopy + albedo) / 2)}%`,                         source: "Bowler (2010) · Santamouris (2015)"},
+                  { label: "ERA5 Historical Mean",  val: `${fmt(result.baseline?.baseline_mean_c)}°C`, color: "text-[#CBD5E1]", barColor: "#4B9CD3", w: "60%", source: "ERA5 1991–2020" },
+                  { label: "Urban Heat Island",     val: `+${fmt(dynamicData.uhi)}°C`, color: "text-[#E89B3C]", barColor: "#E89B3C", w: `${Math.min(100, Math.max(10, (dynamicData.uhi / 8) * 100))}%`, source: "Oke (1982) · cap 8°C" },
+                  { label: "Albedo / Canopy Offset", val: `−${fmt((canopy / 100) * 1.2 + (albedo / 100) * 0.8)}°C`, color: "text-[#34B37E]", barColor: "#34B37E", w: `${Math.min(100, (canopy + albedo) / 2)}%`, source: "Bowler (2010) · Santamouris (2015)" },
                 ].map((item, i) => (
                   <div key={i}>
-                    <div className="flex justify-between text-[10px] font-mono mb-1.5">
-                      <span className="text-slate-500 uppercase">{item.label}</span>
-                      <span className={`tabular-nums ${item.color}`}>{item.val}</span>
+                    <div className="flex justify-between text-[12.5px] font-sans mb-1.5">
+                      <span className="text-[#CBD5E1]">{item.label}</span>
+                      <span className={`font-semibold tabular-nums ${item.color}`}>{item.val}</span>
                     </div>
-                    <div className="w-full bg-white/[0.01] h-1.5 overflow-hidden">
-                      <div className={`${item.bar} h-full transition-all duration-500`} style={{ width: item.w }} />
+                    <div className="w-full bg-[#07090D] border border-white/[0.06] rounded-full h-2 overflow-hidden">
+                      <div className="h-full rounded-full transition-all duration-500" style={{ width: item.w, backgroundColor: item.barColor }} />
                     </div>
                     <SourceLine source={item.source} />
                   </div>
@@ -483,30 +488,30 @@ export default function ResearchModule({ baseTarget }: { baseTarget: string }) {
             </div>
 
             {/* Infrastructure */}
-            <div className="border border-white/[0.05] p-5 flex flex-col" style={{ background: 'var(--raised)' }}>
-              <h3 className="font-sans text-eye uppercase tracking-[0.14em] font-semibold mb-4" style={{ color: 'var(--muted)' }}>Infrastructure Fragility</h3>
+            <div className="border border-white/[0.08] bg-[#0D1117] rounded-xl p-5 flex flex-col">
+              <h3 className="font-sans text-[14px] font-semibold text-[#F3F6FA] mb-4">Infrastructure Fragility</h3>
               <div className="grid grid-cols-2 gap-3 flex-grow content-start">
-                <div className="p-4 bg-white/5 border border-white/5 flex flex-col justify-center">
-                  <span className="text-[9px] font-mono text-slate-500 block mb-2 uppercase">Grid Stress</span>
-                  <span className="text-xl font-mono text-indigo-400 font-bold tabular-nums">+{fmt(dynamicData.cdd, 0)}</span>
-                  <span className="text-[8px] font-mono text-slate-600 block mt-1 uppercase">CDD Load</span>
+                <div className="p-4 rounded-xl bg-[#131922] border border-white/[0.08] flex flex-col justify-center">
+                  <span className="text-[11.5px] font-sans text-[#9AA5B4] block mb-1.5">Grid Stress</span>
+                  <span className="text-2xl font-sans text-[#4B9CD3] font-semibold tabular-nums">+{fmt(dynamicData.cdd, 0)}</span>
+                  <span className="text-[11px] font-sans text-[#8B95A5] block mt-1">Cooling degree load</span>
                 </div>
-                <div className="p-4 bg-white/5 border border-white/5 flex flex-col justify-center">
-                  <span className="text-[9px] font-mono text-slate-500 block mb-2 uppercase">Road Melt Risk</span>
-                  <span className={`text-xl font-mono font-bold ${dynamicData.peakTemp > 38 ? "text-amber-400" : "text-emerald-400"}`}>
-                    {dynamicData.peakTemp > 38 ? "HIGH" : "LOW"}
+                <div className="p-4 rounded-xl bg-[#131922] border border-white/[0.08] flex flex-col justify-center">
+                  <span className="text-[11.5px] font-sans text-[#9AA5B4] block mb-1.5">Surface Stress</span>
+                  <span className={`text-2xl font-sans font-semibold ${dynamicData.peakTemp > 38 ? "text-[#E89B3C]" : "text-[#34B37E]"}`}>
+                    {dynamicData.peakTemp > 38 ? "High" : "Low"}
                   </span>
-                  <span className="text-[8px] font-mono text-slate-600 block mt-1 uppercase">38°C+ Exposure</span>
+                  <span className="text-[11px] font-sans text-[#8B95A5] block mt-1">38°C+ threshold</span>
                 </div>
               </div>
               <div className="mt-5 space-y-2.5">
-                <div className="flex items-center gap-3 text-[10px] font-mono text-slate-400 uppercase">
-                  <div className={`w-1.5 h-1.5 rounded-full ${dynamicData.cdd > 500 ? "bg-red-500" : "bg-emerald-500"}`} />
-                  <span>Thermal Overload: {dynamicData.cdd > 500 ? "Exceeded" : "Stable"}</span>
+                <div className="flex items-center gap-2.5 text-[12.5px] font-sans text-[#CBD5E1]">
+                  <span className={`w-2 h-2 rounded-full shrink-0 ${dynamicData.cdd > 500 ? "bg-[#E05252]" : "bg-[#34B37E]"}`} />
+                  <span>Thermal Overload: {dynamicData.cdd > 500 ? "Exceeded" : "Within Bounds"}</span>
                 </div>
-                <div className="flex items-center gap-3 text-[10px] font-mono text-slate-400 uppercase">
-                  <div className={`w-1.5 h-1.5 rounded-full ${selectedProj.wbt_max_c && selectedProj.wbt_max_c >= 31 ? "bg-red-500" : "bg-emerald-500"}`} />
-                  <span>Survivability: {selectedProj.wbt_max_c && selectedProj.wbt_max_c >= 31 ? "Critical" : "Stable"}</span>
+                <div className="flex items-center gap-2.5 text-[12.5px] font-sans text-[#CBD5E1]">
+                  <span className={`w-2 h-2 rounded-full shrink-0 ${selectedProj.wbt_max_c && selectedProj.wbt_max_c >= 31 ? "bg-[#E05252]" : "bg-[#34B37E]"}`} />
+                  <span>Survivability Margin: {selectedProj.wbt_max_c && selectedProj.wbt_max_c >= 31 ? "Critical" : "Stable"}</span>
                 </div>
               </div>
               <SourceLine source="CMIP6 Ensemble · ERA5 P95" />
@@ -516,68 +521,106 @@ export default function ResearchModule({ baseTarget }: { baseTarget: string }) {
 
           {/* ── ECONOMIC CARD ── */}
           <MobileSection title="Economic Value At Risk">
-          <div className="bg-indigo-600/5 border border-indigo-500/20 p-5">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="font-sans text-eye uppercase tracking-[0.14em] font-semibold" style={{ color: 'var(--muted)' }}>
-                Economic Value At Risk ({selectedYear})
+          <div className="bg-[#0D1117] border border-white/[0.08] rounded-xl p-5 sm:p-6">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-5">
+              <h3 className="font-sans text-[15px] sm:text-[16px] font-semibold text-[#F3F6FA]">
+                Economic Value At Risk <span className="font-normal text-[#9AA5B4] tabular-nums">({selectedYear})</span>
               </h3>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 {economicsAudit && <CalcBtn onClick={() => setCalcModal({ open: true, key: "economics" })} />}
                 <ExcelExportIconButton data={excelData} />
               </div>
             </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-end">
               <div>
-                <p className="text-[8px] font-mono text-slate-600 uppercase tracking-widest mb-1">Baseline (no mitigation)</p>
-                <p className="text-3xl font-mono text-white font-bold tabular-nums">{fmtUSD(selectedProj.economic_decay_usd)}</p>
-                <p className="text-[9px] font-mono text-slate-500 mt-1">Range · {formatEconomicRange(selectedProj.economic_decay_usd)}</p>
+                <p className="text-[12px] font-sans font-medium text-[#9AA5B4] mb-1">Baseline (no mitigation)</p>
+                <p className="text-3xl sm:text-4xl font-sans text-[#F3F6FA] font-semibold tabular-nums leading-tight">
+                  {fmtUSD(selectedProj.economic_decay_usd)}
+                </p>
+                <p className="text-[12.5px] font-sans tabular-nums text-[#8B95A5] mt-1">
+                  Range · {formatEconomicRange(selectedProj.economic_decay_usd)}
+                </p>
                 {hasMitigation && (
-                  <div className="pt-3 mt-3 border-t border-white/[0.05]">
-                    <p className="text-[8px] font-mono text-emerald-500/70 uppercase tracking-widest mb-1">
+                  <div className="pt-3.5 mt-3.5 border-t border-white/[0.08]">
+                    <p className="text-[12px] font-sans font-medium text-[#34B37E] mb-1">
                       With +{canopy}% canopy · +{albedo}% albedo
                     </p>
-                    <div className="flex items-end justify-between">
-                      <p className="text-2xl font-mono text-emerald-400 font-bold tabular-nums">↓ {fmtUSD(dynamicData.loss)}</p>
-                      <p className="text-[13px] font-mono text-emerald-300 font-bold tabular-nums">−{fmtUSD(dynamicData.savedLoss)}</p>
+                    <div className="flex items-baseline justify-between gap-3">
+                      <p className="text-2xl font-sans text-[#34B37E] font-semibold tabular-nums">↓ {fmtUSD(dynamicData.loss)}</p>
+                      <p className="text-[13px] font-sans text-[#9AA5B4] font-medium tabular-nums">Saved {fmtUSD(dynamicData.savedLoss)}</p>
                     </div>
                   </div>
                 )}
-                <div className="mt-4 grid grid-cols-2 gap-3">
-                  <div>
-                    <span className="text-[9px] font-mono text-slate-500 uppercase block">City GDP</span>
-                    <span className="text-base font-mono font-bold tabular-nums text-slate-400">{fmtUSD(result.gdp_usd)}</span>
+                <div className="mt-5 grid grid-cols-2 gap-3">
+                  <div className="bg-[#131922] border border-white/[0.08] rounded-xl px-3.5 py-2.5">
+                    <span className="text-[11.5px] font-sans text-[#8B95A5] block">City GDP</span>
+                    <span className="text-[16px] font-sans font-semibold tabular-nums text-[#F3F6FA] mt-0.5 block">
+                      {fmtUSD(result.gdp_usd)}
+                    </span>
                   </div>
-                  <div>
-                    <span className="text-[9px] font-mono text-slate-500 uppercase block">Population</span>
-                    <span className="text-base font-mono font-bold tabular-nums text-slate-400">
+                  <div className="bg-[#131922] border border-white/[0.08] rounded-xl px-3.5 py-2.5">
+                    <span className="text-[11.5px] font-sans text-[#8B95A5] block">Population</span>
+                    <span className="text-[16px] font-sans font-semibold tabular-nums text-[#F3F6FA] mt-0.5 block">
                       {result.population ? (result.population / 1e6).toFixed(1) + "M" : "—"}
                     </span>
                   </div>
                 </div>
                 <SourceLine source="Burke et al. (2018) Nature · ILO (2019) · World Bank" />
               </div>
-              <div>
-                <p className="text-[8px] font-mono text-slate-600 uppercase tracking-widest mb-3">Projected Loss Trajectory</p>
-                <div className="h-24 flex items-end gap-1 w-full border-b border-white/[0.05] pb-1">
-                  {result.projections.map((p, idx) => {
-                    const loss    = p.economic_decay_usd * (hasMitigation ? dynamicData.combinedRatio : 1);
-                    const maxLoss = result.projections[result.projections.length - 1].economic_decay_usd || 1;
+
+              <div className="bg-[#131922] border border-white/[0.08] rounded-xl p-4 sm:p-5">
+                <div className="flex items-center justify-between mb-4">
+                  <p className="text-[13px] font-sans font-semibold text-[#F3F6FA]">Projected Loss Trajectory</p>
+                  <span className="text-[11.5px] font-sans text-[#8B95A5]">Click bar to inspect year</span>
+                </div>
+                <div className="h-36 flex items-end gap-3 w-full pt-6">
+                  {result.projections.map((p) => {
+                    const loss = p.economic_decay_usd * (hasMitigation ? dynamicData.combinedRatio : 1);
+                    const maxLoss = Math.max(
+                      ...result.projections.map((pr) => pr.economic_decay_usd * (hasMitigation ? dynamicData.combinedRatio : 1)),
+                      1,
+                    );
+                    const heightPct = Math.max(14, Math.min(100, (loss / maxLoss) * 100));
+                    const isSelected = p.year === selectedYear;
                     return (
-                      <div
+                      <button
                         key={p.year}
-                        className="bg-red-500 w-full cursor-pointer hover:bg-red-400 transition-all duration-500 relative group"
-                        style={{ height: `${Math.min(100, (loss / maxLoss) * 100)}%`, opacity: 0.4 + idx * 0.2 }}
+                        type="button"
                         onClick={() => setSelectedYear(p.year)}
+                        className="flex-1 h-full flex flex-col justify-end items-center group cursor-pointer focus:outline-none"
+                        style={{ touchAction: 'manipulation' }}
                       >
-                        <div className="absolute -top-6 left-1/2 -translate-x-1/2 hidden group-hover:block bg-white/[0.05] text-white text-[7px] font-mono px-1.5 py-0.5 whitespace-nowrap z-10">
-                          {p.year}: {fmtUSD(loss)}
-                        </div>
-                      </div>
+                        <span className={`font-sans tabular-nums text-[11.5px] font-medium mb-1.5 whitespace-nowrap ${
+                          isSelected ? 'text-[#F3F6FA]' : 'text-[#9AA5B4] group-hover:text-[#F3F6FA]'
+                        }`}>
+                          {fmtUSD(loss)}
+                        </span>
+                        <div
+                          className={`w-full rounded-t-md transition-all duration-500 ${
+                            isSelected ? 'ring-1 ring-white/40' : 'opacity-80 group-hover:opacity-100'
+                          }`}
+                          style={{
+                            height: `${heightPct}%`,
+                            background: isSelected
+                              ? 'linear-gradient(180deg, #E86D52 0%, #9E2A2B 100%)'
+                              : 'linear-gradient(180deg, rgba(217,91,67,0.75) 0%, rgba(140,45,35,0.65) 100%)',
+                          }}
+                        />
+                      </button>
                     );
                   })}
                 </div>
-                <div className="flex justify-between text-[8px] font-mono text-slate-600 uppercase mt-1">
-                  {result.projections.map(p => <span key={p.year}>{p.year}</span>)}
+                <div className="flex gap-3 border-t border-white/[0.08] pt-2 mt-1">
+                  {result.projections.map((p) => (
+                    <span
+                      key={p.year}
+                      className={`flex-1 text-center font-sans tabular-nums text-[12px] ${
+                        p.year === selectedYear ? 'text-[#F3F6FA] font-semibold' : 'text-[#8B95A5]'
+                      }`}
+                    >
+                      {p.year}
+                    </span>
+                  ))}
                 </div>
               </div>
             </div>
@@ -600,34 +643,26 @@ export default function ResearchModule({ baseTarget }: { baseTarget: string }) {
 
           {/* ── AI REASONING ── */}
           <MobileSection title="Analyst Summary">
-          <div className="border border-indigo-500/30 p-6 relative overflow-hidden" style={{ background: 'var(--raised)' }}>
-            <div className="absolute -top-12 -left-12 w-32 h-32 bg-indigo-500/10 blur-[50px] pointer-events-none" />
-            <h4 className="font-sans text-eye uppercase tracking-[0.14em] font-semibold mb-4 flex items-center gap-2" style={{ color: 'var(--muted)' }}>
-              <span className="w-1.5 h-1.5 bg-indigo-500 rounded-full" />
+          <div className="border border-white/[0.08] bg-[#0D1117] rounded-md p-6">
+            <h4 className="font-sans text-[13px] font-semibold text-[#F3F6FA] mb-3">
               Analyst summary — Geological &amp; Thermal Context
             </h4>
             {aiLoading ? (
-              <div className="py-3">
-                <SkeletonText lines={6} label="Generating scientific summary" />
-                <div className="flex items-center gap-2 pt-3 font-mono text-[9px] uppercase tracking-[0.18em]"
-                     style={{ color: 'var(--reference)' }}>
-                  <span className="w-1.5 h-1.5 rounded-full bg-current animate-pulse shrink-0" />
-                  <span>Generating scientific summary</span>
-                  <span className="animate-pulse">▋</span>
-                </div>
+              <div className="py-2">
+                <SkeletonText lines={5} label="Generating scientific summary" />
               </div>
             ) : cleanedAi ? (
-              <p className="font-serif text-body-s leading-loose" style={{ color: 'var(--text-2)' }}>
+              <p className="font-sans text-[14px] leading-relaxed text-[#CBD5E1]">
                 {progressiveAi}
-                {progressiveAi !== cleanedAi && <span className="animate-pulse font-mono">▋</span>}
+                {progressiveAi !== cleanedAi && <span className="animate-pulse font-sans">▋</span>}
               </p>
             ) : (
-              <p className="text-[10px] font-mono text-slate-600 italic">
-                AI analysis unavailable. Refer to the metrics above.
+              <p className="text-[12.5px] font-sans text-[#9AA5B4]">
+                Narrative summary unavailable. Refer to the quantitative metrics tabulated above.
               </p>
             )}
-            <div className="font-mono text-[8px] text-zinc-500 block mt-4 pt-3 border-t border-white/5 text-center leading-relaxed">
-              AI DISCLOSURE — The narrative above is AI-generated. Verify all figures against the sourced metrics shown above.
+            <div className="font-sans text-[11px] text-[#6B7686] block mt-4 pt-3 border-t border-white/[0.06]">
+              AI summary note: Verify all figures against the empirical metrics tabulated above.
             </div>
           </div>
           </MobileSection>

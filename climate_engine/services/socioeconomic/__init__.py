@@ -64,12 +64,41 @@ def _city_vault_key(city: str) -> Optional[str]:
         slug = _slug(f"{parts[0]} {parts[-1]}")
         if slug in _CITY_VAULT:
             return slug
-    # Try city-only slug
+    # Try city-only strict equality or exact underscore boundary match
     city_slug = _slug(parts[0])
     for key in _CITY_VAULT:
-        if key.startswith(city_slug):
+        if key == city_slug or key.startswith(f"{city_slug}_"):
             return key
     return None
+
+
+def _vault_match_by_proximity(lat: float, lng: float, country_code: str) -> Optional[str]:
+    """
+    If a queried district/capital core (e.g. 'New Delhi' inside 'Delhi', or 'Manhattan'
+    inside 'New York') sits within ~6 km (0.06 deg) of a verified City Vault metro centroid
+    in the same country, resolve to that parent metro vault entry generically.
+    """
+    import json as _json
+    import os as _os
+    try:
+        coords_path = _os.path.join(_os.path.dirname(__file__), "../../data/city_coords.json")
+        with open(coords_path, "r") as _f:
+            coords_map = _json.load(_f)
+    except Exception:
+        return None
+    cc = (country_code or "").upper()
+    best_key = None
+    best_dist2 = 0.06 ** 2
+    for key, info in coords_map.items():
+        if key not in _CITY_VAULT:
+            continue
+        if cc and (info.get("country_code") or "").upper() != cc:
+            continue
+        d2 = (float(info.get("lat", 999)) - lat) ** 2 + (float(info.get("lng", 999)) - lng) ** 2
+        if d2 <= best_dist2:
+            best_dist2 = d2
+            best_key = key
+    return best_key
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -154,6 +183,53 @@ async def fetch_live_socioeconomics(city: str) -> Dict[str, Any]:
 
         iso2 = geo.country_code
         iso3 = iso2_to_iso3(iso2)
+
+        # Generic urban-core proximity rollup (e.g., central capital municipal wards like
+        # New Delhi -> Delhi metro, Westminster -> London) before fetching sub-city stats.
+        prox_vault_key = _vault_match_by_proximity(geo.latitude, geo.longitude, iso2)
+        if prox_vault_key:
+            entry = _CITY_VAULT[prox_vault_key]
+            raw_pop = entry.get("metro_population") or entry.get("population", 0)
+            if validate_census_data(raw_pop, city):
+                gdp_pc = entry["gdp_pc"]
+                physicians = entry["physicians"]
+                death_rate_vault = entry.get("death_rate", 8.0)
+                tier = get_tier_for_country(iso2)
+                country_data = _OFFLINE_VAULT.get(iso3, {})
+                life_exp = country_data.get("life_expectancy") or tier.life_expectancy
+                pct_u15 = country_data.get("pct_under15") or tier.pct_under15
+                pct_o65 = country_data.get("pct_over65") or tier.pct_over65
+                median_age = compute_median_age(pct_u15, pct_o65)
+                national_gdp_total = country_data.get("gdp_total_usd")
+                city_gdp = raw_pop * gdp_pc
+                city_gdp, gdp_capped = apply_metro_gdp_cap(city_gdp, national_gdp_total)
+                vulnerability = compute_vulnerability_multiplier(gdp_pc, median_age, physicians)
+                result: Dict[str, Any] = {
+                    "population": raw_pop,
+                    "city_gdp_usd": city_gdp,
+                    "gdp_basis": "nominal_usd",
+                    "gdp_productivity_premium": 1.0,
+                    "gdp_capped_at_national": gdp_capped,
+                    "national_gdp_usd": national_gdp_total,
+                    "country_code": iso2,
+                    "vulnerability_multiplier": vulnerability,
+                    "gdp_per_capita": gdp_pc,
+                    "median_age": median_age,
+                    "life_expectancy": life_exp,
+                    "physicians_per1000": physicians,
+                    "death_rate_per1000": death_rate_vault,
+                    "_geocoder_source": "verified_city_vault_proximity",
+                    "_vault_key": prox_vault_key,
+                    "_tier_imputed": COUNTRY_TO_TIER.get(iso2.upper(), DEFAULT_TIER),
+                    "_cache_stats": _city_cache.stats,
+                }
+                await _city_cache.set(cache_key, result)
+                logger.info(
+                    "[vault] Proximity metro rollup '%s' → key=%s  metro=%d  gdp_pc=$%d",
+                    city, prox_vault_key, raw_pop, gdp_pc,
+                )
+                return result
+
         indicators = await fetch_country_indicators(iso3, iso2, client)
 
         # Tier A (offline, instant): Natural Earth metro-area population.

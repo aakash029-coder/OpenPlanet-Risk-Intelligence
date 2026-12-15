@@ -1,5 +1,13 @@
 import { WORLD_CITIES, WorldCity } from './data/worldCities';
 
+export type KoppenFilter = 'ALL' | 'A' | 'B' | 'C' | 'D' | 'E';
+export type RegionFilter = 'GLOBAL' | 'Asia' | 'Europe' | 'Americas' | 'Africa' | 'Oceania';
+
+export interface CitySearchFilters {
+  koppenGroup?: KoppenFilter;
+  region?: RegionFilter;
+}
+
 export interface CitySuggestion {
   id: string | number;
   name: string;
@@ -12,6 +20,11 @@ export interface CitySuggestion {
   lng?: number;
   display_name: string;
   population?: number;
+  koppenGroup?: 'A' | 'B' | 'C' | 'D' | 'E';
+  climateTag?: string;
+  region?: 'Asia' | 'Europe' | 'Americas' | 'Africa' | 'Oceania';
+  hemisphere?: 'N' | 'S';
+  areaKm2?: number;
   source?: 'local' | 'remote' | 'photon' | 'osm' | 'openmeteo';
   score?: number;
 }
@@ -41,6 +54,10 @@ export const SUB_CITY_ROLLUP: Record<string, { city: string; country: string }> 
   bronx: { city: 'New York', country: 'United States' },
   'staten island': { city: 'New York', country: 'United States' },
   'new cairo': { city: 'Cairo', country: 'Egypt' },
+  delhi: { city: 'New Delhi', country: 'India' },
+  'delhi ncr': { city: 'New Delhi', country: 'India' },
+  'nct delhi': { city: 'New Delhi', country: 'India' },
+  dilli: { city: 'New Delhi', country: 'India' },
 };
 
 /**
@@ -148,16 +165,154 @@ export function clearCitySearchCache(): void {
   queryCache.clear();
 }
 
+function matchesFilters(city: WorldCity, filters?: CitySearchFilters): boolean {
+  if (!filters) return true;
+  if (filters.koppenGroup && filters.koppenGroup !== 'ALL' && city.koppenGroup !== filters.koppenGroup) {
+    return false;
+  }
+  if (filters.region && filters.region !== 'GLOBAL' && city.region !== filters.region) {
+    return false;
+  }
+  return true;
+}
+
+function toSuggestion(city: WorldCity, score: number): CitySuggestion {
+  const cleanName = cleanCityName(city.name);
+  return {
+    id: city.id,
+    name: cleanName,
+    country: city.country,
+    country_code: city.country_code,
+    state: city.state,
+    latitude: city.latitude,
+    longitude: city.longitude,
+    lat: city.latitude,
+    lng: city.longitude,
+    display_name: formatCityCountry(cleanName, city.country),
+    population: city.population,
+    koppenGroup: city.koppenGroup,
+    climateTag: city.climateTag,
+    region: city.region,
+    hemisphere: city.hemisphere,
+    areaKm2: city.areaKm2,
+    source: 'local',
+    score,
+  };
+}
+
 /**
- * Instant 0ms local city search with Google Maps-style hierarchical ranking.
+ * Global directory browser for /discover — ALWAYS returns matching global cities
+ * even when no search query or climate/region filter is selected. When browsing
+ * unfiltered (All Climates + Global), interleaves top cities across regions so
+ * every continent is visible immediately.
+ */
+export function browseGlobalCities(
+  limit = 36,
+  filters?: CitySearchFilters
+): CitySuggestion[] {
+  const pool = WORLD_CITIES.filter((c) => matchesFilters(c, filters))
+    .sort((a, b) => (b.population || 0) - (a.population || 0));
+
+  const seen = new Set<string>();
+  const deduped: WorldCity[] = [];
+  for (const city of pool) {
+    const cleanName = cleanCityName(city.name);
+    const dedupKey = `${normalizeText(cleanName)}|${normalizeText(city.country)}`;
+    if (seen.has(dedupKey)) continue;
+    seen.add(dedupKey);
+    deduped.push(city);
+  }
+
+  const unfiltered =
+    (!filters?.koppenGroup || filters.koppenGroup === 'ALL') &&
+    (!filters?.region || filters.region === 'GLOBAL');
+
+  if (!unfiltered) {
+    return deduped.slice(0, limit).map((c) => toSuggestion(c, c.population || 0));
+  }
+
+  // Interleave top cities round-robin across continents for diverse global coverage
+  const regionOrder = ['Asia', 'Europe', 'Americas', 'Africa', 'Oceania'] as const;
+  const buckets = new Map<string, WorldCity[]>();
+  for (const r of regionOrder) buckets.set(r, []);
+  for (const city of deduped) {
+    const key = city.region && buckets.has(city.region) ? city.region : 'Asia';
+    buckets.get(key)!.push(city);
+  }
+
+  const out: CitySuggestion[] = [];
+  let idx = 0;
+  while (out.length < limit) {
+    let addedInRound = false;
+    for (const r of regionOrder) {
+      const bucket = buckets.get(r)!;
+      if (idx < bucket.length) {
+        const city = bucket[idx];
+        out.push(toSuggestion(city, city.population || 0));
+        addedInRound = true;
+        if (out.length >= limit) break;
+      }
+    }
+    if (!addedInRound) break;
+    idx++;
+  }
+  return out;
+}
+
+/**
+ * Instant <10ms local city search & climate/region filtering with hierarchical ranking.
  * Strict rules:
  * - Suggests ONLY standalone whole cities or towns formatted as "City, Country"
  * - Excludes all states/provinces from display label
- * - Excludes standalone states like "California, United States" or "Maharashtra, India"
+ * - Supports zero-query browsing whenever a climate or region filter is active
  */
-export function searchLocalCities(rawQuery: string, limit = 8): CitySuggestion[] {
+export function searchLocalCities(
+  rawQuery: string,
+  limit = 8,
+  filters?: CitySearchFilters
+): CitySuggestion[] {
   const trimmed = rawQuery.trim();
-  if (!trimmed) return [];
+  const hasFilter = Boolean(
+    (filters?.koppenGroup && filters.koppenGroup !== 'ALL') ||
+    (filters?.region && filters.region !== 'GLOBAL')
+  );
+
+  // Browse mode when filter chip is clicked with empty search query
+  if (!trimmed) {
+    if (!hasFilter) return [];
+    const filtered = WORLD_CITIES.filter((c) => matchesFilters(c, filters))
+      .sort((a, b) => (b.population || 0) - (a.population || 0));
+    const out: CitySuggestion[] = [];
+    const seen = new Set<string>();
+    for (const city of filtered) {
+      const cleanName = cleanCityName(city.name);
+      const dedupKey = `${normalizeText(cleanName)}|${normalizeText(city.country)}`;
+      if (seen.has(dedupKey)) continue;
+      seen.add(dedupKey);
+      out.push({
+        id: city.id,
+        name: cleanName,
+        country: city.country,
+        country_code: city.country_code,
+        state: city.state,
+        latitude: city.latitude,
+        longitude: city.longitude,
+        lat: city.latitude,
+        lng: city.longitude,
+        display_name: formatCityCountry(cleanName, city.country),
+        population: city.population,
+        koppenGroup: city.koppenGroup,
+        climateTag: city.climateTag,
+        region: city.region,
+        hemisphere: city.hemisphere,
+        areaKm2: city.areaKm2,
+        source: 'local',
+        score: city.population || 0,
+      });
+      if (out.length >= limit) break;
+    }
+    return out;
+  }
 
   const parts = trimmed.split(',').map((p) => normalizeText(p)).filter(Boolean);
   const primary = parts[0] || '';
@@ -170,13 +325,15 @@ export function searchLocalCities(rawQuery: string, limit = 8): CitySuggestion[]
     return [];
   }
 
-  // Check sub-city rollup for raw typed query (e.g. "Andheri" -> resolves to Mumbai, India)
+  // Check sub-city rollup for raw typed query (e.g. "Andheri" -> Mumbai, "Delhi" -> New Delhi)
   const rollupMatch = SUB_CITY_ROLLUP[primary];
   const effectivePrimary = rollupMatch ? normalizeText(rollupMatch.city) : primary;
 
   const matches: Array<{ score: number; city: WorldCity }> = [];
 
   for (const city of WORLD_CITIES) {
+    if (!matchesFilters(city, filters)) continue;
+
     const cleanName = cleanCityName(city.name);
     const normName = normalizeText(cleanName);
     const normCountry = normalizeText(city.country);
@@ -255,6 +412,11 @@ export function searchLocalCities(rawQuery: string, limit = 8): CitySuggestion[]
       lng: city.longitude,
       display_name,
       population: city.population,
+      koppenGroup: city.koppenGroup,
+      climateTag: city.climateTag,
+      region: city.region,
+      hemisphere: city.hemisphere,
+      areaKm2: city.areaKm2,
       source: 'local',
       score,
     });

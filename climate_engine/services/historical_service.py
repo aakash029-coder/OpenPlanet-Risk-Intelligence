@@ -98,7 +98,7 @@ def _annual_tx5d(series: list[float], is_monthly: bool) -> float:
 
 # ── ERA BUCKET PROCESSOR ──────────────────────────────────────────────────────
 def _process_eras_from_arrays(
-    times: list, tmax_list: list, tmean_list: list, is_monthly: bool = False
+    times: list, tmax_list: list, tmean_list: list, is_monthly: bool = False, lat: float = 0.0
 ) -> Optional[Dict[str, Any]]:
     """
     Slot temperature records into three non-overlapping observed decade buckets
@@ -135,7 +135,13 @@ def _process_eras_from_arrays(
         if float(tmax_list[i]) == -999.0 or float(tmean_list[i]) == -999.0:
             continue
 
-        year = int(str(t)[:4])
+        raw_year = int(str(t)[:4])
+        # For Southern Hemisphere (lat < 0), group Jul–Dec into the upcoming austral
+        # summer year so Dec–Jan–Feb peak heat stays in a single continuous season.
+        month = int(str(t)[5:7]) if len(str(t)) >= 7 and str(t)[4] == '-' else (
+            int(str(t)[4:6]) if len(str(t)) == 6 else 1
+        )
+        year = raw_year + 1 if (lat < 0.0 and month >= 7) else raw_year
         tmax = float(tmax_list[i])
         tmean = float(tmean_list[i])
 
@@ -214,7 +220,7 @@ async def _fetch_open_meteo_era5(lat: float, lng: float) -> Optional[Dict[str, A
             if not times:
                 logger.warning("[Tier-1] ERA5 returned empty time series for (%.4f, %.4f)", lat, lng)
                 return None
-            result = _process_eras_from_arrays(times, tmax, tmean, is_monthly=False)
+            result = _process_eras_from_arrays(times, tmax, tmean, is_monthly=False, lat=lat)
             if result:
                 logger.info("[Tier-1] ERA5 daily loaded for (%.4f, %.4f)", lat, lng)
             return result
@@ -274,7 +280,7 @@ async def _fetch_weatherstack(lat: float, lng: float) -> Optional[Dict[str, Any]
 
         if not all_times:
             return None
-        result = _process_eras_from_arrays(all_times, all_tmax, all_tmean, is_monthly=False)
+        result = _process_eras_from_arrays(all_times, all_tmax, all_tmean, is_monthly=False, lat=lat)
         if result:
             logger.info("[Tier-2A] Weatherstack loaded for (%.4f, %.4f)", lat, lng)
         return result
@@ -320,7 +326,7 @@ async def _fetch_meteostat(lat: float, lng: float) -> Optional[Dict[str, Any]]:
             times = [d.get("date", d.get("month")) for d in data]
             tmax  = [d.get("tmax") for d in data]
             tmean = [d.get("tavg") for d in data]
-            result = _process_eras_from_arrays(times, tmax, tmean, is_monthly=True)
+            result = _process_eras_from_arrays(times, tmax, tmean, is_monthly=True, lat=lat)
             if result:
                 logger.info("[Tier-2B] Meteostat loaded for (%.4f, %.4f)", lat, lng)
             return result
@@ -359,7 +365,7 @@ async def _fetch_visual_crossing(lat: float, lng: float) -> Optional[Dict[str, A
             times = [d.get("datetime") for d in days]
             tmax  = [d.get("tempmax") for d in days]
             tmean = [d.get("temp") for d in days]
-            result = _process_eras_from_arrays(times, tmax, tmean, is_monthly=False)
+            result = _process_eras_from_arrays(times, tmax, tmean, is_monthly=False, lat=lat)
             if result:
                 logger.info("[Tier-3] Visual Crossing loaded for (%.4f, %.4f)", lat, lng)
             return result
@@ -403,7 +409,7 @@ async def _fetch_nasa_power(lat: float, lng: float) -> Optional[Dict[str, Any]]:
             times = all_keys
             tmax  = [t2m_max.get(k) for k in all_keys]
             tmean = [t2m.get(k) for k in all_keys]
-            result = _process_eras_from_arrays(times, tmax, tmean, is_monthly=True)
+            result = _process_eras_from_arrays(times, tmax, tmean, is_monthly=True, lat=lat)
             if result:
                 logger.info("[Tier-4] NASA POWER loaded for (%.4f, %.4f)", lat, lng)
             return result

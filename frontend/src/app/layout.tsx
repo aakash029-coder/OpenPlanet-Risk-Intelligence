@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { Instrument_Serif, Source_Serif_4, Inter, JetBrains_Mono } from 'next/font/google';
+import { IBM_Plex_Sans, Noto_Sans_Mono, Newsreader } from 'next/font/google';
 import './globals.css';
 import 'katex/dist/katex.min.css';
 import Navbar from '@/components/Navbar';
@@ -8,32 +8,26 @@ import { Providers } from '@/components/Providers';
 import { CookieBanner } from '@/components/CookieBanner';
 import AnalyticsConsent from '@/components/AnalyticsConsent';
 
-// ── Four-typeface system — each font has exactly one role ─────────────────
-const displayFont = Instrument_Serif({
+// ── Human-designed institutional font system ─────────────────────────────────
+const ibmPlexSans = IBM_Plex_Sans({
   subsets: ['latin'],
-  weight: ['400'],
-  variable: '--font-display',
-  display: 'swap',
-});
-
-const readingFont = Source_Serif_4({
-  subsets: ['latin'],
-  weight: ['400', '600'],
-  variable: '--font-reading',
-  display: 'swap',
-});
-
-const uiFont = Inter({
-  subsets: ['latin'],
-  weight: ['400', '500', '600'],
+  weight: ['400', '500', '600', '700'],
   variable: '--font-sans',
   display: 'swap',
 });
 
-const dataFont = JetBrains_Mono({
+const notoSansMono = Noto_Sans_Mono({
   subsets: ['latin'],
-  weight: ['400', '500'],
+  weight: ['400', '500', '600'],
   variable: '--font-mono',
+  display: 'swap',
+});
+
+const newsreader = Newsreader({
+  subsets: ['latin'],
+  weight: ['400', '500', '600'],
+  style: ['normal', 'italic'],
+  variable: '--font-serif',
   display: 'swap',
 });
 
@@ -61,25 +55,16 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html
       lang="en"
-      className={`${displayFont.variable} ${readingFont.variable} ${uiFont.variable} ${dataFont.variable}`}
+      className={`${ibmPlexSans.variable} ${notoSansMono.variable} ${newsreader.variable}`}
     >
-      <body className="font-sans min-h-screen overflow-x-hidden selection:bg-white/[0.08]"
+      <body className="font-sans antialiased min-h-screen overflow-x-hidden selection:bg-white/[0.10]"
             style={{ color: 'var(--text)', background: 'var(--canvas)' }}>
 
-        {/* World map basemap — glossy atmospheric backdrop */}
-        <img
-          src="/satellite-map.jpeg"
-          alt=""
-          aria-hidden="true"
-          className="world-map-bg"
-        />
-        <div className="world-map-overlay" aria-hidden="true" />
-
         <Providers>
-          <div className="flex flex-col min-h-screen relative z-10">
+          <div className="flex flex-col min-h-screen relative z-10 bg-[#07090D]">
             <Navbar />
 
-            <main className="flex-1 flex flex-col pt-10">
+            <main className="flex-1 min-h-0 flex flex-col">
               {children}
             </main>
 
@@ -87,9 +72,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           </div>
           <CookieBanner />
         </Providers>
-
+        <AnalyticsConsent />
       </body>
-      <AnalyticsConsent />
     </html>
   );
 }

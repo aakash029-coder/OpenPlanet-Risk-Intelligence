@@ -46,13 +46,13 @@ async def _fetch_era5_humidity_p95(lat: float, lng: float) -> float:
     # limit on Hugging Face's shared free-tier IP. Falls back to a latitude model
     # so a rate-limit or data gap never crashes the request.
     try:
-        from climate_engine.services.cmip6_service import fetch_era5_bundle
+        from climate_engine.services.cmip6_service import fetch_era5_bundle, _warm_season_months
 
         daily = await fetch_era5_bundle(lat, lng)
         times = daily.get("time", [])
         rh_vals = daily.get("relative_humidity_2m_mean", [])
 
-        summer_months = {6, 7, 8} if lat >= 0 else {12, 1, 2}
+        summer_months = _warm_season_months(lat)
         summer_rh = [
             float(rh)
             for t, rh in zip(times, rh_vals)
