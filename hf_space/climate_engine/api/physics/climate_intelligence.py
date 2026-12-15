@@ -732,7 +732,7 @@ def climate_intelligence_to_dict(
     """
     code = precise_code or ci.koppen_class.value
     biome_note = ci.biome_adaptation_note
-    # Refine Cfa humid subtropical coastal high-RH note dynamically when humid basin
+    # Refine Cfa/Cwa humid subtropical notes so they never fall back to Cfb oceanic copy
     if (
         code == "Cfa"
         and rh_p95 is not None
@@ -742,6 +742,12 @@ def climate_intelligence_to_dict(
             "In humid subtropical coastal basins, pairing street tree canopy with open "
             "ventilation corridors and reflective roofs balances daytime shade cooling "
             "against surface humidity accumulation."
+        )
+    elif code in ("Cwa", "Cfa"):
+        biome_note = (
+            "In humid subtropical climates with hot summers and seasonal moisture surges, "
+            "expanded tree canopy shade and high-albedo roofs lower peak sensible heat load, "
+            "reduce building cooling demand, and curb urban heat-island amplification."
         )
 
     ar6_region = (

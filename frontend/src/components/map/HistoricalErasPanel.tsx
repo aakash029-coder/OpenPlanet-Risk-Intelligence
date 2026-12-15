@@ -8,6 +8,12 @@ type EraData = {
   avg_mean_temp?: string;
 };
 
+const fmtTemp1 = (val: string | number | undefined | null): string => {
+  if (val === undefined || val === null || val === '') return '--';
+  const n = Number(val);
+  return Number.isFinite(n) ? n.toFixed(1) : '--';
+};
+
 export interface HistoricalErasPanelProps {
   historicalEras: Record<string, EraData>;
   projectedPeakTemp?: number | null;
@@ -233,7 +239,7 @@ export default function HistoricalErasPanel({
                   <div>
                     <SustainedHeatLabel />
                     <p className="text-[32px] md:text-[34px] font-sans font-semibold leading-none tabular-nums tracking-[-0.02em] text-[#F1F5F9]">
-                      {c.peak}°C
+                      {fmtTemp1(c.peak)}°C
                     </p>
                   </div>
                   <div className="text-right">
@@ -241,7 +247,7 @@ export default function HistoricalErasPanel({
                       Mean Temp
                     </p>
                     <p className="text-[17px] font-sans font-medium tabular-nums text-[#F3F6FA]">
-                      {c.mean}°C
+                      {fmtTemp1(c.mean)}°C
                     </p>
                   </div>
                 </div>
