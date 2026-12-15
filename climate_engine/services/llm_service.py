@@ -225,8 +225,13 @@ def generate_deterministic_research_narrative(
     heatwave = m.get("heatwave") or "extended intervals"
     loss = m.get("loss") or "material economic output"
 
+    temp_label = (
+        "annual peak temperatures (Peak TXx)"
+        if "|" in str(temp)
+        else "peak 5-day maximum temperatures"
+    )
     return (
-        f"Under projected climate forcing, {city_name} exhibits acute thermal exposure with peak 5-day maximum temperatures "
+        f"Under projected climate forcing, {city_name} exhibits acute thermal exposure with {temp_label} "
         f"reaching {temp} across {heatwave} of annual heat-stress conditions. Situated at an elevation of {elevation}, the local "
         f"geological and topographical profile compounds urban heat accumulation, driving estimated economic disruption of {loss} "
         f"via labor productivity suppression and infrastructure stress. Coordinated urban canopy expansion and surface albedo mitigation "

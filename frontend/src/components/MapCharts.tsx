@@ -14,6 +14,7 @@ import {
 } from 'recharts';
 import { fmtLoss } from './MapHelpers';
 import type { Projection } from '@/context/ClimateDataContext';
+import { computeAdaptationCooling } from '@/lib/adaptationPhysics';
 
 const HISTORICAL_P95_BASELINE_DAYS = 18;
 
@@ -161,6 +162,8 @@ const AdaptationImpactSummary = ({
   albedo,
   canopyMax = 1.2,
   albedoMax = 0.8,
+  lat = 0,
+  koppen,
 }: {
   reductionPct: number;
   mitigatedData: any;
@@ -169,11 +172,18 @@ const AdaptationImpactSummary = ({
   albedo: number;
   canopyMax?: number;
   albedoMax?: number;
+  lat?: number;
+  koppen?: string;
 }) => {
   const safePct = Number.isNaN(reductionPct) ? 0 : Math.min(Math.max(reductionPct, 0), 100);
-  const canopyCool = (canopy / 100) * canopyMax;
-  const albedoCool = (albedo / 100) * albedoMax;
-  const totalCooling = canopyCool + albedoCool;
+  const { canopyCool, albedoCool, totalCooling } = computeAdaptationCooling({
+    canopy,
+    albedo,
+    canopyMax,
+    albedoMax,
+    lat,
+    koppen,
+  });
   const isActive = canopy > 0 || albedo > 0;
   const canopyBarPct = Math.min(100, Math.round((canopy / 50) * 100));
   const albedoBarPct = Math.min(100, Math.round((albedo / 100) * 100));
@@ -313,7 +323,7 @@ export const AnalyticsSection = ({
   canopy?: number;
   coolRoof?: number;
   ssp?: string;
-  biomeCoolingParams?: { canopyMax: number; albedoMax: number };
+  biomeCoolingParams?: { canopyMax: number; albedoMax: number; koppen?: string };
 }) => {
   const overallReduction = (() => {
     if (!mitigatedData || !baseDeathsNum || isNaN(baseDeathsNum) || baseDeathsNum === 0) return 0;
@@ -527,6 +537,8 @@ export const AnalyticsSection = ({
                 albedo={coolRoof}
                 canopyMax={biomeCoolingParams?.canopyMax ?? 1.2}
                 albedoMax={biomeCoolingParams?.albedoMax ?? 0.8}
+                lat={selectedCity?.lat ?? selectedCity?.latitude ?? 0}
+                koppen={biomeCoolingParams?.koppen}
               />
             )}
           </div>

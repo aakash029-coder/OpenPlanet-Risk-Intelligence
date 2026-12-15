@@ -11,6 +11,7 @@ import HistoricalErasPanel from './map/HistoricalErasPanel';
 import DerivationModal, { type DerivationSectionData } from './ui/DerivationModal';
 import { buildHexGeoJson, computeColorScaleDomain, type H3Datum } from './map/hexLayer';
 import type { ExportOpenDataPayload } from '@/lib/exportOpenData';
+import { computeAdaptationCooling } from '@/lib/adaptationPhysics';
 import {
   searchLocalCities,
   fetchRemoteGeocodeCandidates,
@@ -185,16 +186,27 @@ export default function MapModule({
   const biomeCoolingParams = useMemo(() => {
     const ci = primaryData?.climateIntelligence ?? predictClimateIntel;
     const ap = (ci?.adaptation_params as { canopy_max_c?: number; albedo_max_c?: number; wbt_efficiency?: number } | undefined);
+    const koppen = typeof ci?.koppen_class === 'string' ? ci.koppen_class : undefined;
     return {
       canopyMax: ap?.canopy_max_c ?? 1.2,
       albedoMax: ap?.albedo_max_c ?? 0.8,
       wbtEff: ap?.wbt_efficiency ?? 0.75,
+      koppen,
     };
   }, [primaryData?.climateIntelligence, predictClimateIntel]);
 
+  const activeAdaptationLat = selectedCity?.lat ?? selectedCity?.latitude ?? 0;
+
   const mitigatedData = useMemo((): MitigatedData | null => {
     if (!isInitialized || !currentProjection) return null;
-    const cooling = (canopy / 100) * biomeCoolingParams.canopyMax + (coolRoof / 100) * biomeCoolingParams.albedoMax;
+    const { totalCooling: cooling } = computeAdaptationCooling({
+      canopy,
+      albedo: coolRoof,
+      canopyMax: biomeCoolingParams.canopyMax,
+      albedoMax: biomeCoolingParams.albedoMax,
+      lat: activeAdaptationLat,
+      koppen: biomeCoolingParams.koppen,
+    });
     const baseT = currentProjection.peak_txx_c ?? currentProjection.peak_tx5d_c, baseH = currentProjection.heatwave_days;
     const baseW = currentProjection.wbt_max_c, baseD = currentProjection.attributable_deaths;
     const baseL = currentProjection.economic_decay_usd;
@@ -211,7 +223,7 @@ export default function MapModule({
       deaths: mitD.toLocaleString(), savedDeaths: savedD.toLocaleString(), savedDeathsNum: savedD,
       loss: fmtLoss(mitL), savedLoss: fmtLoss(Math.max(0, baseL - mitL)), savedLossNum: Math.max(0, baseL - mitL),
     };
-  }, [isInitialized, currentProjection, canopy, coolRoof, biomeCoolingParams]);
+  }, [isInitialized, currentProjection, canopy, coolRoof, biomeCoolingParams, activeAdaptationLat]);
 
   const baseDeathsNum = currentProjection?.attributable_deaths ?? 0;
 
@@ -459,7 +471,14 @@ export default function MapModule({
 
   const h3Data = useMemo((): H3Datum[] => {
     if (!hexData || hexData.length === 0) return [];
-    const cooling = (canopy / 100) * biomeCoolingParams.canopyMax + (coolRoof / 100) * biomeCoolingParams.albedoMax;
+    const { totalCooling: cooling } = computeAdaptationCooling({
+      canopy,
+      albedo: coolRoof,
+      canopyMax: biomeCoolingParams.canopyMax,
+      albedoMax: biomeCoolingParams.albedoMax,
+      lat: activeAdaptationLat,
+      koppen: biomeCoolingParams.koppen,
+    });
     const riskReductionMultiplier = Math.max(0.1, 1 - cooling * 0.08);
     const fallbackTxx = currentProjection?.peak_txx_c ?? currentProjection?.peak_tx5d_c ?? 25.0;
     return hexData.map((d) => ({
@@ -467,16 +486,23 @@ export default function MapModule({
       risk: (d.risk_weight || 0) * riskReductionMultiplier,
       temp_c: Math.max(-50, (typeof d.temp_c === 'number' ? d.temp_c : fallbackTxx) - cooling),
     }));
-  }, [hexData, canopy, coolRoof, biomeCoolingParams, currentProjection]);
+  }, [hexData, canopy, coolRoof, biomeCoolingParams, activeAdaptationLat, currentProjection]);
 
   const colorScaleDomain = useMemo(() => {
-    const cooling = (canopy / 100) * biomeCoolingParams.canopyMax + (coolRoof / 100) * biomeCoolingParams.albedoMax;
+    const { totalCooling: cooling } = computeAdaptationCooling({
+      canopy,
+      albedo: coolRoof,
+      canopyMax: biomeCoolingParams.canopyMax,
+      albedoMax: biomeCoolingParams.albedoMax,
+      lat: activeAdaptationLat,
+      koppen: biomeCoolingParams.koppen,
+    });
     const temps = h3Data.map((d) => d.temp_c);
     const shiftedBackend: [number, number] | null = backendDomain
       ? [Math.floor(backendDomain[0] - cooling), Math.ceil(backendDomain[1] - cooling)]
       : null;
     return computeColorScaleDomain(temps, shiftedBackend);
-  }, [h3Data, backendDomain, canopy, coolRoof, biomeCoolingParams]);
+  }, [h3Data, backendDomain, canopy, coolRoof, biomeCoolingParams, activeAdaptationLat]);
 
   const hexGeoJson = useMemo(
     () => buildHexGeoJson(h3Data, colorScaleDomain),
@@ -491,7 +517,14 @@ export default function MapModule({
     }
     const lat = selectedCity.lat ?? selectedCity.latitude ?? 0;
     const lng = selectedCity.lng ?? selectedCity.longitude ?? 0;
-    const cooling = (canopy / 100) * biomeCoolingParams.canopyMax + (coolRoof / 100) * biomeCoolingParams.albedoMax;
+    const { totalCooling: cooling } = computeAdaptationCooling({
+      canopy,
+      albedo: coolRoof,
+      canopyMax: biomeCoolingParams.canopyMax,
+      albedoMax: biomeCoolingParams.albedoMax,
+      lat,
+      koppen: biomeCoolingParams.koppen,
+    });
     const baseT = currentProjection.peak_txx_c ?? currentProjection.peak_tx5d_c;
     const baseH = currentProjection.heatwave_days;
     const baseW = currentProjection.wbt_max_c;

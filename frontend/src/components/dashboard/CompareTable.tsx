@@ -12,6 +12,7 @@ import {
 } from '@/lib/format';
 import type { Projection } from './SideBySideMathModal';
 import { useProgressiveText } from '@/hooks/useProgressiveText';
+import { computeAdaptationCooling } from '@/lib/adaptationPhysics';
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
@@ -69,9 +70,20 @@ export function getMitigatedValue(
   baseHW: number,
   canopy: number,
   albedo: number,
+  lat = 0,
+  koppen?: string,
+  canopyMax = 1.2,
+  albedoMax = 0.8,
 ): number | null {
   if (baseValue == null) return null;
-  const cooling = (canopy / 100) * 1.2 + (albedo / 100) * 0.8;
+  const { totalCooling: cooling } = computeAdaptationCooling({
+    canopy,
+    albedo,
+    canopyMax,
+    albedoMax,
+    lat,
+    koppen,
+  });
   if (['peak_txx_c', 'peak_tx5d_c', 'uhi_intensity_c'].includes(metricKey)) {
     return Math.max(0, baseValue - cooling);
   }
@@ -208,8 +220,20 @@ export function CompareTable({
   const nameA = shortCityName(cityA.query);
   const nameB = shortCityName(cityB.query);
 
-  const getMit = (v: number | null | undefined, k: string, hw = 0) =>
-    getMitigatedValue(v, k, hw, canopy, albedo);
+  const getMit = (v: number | null | undefined, k: string, hw = 0, city?: CityResult) => {
+    const ci = city?.climateIntelligence as { koppen_class?: string; adaptation_params?: { canopy_max_c?: number; albedo_max_c?: number } } | undefined;
+    return getMitigatedValue(
+      v,
+      k,
+      hw,
+      canopy,
+      albedo,
+      city?.lat ?? 0,
+      typeof ci?.koppen_class === 'string' ? ci.koppen_class : undefined,
+      ci?.adaptation_params?.canopy_max_c ?? 1.2,
+      ci?.adaptation_params?.albedo_max_c ?? 0.8,
+    );
+  };
 
   const rows = METRICS.map((m) => {
     const baseVals = okResults.map((r) => {
@@ -218,7 +242,7 @@ export function CompareTable({
     });
     const mitigatedVals = okResults.map((r, i) => {
       const p = r.projections?.find((pr) => pr.year === compareYear);
-      return p ? getMit(baseVals[i], m.key, p.heatwave_days) : null;
+      return p ? getMit(baseVals[i], m.key, p.heatwave_days, r) : null;
     });
     const displayVals = hasMitigation ? mitigatedVals : baseVals;
     const vA = displayVals[0];
