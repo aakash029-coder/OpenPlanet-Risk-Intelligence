@@ -211,7 +211,7 @@ export default function MapModule({
     const baseW = currentProjection.wbt_max_c, baseD = currentProjection.attributable_deaths;
     const baseL = currentProjection.economic_decay_usd;
     const mitTemp = Math.max(0, baseT - cooling), mitWbt = Math.max(0, baseW - cooling * biomeCoolingParams.wbtEff);
-    const mitHW = Math.max(0, Math.round(baseH - cooling * 3));
+    const mitHW = Math.max(0, Math.round(baseH - cooling * 3.5));
     const effHW = Math.max(0, baseH - cooling * 3.5), hwR = baseH > 0 ? effHW / baseH : 1;
     const combined = hwR * Math.max(0, 1 - cooling * 0.08);
     const mitD = Math.round(baseD * combined), savedD = Math.max(0, Math.round(baseD - mitD));
@@ -543,7 +543,7 @@ export default function MapModule({
       adaptation: { canopy_pct: canopy, cool_roof_pct: coolRoof },
       metrics: {
         peak_txx_c: Number(Math.max(0, baseT - cooling).toFixed(2)),
-        heatwave_days: isSimulating ? Math.max(0, Math.round(baseH - cooling * 3)) : baseH,
+        heatwave_days: isSimulating ? Math.max(0, Math.round(baseH - cooling * 3.5)) : baseH,
         wbt_max_c: Number(Math.max(0, baseW - cooling * biomeCoolingParams.wbtEff).toFixed(2)),
         attributable_deaths: isSimulating ? Math.round(baseD * combined) : baseD,
         economic_decay_usd: Math.round(baseL * combined),

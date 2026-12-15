@@ -115,7 +115,7 @@ const SavedBadge = ({ value }: { value: string }) => (
 const AuditButton = ({ label, onClick }: { label: string; onClick: () => void }) => (
   <button
     onClick={onClick}
-    className="w-full mt-1 flex items-center gap-1 font-sans text-[11px] font-medium text-[#8b95a5] hover:text-[#eef2f6] transition-colors duration-150 text-left"
+    className="w-full mt-1 flex items-center gap-1 font-sans text-[11px] font-medium text-slate-300 hover:text-white transition-colors duration-150 text-left"
   >
     {label}
   </button>

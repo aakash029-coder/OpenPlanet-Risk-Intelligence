@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import type { AuditTrail, AuditTrailMortality, AuditTrailEconomics } from '@/types/climate';
 import { formatNumber, formatCurrency } from '@/lib/format';
+import { computeAdaptationCooling } from '@/lib/adaptationPhysics';
 import DerivationModal, { type DerivationKind, type DerivationSectionData } from '@/components/ui/DerivationModal';
 
 export type CalcAuditSection = AuditTrailMortality | AuditTrailEconomics;
@@ -137,6 +138,10 @@ export const AdaptationROI = ({
   albedo,
   setCanopy,
   setAlbedo,
+  lat = 0,
+  koppen,
+  canopyMax = 1.2,
+  albedoMax = 0.8,
 }: {
   selectedProj: Projection;
   gdp_usd: number | null;
@@ -145,11 +150,22 @@ export const AdaptationROI = ({
   albedo: number;
   setCanopy: (v: number) => void;
   setAlbedo: (v: number) => void;
+  lat?: number;
+  koppen?: string;
+  canopyMax?: number;
+  albedoMax?: number;
 }) => {
   const canopyCost = (population ?? 5e6) * 2.5;
   const albedoCost = (gdp_usd ?? 50e9) * 0.0008;
   const totalInvest = (canopy / 100) * canopyCost * 50 + (albedo / 100) * albedoCost * 30;
-  const cooling = (canopy / 100) * 1.2 + (albedo / 100) * 0.8;
+  const { totalCooling: cooling } = computeAdaptationCooling({
+    canopy,
+    albedo,
+    canopyMax,
+    albedoMax,
+    lat,
+    koppen,
+  });
   const hwR =
     selectedProj.heatwave_days > 0
       ? Math.max(0, selectedProj.heatwave_days - cooling * 3.5) / selectedProj.heatwave_days

@@ -273,8 +273,8 @@ export default function HistoricalErasPanel({
       </div>
 
       {trendNote && (
-        <div className="mt-3 rounded-lg border border-slate-800 bg-slate-900/60 px-3.5 py-2.5 text-xs text-slate-400 leading-relaxed">
-          <span className="mr-2 rounded bg-slate-800 px-1.5 py-0.5 font-mono text-[10px] tracking-wider text-slate-300">
+        <div className="mt-3 rounded-lg border border-slate-800 bg-slate-900/60 px-3.5 py-2.5 text-xs text-slate-300 leading-relaxed">
+          <span className="mr-2 rounded bg-slate-800 px-1.5 py-0.5 font-mono text-[10px] tracking-wider text-slate-200">
             {trendNote.label}
           </span>
           {trendNote.text}

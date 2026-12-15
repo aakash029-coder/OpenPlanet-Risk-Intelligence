@@ -418,7 +418,7 @@ export function CompareTable({
                   return (
                     <td key={r.query} className="py-3.5 px-4 text-right align-top">
                       {hasMitigation && baseV != null && (
-                        <div className="text-[11px] font-sans tabular-nums text-[#6B7686] mb-0.5">
+                        <div className="text-[11px] font-sans tabular-nums text-slate-300 mb-0.5">
                           Base {m.fmt(baseV)}
                         </div>
                       )}

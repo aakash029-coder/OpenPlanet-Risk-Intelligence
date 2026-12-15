@@ -6,6 +6,7 @@ import {
   useClimateData, CityClimateData,
 } from "@/context/ClimateDataContext";
 import { formatCoord, formatWetBulb } from "@/lib/format";
+import { computeAdaptationCooling } from "@/lib/adaptationPhysics";
 import { ExcelExportIconButton, type ExcelExportData } from "@/components/ExcelExport";
 
 import {
@@ -180,9 +181,21 @@ export default function ResearchModule({ baseTarget }: { baseTarget: string }) {
   const result      = primaryData;   // alias for readability
   const selectedProj = result?.projections?.find(p => p.year === selectedYear) ?? null;
 
+  const ci = result?.climateIntelligence as { koppen_class?: string; adaptation_params?: { canopy_max_c?: number; albedo_max_c?: number } } | null | undefined;
+  const cityKoppen = typeof ci?.koppen_class === "string" ? ci.koppen_class : undefined;
+  const canopyMax = ci?.adaptation_params?.canopy_max_c ?? 1.2;
+  const albedoMax = ci?.adaptation_params?.albedo_max_c ?? 0.8;
+
   const getMitigatedData = () => {
     if (!result || !selectedProj) return null;
-    const cooling    = (canopy / 100) * 1.2 + (albedo / 100) * 0.8;
+    const { totalCooling: cooling } = computeAdaptationCooling({
+      canopy,
+      albedo,
+      canopyMax,
+      albedoMax,
+      lat: result.lat ?? 0,
+      koppen: cityKoppen,
+    });
     const effHW      = Math.max(0, selectedProj.heatwave_days - cooling * 3.5);
     const hwR        = selectedProj.heatwave_days > 0 ? effHW / selectedProj.heatwave_days : 1;
     const combined   = hwR * Math.max(0, 1 - cooling * 0.08);
@@ -633,6 +646,10 @@ export default function ResearchModule({ baseTarget }: { baseTarget: string }) {
             gdp_usd={result.gdp_usd} population={result.population}
             canopy={canopy} albedo={albedo}
             setCanopy={setCanopy} setAlbedo={setAlbedo}
+            lat={result.lat ?? 0}
+            koppen={cityKoppen}
+            canopyMax={canopyMax}
+            albedoMax={albedoMax}
           />
 
           <MortalityDecomposition
