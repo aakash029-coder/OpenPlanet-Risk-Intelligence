@@ -72,9 +72,9 @@ export default function HistoricalErasPanel({
 
   const referenceMax = Math.max(
     projectedPeakTemp && Number.isFinite(projectedPeakTemp) ? projectedPeakTemp : 0,
-    baseTxx,
-    era2Txx,
-    era3Txx,
+    baseTx5d,
+    era2Tx5d,
+    era3Tx5d,
     1,
   );
   const hasProjectedRef = Boolean(projectedPeakTemp && Number.isFinite(projectedPeakTemp));
@@ -85,33 +85,27 @@ export default function HistoricalErasPanel({
       period: historicalEras.era1?.label || '1995–2004',
       peak: historicalEras.era1?.peak_temp,
       peakNum: baseTx5d,
-      peakTxx: baseTxx,
       mean: historicalEras.era1?.avg_mean_temp,
-      color: '#4B9CD3',
       delta: null as string | null,
-      deltaNegative: false,
+      deltaWarming: false,
     },
     {
       title: 'Mid-Record Era',
       period: historicalEras.era2?.label || '2005–2014',
       peak: historicalEras.era2?.peak_temp,
       peakNum: era2Tx5d,
-      peakTxx: era2Txx,
       mean: historicalEras.era2?.avg_mean_temp,
-      color: '#E89B3C',
       delta: delta2Text,
-      deltaNegative: delta2Val < 0,
+      deltaWarming: delta2Val > 0.1,
     },
     {
       title: 'Current Climate',
       period: historicalEras.era3?.label || '2015–2024',
       peak: historicalEras.era3?.peak_temp,
       peakNum: era3Tx5d,
-      peakTxx: era3Txx,
       mean: historicalEras.era3?.avg_mean_temp,
-      color: '#E05252',
       delta: delta3Text,
-      deltaNegative: delta3Val < 0,
+      deltaWarming: delta3Val > 0.1,
     },
   ];
 
@@ -122,13 +116,13 @@ export default function HistoricalErasPanel({
           Historical Climate Record
         </h2>
         <span className="font-sans tabular-nums text-[12px] text-[#8B95A5]" title="10-year averages of ERA5 annual peaks can show natural decadal ENSO/NAO variability before warming accelerates post-2030.">
-          ERA5 observed non-overlapping decades{hasProjectedRef ? ` · TXx ratio vs ${targetYear} projected peak (${projectedPeakTemp!.toFixed(1)}°C)` : ''}
+          ERA5 observed non-overlapping decades{hasProjectedRef ? ` · Tx5d vs ${targetYear} projected (${projectedPeakTemp!.toFixed(1)}°C)` : ''}
         </span>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         {cards.map((c) => {
-          const fillPct = Math.max(8, Math.min(100, (c.peakTxx / referenceMax) * 100));
+          const fillPct = Math.max(8, Math.min(100, (c.peakNum / referenceMax) * 100));
           return (
             <div
               key={c.title}
@@ -136,7 +130,7 @@ export default function HistoricalErasPanel({
             >
               <div>
                 <div className="flex items-center justify-between gap-2 mb-4">
-                  <p className="font-sans text-[13px] font-semibold" style={{ color: c.color }}>
+                  <p className="font-sans text-[13px] font-semibold text-[#94A3B8]">
                     {c.title}
                   </p>
                   <div className="flex items-center gap-2">
@@ -147,9 +141,9 @@ export default function HistoricalErasPanel({
                       <span
                         className="font-sans tabular-nums text-[11px] font-semibold px-2 py-0.5 rounded-md border"
                         style={{
-                          color: c.deltaNegative ? '#4B9CD3' : c.color,
-                          borderColor: c.deltaNegative ? 'rgba(75,156,211,0.3)' : `${c.color}44`,
-                          backgroundColor: c.deltaNegative ? 'rgba(75,156,211,0.1)' : `${c.color}14`,
+                          color: c.deltaWarming ? '#F59E0B' : '#60A5FA',
+                          borderColor: c.deltaWarming ? 'rgba(245,158,11,0.35)' : 'rgba(96,165,250,0.30)',
+                          backgroundColor: c.deltaWarming ? 'rgba(245,158,11,0.12)' : 'rgba(96,165,250,0.10)',
                         }}
                       >
                         {c.delta}
@@ -161,10 +155,7 @@ export default function HistoricalErasPanel({
                 <div className="flex items-end justify-between gap-4">
                   <div>
                     <SustainedHeatLabel />
-                    <p
-                      className="text-[32px] md:text-[34px] font-sans font-semibold leading-none tabular-nums tracking-[-0.02em]"
-                      style={{ color: c.color }}
-                    >
+                    <p className="text-[32px] md:text-[34px] font-sans font-semibold leading-none tabular-nums tracking-[-0.02em] text-[#F1F5F9]">
                       {c.peak}°C
                     </p>
                   </div>
@@ -181,18 +172,15 @@ export default function HistoricalErasPanel({
 
               <div className="mt-5 pt-3 border-t border-white/[0.06]">
                 <div className="flex items-center justify-between text-[11px] font-sans tabular-nums text-[#8B95A5] mb-1.5">
-                  <span>Era Peak TXx Ratio</span>
+                  <span>{hasProjectedRef ? `vs ${targetYear} Projected Tx5d` : 'Observed Tx5d'}</span>
                   <span>
-                    {c.peakTxx.toFixed(1)}°C / {referenceMax.toFixed(1)}°C
+                    {c.peakNum.toFixed(1)}°C{hasProjectedRef ? ` vs ${projectedPeakTemp!.toFixed(1)}°C` : ''}
                   </span>
                 </div>
                 <div className="w-full h-1.5 rounded-full bg-white/[0.06] overflow-hidden">
                   <div
-                    className="h-full rounded-full transition-all duration-500"
-                    style={{
-                      width: `${fillPct.toFixed(1)}%`,
-                      background: c.color,
-                    }}
+                    className="h-full rounded-full transition-all duration-500 bg-[#64748B]"
+                    style={{ width: `${fillPct.toFixed(1)}%` }}
                   />
                 </div>
               </div>
@@ -200,6 +188,12 @@ export default function HistoricalErasPanel({
           );
         })}
       </div>
+
+      {era3Tx5d < baseTx5d && (
+        <p className="mt-2.5 px-1 font-sans text-[11.5px] text-[#8B95A5]">
+          Note: 0.25° ERA5 daytime maxima reflect regional decadal variability (aerosols, irrigation, ENSO); 2050 CMIP6 warming is anchored to the recent baseline.
+        </p>
+      )}
     </div>
   );
 }

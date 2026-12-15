@@ -269,6 +269,25 @@ const gridProps = {
   vertical: false,
 };
 
+function computeNiceEconAxis(maxVal: number): { topTick: number; ticks: number[] } {
+  if (!Number.isFinite(maxVal) || maxVal <= 0) {
+    return { topTick: 1, ticks: [0, 0.25, 0.5, 0.75, 1] };
+  }
+  const targetMax = maxVal * 1.08;
+  const roughStep = targetMax / 4;
+  const mag = Math.pow(10, Math.floor(Math.log10(roughStep)));
+  const norm = roughStep / mag;
+  const niceFactor = [1, 1.5, 2, 2.5, 5, 10].find((f) => f >= norm) ?? 10;
+  const niceStep = Number((niceFactor * mag).toPrecision(10));
+  const stepCount = Math.max(1, Math.ceil(targetMax / niceStep));
+  const topTick = Number((stepCount * niceStep).toPrecision(10));
+  const ticks: number[] = [];
+  for (let i = 0; i <= stepCount; i += 1) {
+    ticks.push(Number((i * niceStep).toPrecision(10)));
+  }
+  return { topTick, ticks };
+}
+
 export const AnalyticsSection = ({
   isLoading,
   isInitialized,
@@ -335,6 +354,12 @@ export const AnalyticsSection = ({
     chartData.economic?.find((d: any) => String(d.year) === '2050')?.noAction ??
     chartData.economic?.[chartData.economic.length - 1]?.noAction ??
     0;
+
+  const econMaxVal = Math.max(
+    0,
+    ...(chartData.economic ?? []).map((d: any) => Number(d.noAction ?? 0)),
+  );
+  const econAxis = computeNiceEconAxis(econMaxVal);
 
   return (
     <div className="w-full space-y-0 bg-[#0D1117]">
@@ -458,7 +483,8 @@ export const AnalyticsSection = ({
                       <YAxis
                         {...axisProps}
                         width={60}
-                        domain={[0, (dataMax: number) => (dataMax > 0 ? dataMax * 1.18 : 1)]}
+                        domain={[0, econAxis.topTick]}
+                        ticks={econAxis.ticks}
                         tickFormatter={(v) => {
                           const usd = Number(v) * 1_000_000;
                           if (usd === 0) return '$0';

@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import { useSession } from 'next-auth/react';
 import dynamic from "next/dynamic";
 
@@ -72,12 +73,25 @@ function ExportDataMenu({
 }) {
   const [open, setOpen] = useState(false);
   const [exportedFmt, setExportedFmt] = useState<string | null>(null);
-  const menuRef = useRef<HTMLDivElement | null>(null);
+  const [menuCoords, setMenuCoords] = useState<{ top: number; bottom: number; left: number; right: number; width: number } | null>(null);
+  const buttonRef = useRef<HTMLButtonElement | null>(null);
+  const portalMenuRef = useRef<HTMLDivElement | null>(null);
+
+  const updateCoords = useCallback(() => {
+    if (!buttonRef.current) return;
+    const r = buttonRef.current.getBoundingClientRect();
+    setMenuCoords({ top: r.top, bottom: r.bottom, left: r.left, right: r.right, width: r.width });
+  }, []);
 
   useEffect(() => {
     if (!open) return;
+    updateCoords();
     const onDocClick = (e: MouseEvent) => {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+      const target = e.target as Node;
+      if (
+        buttonRef.current && !buttonRef.current.contains(target) &&
+        portalMenuRef.current && !portalMenuRef.current.contains(target)
+      ) {
         setOpen(false);
       }
     };
@@ -86,11 +100,15 @@ function ExportDataMenu({
     };
     document.addEventListener('mousedown', onDocClick);
     window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('resize', updateCoords);
+    window.addEventListener('scroll', updateCoords, true);
     return () => {
       document.removeEventListener('mousedown', onDocClick);
       window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('resize', updateCoords);
+      window.removeEventListener('scroll', updateCoords, true);
     };
-  }, [open]);
+  }, [open, updateCoords]);
 
   if (!payload) return null;
 
@@ -108,11 +126,69 @@ function ExportDataMenu({
     window.setTimeout(() => setExportedFmt(null), 2000);
   };
 
+  const menuContent =
+    open && menuCoords && typeof document !== 'undefined'
+      ? createPortal(
+          <div
+            ref={portalMenuRef}
+            role="menu"
+            aria-label="Open data export formats"
+            className="fixed z-[9999] rounded-lg border border-white/[0.12] bg-[#0D1117] shadow-2xl py-1"
+            style={
+              fullWidth
+                ? {
+                    left: menuCoords.left,
+                    width: menuCoords.width,
+                    bottom: window.innerHeight - menuCoords.top + 6,
+                  }
+                : {
+                    top: menuCoords.bottom + 6,
+                    right: Math.max(8, window.innerWidth - menuCoords.right),
+                    width: 192,
+                  }
+            }
+          >
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => handleExport('json')}
+              className="w-full text-left px-3.5 py-2 text-xs font-sans text-[#eef2f6] hover:bg-white/[0.06] flex items-center justify-between"
+            >
+              <span>JSON Data</span>
+              <span className="text-[11px] text-[#8b95a5]">.json</span>
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => handleExport('csv')}
+              className="w-full text-left px-3.5 py-2 text-xs font-sans text-[#eef2f6] hover:bg-white/[0.06] flex items-center justify-between"
+            >
+              <span>CSV Spreadsheet</span>
+              <span className="text-[11px] text-[#8b95a5]">.csv</span>
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => handleExport('geojson')}
+              className="w-full text-left px-3.5 py-2 text-xs font-sans text-[#eef2f6] hover:bg-white/[0.06] flex items-center justify-between"
+            >
+              <span>H3 GeoJSON Polygons</span>
+              <span className="text-[11px] text-[#8b95a5]">.geojson</span>
+            </button>
+          </div>,
+          document.body,
+        )
+      : null;
+
   return (
-    <div ref={menuRef} className={`relative ${fullWidth ? 'w-full' : ''}`}>
+    <div className={`relative ${fullWidth ? 'w-full' : ''}`}>
       <button
+        ref={buttonRef}
         type="button"
-        onClick={() => setOpen((v) => !v)}
+        onClick={() => {
+          if (!open) updateCoords();
+          setOpen((v) => !v);
+        }}
         aria-label="Export open climate data"
         aria-haspopup="menu"
         aria-expanded={open}
@@ -138,41 +214,7 @@ function ExportDataMenu({
         </svg>
       </button>
 
-      {open && (
-        <div
-          role="menu"
-          aria-label="Open data export formats"
-          className={`absolute ${fullWidth ? 'left-0 right-0 bottom-full mb-1.5' : 'right-0 top-full mt-1.5 w-48'} z-[80] rounded-lg border border-white/[0.12] bg-[#0D1117] shadow-2xl py-1`}
-        >
-          <button
-            type="button"
-            role="menuitem"
-            onClick={() => handleExport('json')}
-            className="w-full text-left px-3.5 py-2 text-xs font-sans text-[#eef2f6] hover:bg-white/[0.06] flex items-center justify-between"
-          >
-            <span>JSON Data</span>
-            <span className="text-[11px] text-[#8b95a5]">.json</span>
-          </button>
-          <button
-            type="button"
-            role="menuitem"
-            onClick={() => handleExport('csv')}
-            className="w-full text-left px-3.5 py-2 text-xs font-sans text-[#eef2f6] hover:bg-white/[0.06] flex items-center justify-between"
-          >
-            <span>CSV Spreadsheet</span>
-            <span className="text-[11px] text-[#8b95a5]">.csv</span>
-          </button>
-          <button
-            type="button"
-            role="menuitem"
-            onClick={() => handleExport('geojson')}
-            className="w-full text-left px-3.5 py-2 text-xs font-sans text-[#eef2f6] hover:bg-white/[0.06] flex items-center justify-between"
-          >
-            <span>H3 GeoJSON Polygons</span>
-            <span className="text-[11px] text-[#8b95a5]">.geojson</span>
-          </button>
-        </div>
-      )}
+      {menuContent}
     </div>
   );
 }
@@ -293,7 +335,7 @@ function DashboardPageInner() {
 
       {/* Dashboard tab nav */}
       <nav aria-label="Dashboard sections"
-           className="w-full h-11 shrink-0 sticky top-14 z-40 border-b border-white/[0.08] bg-[#07090D] overflow-hidden"
+           className="w-full h-11 shrink-0 sticky top-14 z-50 border-b border-white/[0.08] bg-[#07090D]"
            style={{ touchAction: 'pan-y' }}>
         <div className="flex items-center justify-between h-full px-2 sm:px-4 md:px-10 lg:px-16 w-full">
           <div className="flex items-center justify-between md:justify-start w-full md:w-auto h-full">
