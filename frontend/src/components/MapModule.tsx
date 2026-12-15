@@ -551,10 +551,10 @@ export default function MapModule({
         loss_scope: currentProjection.loss_scope ?? predictLossMeta?.scope ?? null,
         baseline: {
           peak_txx_c: baseT,
-          heatwave_days: baseH,
+          heatwave_days: Math.round(baseH),
           wbt_max_c: baseW,
-          attributable_deaths: baseD,
-          economic_decay_usd: baseL,
+          attributable_deaths: Math.round(baseD),
+          economic_decay_usd: Math.round(baseL),
         },
       },
       historicalEras,

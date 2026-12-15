@@ -31,6 +31,8 @@ def _build_audit_trail(
     txx: Optional[float] = None,
     deaths: Optional[int] = None,
     econ_loss: Optional[float] = None,
+    wbt_baseline_p95_c: Optional[float] = None,
+    wbt_warming_delta_c: Optional[float] = None,
 ) -> dict:
     """Build a transparent, human-readable audit trail for all scientific formulas."""
     if zone is None:
@@ -102,7 +104,34 @@ def _build_audit_trail(
         )
 
     wbt_result = _stull_wetbulb(tx5d, rh, zone.zone)
-    wbt_display = true_wbt if true_wbt is not None else wbt_result.wbt_celsius
+    wbt_display = round(true_wbt if true_wbt is not None else wbt_result.wbt_celsius, 2)
+
+    if true_wbt is not None and wbt_baseline_p95_c is not None:
+        wb_base = round(wbt_baseline_p95_c, 2)
+        wb_delta = round(wbt_display - wb_base, 2)
+        wb_formula = "WBT = ERA5_WBT_p95 (co-occurring Stull 2011) + CMIP6_ΔWBT"
+        wb_sign = "+" if wb_delta >= 0 else "−"
+        wb_computation = (
+            f"{wbt_display:.2f}°C = {wb_base:.2f}°C (ERA5 P95 co-occurring WBT) "
+            f"{wb_sign} {abs(wb_delta):.2f}°C (CMIP6 delta)"
+        )
+        wb_vars = {
+            "wbt_baseline_p95_c": wb_base,
+            "wbt_warming_delta_c": wb_delta,
+            "tx5d_c": round(tx5d, 2),
+            "rh_p95_context_pct": round(rh, 1),
+            "survivability_cap": "35.0°C (Sherwood & Huber 2010)",
+        }
+    else:
+        wb_formula = "WBT = Stull (2011) empirical equation (fallback)"
+        wb_computation = f"{wbt_display:.2f}°C = Stull({tx5d:.2f}°C, {rh:.1f}%)"
+        wb_vars = {
+            "wbt_baseline_p95_c": None,
+            "wbt_warming_delta_c": None,
+            "tx5d_c": round(tx5d, 2),
+            "rh_p95_context_pct": round(rh, 1),
+            "survivability_cap": "35.0°C (Sherwood & Huber 2010)",
+        }
 
     return {
         "climate_zone": {
@@ -160,12 +189,9 @@ def _build_audit_trail(
             "source": "Burke et al. (2018), Nature & ILO Heat Stress Standards",
         },
         "wetbulb": {
-            "formula": "WBT = Stull (2011) pure empirical equation",
-            "variables": {
-                "T": round(tx5d, 2),
-                "RH": round(rh, 1),
-                "survivability_cap": "35.0°C (Sherwood & Huber 2010)",
-            },
+            "formula": wb_formula,
+            "variables": wb_vars,
+            "computation": wb_computation,
             "result": round(wbt_display, 2),
             "capped": wbt_display >= 35.0,
             "theoretical_uncapped": wbt_result.theoretical_uncapped_wbt,

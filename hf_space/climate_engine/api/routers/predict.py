@@ -470,10 +470,16 @@ async def predict(request: Request, req: PredictionRequest, response: Response):
         tx5d=tx5d,
         rh=rh_p95,
         zone=zone_obj_target,
-        true_wbt=true_wbt_proj,
+        true_wbt=wbt_proj if wb_profile else None,
         txx=txx,
         deaths=deaths,
         econ_loss=final_loss,
+        wbt_baseline_p95_c=wb_profile["baseline_wb_c"] if wb_profile else None,
+        wbt_warming_delta_c=(
+            (wbt_proj - wb_profile["baseline_wb_c"])
+            if (wb_profile and wbt_proj is not None)
+            else None
+        ),
     )
 
     logger.info(
@@ -562,7 +568,7 @@ async def predict(request: Request, req: PredictionRequest, response: Response):
             "loss": loss_str,
             "loss_label": econ_scope["label"],
             "loss_scope": econ_scope["scope"],
-            "heatwave": str(int(hw_days_tgt)),
+            "heatwave": str(round(hw_days_tgt)),
             "wbt": wbt_str,
             "wbt_live": f"{wbt_live:.1f}",
             "wbt_capped": wbt_capped,

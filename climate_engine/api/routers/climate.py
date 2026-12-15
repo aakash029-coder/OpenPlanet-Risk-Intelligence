@@ -243,10 +243,16 @@ async def climate_risk(request: Request, req: ClimateRiskRequest, response: Resp
                 tx5d=tx5d,
                 rh=rh_p95,
                 zone=zone_obj,
-                true_wbt=true_wbt_yr,
+                true_wbt=wbt if wb_profile_yr else None,
                 txx=txx,
                 deaths=deaths,
                 econ_loss=econ_loss,
+                wbt_baseline_p95_c=wb_profile_yr["baseline_wb_c"] if wb_profile_yr else None,
+                wbt_warming_delta_c=(
+                    (wbt - wb_profile_yr["baseline_wb_c"])
+                    if wb_profile_yr
+                    else None
+                ),
             )
 
             if wbt >= 31:
@@ -259,7 +265,7 @@ async def climate_risk(request: Request, req: ClimateRiskRequest, response: Resp
             projection_records.append({
                 "year": year,
                 "source": proj["source"],
-                "heatwave_days": int(hw_days),
+                "heatwave_days": round(hw_days),
                 "peak_tx5d_c": round(tx5d, 2),
                 "peak_txx_c": round(txx, 2),
                 "mean_temp_c": round(mean_temp, 2),
