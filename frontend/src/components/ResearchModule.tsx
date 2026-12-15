@@ -638,6 +638,7 @@ export default function ResearchModule({ baseTarget }: { baseTarget: string }) {
           <MortalityDecomposition
             selectedProj={selectedProj}
             population={result.population}
+            gdpUsd={result.gdp_usd}
             onCalcClick={() => setCalcModal({ open: true, key: "mortality" })}
           />
 

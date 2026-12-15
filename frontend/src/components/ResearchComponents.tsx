@@ -362,19 +362,43 @@ export const AdaptationROI = ({
 export const MortalityDecomposition = ({
   selectedProj,
   population,
+  gdpUsd = null,
   onCalcClick,
 }: {
   selectedProj: Projection;
   population: number | null;
+  gdpUsd?: number | null;
   onCalcClick: () => void;
 }) => {
-  const totalDeaths = selectedProj.attributable_deaths;
+  const totalDeaths = Math.round(selectedProj.attributable_deaths);
   const wbt = selectedProj.wbt_max_c ?? 28;
+  const gdpPerCapita =
+    gdpUsd && population && population > 0 ? gdpUsd / population : 12000;
+
+  // WHO / UN WPP age-specific annual all-cause baseline mortality (M_0,a per 1,000/yr)
+  // and UN WPP demographic structure stratified by GDP per capita.
+  const tier =
+    gdpPerCapita >= 20000
+      ? {
+          pop: { elderly: 0.13, working: 0.66, children: 0.21 },
+          m0: { elderly: 42.0, working: 2.4, children: 0.3 },
+        }
+      : gdpPerCapita >= 4000
+      ? {
+          pop: { elderly: 0.07, working: 0.68, children: 0.25 },
+          m0: { elderly: 48.0, working: 3.5, children: 1.8 },
+        }
+      : {
+          pop: { elderly: 0.04, working: 0.56, children: 0.4 },
+          m0: { elderly: 55.0, working: 5.5, children: 4.0 },
+        };
+
   const cohorts = [
     {
       label: 'Elderly (65+)',
-      share: 0.12,
-      vuln: 3.2,
+      share: tier.pop.elderly,
+      baselineM0: tier.m0.elderly,
+      vuln: 1.8,
       hexColor: '#E05252',
       textColor: 'text-[#E05252]',
       badgeStyle: 'border-[#E05252]/30 bg-[#E05252]/10 text-[#E05252]',
@@ -394,7 +418,8 @@ export const MortalityDecomposition = ({
     },
     {
       label: 'Working Age (15–64)',
-      share: 0.65,
+      share: tier.pop.working,
+      baselineM0: tier.m0.working,
       vuln: 1.0,
       hexColor: '#E89B3C',
       textColor: 'text-[#E89B3C]',
@@ -415,8 +440,9 @@ export const MortalityDecomposition = ({
     },
     {
       label: 'Children (0–14)',
-      share: 0.23,
-      vuln: 1.8,
+      share: tier.pop.children,
+      baselineM0: tier.m0.children,
+      vuln: 1.2,
       hexColor: '#4B9CD3',
       textColor: 'text-[#4B9CD3]',
       badgeStyle: 'border-[#4B9CD3]/30 bg-[#4B9CD3]/10 text-[#4B9CD3]',
@@ -436,12 +462,23 @@ export const MortalityDecomposition = ({
     },
   ];
 
-  const totalWeight = cohorts.reduce((s, c) => s + c.share * c.vuln, 0);
-  const withDeaths = cohorts.map((c) => ({
+  const weights = cohorts.map((c) => c.share * c.baselineM0 * c.vuln);
+  const totalWeight = weights.reduce((s, w) => s + w, 0) || 1;
+  const rawDeaths = weights.map((w) => Math.round((totalDeaths * w) / totalWeight));
+  const residual = totalDeaths - rawDeaths.reduce((s, d) => s + d, 0);
+  if (residual !== 0 && rawDeaths.length > 0) {
+    let maxIdx = 0;
+    for (let i = 1; i < weights.length; i += 1) {
+      if (weights[i] > weights[maxIdx]) maxIdx = i;
+    }
+    rawDeaths[maxIdx] += residual;
+  }
+
+  const withDeaths = cohorts.map((c, i) => ({
     ...c,
-    deaths: Math.round((totalDeaths * (c.share * c.vuln)) / totalWeight),
-    popCount: Math.round(((population ?? 5e6) * c.share)),
-    deathPct: ((c.share * c.vuln) / totalWeight) * 100,
+    deaths: rawDeaths[i],
+    popCount: Math.round((population ?? 5e6) * c.share),
+    deathPct: (weights[i] / totalWeight) * 100,
   }));
   const [tab, setTab] = useState<'deaths' | 'factors' | 'interventions'>('deaths');
 
@@ -453,7 +490,7 @@ export const MortalityDecomposition = ({
             Heat Mortality Age Decomposition
           </h3>
           <p className="text-[12.5px] font-sans text-[#9AA5B4] mt-1">
-            World Bank demographic cohort split · GBD 2019 vulnerability multipliers (global averages)
+            UN WPP demographic split · WHO baseline mortality (M₀) × heat vulnerability (RR)
           </p>
         </div>
         <div className="inline-flex bg-[#131922] rounded-lg p-1 border border-white/[0.08] shrink-0 self-start">
@@ -548,19 +585,19 @@ export const MortalityDecomposition = ({
                   {c.deaths.toLocaleString()}
                 </p>
                 <p className="text-[12px] font-sans tabular-nums text-[#8B95A5] mb-4">
-                  {fmt(c.deathPct, 1)}% of total · {c.vuln}× vulnerability
+                  {fmt(c.deathPct, 1)}% of total · M₀ {c.baselineM0}/1k · {c.vuln}× RR
                 </p>
                 <div className="space-y-3 mt-auto">
                   <div>
                     <div className="flex justify-between text-[11.5px] font-sans tabular-nums text-[#9AA5B4] mb-1">
-                      <span>Relative vulnerability</span>
+                      <span>Heat vulnerability (M₀ × RR)</span>
                       <span className="text-[#CBD5E1]">{c.vuln}×</span>
                     </div>
                     <div className="h-2 bg-[#07090D] rounded-full overflow-hidden border border-white/[0.06]">
                       <div
                         className="h-full rounded-full"
                         style={{
-                          width: `${Math.min(100, (c.vuln / 3.5) * 100)}%`,
+                          width: `${Math.min(100, (c.vuln / 2.0) * 100)}%`,
                           backgroundColor: c.hexColor,
                         }}
                       />
@@ -615,9 +652,9 @@ export const MortalityDecomposition = ({
 
       <SourceLine source="GBD 2019 age-specific mortality · UN World Urbanization Prospects (2022) · Gasparrini et al. (2017)" />
       <p className="mt-3 text-[12.5px] font-sans text-[#8B95A5] leading-relaxed bg-[#131922] border border-white/[0.06] rounded-xl px-4 py-3">
-        <span className="text-[#CBD5E1] font-semibold">Methodology:</span> Total deaths ({totalDeaths.toLocaleString()}) match the Gasparrini (2017) empirical model. Cohort distribution applies GBD 2019 vulnerability multipliers to UN WUP (2022) population shares, normalized to the city total.
+        <span className="text-[#CBD5E1] font-semibold">Methodology:</span> Total deaths ({totalDeaths.toLocaleString()}) match the Gasparrini (2017) empirical model. Cohort distribution weights UN WPP demographic shares by WHO age-specific all-cause baseline mortality rates (M₀,a per 1,000/yr) and physiological heat vulnerability multipliers (RR), normalized to the city total.
       </p>
-      <EstimateDisclaimer text="Cohort breakdowns apply global GBD (2019) vulnerability weights and UN WUP (2022) population shares. Actual age-specific mortality varies by demographics, indoor cooling, and healthcare access." />
+      <EstimateDisclaimer text="Cohort breakdowns weight UN WPP demographic shares by WHO age-specific baseline mortality rates (M₀) and heat vulnerability (RR). Actual age-specific mortality varies by demographics, indoor cooling, and healthcare access." />
     </div>
   );
 };
