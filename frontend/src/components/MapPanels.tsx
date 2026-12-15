@@ -347,9 +347,9 @@ export const LeftPanel = ({
         </div>
       )}
 
-      <div className="flex flex-col flex-1 min-h-0 overflow-visible lg:overflow-hidden">
+      <div className="flex flex-col gap-4 flex-1 min-h-0 overflow-visible lg:overflow-hidden">
         {/* Primary Control Form — tightly stacked in natural visual flow */}
-        <div className="px-4 pt-3.5 pb-3">
+        <div className="px-4 pt-3.5">
           {/* LOCATION SEARCH */}
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
@@ -588,9 +588,9 @@ export const LeftPanel = ({
           )}
         </div>
 
-        {/* Lower Context Stack anchored neatly to bottom */}
+        {/* Lower Context Stack directly below Run projection */}
         {isInitialized && (
-          <div className="mt-auto border-t border-white/[0.08] px-4 py-3 space-y-2.5">
+          <div className="border-t border-slate-800/80 px-4 pt-4 pb-3 space-y-2.5">
             <div className="flex items-baseline justify-between gap-2">
               <span className="text-[11.5px] font-sans font-semibold text-[#F3F6FA]">
                 Adaptation Scenario
