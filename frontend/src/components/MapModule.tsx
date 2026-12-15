@@ -594,6 +594,7 @@ export default function MapModule({
         <HistoricalErasPanel
           historicalEras={historicalEras}
           projectedPeakTemp={currentProjection ? (currentProjection.peak_txx_c ?? currentProjection.peak_tx5d_c) : null}
+          projectedTx5d={currentProjection ? (currentProjection.peak_tx5d_c ?? currentProjection.peak_txx_c) : null}
           targetYear={year}
         />
       )}

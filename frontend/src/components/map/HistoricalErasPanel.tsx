@@ -11,7 +11,68 @@ type EraData = {
 export interface HistoricalErasPanelProps {
   historicalEras: Record<string, EraData>;
   projectedPeakTemp?: number | null;
+  projectedTx5d?: number | null;
   targetYear?: number | string;
+}
+
+const round1 = (v: number): number => {
+  const r = Math.round(v * 10) / 10;
+  return Math.abs(r) < 0.05 ? 0 : r;
+};
+
+const fmtDelta = (v: number): string => {
+  const r = round1(v);
+  return r > 0 ? `+${r.toFixed(1)}°C` : `${r.toFixed(1)}°C`;
+};
+
+function getGlobalTrendNote(params: {
+  e1: number;
+  e2: number;
+  e3: number;
+  m1?: number | null;
+  m3?: number | null;
+  proj: number;
+  targetYear?: string | number;
+}): { label: string; text: string } | null {
+  const { e1, e2, e3, m1, m3, proj, targetYear = "2050" } = params;
+  if (![e1, e2, e3, proj].every((n) => typeof n === "number" && Number.isFinite(n))) return null;
+
+  const r1 = round1(e1), r2 = round1(e2), r3 = round1(e3), rp = round1(proj);
+  const netTx = round1(r3 - r1);
+  const meanPart =
+    typeof m1 === "number" && typeof m3 === "number" && Number.isFinite(m1) && Number.isFinite(m3)
+      ? ` (${fmtDelta(m3 - m1)} annual mean)`
+      : "";
+  const futureClause =
+    rp > r3
+      ? `${targetYear} CMIP6 warming (${rp.toFixed(1)}°C) anchors forced radiative warming to the recent climatological baseline.`
+      : `Selected ${targetYear} projection (${rp.toFixed(1)}°C) reflects multi-model ensemble averaging and any active adaptation cooling relative to the 2015–2024 peak.`;
+
+  if (r3 < r1) {
+    return {
+      label: "DECADAL MASKING",
+      text: `30-yr ERA5 delta: ${fmtDelta(netTx)} Tx5d${meanPart}. 10-yr 0.25° daytime maxima reflect regional variability (aerosols, irrigation, ENSO/NAO) and omit sub-grid urban concrete growth; ${futureClause}`,
+    };
+  }
+  if (r2 < r1) {
+    return {
+      label: "EXTREME-EVENT VARIANCE",
+      text: `30-yr net shift: ${fmtDelta(netTx)} Tx5d${meanPart}. Mid-record dip reflects single-decade extreme heatwaves inside a 10-yr window rather than cooling; ${futureClause}`,
+    };
+  }
+  if (r2 > r3) {
+    return {
+      label: "DECADAL OSCILLATION",
+      text: `30-yr net shift: ${fmtDelta(netTx)} Tx5d${meanPart}. The 2005–2014 peak reflects concentrated extreme years in a short 10-yr sample; ${futureClause}`,
+    };
+  }
+  if (rp < r3) {
+    return { label: "RECENT PEAK VS PROJECTION", text: `30-yr net shift: ${fmtDelta(netTx)} Tx5d${meanPart}. ${futureClause}` };
+  }
+  if (netTx <= 0.2 && round1(rp - r3) >= 1.0) {
+    return { label: "MASKED BASELINE", text: `30-yr ERA5 Tx5d stayed near-flat (${fmtDelta(netTx)}${meanPart}) due to short-term regional variability; ${futureClause}` };
+  }
+  return null;
 }
 
 function SustainedHeatLabel() {
@@ -50,6 +111,7 @@ function SustainedHeatLabel() {
 export default function HistoricalErasPanel({
   historicalEras,
   projectedPeakTemp,
+  projectedTx5d,
   targetYear = 2050,
 }: HistoricalErasPanelProps) {
   const baseTx5d = parseFloat(historicalEras.era1?.peak_temp ?? '0');
@@ -70,14 +132,29 @@ export default function HistoricalErasPanel({
   const delta3Icon = delta3Val < 0 ? '▼' : '▲';
   const delta3Text = `${delta3Icon} ${delta3Val >= 0 ? `+${delta3}` : delta3}°C`;
 
+  const projTx5d = projectedTx5d ?? projectedPeakTemp ?? null;
   const referenceMax = Math.max(
-    projectedPeakTemp && Number.isFinite(projectedPeakTemp) ? projectedPeakTemp : 0,
+    projTx5d && Number.isFinite(projTx5d) ? projTx5d : 0,
     baseTx5d,
     era2Tx5d,
     era3Tx5d,
     1,
   );
-  const hasProjectedRef = Boolean(projectedPeakTemp && Number.isFinite(projectedPeakTemp));
+  const hasProjectedRef = Boolean(projTx5d !== null && Number.isFinite(projTx5d));
+
+  const m1Val = historicalEras.era1?.avg_mean_temp != null ? parseFloat(historicalEras.era1.avg_mean_temp) : null;
+  const m3Val = historicalEras.era3?.avg_mean_temp != null ? parseFloat(historicalEras.era3.avg_mean_temp) : null;
+  const trendNote = hasProjectedRef
+    ? getGlobalTrendNote({
+        e1: baseTx5d,
+        e2: era2Tx5d,
+        e3: era3Tx5d,
+        m1: m1Val,
+        m3: m3Val,
+        proj: projTx5d!,
+        targetYear,
+      })
+    : null;
 
   const cards = [
     {
@@ -116,7 +193,7 @@ export default function HistoricalErasPanel({
           Historical Climate Record
         </h2>
         <span className="font-sans tabular-nums text-[12px] text-[#8B95A5]" title="10-year averages of ERA5 annual peaks can show natural decadal ENSO/NAO variability before warming accelerates post-2030.">
-          ERA5 observed non-overlapping decades{hasProjectedRef ? ` · Tx5d vs ${targetYear} projected (${projectedPeakTemp!.toFixed(1)}°C)` : ''}
+          ERA5 observed non-overlapping decades{hasProjectedRef ? ` · Tx5d vs ${targetYear} projected (${projTx5d!.toFixed(1)}°C)` : ''}
         </span>
       </div>
 
@@ -174,7 +251,7 @@ export default function HistoricalErasPanel({
                 <div className="flex items-center justify-between text-[11px] font-sans tabular-nums text-[#8B95A5] mb-1.5">
                   <span>{hasProjectedRef ? `vs ${targetYear} Projected Tx5d` : 'Observed Tx5d'}</span>
                   <span>
-                    {c.peakNum.toFixed(1)}°C{hasProjectedRef ? ` vs ${projectedPeakTemp!.toFixed(1)}°C` : ''}
+                    {c.peakNum.toFixed(1)}°C{hasProjectedRef ? ` vs ${projTx5d!.toFixed(1)}°C` : ''}
                   </span>
                 </div>
                 <div className="w-full h-1.5 rounded-full bg-white/[0.06] overflow-hidden">
@@ -189,10 +266,13 @@ export default function HistoricalErasPanel({
         })}
       </div>
 
-      {era3Tx5d < baseTx5d && (
-        <p className="mt-2.5 px-1 font-sans text-[11.5px] text-[#8B95A5]">
-          Note: 0.25° ERA5 daytime maxima reflect regional decadal variability (aerosols, irrigation, ENSO); 2050 CMIP6 warming is anchored to the recent baseline.
-        </p>
+      {trendNote && (
+        <div className="mt-3 rounded-lg border border-slate-800 bg-slate-900/60 px-3.5 py-2.5 text-xs text-slate-400 leading-relaxed">
+          <span className="mr-2 rounded bg-slate-800 px-1.5 py-0.5 font-mono text-[10px] tracking-wider text-slate-300">
+            {trendNote.label}
+          </span>
+          {trendNote.text}
+        </div>
       )}
     </div>
   );
