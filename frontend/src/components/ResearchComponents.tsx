@@ -370,28 +370,53 @@ export const MortalityDecomposition = ({
   gdpUsd?: number | null;
   onCalcClick: () => void;
 }) => {
-  const totalDeaths = Math.round(selectedProj.attributable_deaths);
+  const rawTotalDeaths = Number.isFinite(selectedProj.attributable_deaths)
+    ? Math.round(selectedProj.attributable_deaths)
+    : 0;
+  const totalDeaths = rawTotalDeaths > 0 ? rawTotalDeaths : 0;
   const wbt = selectedProj.wbt_max_c ?? 28;
-  const gdpPerCapita =
-    gdpUsd && population && population > 0 ? gdpUsd / population : 12000;
+  const rawGdpPc =
+    gdpUsd !== null &&
+    gdpUsd !== undefined &&
+    population !== null &&
+    population !== undefined &&
+    Number.isFinite(gdpUsd) &&
+    Number.isFinite(population) &&
+    population > 0 &&
+    gdpUsd > 0
+      ? gdpUsd / population
+      : 6000.0;
+  const gdpPerCapita = Number.isFinite(rawGdpPc) && rawGdpPc > 0 ? rawGdpPc : 6000.0;
 
-  // WHO / UN WPP age-specific annual all-cause baseline mortality (M_0,a per 1,000/yr)
-  // and UN WPP demographic structure stratified by GDP per capita.
-  const tier =
-    gdpPerCapita >= 20000
-      ? {
-          pop: { elderly: 0.13, working: 0.66, children: 0.21 },
-          m0: { elderly: 42.0, working: 2.4, children: 0.3 },
-        }
-      : gdpPerCapita >= 4000
-      ? {
-          pop: { elderly: 0.07, working: 0.68, children: 0.25 },
-          m0: { elderly: 48.0, working: 3.5, children: 1.8 },
-        }
-      : {
-          pop: { elderly: 0.04, working: 0.56, children: 0.4 },
-          m0: { elderly: 55.0, working: 5.5, children: 4.0 },
-        };
+  // Piecewise linear interpolation on x = log10(clamp(gdp_pc, 1000, 35000))
+  // across 3 WHO / UN WPP anchor points ($1k, $6k, $35k).
+  const clampedGdp = Math.min(35000, Math.max(1000, gdpPerCapita));
+  const x = Math.log10(clampedGdp);
+  const X_LOW = Math.log10(1000);   // 3.000
+  const X_MID = Math.log10(6000);   // ~3.778
+  const X_HIGH = Math.log10(35000); // ~4.544
+
+  const interp3 = (low: number, mid: number, high: number): number => {
+    if (x <= X_MID) {
+      const t = (x - X_LOW) / (X_MID - X_LOW);
+      return low + t * (mid - low);
+    }
+    const t = (x - X_MID) / (X_HIGH - X_MID);
+    return mid + t * (high - mid);
+  };
+
+  const tier = {
+    pop: {
+      elderly: interp3(0.04, 0.07, 0.13),
+      working: interp3(0.56, 0.68, 0.66),
+      children: interp3(0.40, 0.25, 0.21),
+    },
+    m0: {
+      elderly: Number(interp3(55.0, 48.0, 42.0).toFixed(2)),
+      working: Number(interp3(5.5, 3.5, 2.4).toFixed(2)),
+      children: Number(interp3(4.0, 1.8, 0.3).toFixed(2)),
+    },
+  };
 
   const cohorts = [
     {
@@ -462,23 +487,40 @@ export const MortalityDecomposition = ({
     },
   ];
 
-  const weights = cohorts.map((c) => c.share * c.baselineM0 * c.vuln);
-  const totalWeight = weights.reduce((s, w) => s + w, 0) || 1;
-  const rawDeaths = weights.map((w) => Math.round((totalDeaths * w) / totalWeight));
-  const residual = totalDeaths - rawDeaths.reduce((s, d) => s + d, 0);
-  if (residual !== 0 && rawDeaths.length > 0) {
-    let maxIdx = 0;
-    for (let i = 1; i < weights.length; i += 1) {
-      if (weights[i] > weights[maxIdx]) maxIdx = i;
-    }
-    rawDeaths[maxIdx] += residual;
+  const rawWeights = cohorts.map((c) => c.share * c.baselineM0 * c.vuln);
+  const rawTotalWeight = rawWeights.reduce((s, w) => s + w, 0);
+  const DEFAULT_MID_WEIGHTS = [0.07 * 48.0 * 1.8, 0.68 * 3.5 * 1.0, 0.25 * 1.8 * 1.2];
+  const weights =
+    Number.isFinite(rawTotalWeight) && rawTotalWeight > 0
+      ? rawWeights
+      : DEFAULT_MID_WEIGHTS;
+  const totalWeight = weights.reduce((s, w) => s + w, 0);
+
+  let maxIdx = 0;
+  for (let i = 1; i < weights.length; i += 1) {
+    if (weights[i] > weights[maxIdx]) maxIdx = i;
+  }
+
+  const rawDeaths =
+    totalDeaths <= 0
+      ? weights.map(() => 0)
+      : weights.map((w) => Math.round((totalDeaths * w) / totalWeight));
+  if (totalDeaths > 0 && rawDeaths.length > 0) {
+    const residual = totalDeaths - rawDeaths.reduce((s, d) => s + d, 0);
+    if (residual !== 0) rawDeaths[maxIdx] += residual;
+  }
+
+  const rawPcts = weights.map((w) => Math.round(((w / totalWeight) * 100) * 10) / 10);
+  const pctResidual = Math.round((100.0 - rawPcts.reduce((s, p) => s + p, 0)) * 10) / 10;
+  if (pctResidual !== 0 && rawPcts.length > 0) {
+    rawPcts[maxIdx] = Math.round((rawPcts[maxIdx] + pctResidual) * 10) / 10;
   }
 
   const withDeaths = cohorts.map((c, i) => ({
     ...c,
     deaths: rawDeaths[i],
     popCount: Math.round((population ?? 5e6) * c.share),
-    deathPct: (weights[i] / totalWeight) * 100,
+    deathPct: rawPcts[i],
   }));
   const [tab, setTab] = useState<'deaths' | 'factors' | 'interventions'>('deaths');
 
