@@ -30,6 +30,7 @@ export interface ExportOpenDataPayload {
   };
   historicalEras?: Record<string, unknown> | null;
   climateIntelligence?: Record<string, unknown> | null;
+  climate_intelligence?: Record<string, unknown> | null;
   auditTrail?: Record<string, unknown> | null;
   hexes: H3Datum[];
 }
@@ -114,15 +115,20 @@ function resolveH3Resolution(hexId: string): number {
   }
 }
 
-function resolveKoppenCode(ci?: Record<string, unknown> | null): string | null {
-  if (!ci) return null;
-  if (typeof ci.koppen_class === 'string' && ci.koppen_class) return ci.koppen_class;
-  if (typeof ci.koppen_code === 'string' && ci.koppen_code) return ci.koppen_code;
+function resolveKoppenCode(
+  ci?: Record<string, unknown> | null,
+  ciSnake?: Record<string, unknown> | null,
+): string | null {
+  const src = ci ?? ciSnake;
+  if (!src) return null;
+  if (typeof src.koppen_class === 'string' && src.koppen_class) return src.koppen_class;
+  if (typeof src.koppen_code === 'string' && src.koppen_code) return src.koppen_code;
   return null;
 }
 
 export function buildExportCsv(payload: ExportOpenDataPayload): string {
-  const koppen = resolveKoppenCode(payload.climateIntelligence) ?? '';
+  const koppen =
+    resolveKoppenCode(payload.climateIntelligence, payload.climate_intelligence) ?? '';
   const headers = [
     'record_type',
     'city',
@@ -151,7 +157,20 @@ export function buildExportCsv(payload: ExportOpenDataPayload): string {
     payload.adaptation.cool_roof_pct,
   ];
 
-  const rows: string[] = [headers.join(',')];
+  const rows: string[] = [
+    headers.join(','),
+    [
+      'metadata',
+      ...baseCols,
+      '',
+      'export_metadata',
+      'CC-BY-4.0',
+      'license',
+      'license=CC-BY-4.0; crs=WGS84; sources=Copernicus ERA5, CMIP6 WCRP, Uber H3, OpenStreetMap ODbL',
+    ]
+      .map(escapeCsvCell)
+      .join(','),
+  ];
   const metricEntries: Array<[string, number | null, string, string]> = [
     ['peak_txx_c', payload.metrics.peak_txx_c, 'degC', 'Annual maximum temperature projection'],
     ['heatwave_days', payload.metrics.heatwave_days, 'days/yr', 'Projected extreme heat days'],
@@ -188,7 +207,7 @@ export function buildExportCsv(payload: ExportOpenDataPayload): string {
 }
 
 export function buildExportGeoJson(payload: ExportOpenDataPayload): string {
-  const koppen = resolveKoppenCode(payload.climateIntelligence);
+  const koppen = resolveKoppenCode(payload.climateIntelligence, payload.climate_intelligence);
 
   const features = payload.hexes.flatMap((h) => {
     try {

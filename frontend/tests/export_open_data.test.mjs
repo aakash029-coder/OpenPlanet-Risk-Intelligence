@@ -22,7 +22,7 @@ const jsBody = exportSrc
   .replace(/function\s+closeRingIfNeeded\(ring:\s*number\[\]\[\]\):\s*number\[\]\[\]\s*\{/, 'function closeRingIfNeeded(ring) {')
   .replace(/export\s+function\s+buildExportJson\(payload:\s*ExportOpenDataPayload\):\s*string\s*\{/, 'function buildExportJson(payload) {')
   .replace(/function\s+resolveH3Resolution\(hexId:\s*string\):\s*number\s*\{/, 'function resolveH3Resolution(hexId) {')
-  .replace(/function\s+resolveKoppenCode\(ci\?:\s*Record<string,\s*unknown>\s*\|\s*null\):\s*string\s*\|\s*null\s*\{/, 'function resolveKoppenCode(ci) {')
+  .replace(/function\s+resolveKoppenCode\([\s\S]*?\):\s*string\s*\|\s*null\s*\{/, 'function resolveKoppenCode(ci, ciSnake) {')
   .replace(/export\s+function\s+buildExportCsv\(payload:\s*ExportOpenDataPayload\):\s*string\s*\{/, 'function buildExportCsv(payload) {')
   .replace(/const metricEntries:\s*Array<\[string,\s*number\s*\|\s*null,\s*string,\s*string\]>\s*=/, 'const metricEntries =')
   .replace(/const rows:\s*string\[\]\s*=/, 'const rows =')
@@ -87,9 +87,10 @@ test('buildExportJson outputs open schema and attribution metadata', () => {
 test('buildExportCsv produces strictly rectangular RFC 4180 CSV rows', () => {
   const csv = buildExportCsv(SAMPLE_PAYLOAD);
   const lines = csv.trim().split('\n');
-  assert.equal(lines.length, 1 + 5 + 2); // header + 5 summary metrics + 2 hex cells
+  assert.equal(lines.length, 1 + 1 + 5 + 2); // header + metadata + 5 summary metrics + 2 hex cells
   assert.match(lines[0], /^record_type,city,lat,lng,year,ssp,koppen_code/);
-  assert.match(lines[1], /^summary,"New Delhi, India",28\.613900,77\.209000,2050,SSP2-4\.5,BSh,15,20,,peak_txx_c,44\.2,degC,/);
+  assert.match(lines[1], /^metadata,"New Delhi, India",28\.613900,77\.209000,2050,SSP2-4\.5,BSh,15,20,,export_metadata,CC-BY-4\.0,license,"license=CC-BY-4\.0; crs=WGS84; sources=Copernicus ERA5, CMIP6 WCRP, Uber H3, OpenStreetMap ODbL"$/);
+  assert.match(lines[2], /^summary,"New Delhi, India",28\.613900,77\.209000,2050,SSP2-4\.5,BSh,15,20,,peak_txx_c,44\.2,degC,/);
   assert.match(lines[lines.length - 1], /^hex_cell,"New Delhi, India".*893da104b03ffff,hex_peak_txx_c,43\.7,degC,risk_weight=0\.74/);
 });
 
