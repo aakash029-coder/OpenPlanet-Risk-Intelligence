@@ -2,7 +2,7 @@
   "mumbai_india": {
     "population": 12442373,
     "metro_population": 21300000,
-    "gdp_pc": 2500,
+    "gdp_pc": 4900,
     "physicians": 0.7,
     "death_rate": 5.9,
     "country_code": "IN",
@@ -65,7 +65,7 @@
   "delhi_india": {
     "population": 16787941,
     "metro_population": 32226000,
-    "gdp_pc": 4000,
+    "gdp_pc": 4700,
     "physicians": 1.5,
     "death_rate": 4.8,
     "country_code": "IN",
@@ -281,7 +281,7 @@
   "kolkata_india": {
     "population": 4631392,
     "metro_population": 15133000,
-    "gdp_pc": 2000,
+    "gdp_pc": 3600,
     "physicians": 0.7,
     "death_rate": 6.0,
     "country_code": "IN",
@@ -542,7 +542,7 @@
   "new_delhi_india": {
     "population": 16787941,
     "metro_population": 32226000,
-    "gdp_pc": 4000,
+    "gdp_pc": 4700,
     "physicians": 1.5,
     "death_rate": 4.8,
     "country_code": "IN",

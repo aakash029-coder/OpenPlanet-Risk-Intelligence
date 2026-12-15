@@ -12,6 +12,7 @@ AI is optional; climate calculations must work without it.
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import os
@@ -75,7 +76,7 @@ def _get_llm_client() -> AsyncOpenAI:
     if not api_key:
         raise ValueError("LLM API key missing from environment variables (set LLM_API_KEY/GROQ_API_KEY/OPENAI_API_KEY).")
 
-    return AsyncOpenAI(api_key=api_key, base_url=base_url)
+    return AsyncOpenAI(api_key=api_key, base_url=base_url, timeout=3.0, max_retries=0)
 
 
 def _get_default_model() -> str:
@@ -111,7 +112,7 @@ def _fallback_error(cause: str, effect: str) -> dict:
         "mortality": (
             f"CAUSE: {cause} "
             f"EFFECT: {effect} "
-            "SOLUTION: Check server logs and verify GROQ_API_KEY is set."
+            "SOLUTION: Check server logs or unset LLM_API_KEY to use deterministic scientific synthesis."
         ),
         "economic": "CAUSE: data not specified EFFECT: data not specified SOLUTION: data not specified",
         "infrastructure": "CAUSE: data not specified EFFECT: data not specified SOLUTION: data not specified",
@@ -290,14 +291,17 @@ async def generate_strategic_analysis_raw(
     )
 
     try:
-        response = await client.chat.completions.create(
-            model=_get_default_model(),
-            messages=[
-                {"role": "system", "content": system_msg},
-                {"role": "user", "content": prompt},
-            ],
-            temperature=0.0,
-            max_tokens=1024,
+        response = await asyncio.wait_for(
+            client.chat.completions.create(
+                model=_get_default_model(),
+                messages=[
+                    {"role": "system", "content": system_msg},
+                    {"role": "user", "content": prompt},
+                ],
+                temperature=0.0,
+                max_tokens=1024,
+            ),
+            timeout=3.0,
         )
         content = getattr(response.choices[0].message, "content", None) or ""
         if content.strip():
@@ -402,14 +406,17 @@ async def generate_compare_analysis(
     )
 
     try:
-        response = await client.chat.completions.create(
-            model=_get_default_model(),
-            messages=[
-                {"role": "system", "content": system_msg},
-                {"role": "user", "content": user_msg},
-            ],
-            temperature=0.0,
-            max_tokens=1536,
+        response = await asyncio.wait_for(
+            client.chat.completions.create(
+                model=_get_default_model(),
+                messages=[
+                    {"role": "system", "content": system_msg},
+                    {"role": "user", "content": user_msg},
+                ],
+                temperature=0.0,
+                max_tokens=1536,
+            ),
+            timeout=3.0,
         )
         content = getattr(response.choices[0].message, "content", None) or ""
         if content.strip():

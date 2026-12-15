@@ -4,6 +4,7 @@ import React from 'react';
 type EraData = {
   label?: string;
   peak_temp?: string;
+  peak_txx?: string;
   avg_mean_temp?: string;
 };
 
@@ -55,6 +56,10 @@ export default function HistoricalErasPanel({
   const era2Tx5d = parseFloat(historicalEras.era2?.peak_temp ?? '0');
   const era3Tx5d = parseFloat(historicalEras.era3?.peak_temp ?? '0');
 
+  const baseTxx = parseFloat(historicalEras.era1?.peak_txx ?? historicalEras.era1?.peak_temp ?? '0');
+  const era2Txx = parseFloat(historicalEras.era2?.peak_txx ?? historicalEras.era2?.peak_temp ?? '0');
+  const era3Txx = parseFloat(historicalEras.era3?.peak_txx ?? historicalEras.era3?.peak_temp ?? '0');
+
   const delta2 = (era2Tx5d - baseTx5d).toFixed(1);
   const delta2Val = parseFloat(delta2);
   const delta2Icon = delta2Val < 0 ? '▼' : '▲';
@@ -67,9 +72,9 @@ export default function HistoricalErasPanel({
 
   const referenceMax = Math.max(
     projectedPeakTemp && Number.isFinite(projectedPeakTemp) ? projectedPeakTemp : 0,
-    baseTx5d,
-    era2Tx5d,
-    era3Tx5d,
+    baseTxx,
+    era2Txx,
+    era3Txx,
     1,
   );
   const hasProjectedRef = Boolean(projectedPeakTemp && Number.isFinite(projectedPeakTemp));
@@ -80,6 +85,7 @@ export default function HistoricalErasPanel({
       period: historicalEras.era1?.label || '1995–2004',
       peak: historicalEras.era1?.peak_temp,
       peakNum: baseTx5d,
+      peakTxx: baseTxx,
       mean: historicalEras.era1?.avg_mean_temp,
       color: '#4B9CD3',
       delta: null as string | null,
@@ -90,6 +96,7 @@ export default function HistoricalErasPanel({
       period: historicalEras.era2?.label || '2005–2014',
       peak: historicalEras.era2?.peak_temp,
       peakNum: era2Tx5d,
+      peakTxx: era2Txx,
       mean: historicalEras.era2?.avg_mean_temp,
       color: '#E89B3C',
       delta: delta2Text,
@@ -100,6 +107,7 @@ export default function HistoricalErasPanel({
       period: historicalEras.era3?.label || '2015–2024',
       peak: historicalEras.era3?.peak_temp,
       peakNum: era3Tx5d,
+      peakTxx: era3Txx,
       mean: historicalEras.era3?.avg_mean_temp,
       color: '#E05252',
       delta: delta3Text,
@@ -113,14 +121,14 @@ export default function HistoricalErasPanel({
         <h2 className="font-sans text-[15px] font-semibold text-[#F3F6FA]">
           Historical Climate Record
         </h2>
-        <span className="font-sans tabular-nums text-[12px] text-[#8B95A5]">
-          ERA5 observed non-overlapping decades{hasProjectedRef ? ` · Scaled to ${targetYear} projected peak (${projectedPeakTemp!.toFixed(1)}°C)` : ''}
+        <span className="font-sans tabular-nums text-[12px] text-[#8B95A5]" title="10-year averages of ERA5 annual peaks can show natural decadal ENSO/NAO variability before warming accelerates post-2030.">
+          ERA5 observed non-overlapping decades{hasProjectedRef ? ` · TXx ratio vs ${targetYear} projected peak (${projectedPeakTemp!.toFixed(1)}°C)` : ''}
         </span>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         {cards.map((c) => {
-          const fillPct = Math.max(8, Math.min(100, (c.peakNum / referenceMax) * 100));
+          const fillPct = Math.max(8, Math.min(100, (c.peakTxx / referenceMax) * 100));
           return (
             <div
               key={c.title}
@@ -173,9 +181,9 @@ export default function HistoricalErasPanel({
 
               <div className="mt-5 pt-3 border-t border-white/[0.06]">
                 <div className="flex items-center justify-between text-[11px] font-sans tabular-nums text-[#8B95A5] mb-1.5">
-                  <span>Era Peak Ratio</span>
+                  <span>Era Peak TXx Ratio</span>
                   <span>
-                    {c.peak}°C / {referenceMax.toFixed(1)}°C
+                    {c.peakTxx.toFixed(1)}°C / {referenceMax.toFixed(1)}°C
                   </span>
                 </div>
                 <div className="w-full h-1.5 rounded-full bg-white/[0.06] overflow-hidden">

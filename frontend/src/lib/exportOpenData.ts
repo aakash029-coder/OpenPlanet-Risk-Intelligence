@@ -1,0 +1,270 @@
+/**
+ * lib/exportOpenData.ts — Non-proprietary open climate data formatters (JSON, CSV, RFC 7946 GeoJSON).
+ *
+ * Enables researchers, journalists, and municipal planners to extract raw and
+ * adaptation-adjusted climate outputs without proprietary lock-in (DPGA Indicator 5).
+ */
+
+import { cellToBoundary } from 'h3-js';
+import type { H3Datum } from '@/components/map/hexLayer';
+
+export interface ExportOpenDataPayload {
+  city: string;
+  lat: number;
+  lng: number;
+  year: number;
+  ssp: string;
+  adaptation: {
+    canopy_pct: number;
+    cool_roof_pct: number;
+  };
+  metrics: {
+    peak_txx_c: number | null;
+    heatwave_days: number | null;
+    wbt_max_c: number | null;
+    attributable_deaths: number | null;
+    economic_decay_usd: number | null;
+    loss_label?: string | null;
+    loss_scope?: string | null;
+    baseline?: Record<string, unknown> | null;
+  };
+  historicalEras?: Record<string, unknown> | null;
+  climateIntelligence?: Record<string, unknown> | null;
+  auditTrail?: Record<string, unknown> | null;
+  hexes: H3Datum[];
+}
+
+export function sanitizeFilenameSlug(name: string): string {
+  const slug = name
+    .toLowerCase()
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+  return slug || 'location';
+}
+
+export function buildExportFilename(
+  city: string,
+  year: number,
+  ssp: string,
+  ext: 'json' | 'csv' | 'geojson',
+): string {
+  const citySlug = sanitizeFilenameSlug(city);
+  const sspSlug = sanitizeFilenameSlug(ssp);
+  return `openplanet-${citySlug}-${year}-${sspSlug}.${ext}`;
+}
+
+function escapeCsvCell(value: unknown): string {
+  if (value === null || value === undefined) return '';
+  const str = String(value);
+  if (/[",\r\n]/.test(str)) {
+    return `"${str.replace(/"/g, '""')}"`;
+  }
+  return str;
+}
+
+function closeRingIfNeeded(ring: number[][]): number[][] {
+  if (ring.length === 0) return ring;
+  const first = ring[0];
+  const last = ring[ring.length - 1];
+  if (first[0] === last[0] && first[1] === last[1]) return ring;
+  return [...ring, [first[0], first[1]]];
+}
+
+export function buildExportJson(payload: ExportOpenDataPayload): string {
+  const doc = {
+    schema: 'openplanet-climate-export/v1',
+    license: 'CC-BY-4.0',
+    attribution: 'OpenPlanet Risk Intelligence (Copernicus ERA5, CMIP6 WCRP, OpenStreetMap ODbL, Uber H3)',
+    coordinate_reference_system: 'WGS84 (EPSG:4326)',
+    exported_at: new Date().toISOString(),
+    location: {
+      city: payload.city,
+      lat: Number(payload.lat.toFixed(6)),
+      lng: Number(payload.lng.toFixed(6)),
+    },
+    parameters: {
+      target_year: payload.year,
+      emission_scenario: payload.ssp,
+      adaptation: payload.adaptation,
+    },
+    climateIntelligence: payload.climateIntelligence ?? null,
+    metrics: payload.metrics,
+    historicalEras: payload.historicalEras ?? null,
+    auditTrail: payload.auditTrail ?? null,
+    hexCells: payload.hexes.map((h) => ({
+      hex_id: h.hex,
+      temp_c: Number(h.temp_c.toFixed(2)),
+      risk_weight: Number(h.risk.toFixed(4)),
+    })),
+  };
+  return JSON.stringify(doc, null, 2);
+}
+
+export function buildExportCsv(payload: ExportOpenDataPayload): string {
+  const koppen =
+    typeof payload.climateIntelligence?.koppen_code === 'string'
+      ? payload.climateIntelligence.koppen_code
+      : '';
+  const headers = [
+    'record_type',
+    'city',
+    'lat',
+    'lng',
+    'year',
+    'ssp',
+    'koppen_code',
+    'canopy_pct',
+    'cool_roof_pct',
+    'hex_id',
+    'metric_name',
+    'value',
+    'unit',
+    'notes',
+  ];
+
+  const baseCols = [
+    payload.city,
+    payload.lat.toFixed(6),
+    payload.lng.toFixed(6),
+    payload.year,
+    payload.ssp,
+    koppen,
+    payload.adaptation.canopy_pct,
+    payload.adaptation.cool_roof_pct,
+  ];
+
+  const rows: string[] = [headers.join(',')];
+  const metricEntries: Array<[string, number | null, string, string]> = [
+    ['peak_txx_c', payload.metrics.peak_txx_c, 'degC', 'Annual maximum temperature projection'],
+    ['heatwave_days', payload.metrics.heatwave_days, 'days/yr', 'Projected extreme heat days'],
+    ['wbt_max_c', payload.metrics.wbt_max_c, 'degC', 'Maximum wet-bulb temperature'],
+    ['attributable_deaths', payload.metrics.attributable_deaths, 'deaths/yr', 'Gasparrini exposure-response model'],
+    ['economic_decay_usd', payload.metrics.economic_decay_usd, 'USD/yr', payload.metrics.loss_scope || payload.metrics.loss_label || 'Macroeconomic + labor heat impact'],
+  ];
+
+  for (const [name, val, unit, notes] of metricEntries) {
+    rows.push(
+      ['summary', ...baseCols, '', name, val === null ? '' : val, unit, notes]
+        .map(escapeCsvCell)
+        .join(','),
+    );
+  }
+
+  for (const h of payload.hexes) {
+    rows.push(
+      [
+        'hex_cell',
+        ...baseCols,
+        h.hex,
+        'hex_peak_txx_c',
+        Number(h.temp_c.toFixed(2)),
+        'degC',
+        `risk_weight=${Number(h.risk.toFixed(4))}`,
+      ]
+        .map(escapeCsvCell)
+        .join(','),
+    );
+  }
+
+  return `${rows.join('\n')}\n`;
+}
+
+export function buildExportGeoJson(payload: ExportOpenDataPayload): string {
+  const koppen =
+    typeof payload.climateIntelligence?.koppen_code === 'string'
+      ? payload.climateIntelligence.koppen_code
+      : null;
+
+  const features = payload.hexes.flatMap((h) => {
+    try {
+      const boundary = cellToBoundary(h.hex, true);
+      const ring = closeRingIfNeeded(boundary);
+      return [
+        {
+          type: 'Feature' as const,
+          id: h.hex,
+          geometry: {
+            type: 'Polygon' as const,
+            coordinates: [ring],
+          },
+          properties: {
+            hex_id: h.hex,
+            h3_resolution: 9,
+            temp_c: Number(h.temp_c.toFixed(2)),
+            risk_weight: Number(h.risk.toFixed(4)),
+            city: payload.city,
+            year: payload.year,
+            ssp: payload.ssp,
+            koppen_code: koppen,
+            canopy_pct: payload.adaptation.canopy_pct,
+            cool_roof_pct: payload.adaptation.cool_roof_pct,
+          },
+        },
+      ];
+    } catch {
+      return [];
+    }
+  });
+
+  if (features.length === 0) {
+    return JSON.stringify(
+      {
+        type: 'FeatureCollection',
+        name: buildExportFilename(payload.city, payload.year, payload.ssp, 'geojson'),
+        features: [
+          {
+            type: 'Feature',
+            id: sanitizeFilenameSlug(payload.city),
+            geometry: {
+              type: 'Point',
+              coordinates: [Number(payload.lng.toFixed(6)), Number(payload.lat.toFixed(6))],
+            },
+            properties: {
+              city: payload.city,
+              year: payload.year,
+              ssp: payload.ssp,
+              koppen_code: koppen,
+              peak_txx_c: payload.metrics.peak_txx_c,
+              heatwave_days: payload.metrics.heatwave_days,
+              attributable_deaths: payload.metrics.attributable_deaths,
+              economic_decay_usd: payload.metrics.economic_decay_usd,
+            },
+          },
+        ],
+      },
+      null,
+      2,
+    );
+  }
+
+  return JSON.stringify(
+    {
+      type: 'FeatureCollection',
+      name: buildExportFilename(payload.city, payload.year, payload.ssp, 'geojson'),
+      metadata: {
+        license: 'CC-BY-4.0',
+        crs: 'WGS84 (EPSG:4326)',
+        attribution: 'OpenPlanet Risk Intelligence · Uber H3 · OpenStreetMap ODbL',
+      },
+      features,
+    },
+    null,
+    2,
+  );
+}
+
+export function triggerFileDownload(content: string, filename: string, mimeType: string): void {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return;
+  const blob = new Blob([content], { type: mimeType });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.download = filename;
+  anchor.style.display = 'none';
+  document.body.appendChild(anchor);
+  anchor.click();
+  document.body.removeChild(anchor);
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}

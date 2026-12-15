@@ -105,7 +105,9 @@ def _vault_match_by_proximity(lat: float, lng: float, country_code: str) -> Opti
 # PUBLIC API
 # ═══════════════════════════════════════════════════════════════════════════════
 
-async def fetch_live_socioeconomics(city: str) -> Dict[str, Any]:
+async def fetch_live_socioeconomics(
+    city: str, pre_resolved_geo: Optional[GeocodingResult] = None
+) -> Dict[str, Any]:
     """
     Fetch comprehensive city socioeconomics.
     Priority: (1) Verified City Vault → (2) Geocoder + Country Vault → (3) Tier fallback.
@@ -176,7 +178,7 @@ async def fetch_live_socioeconomics(city: str) -> Dict[str, Any]:
 
     # ── Priority 2: Live geocoder + Country Vault ─────────────────────────────
     async with httpx.AsyncClient(headers=HEADERS, timeout=30.0, trust_env=False) as client:
-        geo = await geocode_city(city, client)
+        geo = pre_resolved_geo if pre_resolved_geo is not None else await geocode_city(city, client)
 
         if not geo.country_code:
             raise ValueError(f"Geocoding returned no identifiable country parameters for '{city}'")

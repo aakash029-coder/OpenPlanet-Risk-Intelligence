@@ -10,6 +10,7 @@ import MapCanvas from './map/MapCanvas';
 import HistoricalErasPanel from './map/HistoricalErasPanel';
 import DerivationModal, { type DerivationSectionData } from './ui/DerivationModal';
 import { buildHexGeoJson, computeColorScaleDomain, type H3Datum } from './map/hexLayer';
+import type { ExportOpenDataPayload } from '@/lib/exportOpenData';
 import {
   searchLocalCities,
   fetchRemoteGeocodeCandidates,
@@ -23,7 +24,15 @@ import {
 type SelectedCity = PanelSelectedCity;
 type ViewState = { longitude: number; latitude: number; zoom: number; pitch: number; bearing: number };
 
-export default function MapModule({ onTargetLocked, isVisible = true }: { onTargetLocked?: (city: string) => void; isVisible?: boolean }) {
+export default function MapModule({
+  onTargetLocked,
+  onExportDataReady,
+  isVisible = true,
+}: {
+  onTargetLocked?: (city: string) => void;
+  onExportDataReady?: (payload: ExportOpenDataPayload | null) => void;
+  isVisible?: boolean;
+}) {
   const { fetchPrimaryCity, primaryData, canopy, setCanopy, coolRoof, setCoolRoof } = useClimateData();
 
   const [isInitialized, setIsInitialized] = useState(false);
@@ -473,6 +482,71 @@ export default function MapModule({ onTargetLocked, isVisible = true }: { onTarg
     () => buildHexGeoJson(h3Data, colorScaleDomain),
     [h3Data, colorScaleDomain],
   );
+
+  useEffect(() => {
+    if (!onExportDataReady) return;
+    if (!isInitialized || !selectedCity || !currentProjection) {
+      onExportDataReady(null);
+      return;
+    }
+    const lat = selectedCity.lat ?? selectedCity.latitude ?? 0;
+    const lng = selectedCity.lng ?? selectedCity.longitude ?? 0;
+    const cooling = (canopy / 100) * biomeCoolingParams.canopyMax + (coolRoof / 100) * biomeCoolingParams.albedoMax;
+    const baseT = currentProjection.peak_txx_c ?? currentProjection.peak_tx5d_c;
+    const baseH = currentProjection.heatwave_days;
+    const baseW = currentProjection.wbt_max_c;
+    const baseD = currentProjection.attributable_deaths;
+    const baseL = currentProjection.economic_decay_usd;
+    const effHW = Math.max(0, baseH - cooling * 3.5);
+    const hwR = baseH > 0 ? effHW / baseH : 1;
+    const combined = isSimulating ? hwR * Math.max(0, 1 - cooling * 0.08) : 1;
+
+    onExportDataReady({
+      city: selectedCity.locationQuery || selectedCity.name || 'Location',
+      lat,
+      lng,
+      year: Number(year),
+      ssp,
+      adaptation: { canopy_pct: canopy, cool_roof_pct: coolRoof },
+      metrics: {
+        peak_txx_c: Number(Math.max(0, baseT - cooling).toFixed(2)),
+        heatwave_days: isSimulating ? Math.max(0, Math.round(baseH - cooling * 3)) : baseH,
+        wbt_max_c: Number(Math.max(0, baseW - cooling * biomeCoolingParams.wbtEff).toFixed(2)),
+        attributable_deaths: isSimulating ? Math.round(baseD * combined) : baseD,
+        economic_decay_usd: Math.round(baseL * combined),
+        loss_label: currentProjection.loss_label ?? predictLossMeta?.label ?? null,
+        loss_scope: currentProjection.loss_scope ?? predictLossMeta?.scope ?? null,
+        baseline: {
+          peak_txx_c: baseT,
+          heatwave_days: baseH,
+          wbt_max_c: baseW,
+          attributable_deaths: baseD,
+          economic_decay_usd: baseL,
+        },
+      },
+      historicalEras,
+      climateIntelligence: primaryData?.climateIntelligence ?? predictClimateIntel,
+      auditTrail: (currentProjection.audit_trail ?? auditTrail) as Record<string, unknown> | null,
+      hexes: h3Data,
+    });
+  }, [
+    onExportDataReady,
+    isInitialized,
+    selectedCity,
+    currentProjection,
+    year,
+    ssp,
+    canopy,
+    coolRoof,
+    biomeCoolingParams,
+    isSimulating,
+    h3Data,
+    historicalEras,
+    primaryData?.climateIntelligence,
+    predictClimateIntel,
+    predictLossMeta,
+    auditTrail,
+  ]);
 
   return (
     <div className="w-full flex flex-col items-center px-2 sm:px-3 py-2 bg-[var(--canvas)] flex-1 min-h-0 gap-2">

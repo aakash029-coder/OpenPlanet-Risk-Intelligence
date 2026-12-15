@@ -78,8 +78,9 @@ class Settings(BaseSettings):
     ENV_MODE: EnvMode = EnvMode.development
     LOG_LEVEL: LogLevel = LogLevel.INFO
 
-    # ── Vercel Tunnel ─────────────────────────────────────────────────────
-    VERCEL_TUNNEL_URL: str = "https://www.openplanetrisk.com/api/tunnel"
+    # ── Optional Edge Proxy Tunnel (unset = direct calls for self-hosting) ─
+    VERCEL_TUNNEL_URL: str = ""
+    PROXY_TUNNEL_URL: str = ""
 
     # ── Engine Tuning ─────────────────────────────────────────────────────
     ERA5_CACHE_TTL_SECONDS: int = 86400       # 24 hours

@@ -304,6 +304,9 @@ def _adaptive_polyfill(
     return hex_set, chosen_res
 
 
+_MAX_URBAN_HEX_RADIUS_KM = 52.0
+
+
 def _cap_hexagons(
     hexagons: list[str],
     cap: int = _HEX_HARD_CAP,
@@ -311,14 +314,12 @@ def _cap_hexagons(
     center_lng: Optional[float] = None,
 ) -> list[str]:
     """
-    Cap cell count for lightweight JSON payloads while preserving the urban core.
-    When center coordinates are supplied, keeps the `cap` closest cells to the city
-    core so sprawling regional boundaries (emirates, island prefectures) never
-    crowd out downtown cells with distant exclaves or archipelagos.
+    Keep cells within an urban metropolitan radius (`_MAX_URBAN_HEX_RADIUS_KM`) and
+    cap cell count for lightweight JSON payloads while preserving the urban core.
+    Prevents giant province/emirate/rainforest administrative boundaries or distant
+    archipelagos from placing heat hexagons 100+ km outside the urban footprint.
     """
-    if len(hexagons) <= cap:
-        return hexagons
-    if center_lat is not None and center_lng is not None:
+    if center_lat is not None and center_lng is not None and hexagons:
         cos_lat = max(0.1, math.cos(math.radians(center_lat)))
 
         def _dist2(hx: str) -> float:
@@ -327,7 +328,16 @@ def _cap_hexagons(
             d_lng = (h_lng - center_lng) * cos_lat
             return d_lat * d_lat + d_lng * d_lng
 
+        # Approximate km via equirectangular projection (1 deg lat ~= 111.0 km)
+        max_r_deg2 = (_MAX_URBAN_HEX_RADIUS_KM / 111.0) ** 2
+        within_urban = [hx for hx in hexagons if _dist2(hx) <= max_r_deg2]
+        if len(within_urban) >= 15:
+            hexagons = within_urban
+        if len(hexagons) <= cap:
+            return hexagons
         return sorted(hexagons, key=_dist2)[:cap]
+    if len(hexagons) <= cap:
+        return hexagons
     hexagons.sort()
     stride = max(1, len(hexagons) // cap)
     return hexagons[::stride][:cap]
@@ -494,15 +504,26 @@ async def get_city_hexagons(
     _WARD_ADDRESSTYPES = frozenset({"suburb", "neighbourhood", "quarter", "city_district", "hamlet"})
     _CITY_ADMIN_LEVELS = frozenset({"4", "5", "6", "7", "8"})
 
-    def _poly_score(r: dict) -> tuple[int, float]:
+    def _poly_score(r: dict) -> tuple[int, int, float]:
         addr_type = str(r.get("addresstype") or "").lower()
         admin_lvl = str((r.get("extratags") or {}).get("admin_level") or "")
         is_tiny_ward = 1 if (addr_type in _WARD_ADDRESSTYPES or (admin_lvl and admin_lvl not in _CITY_ADMIN_LEVELS)) else 0
+        # Penalize province/state/region-scale polygons (> ~5000 km²) when a city polygon exists
+        is_province_sprawl = 0
+        bb = r.get("boundingbox")
+        if isinstance(bb, list) and len(bb) == 4:
+            try:
+                lat_span = abs(float(bb[1]) - float(bb[0])) * 110.6
+                lon_span = abs(float(bb[3]) - float(bb[2])) * 111.3 * max(0.15, math.cos(math.radians(float(bb[0]))))
+                if lat_span * lon_span > 5500.0 or max(lat_span, lon_span) > 120.0:
+                    is_province_sprawl = 1
+            except Exception:
+                pass
         if has_auth_center:
             dist2 = (float(r.get("lat", 0)) - float(center_lat)) ** 2 + (float(r.get("lon", 0)) - float(center_lng)) ** 2
         else:
             dist2 = 0.0
-        return (is_tiny_ward, dist2)
+        return (is_province_sprawl, is_tiny_ward, dist2)
 
     candidates_poly = [
         r for r in results

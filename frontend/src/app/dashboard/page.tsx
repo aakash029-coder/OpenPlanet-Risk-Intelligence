@@ -9,6 +9,14 @@ import ResearchModule from "@/components/ResearchModule";
 import MethodologyModule from "@/components/MethodologyModule";
 import { ClimateDataProvider } from "@/context/ClimateDataContext";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
+import {
+  buildExportCsv,
+  buildExportFilename,
+  buildExportGeoJson,
+  buildExportJson,
+  triggerFileDownload,
+  type ExportOpenDataPayload,
+} from "@/lib/exportOpenData";
 
 const MapModule = dynamic(() => import("@/components/MapModule"), {
   ssr: false,
@@ -55,10 +63,125 @@ function CopyLinkLabel({ copied, iconSize = 12 }: { copied: boolean; iconSize?: 
   );
 }
 
+function ExportDataMenu({
+  payload,
+  fullWidth = false,
+}: {
+  payload: ExportOpenDataPayload | null;
+  fullWidth?: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const [exportedFmt, setExportedFmt] = useState<string | null>(null);
+  const menuRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onDocClick = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('mousedown', onDocClick);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onDocClick);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [open]);
+
+  if (!payload) return null;
+
+  const handleExport = (fmt: 'json' | 'csv' | 'geojson') => {
+    const filename = buildExportFilename(payload.city, payload.year, payload.ssp, fmt);
+    if (fmt === 'json') {
+      triggerFileDownload(buildExportJson(payload), filename, 'application/json;charset=utf-8');
+    } else if (fmt === 'csv') {
+      triggerFileDownload(buildExportCsv(payload), filename, 'text/csv;charset=utf-8');
+    } else {
+      triggerFileDownload(buildExportGeoJson(payload), filename, 'application/geo+json;charset=utf-8');
+    }
+    setExportedFmt(fmt.toUpperCase());
+    setOpen(false);
+    window.setTimeout(() => setExportedFmt(null), 2000);
+  };
+
+  return (
+    <div ref={menuRef} className={`relative ${fullWidth ? 'w-full' : ''}`}>
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-label="Export open climate data"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        className={
+          fullWidth
+            ? "w-full min-h-[44px] rounded-md text-[13px] font-sans font-medium transition-colors duration-150 hover:text-white hover:border-white/[0.20] flex items-center justify-center gap-2"
+            : "flex items-center gap-1.5 px-2.5 py-1 rounded-[4px] font-sans text-xs font-medium transition-colors duration-150 hover:text-white"
+        }
+        style={{
+          color: exportedFmt ? 'var(--positive)' : fullWidth ? 'var(--text-2)' : 'var(--muted)',
+          border: '1px solid var(--hairline)',
+          background: 'var(--raised)',
+        }}
+      >
+        <svg width={fullWidth ? 13 : 11} height={fullWidth ? 13 : 11} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+          <polyline points="7 10 12 15 17 10" />
+          <line x1="12" y1="15" x2="12" y2="3" />
+        </svg>
+        {exportedFmt ? `Exported ${exportedFmt}` : 'Export data'}
+        <svg width={10} height={10} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+          <polyline points="6 9 12 15 18 9" />
+        </svg>
+      </button>
+
+      {open && (
+        <div
+          role="menu"
+          aria-label="Open data export formats"
+          className={`absolute ${fullWidth ? 'left-0 right-0 bottom-full mb-1.5' : 'right-0 top-full mt-1.5 w-48'} z-[80] rounded-lg border border-white/[0.12] bg-[#0D1117] shadow-2xl py-1`}
+        >
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => handleExport('json')}
+            className="w-full text-left px-3.5 py-2 text-xs font-sans text-[#eef2f6] hover:bg-white/[0.06] flex items-center justify-between"
+          >
+            <span>JSON Data</span>
+            <span className="text-[11px] text-[#8b95a5]">.json</span>
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => handleExport('csv')}
+            className="w-full text-left px-3.5 py-2 text-xs font-sans text-[#eef2f6] hover:bg-white/[0.06] flex items-center justify-between"
+          >
+            <span>CSV Spreadsheet</span>
+            <span className="text-[11px] text-[#8b95a5]">.csv</span>
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => handleExport('geojson')}
+            className="w-full text-left px-3.5 py-2 text-xs font-sans text-[#eef2f6] hover:bg-white/[0.06] flex items-center justify-between"
+          >
+            <span>H3 GeoJSON Polygons</span>
+            <span className="text-[11px] text-[#8b95a5]">.geojson</span>
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function DashboardPageInner() {
   const { data: session }         = useSession();
   const [activeTab, setActiveTab]     = useState<Tab>('Dashboard');
   const [targetCity, setTargetCity]   = useState<string | null>(null);
+  const [exportPayload, setExportPayload] = useState<ExportOpenDataPayload | null>(null);
   const [visitedTabs, setVisitedTabs] = useState<Set<Tab>>(new Set(['Dashboard']));
   const [showWarningModal, setShowWarningModal] = useState(false);
   const [linkCopied, setLinkCopied] = useState(false);
@@ -114,6 +237,7 @@ function DashboardPageInner() {
 
   const handleReset = () => {
     setTargetCity(null);
+    setExportPayload(null);
     setActiveTab('Dashboard');
     setVisitedTabs(new Set(['Dashboard']));
   };
@@ -221,6 +345,7 @@ function DashboardPageInner() {
               >
                 <CopyLinkLabel copied={linkCopied} iconSize={11} />
               </button>
+              <ExportDataMenu payload={exportPayload} />
             </div>
           )}
         </div>
@@ -230,7 +355,11 @@ function DashboardPageInner() {
       <div className="w-full h-full flex flex-col flex-grow">
         <div className={activeTab === "Dashboard" ? "block w-full" : "hidden"}>
           <ErrorBoundary>
-            <MapModule onTargetLocked={(city: string) => setTargetCity(city)} isVisible={activeTab === 'Dashboard'} />
+            <MapModule
+              onTargetLocked={(city: string) => setTargetCity(city)}
+              onExportDataReady={setExportPayload}
+              isVisible={activeTab === 'Dashboard'}
+            />
           </ErrorBoundary>
         </div>
 
@@ -289,6 +418,10 @@ function DashboardPageInner() {
             >
               <CopyLinkLabel copied={linkCopied} iconSize={13} />
             </button>
+
+            <div className="block md:hidden">
+              <ExportDataMenu payload={exportPayload} fullWidth />
+            </div>
           </div>
         )}
       </div>

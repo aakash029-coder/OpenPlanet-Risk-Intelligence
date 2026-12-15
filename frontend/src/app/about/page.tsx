@@ -146,10 +146,19 @@ export default function AboutPage() {
           <div className="lg:col-span-5 bg-[#0D1117] border border-white/[0.08] p-7 rounded-lg flex flex-col justify-between gap-4">
             <div>
               <span className="font-sans text-[12px] font-semibold uppercase tracking-wider text-[#9AA5B4] block mb-2">
-                Engineered By
+                Accountable Owner &amp; Steward
               </span>
               <h4 className="font-sans text-xl font-semibold text-[#F3F6FA]">Aakash Goswami</h4>
-              <p className="font-sans text-[13px] text-[#9AA5B4] mt-0.5">Founder &amp; Lead Developer</p>
+              <p className="font-sans text-[13px] text-[#9AA5B4] mt-0.5">
+                Founder &amp; Maintainer · OpenPlanet Risk Intelligence
+              </p>
+              <p className="font-sans text-[12.5px] text-[#9AA5B4] mt-2">
+                Contact:{' '}
+                <a href="mailto:aakash@openplanetrisk.com" className="text-[#4B9CD3] hover:underline">
+                  aakash@openplanetrisk.com
+                </a>{' '}
+                · Code: MIT License · Outputs &amp; Docs: CC-BY-4.0
+              </p>
             </div>
 
             <a
@@ -158,11 +167,37 @@ export default function AboutPage() {
               rel="noopener noreferrer"
               className="w-fit px-4 py-2.5 bg-[#F8FAFC] hover:bg-white text-[#07090D] rounded-md inline-flex items-center gap-2.5 font-sans text-[13px] font-semibold transition-colors"
             >
-              <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="currentColor">
+              <svg xmlns="http://www.w3.org/2000/svg" width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
                 <path d="M19 0h-14c-2.761 0-5 2.239-5 5v14c0 2.761 2.239 5 5 5h14c2.762 0 5-2.239 5-5v-14c0-2.761-2.238-5-5-5zm-11 19h-3v-11h3v11zm-1.5-12.268c-.966 0-1.75-.79-1.75-1.764s.784-1.764 1.75-1.764 1.75.79 1.75 1.764-.783 1.764-1.75 1.764zm13.5 12.268h-3v-5.604c0-3.368-4-3.113-4 0v5.604h-3v-11h3v1.765c1.396-2.586 7-2.777 7 2.476v6.759z" />
               </svg>
               Connect on LinkedIn
             </a>
+          </div>
+        </div>
+
+        {/* UN SDG ALIGNMENT & RESPONSIBLE USE */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <div className="lg:col-span-7 bg-[#0D1117] border border-white/[0.08] p-7 rounded-lg space-y-3">
+            <h3 className="font-sans text-[12px] font-semibold uppercase tracking-wider text-[#9AA5B4]">
+              UN Sustainable Development Goals Alignment
+            </h3>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-[13px] text-[#CBD5E1] leading-relaxed">
+              <div className="p-3 rounded-md bg-[#111620] border border-white/[0.06]">
+                <strong className="text-[#F3F6FA]">SDG 13.1 &amp; 13.3:</strong> Adaptive capacity, extreme heat screening, and open climate education through transparent, auditable formulas.
+              </div>
+              <div className="p-3 rounded-md bg-[#111620] border border-white/[0.06]">
+                <strong className="text-[#F3F6FA]">SDG 11.b &amp; 3.d:</strong> Resilient municipal adaptation planning and public health early-risk awareness without vendor lock-in.
+              </div>
+            </div>
+          </div>
+
+          <div className="lg:col-span-5 bg-[#0D1117] border border-white/[0.08] p-7 rounded-lg space-y-2.5">
+            <h3 className="font-sans text-[12px] font-semibold uppercase tracking-wider text-[#E89B3C]">
+              Responsible Use &amp; Limitations
+            </h3>
+            <p className="font-sans text-[13px] text-[#CBD5E1] leading-relaxed">
+              OpenPlanet is an open research and macro-screening instrument—not a clinical alert system or certified insurance underwriting opinion. Validated on 5 historical heatwaves (within 2× on sustained events; short 5–9 day shocks underestimate acute spikes).
+            </p>
           </div>
         </div>
 

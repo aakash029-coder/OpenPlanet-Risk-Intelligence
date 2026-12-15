@@ -138,6 +138,43 @@ export function formatVariableEntry(key: string, value: unknown): { label: strin
         label: 'Annual Peak Daily Max (TXx)',
         formatted: num != null ? `${num.toFixed(2)}°C` : String(value ?? '—'),
       };
+    case 'T_adapt':
+      return {
+        label: 'Acclimatization Threshold (T_adapt)',
+        formatted: num != null ? `${num.toFixed(2)}°C` : String(value ?? '—'),
+      };
+    case 'baseline_loss_usd':
+      return {
+        label: 'Burke Chronic Baseline Loss',
+        formatted: num != null ? formatCompactUsd(num) : String(value ?? '—'),
+      };
+    case 'shock_loss_usd':
+      return {
+        label: 'Acute Heatwave Shock Loss',
+        formatted: num != null ? formatCompactUsd(num) : String(value ?? '—'),
+      };
+    case 'baseline_pct_gdp':
+      return {
+        label: 'Chronic Baseline Share',
+        formatted: num != null ? `${num.toFixed(2)}% GDP` : String(value ?? '—'),
+      };
+    case 'shock_pct_gdp':
+      return {
+        label: 'Heatwave Shock Share',
+        formatted: num != null ? `${num.toFixed(2)}% GDP` : String(value ?? '—'),
+      };
+    case 'branch': {
+      const branchLabels: Record<string, string> = {
+        burke_ilo_hybrid: 'Burke + ILO Hybrid',
+        cool_anomaly_floor: 'Cool-Climate P95 Floor',
+        tropical_ac_service: 'AC-Damped Tropical Service (0.38×)',
+      };
+      const raw = String(value ?? '');
+      return {
+        label: 'Model Regime Branch',
+        formatted: branchLabels[raw] ?? raw,
+      };
+    }
     case 'T':
       return {
         label: 'Dry-Bulb Peak (Tx5d)',

@@ -25,6 +25,7 @@ from .climate_intelligence import (
     classify_climate_intelligence,
     climate_intelligence_to_dict,
     compute_biome_cooling,
+    resolve_peak_heat_season,
 )
 from .wetbulb import (
     WetBulbResult,
@@ -62,6 +63,7 @@ __all__ = [
     "classify_climate_intelligence",
     "climate_intelligence_to_dict",
     "compute_biome_cooling",
+    "resolve_peak_heat_season",
     "WetBulbResult",
     "_stull_wetbulb",
     "stull_wetbulb_simple",

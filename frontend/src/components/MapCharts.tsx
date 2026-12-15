@@ -457,8 +457,13 @@ export const AnalyticsSection = ({
                       <XAxis dataKey="year" {...axisProps} interval={0} />
                       <YAxis
                         {...axisProps}
-                        width={54}
-                        tickFormatter={(v) => fmtLoss(Number(v) * 1_000_000)}
+                        width={60}
+                        domain={[0, (dataMax: number) => (dataMax > 0 ? dataMax * 1.18 : 1)]}
+                        tickFormatter={(v) => {
+                          const usd = Number(v) * 1_000_000;
+                          if (usd === 0) return '$0';
+                          return fmtLoss(usd);
+                        }}
                       />
                       <RechartsTooltip content={<EconomicTooltip />} cursor={{ fill: 'rgba(255,255,255,0.03)' }} />
                       <Bar

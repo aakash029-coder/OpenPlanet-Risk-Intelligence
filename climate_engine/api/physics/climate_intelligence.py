@@ -508,30 +508,19 @@ def classify_climate_intelligence(
     if ann_mean_c < 3.0 or (ann_mean_c < 8.0 and abs_lat >= 55.0):
         return _BOREAL
 
-    # Priority 3: Arid hot desert (BWh) — persistently low humidity + extreme peak.
-    # rh_p95 ≤ 45 % is calibrated against ERA5 2011-2020 P95-RH values for the
-    # Arabian Peninsula (Dubai ~40 %, Riyadh ~38 %), Sahara (Cairo ~36 %),
-    # and Australian outback, which all fall below this threshold.
-    # (Beck et al. 2018 Fig. 2 BWh extent; Oke 1987 §1.2 aridity thresholds)
-    #
-    # Known limitation: monsoon-influenced deserts (Karachi PKA, Jacobabad PAK)
-    # record ERA5 P95 RH ~60–70 % because their brief wet season is included in
-    # the annual 95th-percentile computation. Correct BWh classification for
-    # these cities requires monthly precipitation (P < 10 × T; Trewartha 1968).
-    # Without it they fall through to Tropical Savanna — an acceptable
-    # approximation as their dominant risk drivers (pre-monsoon heat extremes,
-    # high WBT spike) overlap with the Aw narrative.
-    if rh_p95 <= 45.0 and p95_temp_c >= 38.0:
+    # Priority 3: Arid hot desert (BWh) — persistently low humidity + extreme peak,
+    # OR extreme dry-bulb thermal regime (e.g. Sahara/Sahel P95 >= 42°C with >13.5°C annual-to-peak swing)
+    # so missing ERA5 humidity fallbacks can never misclassify deserts as tropical rainforest.
+    if (rh_p95 <= 45.0 and p95_temp_c >= 38.0) or (
+        p95_temp_c >= 42.0 and (rh_p95 < 60.0 or (p95_temp_c - ann_mean_c) >= 13.5)
+    ):
         return _ARID_HOT_DESERT
 
     # Priority 4: Arid hot steppe (BSh) — semi-arid subtropical transition zone.
-    # Threshold calibration (validated against Beck et al. 2018 BSh extent):
-    #   rh_p95 ≤ 50 %   separates BSh from Mediterranean (Athens ~52 %, Perth
-    #                   ~52 % both fail this gate and correctly reach Csa below)
-    #   ann_mean ≥ 14 °C  excludes cold steppes (BSk); Tehran BSk is accepted
-    #                    here as the risk narrative is nearly identical to BSh
-    #   abs_lat ≤ 40°    restricts to subtropical belt per Beck et al. Fig. 2
-    if rh_p95 <= 50.0 and ann_mean_c >= 14.0 and p95_temp_c >= 33.0 and abs_lat <= 40.0:
+    if (
+        (rh_p95 <= 50.0 and ann_mean_c >= 14.0 and p95_temp_c >= 33.0 and abs_lat <= 40.0)
+        or (p95_temp_c >= 40.5 and rh_p95 < 60.0 and abs_lat <= 40.0)
+    ):
         return _ARID_HOT_STEPPE
 
     # Priority 5: Tropical humid (Af) — warm year-round + persistently high humidity.
@@ -546,8 +535,10 @@ def classify_climate_intelligence(
     if ann_mean_c >= 19.0 and rh_p95 >= 68.0 and abs_lat <= 23.0:
         return _TROPICAL_HUMID
 
-    # Priority 6: Tropical savanna (Aw) — warm, seasonally dry, low latitude
-    if ann_mean_c >= 17.0 and abs_lat <= 25.0 and rh_p95 < 68.0:
+    # Priority 6: Tropical savanna (Aw) — warm, seasonally dry, low/subtropical latitude
+    if ann_mean_c >= 17.0 and abs_lat <= 28.5:
+        if rh_p95 >= 75.0 and ann_mean_c >= 20.0:
+            return _TROPICAL_HUMID
         return _TROPICAL_SAVANNA
 
     # Priority 7: Humid continental (Dfb) — mid-latitude interior, cold-winter proxy.
@@ -610,11 +601,126 @@ def compute_biome_cooling(
     }
 
 
+def resolve_ipcc_ar6_region(
+    lat: float,
+    lng: float,
+    country_code: Optional[str] = None,
+) -> str:
+    """Resolve authentic IPCC AR6 Reference Region from WGS84 coordinates & country code."""
+    cc = (country_code or "").strip().upper()
+
+    # Polar & high Arctic
+    if lat >= 63.5 or cc in {"IS", "GL", "SJ"}:
+        return "Arctic / North Atlantic (ARC / NEU)"
+    if lat <= -52.0:
+        return "Southern Ocean / Sub-Antarctic (SSA)"
+
+    # South Asia
+    if cc in {"IN", "PK", "BD", "NP", "BT", "LK", "MV", "AF"} or (
+        5.0 <= lat <= 37.5 and 60.5 <= lng <= 97.5
+    ):
+        return "South Asia (SAS)"
+
+    # Southeast Asia
+    if cc in {"SG", "MY", "ID", "TH", "VN", "PH", "MM", "KH", "LA", "BN", "TL"} or (
+        -11.0 <= lat <= 22.0 and 92.0 <= lng <= 141.0
+    ):
+        return "Southeast Asia (SEA)"
+
+    # East Asia
+    if cc in {"CN", "JP", "KR", "KP", "TW", "HK", "MO", "MN"} or (
+        18.0 <= lat <= 54.0 and 100.0 <= lng <= 149.0
+    ):
+        return "East Asia (EAS)"
+
+    # Central Asia
+    if cc in {"KZ", "UZ", "TM", "KG", "TJ"} or (
+        35.0 <= lat <= 55.0 and 50.0 <= lng <= 88.0
+    ):
+        return "West Central Asia (WCA)"
+
+    # Arabian Peninsula & West Asia
+    if cc in {"SA", "AE", "QA", "KW", "BH", "OM", "YE", "IQ", "IR", "JO", "SY", "LB", "IL", "PS"} or (
+        12.0 <= lat <= 38.0 and 34.0 <= lng <= 63.0
+    ):
+        return "Arabian Peninsula & West Asia (ARP / WCA)"
+
+    # Europe & Mediterranean
+    if cc in {"IE", "GB", "NO", "SE", "FI", "DK", "EE", "LV", "LT"} or (
+        50.0 <= lat < 64.0 and -12.0 <= lng <= 32.0
+    ):
+        return "Northern Europe (NEU)"
+    if cc in {"FR", "DE", "NL", "BE", "LU", "CH", "AT", "PL", "CZ", "SK", "HU"} or (
+        45.0 <= lat < 55.0 and -6.0 <= lng <= 25.0
+    ):
+        return "Western & Central Europe (WCE)"
+    if cc in {"ES", "PT", "IT", "GR", "TR", "CY", "MT", "HR", "SI", "AL", "MA", "DZ", "TN", "LY", "EG"} or (
+        30.0 <= lat <= 45.0 and -10.0 <= lng <= 36.0
+    ):
+        return "Mediterranean (MED)"
+    if cc in {"RU", "UA", "BY", "MD", "RO", "BG", "RS"} or (
+        44.0 <= lat < 64.0 and 20.0 <= lng <= 180.0
+    ):
+        return "Eastern Europe & Siberia (EEU / ESB)"
+
+    # Africa
+    if cc in {"ZA", "NA", "BW", "ZW", "MZ", "ZM", "MW", "SZ", "LS", "MG"} or (
+        -36.0 <= lat < -12.0 and 10.0 <= lng <= 52.0
+    ):
+        return "Southern Africa (SAF)"
+    if cc in {"ET", "KE", "TZ", "UG", "RW", "BI", "SO", "DJ", "ER", "SD", "SS"} or (
+        -12.0 <= lat < 23.0 and 24.0 <= lng <= 52.0
+    ):
+        return "Eastern Africa (EAF)"
+    if cc in {"CD", "CG", "CM", "CF", "TD", "GA", "GQ", "AO"} or (
+        -14.0 <= lat < 15.0 and 8.0 <= lng < 31.0
+    ):
+        return "Central Africa (CAF)"
+    if -5.0 <= lat <= 30.0 and -20.0 <= lng < 24.0:
+        return "Western Africa & Sahara (WAF / SAH)"
+
+    # Australasia
+    if cc == "NZ" or (-48.0 <= lat <= -33.0 and 164.0 <= lng <= 180.0):
+        return "New Zealand (NZ)"
+    if cc == "AU" or (-44.0 <= lat <= -10.0 and 112.0 <= lng <= 155.0):
+        return "Northern & Central Australia (NAU)" if lat >= -25.0 else "Southern & Eastern Australia (SAU / EAU)"
+
+    # Americas
+    if -170.0 <= lng <= -30.0:
+        if lat >= 56.0:
+            return "North-Western / North-Eastern North America (NWN / NEN)"
+        if lat >= 24.0:
+            if lng <= -105.0:
+                return "Western North America (WNA)"
+            if lng <= -85.0:
+                return "Central North America (CNA)"
+            return "Eastern North America (ENA)"
+        if lat >= 7.0:
+            return "Central America & Caribbean (SCA / CAR)"
+        if lat >= -15.0:
+            return "Northern South America & Amazonia (NWS / NSA / SAM)"
+        return "Southern & Southeastern South America (SES / SSA)"
+
+    return "Oceanic & Island Reference (PAC / NAO)"
+
+
+def resolve_peak_heat_season(lat: float) -> str:
+    """Return hemisphere-aware warm/peak heatwave season label."""
+    if lat <= -15.0:
+        return "DJF (Dec–Feb Austral Summer)"
+    if lat < 15.0:
+        return "Tropical Dry / Pre-Monsoon Peak (All-Year)"
+    return "JJA (Jun–Aug Boreal Summer)"
+
+
 def climate_intelligence_to_dict(
     ci: ClimateIntelligence,
     precise_code: Optional[str] = None,
     classification_source: Optional[str] = None,
     rh_p95: Optional[float] = None,
+    lat: Optional[float] = None,
+    lng: Optional[float] = None,
+    country_code: Optional[str] = None,
 ) -> dict:
     """
     Serialize ClimateIntelligence to a JSON-safe dict for API responses.
@@ -638,6 +744,12 @@ def climate_intelligence_to_dict(
             "against surface humidity accumulation."
         )
 
+    ar6_region = (
+        resolve_ipcc_ar6_region(lat, lng, country_code)
+        if lat is not None and lng is not None
+        else ci.ipcc_ar6_region
+    )
+
     out = {
         "koppen_class": code,
         "koppen_macro": ci.koppen_class.value,
@@ -645,7 +757,7 @@ def climate_intelligence_to_dict(
         "koppen_label": ci.koppen_label,
         "koppen_description": ci.koppen_description,
         "ipcc_warming_rate_factor": ci.ipcc_warming_rate_factor,
-        "ipcc_ar6_region": ci.ipcc_ar6_region,
+        "ipcc_ar6_region": ar6_region,
         "typical_uhi_range_c": ci.typical_uhi_range_c,
         "primary_risk_drivers": list(ci.primary_risk_drivers),
         "projection_context": ci.projection_context,
@@ -657,6 +769,8 @@ def climate_intelligence_to_dict(
             "wbt_efficiency": ci.wbt_cooling_efficiency,
         },
     }
+    if lat is not None:
+        out["peak_heat_season"] = resolve_peak_heat_season(lat)
     if classification_source:
         out["classification_source"] = classification_source
     return out

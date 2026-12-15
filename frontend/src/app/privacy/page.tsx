@@ -62,7 +62,7 @@ export default function PrivacyPage() {
             OpenPlanet is an open-source physical climate risk intelligence platform. The core climate engine can be accessed completely without an account. This specification documents our data handling, server-side caching, external providers, and user privacy controls.
           </p>
           <p className="font-sans text-[12.5px] text-[#6B7686] mt-3">
-            Document Ref OP-PRV-02 · Verified November 2026
+            Owner &amp; Accountable Steward: Aakash Goswami (aakash@openplanetrisk.com) · Document Ref OP-PRV-02 · Verified December 2026
           </p>
         </header>
 
@@ -159,13 +159,13 @@ export default function PrivacyPage() {
                 Core Climate Risk Analysis &amp; Location Processing
               </h2>
               <p className="mb-3">
-                OpenPlanet allows anyone to explore physical climate risk projections, heat stress metrics, and adaptation scenarios without registration or authentication.
+                OpenPlanet allows anyone to explore physical climate risk projections, heat stress metrics, adaptation scenarios, and download open-format exports (<code className="font-mono text-slate-200">JSON</code>, <code className="font-mono text-slate-200">CSV</code>, and <code className="font-mono text-slate-200">RFC 7946 GeoJSON</code>) completely without registration, authentication, or personal data collection.
               </p>
               <p className="mb-3">
                 To produce location-specific results, the engine accepts geographic coordinates (latitude and longitude) or city query strings. These coordinates are processed on demand to query meteorological reanalysis grids and CMIP6 climate model projections.
               </p>
               <p>
-                <strong className="text-white">Identity Disassociation:</strong> Coordinates and location inputs are never linked to personal identities, user profiles, or authenticated accounts by application code.
+                <strong className="text-white">Identity Disassociation &amp; Zero Child/UGC Data:</strong> Coordinates and location inputs are never linked to personal identities, user profiles, or authenticated accounts by application code. OpenPlanet contains no user-generated content (UGC) social feeds, public user directories, or features collecting data from minors.
               </p>
             </section>
 
@@ -330,7 +330,11 @@ export default function PrivacyPage() {
                 Regulatory Considerations &amp; Limitations
               </h2>
               <p className="mb-4">
-                OpenPlanet follows privacy-by-design data minimization referencing EU GDPR and India&apos;s Digital Personal Data Protection Act, 2023 (DPDP Act).
+                OpenPlanet follows privacy-by-design data minimization referencing EU GDPR and India&apos;s Digital Personal Data Protection Act, 2023 (DPDP Act). Privacy, data deletion, and stewardship inquiries may be directed to{' '}
+                <a href="mailto:aakash@openplanetrisk.com" className="text-[#4B9CD3] hover:underline">
+                  aakash@openplanetrisk.com
+                </a>{' '}
+                or via the <Link href="/support" className="text-[#4B9CD3] hover:underline">Support page</Link>.
               </p>
               <div className="p-4 rounded-lg bg-[#E89B3C]/10 border border-[#E89B3C]/25 text-[13.5px] text-[#F3F6FA] leading-relaxed">
                 <strong>Compliance Disclaimer:</strong> Publishing this open-source policy does not constitute statutory legal certification. Final legal compliance rests with each deployment operator and their hosting configuration.

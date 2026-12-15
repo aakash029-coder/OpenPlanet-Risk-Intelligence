@@ -7,8 +7,12 @@ import math
 from typing import Optional
 
 from .climate_zone import ZoneClassification, detect_climate_archetype
-from .mortality import _HEAT_BETA, _saturating_temp_excess, _AF_MAX
-from .economics import compute_hybrid_economic_loss, describe_economic_scope
+from .mortality import _HEAT_BETA, _saturating_temp_excess, _AF_MAX, _gasparrini_mortality
+from .economics import (
+    _format_usd_compact,
+    compute_hybrid_economic_breakdown,
+    describe_economic_scope,
+)
 from .wetbulb import _stull_wetbulb
 
 
@@ -25,6 +29,8 @@ def _build_audit_trail(
     zone: Optional[ZoneClassification] = None,
     true_wbt: Optional[float] = None,
     txx: Optional[float] = None,
+    deaths: Optional[int] = None,
+    econ_loss: Optional[float] = None,
 ) -> dict:
     """Build a transparent, human-readable audit trail for all scientific formulas."""
     if zone is None:
@@ -33,13 +39,68 @@ def _build_audit_trail(
     beta = _HEAT_BETA
     dt_eff = _saturating_temp_excess(temp_excess)
     rr = math.exp(beta * dt_eff)
-    af = round(min((rr - 1.0) / rr if rr > 1.0 else 0.0, _AF_MAX), 4)
-    hwf = round(min(hw_days / 365.0, 1.0), 4)
-    deaths_result = int(pop * (death_rate / 1000.0) * hwf * af * vuln)
+    af_raw = min((rr - 1.0) / rr if rr > 1.0 else 0.0, _AF_MAX)
+    af = round(af_raw, 4)
+    deaths_result = (
+        int(deaths)
+        if deaths is not None
+        else _gasparrini_mortality(pop, death_rate, temp_excess, hw_days, vuln)
+    )
 
     gdp_pc = gdp / max(1.0, pop)
-    econ_loss = compute_hybrid_economic_loss(gdp, mean_temp, tx5d, hw_days, gdp_per_capita=gdp_pc)
+    econ_bd = compute_hybrid_economic_breakdown(
+        gdp, mean_temp, tx5d, hw_days, gdp_per_capita=gdp_pc
+    )
+    resolved_econ_loss = (
+        float(econ_loss) if econ_loss is not None else float(econ_bd["total_loss_usd"])
+    )
     econ_scope = describe_economic_scope(mean_temp, tx5d, gdp_per_capita=gdp_pc)
+    econ_branch = str(econ_bd["branch"])
+
+    base_loss = float(econ_bd["baseline_loss_usd"])
+    shock_loss = float(econ_bd["shock_loss_usd"])
+    base_pct = float(econ_bd["baseline_pct_gdp"])
+    shock_pct = float(econ_bd["shock_pct_gdp"])
+    total_pct = float(econ_bd["total_pct_gdp"])
+    raw_base_loss = float(econ_bd["raw_baseline_loss_usd"])
+    raw_shock_loss = float(econ_bd["raw_shock_loss_usd"])
+    raw_base_pct = float(econ_bd["raw_baseline_pct_gdp"])
+    raw_shock_pct = float(econ_bd["raw_shock_pct_gdp"])
+    adapt_thresh = float(econ_bd["adaptation_threshold_c"])
+
+    if econ_branch == "cool_anomaly_floor":
+        econ_formula = "Loss = max(Burke(T_mean), GDP × 0.00015 × (HW_days / 365))"
+        econ_notes = [
+            f"Cool/high-altitude P95 disruption floor active (Tx5d {tx5d:.1f}°C < 26.0°C outdoor ILO threshold)",
+            "Burke (2018) chronic decay baseline is $0 where T_mean <= 13°C; P95 anomaly disruption reflects infrastructure & acute cold-city heatwave shock",
+        ]
+        econ_computation = (
+            f"{_format_usd_compact(resolved_econ_loss)} = P95 cool-climate anomaly disruption "
+            f"({total_pct:.4f}% GDP over {hw_days:.1f} HW days; Tx5d {tx5d:.1f}°C < 26°C)"
+        )
+    elif econ_branch == "tropical_ac_service":
+        econ_formula = "Loss = 0.38 × [Burke(T_mean, normal days) + ILO(Tx5d − T_adapt, HW_days)]"
+        econ_notes = [
+            f"Burke (2018) baseline (T_mean {mean_temp:.1f}°C > 13°C) + ILO heat-stress threshold ({adapt_thresh:.1f}°C)",
+            f"Acclimatized high-income service dampener (0.38×) applied (GDP/cap ${gdp_pc:,.0f} > $40k, T_mean > 24°C, Tx5d < 36.5°C)",
+        ]
+        econ_computation = (
+            f"{_format_usd_compact(resolved_econ_loss)} = 0.38 × ["
+            f"{_format_usd_compact(raw_base_loss)} (Burke baseline, {raw_base_pct:.2f}% GDP) + "
+            f"{_format_usd_compact(raw_shock_loss)} (ILO shock, {raw_shock_pct:.2f}% GDP)]"
+        )
+    else:
+        econ_formula = "Loss = Burke(T_mean, normal days) + ILO(Tx5d − T_adapt, HW_days)"
+        econ_notes = [
+            f"Burke (2018) chronic decay applied on {max(0.0, 365.0 - min(365.0, hw_days)):.1f} non-heatwave days (T_mean={mean_temp:.1f}°C)",
+            f"ILO heat-stress curve applied above acclimatization threshold T_adapt={adapt_thresh:.1f}°C ({hw_days:.1f} HW days/yr)",
+        ]
+        econ_computation = (
+            f"{_format_usd_compact(resolved_econ_loss)} = "
+            f"{_format_usd_compact(base_loss)} (Burke baseline, {base_pct:.2f}% GDP) + "
+            f"{_format_usd_compact(shock_loss)} (ILO extreme heat shock, {shock_pct:.2f}% GDP)"
+        )
+
     wbt_result = _stull_wetbulb(tx5d, rh, zone.zone)
     wbt_display = true_wbt if true_wbt is not None else wbt_result.wbt_celsius
 
@@ -67,7 +128,7 @@ def _build_audit_trail(
             },
             "computation": (
                 f"{deaths_result:,} = {pop:,} × ({death_rate:.2f}/1000) × "
-                f"({hw_days:.0f}/365) × {af} × {vuln:.3f}"
+                f"({hw_days:.1f}/365) × {af:.4f} × {vuln:.3f}"
             ),
             "result": deaths_result,
             "source": (
@@ -76,7 +137,7 @@ def _build_audit_trail(
             ),
         },
         "economics": {
-            "formula": "Hybrid Bipartite Model (Burke Baseline + ILO Extreme Shocks)",
+            "formula": econ_formula,
             "scope_label": econ_scope["label"],
             "scope": econ_scope["scope"],
             "zone_adjustment": zone.zone.value,
@@ -86,15 +147,16 @@ def _build_audit_trail(
                 "Tx5d": round(tx5d, 2),
                 "TXx": round(txx if txx is not None else tx5d, 2),
                 "HW_days": round(hw_days, 1),
+                "T_adapt": round(adapt_thresh, 2),
+                "baseline_loss_usd": round(base_loss),
+                "shock_loss_usd": round(shock_loss),
+                "baseline_pct_gdp": round(base_pct, 4),
+                "shock_pct_gdp": round(shock_pct, 4),
+                "branch": econ_branch,
             },
-            "adjustment_notes": [
-                "Burke (2018) applied to standard operational days (T_mean > 13°C)",
-                "ILO Heat Stress guidelines applied to days exceeding local adaptation threshold (26°C–34°C)"
-            ],
-            "computation": (
-                f"${econ_loss / 1e6:.1f}M = Baseline Allocation + Extreme Shock Allocation"
-            ),
-            "result": round(econ_loss),
+            "adjustment_notes": econ_notes,
+            "computation": econ_computation,
+            "result": round(resolved_econ_loss),
             "source": "Burke et al. (2018), Nature & ILO Heat Stress Standards",
         },
         "wetbulb": {

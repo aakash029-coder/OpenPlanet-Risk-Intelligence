@@ -52,6 +52,15 @@ _COUNTRY_ALIASES: Dict[str, str] = {
 }
 
 
+_TERRITORY_EXPANSIONS: Dict[str, Set[str]] = {
+    "CN": {"CN", "HK", "MO"},
+    "DK": {"DK", "GL", "FO"},
+    "NO": {"NO", "SJ"},
+    "US": {"US", "PR"},
+    "FR": {"FR", "RE", "GP", "MQ", "GF", "YT"},
+}
+
+
 def _country_codes_from_hint(hint: str) -> Set[str]:
     """Map a country name or ISO code hint to alpha-2 codes."""
     normalized = hint.strip().lower()
@@ -59,7 +68,8 @@ def _country_codes_from_hint(hint: str) -> Set[str]:
         return set()
 
     if normalized in _COUNTRY_ALIASES:
-        return {_COUNTRY_ALIASES[normalized]}
+        base = _COUNTRY_ALIASES[normalized]
+        return set(_TERRITORY_EXPANSIONS.get(base, {base}))
 
     codes: Set[str] = set()
     for country in pycountry.countries:
@@ -71,9 +81,11 @@ def _country_codes_from_hint(hint: str) -> Set[str]:
             names.add(official.lower())
 
         if normalized in names:
-            codes.add(country.alpha_2.upper())
+            c2 = country.alpha_2.upper()
+            codes.update(_TERRITORY_EXPANSIONS.get(c2, {c2}))
         if normalized in (country.alpha_2.lower(), country.alpha_3.lower()):
-            codes.add(country.alpha_2.upper())
+            c2 = country.alpha_2.upper()
+            codes.update(_TERRITORY_EXPANSIONS.get(c2, {c2}))
 
     return codes
 
@@ -649,11 +661,19 @@ async def _search_openmeteo_candidates(
         resp.raise_for_status()
         data = resp.json()
 
-    results = data.get("results", [])
+    results = sorted(
+        data.get("results", []),
+        key=lambda r: int(r.get("population") or 0),
+        reverse=True,
+    )
     if codes:
         filtered = [r for r in results if (r.get("country_code") or "").upper() in codes]
         if filtered:
             results = filtered
+        else:
+            # Explicit country hint was provided and Open-Meteo had zero matches in that
+            # country — never return a namesake town in another continent (falls back to Nominatim).
+            return []
 
     candidates: List[GeocodingCandidate] = []
     seen: set = set()

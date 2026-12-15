@@ -245,6 +245,8 @@ async def climate_risk(request: Request, req: ClimateRiskRequest, response: Resp
                 zone=zone_obj,
                 true_wbt=true_wbt_yr,
                 txx=txx,
+                deaths=deaths,
+                econ_loss=econ_loss,
             )
 
             if wbt >= 31:
@@ -333,6 +335,9 @@ async def climate_risk(request: Request, req: ClimateRiskRequest, response: Resp
             precise_code=koppen_code,
             classification_source=koppen_source,
             rh_p95=rh_p95,
+            lat=req.lat,
+            lng=req.lng,
+            country_code=iso2,
         ),
         "hexGrid": hex_grid_data,
         "_data_confidence": {

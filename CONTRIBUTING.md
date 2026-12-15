@@ -73,7 +73,7 @@ pip install -r requirements.txt
 
 # Configure environment
 cp .env.example .env
-# Edit .env — at minimum set GROQ_API_KEY for AI analysis features
+# Optional: set LLM_API_KEY / LLM_BASE_URL for AI narrative synthesis (core science runs without any key)
 
 # Start the engine
 uvicorn climate_engine.api.main:app --reload --port 7860
@@ -93,7 +93,7 @@ npm install
 
 # Configure environment
 cp ../.env.example .env.local
-# Set NEXT_PUBLIC_ENGINE_URL=http://localhost:7860
+# Default ENGINE_URL=http://localhost:7860 works directly for local development
 
 # Start the development server
 npm run dev
@@ -107,7 +107,7 @@ The frontend will be available at `http://localhost:3000`.
 
 ```bash
 # From the repository root
-docker compose -f infra/docker-compose.yml up --build
+docker compose up --build
 ```
 
 ---

@@ -46,6 +46,7 @@ from climate_engine.api.physics import (
     classify_climate_intelligence,
     climate_intelligence_to_dict,
     compute_biome_cooling,
+    resolve_peak_heat_season,
 )
 from climate_engine.api.physics.koppen import classify_koppen_live
 from climate_engine.api.physics.accuracy_guard import verify_prediction
@@ -57,6 +58,7 @@ from climate_engine.api._helpers import (
     _generate_hex_grid_data,
     _coords_vault_key,
     _CITY_COORDS,
+    compute_urban_uhi_delta,
 )
 
 logger = logging.getLogger(__name__)
@@ -159,36 +161,29 @@ async def predict(request: Request, req: PredictionRequest, response: Response):
         except Exception as exc:
             logger.warning("[predict] DEM elevation unresolved for (%.2f,%.2f): %s", round(lat, 2), round(lng, 2), exc)
 
-    # ── 1. Historical baseline ────────────────────────────────────────────────
-    try:
-        baseline = await fetch_historical_baseline_full(
+    # ── 1 & 2. Historical baseline + Socioeconomics (concurrent) ──────────────
+    baseline_res, socio_res = await asyncio.gather(
+        fetch_historical_baseline_full(
             lat, lng, target_elevation_m=elevation_m if elevation_src != "unresolved" else None
-        )
-    except Exception as exc:
+        ),
+        fetch_live_socioeconomics(location_hint, pre_resolved_geo=geo),
+        return_exceptions=True,
+    )
+    if isinstance(baseline_res, Exception):
         raise _data_unavailable(
-            f"ERA5 historical baseline unavailable for "
-            f"({lat:.2f}, {lng:.2f}): {exc}"
+            f"ERA5 historical baseline unavailable for ({lat:.2f}, {lng:.2f}): {baseline_res}"
         )
+    if isinstance(socio_res, Exception):
+        raise _data_unavailable(
+            f"Socioeconomic data unavailable for city '{location_hint}': {socio_res}"
+        )
+    baseline = baseline_res
+    socio = socio_res
 
     p95 = baseline["p95_threshold_c"]
     ann_mean = baseline["annual_mean_c"]
     tx5d_baseline = baseline["tx5d_baseline_c"]
     txx_baseline = baseline.get("txx_baseline_c", tx5d_baseline)
-
-    # ── 1b. Köppen-Geiger baseline climate classification ─────────────────────
-    # Uses ERA5 annual statistics for the 2011-2020 baseline period.
-    # Classifies the city's CURRENT climate zone — independent of projections.
-    # See climate_intelligence.py for sources (Beck et al. 2018, IPCC AR6).
-    # rh_p95 is fetched in step 3; use ERA5 P95 RH for consistency.
-    # We defer the final classification to after step 3 when rh_p95 is available.
-
-    # ── 2. Socioeconomics ─────────────────────────────────────────────────────
-    try:
-        socio = await fetch_live_socioeconomics(location_hint)
-    except Exception as exc:
-        raise _data_unavailable(
-            f"Socioeconomic data unavailable for city '{location_hint}': {exc}"
-        )
 
     pop = socio["population"]
     gdp = socio["city_gdp_usd"]
@@ -201,11 +196,18 @@ async def predict(request: Request, req: PredictionRequest, response: Response):
     # Every item here has its own internal fallback (vault death rate, latitude
     # humidity model, optional historical eras). One failing must never 500 the
     # request, so exceptions are caught per-item and replaced with safe defaults.
+    elev_arg = elevation_m if elevation_src != "unresolved" else None
     death_rate, rh_live, rh_p95, historical_eras = await asyncio.gather(
         _fetch_worldbank_death_rate(iso3),
         _fetch_relative_humidity_live(lat, lng),
         _fetch_era5_humidity_p95(lat, lng),
-        fetch_historical_eras(lat, lng),
+        fetch_historical_eras(
+            lat,
+            lng,
+            target_elevation_m=elev_arg,
+            ref_tx5d=tx5d_baseline,
+            ref_txx=txx_baseline,
+        ),
         return_exceptions=True,
     )
     if isinstance(death_rate, Exception):
@@ -470,6 +472,8 @@ async def predict(request: Request, req: PredictionRequest, response: Response):
         zone=zone_obj_target,
         true_wbt=true_wbt_proj,
         txx=txx,
+        deaths=deaths,
+        econ_loss=final_loss,
     )
 
     logger.info(
@@ -533,6 +537,9 @@ async def predict(request: Request, req: PredictionRequest, response: Response):
         )
     )
 
+    uhi_delta = compute_urban_uhi_delta(zone_obj_target.zone, pop)
+    peak_season_label = resolve_peak_heat_season(lat)
+
     return {
         "resolvedLocation": {
             "city": location_hint,
@@ -569,6 +576,9 @@ async def predict(request: Request, req: PredictionRequest, response: Response):
             "climate_zone": zone_obj_target.zone.value,
             "zone_confidence": zone_obj_target.confidence,
             "lethal_risk_flag": lethal_flag,
+            "uhi": round(uhi_delta, 2),
+            "surface_uhi": round(uhi_delta, 2),
+            "peak_heat_season": peak_season_label,
         },
         "_data_confidence": {
             "peak_tx5d":     {"level": "high",   "source": "CMIP6 ensemble + ERA5 P95"},
@@ -589,6 +599,9 @@ async def predict(request: Request, req: PredictionRequest, response: Response):
             precise_code=koppen_code,
             classification_source=koppen_source,
             rh_p95=rh_p95,
+            lat=lat,
+            lng=lng,
+            country_code=geo.country_code,
         ),
         "historicalEras": historical_eras,
         "hexGrid": hex_grid_data,

@@ -56,10 +56,10 @@ def detect_climate_archetype(
         flags.append(f"Projected Wet-Bulb {true_wbt:.1f}°C exceeds critical physiological limits")
         return ZoneClassification(zone=ClimateZone.LETHAL_HUMID, confidence=round(confidence, 2), diagnostic_flags=tuple(flags), lethal_risk_days=15)
 
-    # Priority 3: Hyper-arid
-    if p95_rh <= 45.0 and tx5d >= 38.0:
-        confidence = min(1.0, (45.0 - p95_rh) / 15.0 + 0.7)
-        flags.append(f"Nighttime Max RH {p95_rh:.1f}% indicates daytime aridity")
+    # Priority 3: Hyper-arid or extreme dry-bulb monsoon pre-summer heat (e.g. Sahara, Arabia, Indo-Gangetic pre-monsoon)
+    if (p95_rh <= 45.0 and tx5d >= 38.0) or (tx5d >= 40.5 and p95_rh <= 62.0):
+        confidence = min(1.0, max(0.7, (62.0 - p95_rh) / 25.0 + 0.65))
+        flags.append(f"Extreme dry-bulb peak (Tx5d {tx5d:.1f}°C) with nighttime Max RH {p95_rh:.1f}%")
         return ZoneClassification(zone=ClimateZone.HYPER_ARID, confidence=round(confidence, 2), diagnostic_flags=tuple(flags))
 
     # Priority 4: Extreme continental
@@ -68,6 +68,13 @@ def detect_climate_archetype(
         flags.append(f"Extreme thermal amplitude: {seasonality_index:.1f}°C gap")
         return ZoneClassification(zone=ClimateZone.EXTREME_CONTINENTAL, confidence=round(confidence, 2), diagnostic_flags=tuple(flags))
 
-    # Default: Standard
-    flags.append("Standard temperate/maritime or moderate tropical baseline")
+    # Default: Standard — attach physically accurate diagnostic context instead of one generic label
+    if tx5d >= 38.0 and p95_rh > 62.0:
+        flags.append(f"Severe hot humid/monsoon heat regime (Tx5d {tx5d:.1f}°C, P95 RH {p95_rh:.1f}%)")
+    elif tx5d >= 34.0:
+        flags.append(f"Hot summer subtropical/Mediterranean heat regime (Tx5d {tx5d:.1f}°C)")
+    elif mean_temp < 10.0:
+        flags.append(f"Cool high-latitude or high-altitude climate (T_mean {mean_temp:.1f}°C)")
+    else:
+        flags.append("Temperate maritime or moderate tropical baseline")
     return ZoneClassification(zone=ClimateZone.STANDARD, confidence=0.95, diagnostic_flags=tuple(flags))

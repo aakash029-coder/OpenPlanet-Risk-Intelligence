@@ -126,10 +126,13 @@ export default function TermsPage() {
                 Open-Source Licence &amp; Acceptable Use
               </h2>
               <p className="mb-3">
-                OpenPlanet is open-source software. Users may freely inspect, learn from, and reference analytical outputs for academic, municipal, and public-interest climate resilience work with proper citation to underlying scientific data providers.
+                OpenPlanet software code is licensed under the <strong className="text-white">MIT License</strong> (Copyright &copy; 2026 Aakash Goswami); documentation and derived analytical outputs are shared under <strong className="text-white">CC-BY-4.0</strong> with attribution to underlying scientific data providers. Users may freely inspect, export, and reference outputs for academic, municipal, and public-interest climate resilience work.
               </p>
               <p>
-                Automated scraping designed to degrade service availability, bypass rate limits, or disrupt upstream geospatial APIs is prohibited.
+                Automated scraping designed to degrade service availability, bypass rate limits, or disrupt upstream geospatial APIs is prohibited. For maintainer or licensing inquiries, contact{' '}
+                <a href="mailto:aakash@openplanetrisk.com" className="text-[#4B9CD3] hover:underline">
+                  aakash@openplanetrisk.com
+                </a>.
               </p>
             </section>
 
@@ -144,7 +147,7 @@ export default function TermsPage() {
             </section>
 
             <footer className="pt-8 border-t border-white/[0.08] text-[12.5px] text-[#6B7686]">
-              OpenPlanet Risk Intelligence · Open Source · Copernicus C3S (ECMWF), WCRP CMIP6, and OpenStreetMap contributors.
+              OpenPlanet Risk Intelligence · Copyright &copy; 2026 Aakash Goswami (aakash@openplanetrisk.com) · MIT License &amp; CC-BY-4.0 · Copernicus C3S (ECMWF), WCRP CMIP6, and OpenStreetMap contributors.
             </footer>
           </div>
         </div>

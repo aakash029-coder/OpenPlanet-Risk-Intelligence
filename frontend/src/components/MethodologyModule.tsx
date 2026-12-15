@@ -108,7 +108,8 @@ const TOC_ITEMS = [
   { id: 'wetbulb', num: '04', label: 'Wet-Bulb Thermodynamics' },
   { id: 'uhi-h3', num: '05', label: 'Urban Heat Island & H3' },
   { id: 'backtests', num: '06', label: 'Historical Backtests' },
-  { id: 'references', num: '07', label: 'References' },
+  { id: 'standards', num: '07', label: 'Open Standards & Limitations' },
+  { id: 'references', num: '08', label: 'References' },
 ] as const;
 
 const BACKTESTS = [
@@ -339,8 +340,32 @@ export default function MethodologyModule() {
             All outputs remain research-grade scenario projections under SSP2-4.5 or SSP5-8.5 forcing—intended for transparent urban risk assessment and comparative planning rather than site-specific engineering or actuarial underwriting.
           </Prose>
 
-          {/* 07 References */}
-          <SectionHead id="references" num="07" title="References" />
+          {/* 07 Open Standards & Responsible Use */}
+          <SectionHead id="standards" num="07" title="Open Standards &amp; Responsible Use" />
+          <div className="bg-[#0D1117] border border-white/[0.08] rounded-xl p-5 mb-5 grid grid-cols-1 sm:grid-cols-2 gap-4 text-[13.5px] leading-relaxed text-[#CBD5E1]">
+            <div>
+              <h3 className="font-sans text-[13px] font-semibold text-white mb-1.5">
+                Interoperability &amp; Open Standards
+              </h3>
+              <ul className="space-y-1 text-[#9AA5B4] text-[13px]">
+                <li>• <strong className="text-slate-200">Geospatial:</strong> WGS84 (EPSG:4326), RFC 7946 GeoJSON, Uber H3 r9</li>
+                <li>• <strong className="text-slate-200">Open Data Exports:</strong> CC-BY-4.0 JSON, RFC 4180 CSV, GeoJSON</li>
+                <li>• <strong className="text-slate-200">Climate &amp; API:</strong> IPCC AR6 SSPs, CMIP6, ERA5, OpenAPI 3.0</li>
+                <li>• <strong className="text-slate-200">Design &amp; Security:</strong> WCAG 2.1 AA contrast/keyboard, OWASP, Principles for Digital Development</li>
+              </ul>
+            </div>
+            <div>
+              <h3 className="font-sans text-[13px] font-semibold text-white mb-1.5">
+                Responsible Use &amp; Scientific Boundaries
+              </h3>
+              <p className="text-[#9AA5B4] text-[13px] leading-relaxed">
+                Designed for municipal planning, academic research, and climate journalism. Projections are scenario-conditional downscaled estimates (capped at 2050) and must not be used for real-time emergency dispatch, medical triage, or binding insurance underwriting.
+              </p>
+            </div>
+          </div>
+
+          {/* 08 References */}
+          <SectionHead id="references" num="08" title="References" />
           <div className="bg-[#0D1117] border border-white/[0.08] rounded-xl px-4 sm:px-6 divide-y divide-white/[0.08]">
             <Ref
               id="1"

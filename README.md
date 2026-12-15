@@ -45,7 +45,7 @@ Full projection breakdown across the validated CMIP6 horizons (2030 and 2050) fo
 - Wet-bulb temperature trajectory with Sherwood & Huber (2010) 35 °C physiological ceiling annotation.
 - Urban Heat Island intensity and grid stress factor trends.
 - SSP scenario and mitigation parameter re-configuration without page navigation — context re-fetches and re-populates all metrics from the same global state.
-- AI narrative analysis (Groq LLM) for geographic and geopolitical risk context.
+- Optional AI narrative analysis (any OpenAI-compatible provider via `LLM_BASE_URL` — e.g. Ollama, vLLM, OpenAI, Groq — or deterministic zero-LLM scientific synthesis when unset).
 - One-click Excel export of the full 4-sheet actuarial model.
 - **One-click research-grade PDF report** — an academic-styled (Times-Roman) document with abstract, baseline climatology, projection tables, **vector charts** (heatwave-days bars, temperature/wet-bulb trajectory), the live hex-map figure, mortality/economic/wet-bulb sections, methodology, and numbered references. Generated client-side; **only verified fields are rendered** — missing data is omitted, never fabricated, and the map figure is included only when a real canvas capture succeeds.
 
@@ -252,11 +252,13 @@ npm run dev
 
 Open `http://localhost:3000`.
 
-### 4. Full stack via Docker Compose
+### 4. Full stack via Docker Compose (zero external platform dependencies)
 
 ```bash
-docker compose -f infra/docker-compose.yml up --build
+docker compose up --build
 ```
+
+Starts both the FastAPI climate engine (`:7860`) and Next.js frontend (`:3000`) cleanly on localhost without requiring Vercel, Hugging Face, Supabase, or any commercial API keys.
 
 ---
 
@@ -312,7 +314,7 @@ openplanet-climate/
 |--------|------|-------------|
 | `POST` | `/api/climate-risk` | Full CMIP6 projection set for a coordinate — the canonical data source for all UI tabs |
 | `POST` | `/api/predict` | Dashboard simulation — hex grid, charts, AI analysis, historical eras |
-| `POST` | `/api/research-analysis` | LLM-generated narrative risk analysis (Groq) |
+| `POST` | `/api/research-analysis` | Optional LLM or deterministic narrative risk analysis (`LLM_BASE_URL` / zero-key fallback) |
 | `GET`  | `/health` | Engine liveness probe |
 | `GET`  | `/docs` | OpenAPI interactive documentation |
 
@@ -438,12 +440,16 @@ Roth M (2007) Q J R Meteorol Soc 133(629):1551–1563 Fig. 3.*
 OpenPlanet is designed as a digital public good directly advancing two core United Nations Sustainable Development Goals:
 
 ### SDG 13: Climate Action
-- **Target 13.1 — Strengthen resilience and adaptive capacity to climate-related hazards:** Provides city-scale physical climate risk projections, wet-bulb survivability indexes ($T_{wb} \ge 35^\circ\text{C}$ caps), and extreme heat exposure metrics (WMO Tx5d) across any global coordinate, allowing decision-makers to identify compound heat vulnerabilities before crisis events occur.
+- **Target 13.1 — Strengthen resilience and adaptive capacity to climate-related hazards:** Provides city-scale physical climate risk projections, wet-bulb survivability indexes ($T_{wb} \ge 35^\circ\text{C}$ caps), and extreme heat exposure metrics (WMO Tx5d / ETCCDI TXx) across any global coordinate, allowing decision-makers to identify compound heat vulnerabilities before crisis events occur.
 - **Target 13.2 — Integrate climate change measures into policies, strategies, and planning:** Delivers auditable 4-sheet analytical models and intervention simulations (urban tree canopy expansion and surface albedo modification) to evaluate the cooling efficacy and mortality reduction of municipal adaptation plans.
+- **Target 13.3 — Improve education, awareness-raising and human and institutional capacity:** Exposes every equation, input parameter, and confidence interval transparently inside the UI, with open academic methodology documentation and direct JSON/CSV/GeoJSON downloads for universities, journalists, and planners.
 
 ### SDG 11: Sustainable Cities and Communities
 - **Target 11.5 — Reduce mortality and economic losses from disasters, protecting vulnerable populations:** Translates raw climate data (ERA5 reanalysis and CMIP6 ensembles) into localized epidemiological mortality estimates (Gasparrini et al. 2017) and labor productivity impacts (Burke et al. 2018 / ILO 2019) weighted by the OpenPlanet Composite Vulnerability Index (OP-CVI).
 - **Target 11.b — Implement integrated adaptation and resilience policies in human settlements:** Provides an open-source, keyless, and platform-independent intelligence platform freely available to municipal planners, researchers, and civil society without subscription costs or vendor lock-in.
+
+### SDG 3: Good Health and Well-Being
+- **Target 3.d — Strengthen early warning, risk reduction and management of national and global health risks:** Quantifies heat-attributable excess mortality risk and lethal wet-bulb temperature exceedance (`≥31°C–35°C`) alongside healthcare capacity normalization (`OP-CVI`) across developing and developed cities alike.
 
 ### Demonstrated Capabilities vs Real-World Deployment Status
 - **Empirical Validation:** 422 automated engine tests, 21 frontend validation tests, 25 reference cities across all major Köppen climate zones (221/221 field checks passed in [`VALIDATION_REPORT.md`](VALIDATION_REPORT.md)), and 5 historical heatwave back-tests (Paris 2003, Chicago 1995, Moscow 2010, India 2015, England 2022).
@@ -493,14 +499,29 @@ Every push and pull request runs the CI pipeline (`.github/workflows/main.yml`, 
 
 ---
 
-## Code of Conduct
+## Standards Compliance & Best Practices
 
-We are committed to providing a welcoming, diverse, and harassment-free community for everyone. All contributors and participants are expected to uphold the [Contributor Covenant Code of Conduct](CODE_OF_CONDUCT.md) (v2.1).
-
-To report unacceptable behavior or harassment confidentially, please contact project leadership privately at [aakash@openplanetrisk.com](mailto:aakash@openplanetrisk.com). All reports will be reviewed and investigated promptly, fairly, and with strict privacy.
+OpenPlanet adheres to open geospatial, API, security, and accessibility standards:
+- **Spatial & Data Formats:** `WGS84 / EPSG:4326`, `RFC 7946 GeoJSON`, `Uber H3` hexagonal spatial indexing, UTF-8 CSV, and `OpenAPI 3.0` (`/docs`, `/openapi.json`).
+- **Climate Standards:** Copernicus `ERA5`, `WCRP CMIP6`, and `IPCC AR6` SSP2-4.5 / SSP5-8.5 reference pathways.
+- **Web Accessibility & Security:** `WCAG 2.1` keyboard navigation, focus traps, `aria-label` controls, and `prefers-reduced-motion` support; `OWASP`-aligned Pydantic input validation, CORS/SSRF allowlisting, and rate limiting.
+- **Principles for Digital Development:** Designed for openness, reuse, privacy-by-design (zero PII required), and equitable Global North/South precision.
 
 ---
 
-## License
+## Security & Responsible Governance
 
-[MIT License](LICENSE) — Copyright (c) 2026 Aakash Goswami.
+- **Security Policy:** See [`SECURITY.md`](SECURITY.md) — report vulnerabilities privately to [aakash@openplanetrisk.com](mailto:aakash@openplanetrisk.com) or [GitHub Security Advisories](https://github.com/aakash029-coder/openplanet-climate/security/advisories).
+- **Code of Conduct:** [Contributor Covenant Code of Conduct v2.1](CODE_OF_CONDUCT.md) — report incidents privately to [aakash@openplanetrisk.com](mailto:aakash@openplanetrisk.com).
+- **Contributing:** See [`CONTRIBUTING.md`](CONTRIBUTING.md).
+- **Privacy Policy:** See [`PRIVACY.md`](PRIVACY.md) and [`/privacy`](https://www.openplanetrisk.com/privacy).
+- **Child & User-Generated Content Safety:** OpenPlanet hosts **zero** user-generated public messaging, comments, or profiles, and collects no personal data from minors.
+
+---
+
+## Licensing, Ownership & Data Attribution
+
+- **Accountable Owner & Maintainer:** **Aakash Goswami** (*OpenPlanet Risk Intelligence*) — [aakash@openplanetrisk.com](mailto:aakash@openplanetrisk.com)
+- **Software Code:** [MIT License](LICENSE) (`Copyright (c) 2026 Aakash Goswami`)
+- **Documentation & Derived Open Outputs:** [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/) (see [`DATA_LICENSE.md`](DATA_LICENSE.md))
+- **Upstream Data Sources:** Copernicus C3S ERA5 (Copernicus License), WCRP CMIP6 (`CC-BY-4.0`), OpenStreetMap (`ODbL 1.0`), World Bank & UN Population Division (`CC-BY-4.0`), NASA POWER (Public Domain), Zenodo DOI [`10.5281/zenodo.19340991`](https://doi.org/10.5281/zenodo.19340991) (`CC-BY-4.0`).

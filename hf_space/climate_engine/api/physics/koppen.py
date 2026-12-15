@@ -334,8 +334,6 @@ def _latitude_only_macro(lat: float) -> ClimateIntelligence:
         return _BOREAL
     if a >= 40:
         return _CONTINENTAL_HUMID
-    if a >= 30:
-        return _MEDITERRANEAN
     if a >= 23:
-        return _TEMPERATE_OCEANIC
+        return _MEDITERRANEAN
     return _TROPICAL_SAVANNA

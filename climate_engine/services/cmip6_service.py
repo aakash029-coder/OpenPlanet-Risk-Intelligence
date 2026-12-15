@@ -46,8 +46,8 @@ ERA5_BUNDLE_VARS = [
     "wet_bulb_temperature_2m_max",
 ]
 
-# ── Vercel Tunnel ──────────────────────────────────────────────────────
-VERCEL_TUNNEL_URL = settings.VERCEL_TUNNEL_URL
+# ── Optional Edge Proxy Tunnel ──────────────────────────────────────────────
+VERCEL_TUNNEL_URL = settings.VERCEL_TUNNEL_URL or getattr(settings, "PROXY_TUNNEL_URL", "")
 
 HEADERS = {
     "User-Agent": "OpenPlanet-Risk-Engine/2.0 (Academic Research)",
@@ -88,6 +88,25 @@ class _BoundedCache:
 
 
 _CACHE = _BoundedCache(maxsize=_CACHE_MAX, ttl=_CACHE_TTL)
+_IN_FLIGHT_TASKS: dict[str, asyncio.Task] = {}
+_ERA5_FAIL_CACHE: dict[str, tuple[float, str]] = {}
+_ERA5_FAIL_TTL = 45.0
+_CMIP6_FAIL_CACHE: dict[str, float] = {}
+_CMIP6_FAIL_TTL = 45.0
+
+
+async def _coalesce_async(flight_key: str, coro_fn):
+    """Deduplicate concurrent async calls with the same key into a single shared task."""
+    existing = _IN_FLIGHT_TASKS.get(flight_key)
+    if existing is not None and not existing.done():
+        return await asyncio.shield(existing)
+    task = asyncio.create_task(coro_fn())
+    _IN_FLIGHT_TASKS[flight_key] = task
+    try:
+        return await asyncio.shield(task)
+    finally:
+        if _IN_FLIGHT_TASKS.get(flight_key) is task:
+            _IN_FLIGHT_TASKS.pop(flight_key, None)
 
 
 class HorizonUnavailable(Exception):
@@ -311,14 +330,23 @@ async def _tunnel_get(
                 resp = await client.post(
                     safe_tunnel_url,
                     json={"target_url": url},
-                    timeout=timeout,
+                    timeout=min(timeout, 25.0),
                 )
+                if resp.status_code == 429 or resp.status_code >= 500:
+                    logger.warning(
+                        "Tunnel %s returned %d (attempt %d) — falling back to direct GET",
+                        safe_tunnel_url, resp.status_code, attempt,
+                    )
+                    resp = await client.get(url, timeout=timeout)
             else:
                 resp = await client.get(url, timeout=timeout)
 
             if resp.status_code == 429:
-                wait = 2 ** attempt
-                logger.warning("API 429 (attempt %d), waiting %ds", attempt, wait)
+                # Both tunnel and direct were rate-limited; fail fast once if already on last attempt
+                if attempt >= max_attempts:
+                    continue
+                wait = 1.0
+                logger.warning("API 429 (attempt %d), waiting %.1fs", attempt, wait)
                 await asyncio.sleep(wait)
                 continue
 
@@ -326,17 +354,28 @@ async def _tunnel_get(
             data = resp.json()
 
             if use_tunnel and isinstance(data, dict) and "error" in data:
-                raise ValueError(f"Tunnel error response: {data['error']}")
+                # Tunnel edge error — retry directly once before raising
+                resp2 = await client.get(url, timeout=timeout)
+                resp2.raise_for_status()
+                return resp2.json()
 
             return data
 
         except Exception as exc:
             last_exc = exc
+            if use_tunnel:
+                try:
+                    resp_direct = await client.get(url, timeout=timeout)
+                    if resp_direct.status_code != 429:
+                        resp_direct.raise_for_status()
+                        return resp_direct.json()
+                except Exception as direct_exc:
+                    last_exc = direct_exc
             if attempt < max_attempts:
-                wait = 2 ** attempt
+                wait = min(4.0, 1.5 * attempt)
                 logger.warning(
-                    "Fetch attempt %d/%d failed (%s mode): %s — retrying in %ds",
-                    attempt, max_attempts, "tunnel" if use_tunnel else "direct", exc, wait,
+                    "Fetch attempt %d/%d failed (%s mode): %s — retrying in %.1fs",
+                    attempt, max_attempts, "tunnel" if use_tunnel else "direct", last_exc, wait,
                 )
                 await asyncio.sleep(wait)
 
@@ -364,7 +403,7 @@ async def _fetch_era5_daily(
         f"&timezone=auto"
     )
 
-    data = await _tunnel_get(url, client)
+    data = await _tunnel_get(url, client, timeout=15.0, max_attempts=2)
 
     if "daily" not in data:
         raise ValueError(f"ERA5 API returned no daily data for {lat},{lng}")
@@ -392,15 +431,30 @@ async def fetch_era5_bundle(lat: float, lng: float) -> dict:
         _cache_set(key, on_disk)
         return on_disk
 
-    async with httpx.AsyncClient(headers=HEADERS) as client:
-        daily = await _fetch_era5_daily(
-            lat, lng, ERA5_BASELINE_START, ERA5_BASELINE_END, ERA5_BUNDLE_VARS, client
-        )
-    if not daily.get("temperature_2m_max"):
-        raise ValueError(f"ERA5 bundle returned no Tmax for ({lat:.2f}, {lng:.2f})")
-    _cache_set(key, daily)
-    disk_set(key, daily)
-    return daily
+    fail_entry = _ERA5_FAIL_CACHE.get(key)
+    if fail_entry is not None:
+        fail_ts, fail_msg = fail_entry
+        if (time.time() - fail_ts) < _ERA5_FAIL_TTL:
+            raise ValueError(fail_msg)
+        _ERA5_FAIL_CACHE.pop(key, None)
+
+    async def _do_fetch() -> dict:
+        try:
+            async with httpx.AsyncClient(headers=HEADERS, trust_env=False) as client:
+                daily = await _fetch_era5_daily(
+                    lat, lng, ERA5_BASELINE_START, ERA5_BASELINE_END, ERA5_BUNDLE_VARS, client
+                )
+            if not daily.get("temperature_2m_max"):
+                raise ValueError(f"ERA5 bundle returned no Tmax for ({lat:.2f}, {lng:.2f})")
+            _ERA5_FAIL_CACHE.pop(key, None)
+            _cache_set(key, daily)
+            disk_set(key, daily)
+            return daily
+        except Exception as exc:
+            _ERA5_FAIL_CACHE[key] = (time.time(), str(exc))
+            raise
+
+    return await _coalesce_async(f"flight:{key}", _do_fetch)
 
 
 async def _fetch_cmip6_model(
@@ -451,26 +505,39 @@ async def _fetch_cmip6_model_full(
     if on_disk is not None:
         _cache_set(cache_key, on_disk)
         return on_disk
-    url = (
-        f"https://climate-api.open-meteo.com/v1/climate"
-        f"?latitude={lat}&longitude={lng}"
-        f"&start_date={CMIP6_FULL_START}&end_date={CMIP6_FULL_END}"
-        f"&models={model}"
-        f"&daily=temperature_2m_max,temperature_2m_mean,dew_point_2m_mean"
-        f"&timezone=auto"
-    )
-    try:
-        data = await _tunnel_get(url, client, timeout=90.0, max_attempts=3)
-        daily = data.get("daily")
-        if not daily or not daily.get("time"):
-            logger.warning("CMIP6 %s: no daily data in full series", model)
+
+    fail_ts = _CMIP6_FAIL_CACHE.get(cache_key)
+    if fail_ts is not None:
+        if (time.time() - fail_ts) < _CMIP6_FAIL_TTL:
             return None
-        _cache_set(cache_key, daily)
-        disk_set(cache_key, daily)
-        return daily
-    except Exception as e:
-        logger.warning("CMIP6 full series %s failed: %s", model, e)
-        return None
+        _CMIP6_FAIL_CACHE.pop(cache_key, None)
+
+    async def _do_cmip6_fetch() -> Optional[dict]:
+        url = (
+            f"https://climate-api.open-meteo.com/v1/climate"
+            f"?latitude={lat}&longitude={lng}"
+            f"&start_date={CMIP6_FULL_START}&end_date={CMIP6_FULL_END}"
+            f"&models={model}"
+            f"&daily=temperature_2m_max,temperature_2m_mean,dew_point_2m_mean"
+            f"&timezone=auto"
+        )
+        try:
+            data = await _tunnel_get(url, client, timeout=18.0, max_attempts=2)
+            daily = data.get("daily")
+            if not daily or not daily.get("time"):
+                logger.warning("CMIP6 %s: no daily data in full series", model)
+                _CMIP6_FAIL_CACHE[cache_key] = time.time()
+                return None
+            _CMIP6_FAIL_CACHE.pop(cache_key, None)
+            _cache_set(cache_key, daily)
+            disk_set(cache_key, daily)
+            return daily
+        except Exception as e:
+            logger.warning("CMIP6 full series %s failed: %s", model, e)
+            _CMIP6_FAIL_CACHE[cache_key] = time.time()
+            return None
+
+    return await _coalesce_async(f"flight:{cache_key}", _do_cmip6_fetch)
 
 
 def _slice_daily_by_years(full: dict, y0: int, y1: int) -> dict:
@@ -551,7 +618,9 @@ def _extract_decade_stats(
     }
 
 
-async def _fetch_nasa_power_baseline(lat: float, lng: float) -> dict:
+async def _fetch_nasa_power_baseline(
+    lat: float, lng: float, target_elevation_m: Optional[float] = None
+) -> dict:
     """
     Tier 2 baseline fallback — NASA POWER daily reanalysis (2011–2020).
 
@@ -581,8 +650,16 @@ async def _fetch_nasa_power_baseline(lat: float, lng: float) -> dict:
     if not t2m:
         raise ValueError(f"NASA POWER returned empty T2M data for ({lat}, {lng})")
 
-    tmean_vals = [v for v in t2m.values()     if v is not None and float(v) != -999.0]
-    tmax_vals  = [v for v in t2m_max.values() if v is not None and float(v) != -999.0]
+    coords_meta = body.get("geometry", {}).get("coordinates", [])
+    grid_elev = float(coords_meta[2]) if len(coords_meta) >= 3 and coords_meta[2] is not None else None
+    lapse_delta = 0.0
+    if target_elevation_m is not None and grid_elev is not None:
+        elev_diff = target_elevation_m - grid_elev
+        if abs(elev_diff) > 300.0:
+            lapse_delta = max(-18.0, min(10.0, -0.0065 * elev_diff))
+
+    tmean_vals = [float(v) + lapse_delta for v in t2m.values()     if v is not None and float(v) != -999.0]
+    tmax_vals  = [float(v) + lapse_delta for v in t2m_max.values() if v is not None and float(v) != -999.0]
 
     if not tmean_vals or not tmax_vals:
         raise ValueError(f"NASA POWER: insufficient valid data for ({lat}, {lng})")
@@ -590,7 +667,7 @@ async def _fetch_nasa_power_baseline(lat: float, lng: float) -> dict:
     # Chronological (date, Tmax) series for a proper consecutive-5-day Tx5d.
     nasa_times = [f"{k[:4]}-{k[4:6]}-{k[6:8]}" for k in sorted(t2m_max.keys())]
     nasa_tmax = [
-        (float(t2m_max[k]) if t2m_max[k] is not None and float(t2m_max[k]) != -999.0 else None)
+        (float(t2m_max[k]) + lapse_delta if t2m_max[k] is not None and float(t2m_max[k]) != -999.0 else None)
         for k in sorted(t2m_max.keys())
     ]
 
@@ -752,7 +829,7 @@ async def fetch_historical_baseline_full(
 
     # ── Tier 2: NASA POWER ────────────────────────────────────────────────────
     try:
-        result = await _fetch_nasa_power_baseline(lat, lng)
+        result = await _fetch_nasa_power_baseline(lat, lng, target_elevation_m=target_elevation_m)
         _cache_set(cache_key, result)
         return result
     except Exception as exc:
