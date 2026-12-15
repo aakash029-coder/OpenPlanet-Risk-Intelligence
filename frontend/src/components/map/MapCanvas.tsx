@@ -1,5 +1,6 @@
 'use client';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { getResolution } from 'h3-js';
 import Map, { type MapRef } from 'react-map-gl/maplibre';
 import type { GeoJSONSource, Map as MapLibreMap, MapLayerMouseEvent } from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
@@ -417,7 +418,15 @@ export default function MapCanvas({
           </div>
           {selectedCity && (
             <p className="font-sans tabular-nums mt-2 pt-1.5 text-[10.5px] text-[#8b95a5] border-t border-[#1f2630]">
-              H3 r9 · WGS84 ·{' '}
+              H3 r{(() => {
+                const id = hexGeoJson?.features?.[0]?.properties?.h3;
+                if (typeof id !== 'string') return 9;
+                try {
+                  return getResolution(id);
+                } catch {
+                  return id.length === 15 ? parseInt(id[1], 16) || 9 : 9;
+                }
+              })()} · WGS84 ·{' '}
               {selectedCity.lat !== undefined
                 ? `${Math.abs(selectedCity.lat).toFixed(2)}°${selectedCity.lat >= 0 ? 'N' : 'S'} ${selectedCity.lng !== undefined ? Math.abs(selectedCity.lng).toFixed(2) : ''}°${(selectedCity.lng ?? 0) >= 0 ? 'E' : 'W'}`
                 : ''}

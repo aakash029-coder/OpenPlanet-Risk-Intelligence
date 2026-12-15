@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { cellToBoundary } from 'h3-js';
+import { cellToBoundary, getResolution } from 'h3-js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -21,6 +21,8 @@ const jsBody = exportSrc
   .replace(/function\s+escapeCsvCell\(value:\s*unknown\):\s*string\s*\{/, 'function escapeCsvCell(value) {')
   .replace(/function\s+closeRingIfNeeded\(ring:\s*number\[\]\[\]\):\s*number\[\]\[\]\s*\{/, 'function closeRingIfNeeded(ring) {')
   .replace(/export\s+function\s+buildExportJson\(payload:\s*ExportOpenDataPayload\):\s*string\s*\{/, 'function buildExportJson(payload) {')
+  .replace(/function\s+resolveH3Resolution\(hexId:\s*string\):\s*number\s*\{/, 'function resolveH3Resolution(hexId) {')
+  .replace(/function\s+resolveKoppenCode\(ci\?:\s*Record<string,\s*unknown>\s*\|\s*null\):\s*string\s*\|\s*null\s*\{/, 'function resolveKoppenCode(ci) {')
   .replace(/export\s+function\s+buildExportCsv\(payload:\s*ExportOpenDataPayload\):\s*string\s*\{/, 'function buildExportCsv(payload) {')
   .replace(/const metricEntries:\s*Array<\[string,\s*number\s*\|\s*null,\s*string,\s*string\]>\s*=/, 'const metricEntries =')
   .replace(/const rows:\s*string\[\]\s*=/, 'const rows =')
@@ -37,8 +39,9 @@ const {
   buildExportGeoJson,
 } = new Function(
   'cellToBoundary',
+  'getResolution',
   `${jsBody}\nreturn { sanitizeFilenameSlug, buildExportFilename, buildExportJson, buildExportCsv, buildExportGeoJson };`,
-)(cellToBoundary);
+)(cellToBoundary, getResolution);
 
 const SAMPLE_PAYLOAD = {
   city: 'New Delhi, India',
@@ -56,9 +59,9 @@ const SAMPLE_PAYLOAD = {
     loss_label: 'Total Heat Loss',
     loss_scope: 'Burke macroeconomic + ILO outdoor labor',
   },
-  climateIntelligence: { koppen_code: 'BSh' },
+  climateIntelligence: { koppen_class: 'BSh' },
   hexes: [
-    { hex: '893da104b13ffff', risk: 0.82, temp_c: 44.5 },
+    { hex: '88194e6d6bfffff', risk: 0.82, temp_c: 44.5 },
     { hex: '893da104b03ffff', risk: 0.74, temp_c: 43.7 },
   ],
 };
@@ -78,7 +81,7 @@ test('buildExportJson outputs open schema and attribution metadata', () => {
   assert.equal(parsed.coordinate_reference_system, 'WGS84 (EPSG:4326)');
   assert.equal(parsed.location.city, 'New Delhi, India');
   assert.equal(parsed.hexCells.length, 2);
-  assert.equal(parsed.hexCells[0].hex_id, '893da104b13ffff');
+  assert.equal(parsed.hexCells[0].hex_id, '88194e6d6bfffff');
 });
 
 test('buildExportCsv produces strictly rectangular RFC 4180 CSV rows', () => {
@@ -100,7 +103,9 @@ test('buildExportGeoJson outputs valid RFC 7946 closed Polygon rings from H3 ind
   const ring = first.geometry.coordinates[0];
   assert.ok(ring.length >= 7);
   assert.deepEqual(ring[0], ring[ring.length - 1]);
-  assert.equal(first.properties.hex_id, '893da104b13ffff');
+  assert.equal(first.properties.hex_id, '88194e6d6bfffff');
+  assert.equal(first.properties.h3_resolution, 8);
+  assert.equal(geo.features[1].properties.h3_resolution, 9);
   assert.equal(first.properties.koppen_code, 'BSh');
 });
 

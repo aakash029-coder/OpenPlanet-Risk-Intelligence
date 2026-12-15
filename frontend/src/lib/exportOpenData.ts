@@ -5,7 +5,7 @@
  * adaptation-adjusted climate outputs without proprietary lock-in (DPGA Indicator 5).
  */
 
-import { cellToBoundary } from 'h3-js';
+import { cellToBoundary, getResolution } from 'h3-js';
 import type { H3Datum } from '@/components/map/hexLayer';
 
 export interface ExportOpenDataPayload {
@@ -102,11 +102,27 @@ export function buildExportJson(payload: ExportOpenDataPayload): string {
   return JSON.stringify(doc, null, 2);
 }
 
+function resolveH3Resolution(hexId: string): number {
+  try {
+    return getResolution(hexId);
+  } catch {
+    if (hexId.length === 15) {
+      const parsed = parseInt(hexId[1], 16);
+      if (Number.isFinite(parsed)) return parsed;
+    }
+    return 9;
+  }
+}
+
+function resolveKoppenCode(ci?: Record<string, unknown> | null): string | null {
+  if (!ci) return null;
+  if (typeof ci.koppen_class === 'string' && ci.koppen_class) return ci.koppen_class;
+  if (typeof ci.koppen_code === 'string' && ci.koppen_code) return ci.koppen_code;
+  return null;
+}
+
 export function buildExportCsv(payload: ExportOpenDataPayload): string {
-  const koppen =
-    typeof payload.climateIntelligence?.koppen_code === 'string'
-      ? payload.climateIntelligence.koppen_code
-      : '';
+  const koppen = resolveKoppenCode(payload.climateIntelligence) ?? '';
   const headers = [
     'record_type',
     'city',
@@ -172,10 +188,7 @@ export function buildExportCsv(payload: ExportOpenDataPayload): string {
 }
 
 export function buildExportGeoJson(payload: ExportOpenDataPayload): string {
-  const koppen =
-    typeof payload.climateIntelligence?.koppen_code === 'string'
-      ? payload.climateIntelligence.koppen_code
-      : null;
+  const koppen = resolveKoppenCode(payload.climateIntelligence);
 
   const features = payload.hexes.flatMap((h) => {
     try {
@@ -191,7 +204,7 @@ export function buildExportGeoJson(payload: ExportOpenDataPayload): string {
           },
           properties: {
             hex_id: h.hex,
-            h3_resolution: 9,
+            h3_resolution: resolveH3Resolution(h.hex),
             temp_c: Number(h.temp_c.toFixed(2)),
             risk_weight: Number(h.risk.toFixed(4)),
             city: payload.city,
@@ -246,7 +259,7 @@ export function buildExportGeoJson(payload: ExportOpenDataPayload): string {
       metadata: {
         license: 'CC-BY-4.0',
         crs: 'WGS84 (EPSG:4326)',
-        attribution: 'OpenPlanet Risk Intelligence · Uber H3 · OpenStreetMap ODbL',
+        attribution: 'OpenPlanet Risk Intelligence · Copernicus ERA5 · CMIP6 WCRP · Uber H3 · OpenStreetMap ODbL',
       },
       features,
     },
