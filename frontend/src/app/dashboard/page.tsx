@@ -169,65 +169,60 @@ function DashboardPageInner() {
 
       {/* Dashboard tab nav */}
       <nav aria-label="Dashboard sections"
-           className="w-full h-11 shrink-0 sticky top-14 z-40 border-b border-white/[0.08] bg-[#07090D]">
-        <div className="w-full h-full overflow-x-auto scrollbar-none relative snap-x">
-          {/* Right-edge fade hints at more tabs on narrow viewports */}
-          <div className="absolute right-0 top-0 bottom-0 w-10 pointer-events-none lg:hidden z-10"
-               style={{ background: 'linear-gradient(to right, transparent, var(--canvas))' }} />
-          {/* pr-12 on mobile clears the 40px fade so the last tab is never cut off */}
-          <div className="flex items-center justify-between h-full pl-4 pr-12 md:px-10 lg:px-16 min-w-max md:min-w-0 w-full">
-            <div className="flex items-center h-full">
-              {TABS.map((tab) => {
-                const isLocked = !targetCity && tab !== 'Dashboard';
-                const isActive = activeTab === tab;
-                return (
-                  <button
-                    key={tab}
-                    disabled={isLocked}
-                    aria-current={isActive ? 'page' : undefined}
-                    onClick={() => handleTabSelect(tab)}
-                    className={`relative snap-start whitespace-nowrap transition-colors duration-150 px-3 md:px-4 font-sans text-[13px] font-medium flex items-center h-full
-                      ${isActive      ? 'text-[#eef2f6]' : ''}
-                      ${isLocked      ? 'cursor-not-allowed text-[#8b95a5]/60' : 'text-[#8b95a5] hover:text-[#eef2f6]'}
-                    `}
-                  >
-                    {tab}
-                    {/* Active indicator */}
-                    <span
-                      className="absolute bottom-0 left-0 right-0 h-[2px] transition-opacity duration-150 bg-[#eef2f6]"
-                      style={{ opacity: isActive ? 1 : 0 }}
-                    />
-                    {/* Lock indicator */}
-                    {isLocked && (
-                      <svg className="ml-1.5 w-3 h-3 text-[#8b95a5]/70" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
-                              d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-                      </svg>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-
-            {targetCity && (
-              <div className="ml-4 flex items-center gap-2 shrink-0">
-                <div className="flex items-center px-3 py-1 rounded-[4px]"
-                     style={{ border: '1px solid var(--hairline)', background: 'var(--raised)' }}>
-                  <span className="font-sans text-xs font-medium" style={{ color: 'var(--text)' }}>
-                    {targetCity}
-                  </span>
-                </div>
+           className="w-full h-11 shrink-0 sticky top-14 z-40 border-b border-white/[0.08] bg-[#07090D] overflow-hidden"
+           style={{ touchAction: 'pan-y' }}>
+        <div className="flex items-center justify-between h-full px-2 sm:px-4 md:px-10 lg:px-16 w-full">
+          <div className="flex items-center justify-between md:justify-start w-full md:w-auto h-full">
+            {TABS.map((tab) => {
+              const isLocked = !targetCity && tab !== 'Dashboard';
+              const isActive = activeTab === tab;
+              return (
                 <button
-                  onClick={handleCopyLink}
-                  aria-label="Copy shareable link"
-                  className="hidden md:flex items-center gap-1.5 px-2.5 py-1 rounded-[4px] font-sans text-xs font-medium transition-colors duration-150 hover:text-white"
-                  style={{ color: linkCopied ? 'var(--positive)' : 'var(--muted)', border: '1px solid var(--hairline)', background: 'var(--raised)' }}
+                  key={tab}
+                  disabled={isLocked}
+                  aria-current={isActive ? 'page' : undefined}
+                  onClick={() => handleTabSelect(tab)}
+                  className={`relative whitespace-nowrap transition-colors duration-150 px-2 sm:px-3 md:px-4 font-sans text-[12px] sm:text-[13px] font-medium flex items-center justify-center h-full
+                    ${isActive      ? 'text-[#eef2f6]' : ''}
+                    ${isLocked      ? 'cursor-not-allowed text-[#8b95a5]/60' : 'text-[#8b95a5] hover:text-[#eef2f6]'}
+                  `}
                 >
-                  <CopyLinkLabel copied={linkCopied} iconSize={11} />
+                  {tab}
+                  {/* Active indicator */}
+                  <span
+                    className="absolute bottom-0 left-0 right-0 h-[2px] transition-opacity duration-150 bg-[#eef2f6]"
+                    style={{ opacity: isActive ? 1 : 0 }}
+                  />
+                  {/* Lock indicator */}
+                  {isLocked && (
+                    <svg className="ml-1 sm:ml-1.5 w-2.5 h-2.5 sm:w-3 sm:h-3 text-[#8b95a5]/70 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2}
+                            d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+                    </svg>
+                  )}
                 </button>
-              </div>
-            )}
+              );
+            })}
           </div>
+
+          {targetCity && (
+            <div className="hidden md:flex ml-4 items-center gap-2 shrink-0">
+              <div className="flex items-center px-3 py-1 rounded-[4px]"
+                   style={{ border: '1px solid var(--hairline)', background: 'var(--raised)' }}>
+                <span className="font-sans text-xs font-medium" style={{ color: 'var(--text)' }}>
+                  {targetCity}
+                </span>
+              </div>
+              <button
+                onClick={handleCopyLink}
+                aria-label="Copy shareable link"
+                className="flex items-center gap-1.5 px-2.5 py-1 rounded-[4px] font-sans text-xs font-medium transition-colors duration-150 hover:text-white"
+                style={{ color: linkCopied ? 'var(--positive)' : 'var(--muted)', border: '1px solid var(--hairline)', background: 'var(--raised)' }}
+              >
+                <CopyLinkLabel copied={linkCopied} iconSize={11} />
+              </button>
+            </div>
+          )}
         </div>
       </nav>
 
