@@ -298,7 +298,7 @@ function computeNiceEconAxis(maxVal: number): { topTick: number; ticks: number[]
   return { topTick, ticks };
 }
 
-export const AnalyticsSection = ({
+export const AnalyticsSection = React.memo(({
   isLoading,
   isInitialized,
   chartData,
@@ -675,4 +675,4 @@ export const AnalyticsSection = ({
       )}
     </div>
   );
-};
+});

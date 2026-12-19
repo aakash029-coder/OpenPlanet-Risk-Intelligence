@@ -41,7 +41,7 @@ export interface MapCanvasProps {
   handleOverlayTouchEnd: (e: React.TouchEvent) => void;
 }
 
-export default function MapCanvas({
+const MapCanvas = React.memo(function MapCanvas({
   mapRef,
   viewState,
   onMove,
@@ -505,4 +505,6 @@ export default function MapCanvas({
       )}
     </div>
   );
-}
+});
+
+export default MapCanvas;

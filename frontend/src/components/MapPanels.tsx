@@ -149,7 +149,7 @@ const REGION_CHIPS: ReadonlyArray<{ id: RegionFilter; label: string }> = [
 ];
 
 /* ─── LEFT PANEL ─── */
-export const LeftPanel = ({
+export const LeftPanel = React.memo(({
   selectedCity, searchQuery, setSearchQuery, suggestions, setSuggestions, setSelectedCity,
   koppenFilter = 'ALL', setKoppenFilter, regionFilter = 'GLOBAL', setRegionFilter,
   year, setYear, ssp, setSsp, handleInitialize, isLoading, isInitialized, canGenerate,
@@ -677,7 +677,7 @@ export const LeftPanel = ({
       </div>
     </div>
   );
-};
+});
 
 /* ─── DATA LINEAGE BADGE ─── */
 const LineageBadge = ({ metadata }: { metadata: { data_lineage: 'empirical_api' | 'statistical_fallback' } | undefined }) => {
@@ -693,7 +693,7 @@ const LineageBadge = ({ metadata }: { metadata: { data_lineage: 'empirical_api' 
 };
 
 /* ─── RIGHT PANEL ─── */
-export const RightPanel = ({ isInitialized, isLoading = false, selectedCity, year, isSimulating, mitigatedData, openAudit, lossLabel, confidence }: {
+export const RightPanel = React.memo(({ isInitialized, isLoading = false, selectedCity, year, isSimulating, mitigatedData, openAudit, lossLabel, confidence }: {
   isInitialized: boolean;
   isLoading?: boolean;
   selectedCity?: PanelSelectedCity | null;
@@ -915,4 +915,4 @@ export const RightPanel = ({ isInitialized, isLoading = false, selectedCity, yea
       )}
     </div>
   );
-};
+});

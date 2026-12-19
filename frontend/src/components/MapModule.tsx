@@ -2,7 +2,7 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { useClimateData } from '@/context/ClimateDataContext';
 import { type MapRef } from 'react-map-gl/maplibre';
-import { parseLoss, fmtLoss, fetchElevationSafe } from './MapHelpers';
+import { fmtLoss, fetchElevationSafe } from './MapHelpers';
 import { LeftPanel, RightPanel, type SuggestionCity, type PanelSelectedCity, type MitigatedData } from './MapPanels';
 import { AnalyticsSection } from './MapCharts';
 import { buildReportModel } from '@/lib/reportData';
@@ -27,7 +27,7 @@ import {
 type SelectedCity = PanelSelectedCity;
 type ViewState = { longitude: number; latitude: number; zoom: number; pitch: number; bearing: number };
 
-export default function MapModule({
+const MapModule = React.memo(function MapModule({
   onTargetLocked,
   onExportDataReady,
   isVisible = true,
@@ -59,7 +59,6 @@ export default function MapModule({
     : new URLSearchParams();
   const [ssp, setSsp] = useState(urlParams.get('ssp') || savedState.ssp || 'SSP2-4.5');
   const [year, setYear] = useState(urlParams.get('year') || savedState.year || '2050');
-  const [shareCopied, setShareCopied] = useState(false);
   const didAutoRun = useRef(false);
 
   const [isMobile, setIsMobile] = useState(false);
@@ -89,15 +88,6 @@ export default function MapModule({
     p.set('ssp', ssp);
     window.history.replaceState(null, '', `${window.location.pathname}?${p.toString()}`);
   }, [year, ssp]);
-
-  const handleCopyShareLink = useCallback(async () => {
-    if (typeof window === 'undefined') return;
-    try {
-      await navigator.clipboard.writeText(window.location.href);
-      setShareCopied(true);
-      setTimeout(() => setShareCopied(false), 2000);
-    } catch { /* Clipboard blocked */ }
-  }, []);
 
   const unlockMap = useCallback(() => {
     setMapInteractive(true);
@@ -141,7 +131,13 @@ export default function MapModule({
   const [auditKey, setAuditKey] = useState<'mortality' | 'economics' | 'wetbulb'>('mortality');
 
   const isSimulating = canopy > 0 || coolRoof > 0;
-  const openAudit = (k: 'mortality' | 'economics' | 'wetbulb') => { setAuditKey(k); setAuditOpen(true); };
+  const openAudit = useCallback((k: 'mortality' | 'economics' | 'wetbulb') => { setAuditKey(k); setAuditOpen(true); }, []);
+  const handleZoomIn = useCallback(() => { mapRef.current?.zoomIn(); }, []);
+  const handleZoomOut = useCallback(() => { mapRef.current?.zoomOut(); }, []);
+  const handleMitigationChange = useCallback(
+    (t: 'canopy' | 'coolRoof', v: number) => (t === 'canopy' ? setCanopy(v) : setCoolRoof(v)),
+    [setCanopy, setCoolRoof],
+  );
   const mapRef = useRef<MapRef | null>(null);
 
   const handleDownloadPdf = useCallback(async () => {
@@ -304,7 +300,7 @@ export default function MapModule({
           setIsSearchingRemote(false);
         }
       }
-    }, 140);
+    }, 220);
 
     return () => {
       clearTimeout(timer);
@@ -621,6 +617,8 @@ export default function MapModule({
     return base;
   }, [rawClimateIntel, activeUrbanProfile?.koppen_code]);
 
+  const handleInitializeClick = useCallback(() => { handleInitialize(); }, [handleInitialize]);
+
   return (
     <div className="w-full flex flex-col items-center px-2 sm:px-3 py-2 bg-[var(--canvas)] flex-1 min-h-0 gap-2">
       <div className="w-full max-w-[1440px] flex flex-col lg:flex-row gap-0 relative z-10 lg:h-[calc(100vh-116px)] lg:min-h-[560px] overflow-visible lg:overflow-hidden border border-white/[0.08]">
@@ -630,23 +628,23 @@ export default function MapModule({
           koppenFilter={koppenFilter} setKoppenFilter={setKoppenFilter}
           regionFilter={regionFilter} setRegionFilter={setRegionFilter}
           year={year} setYear={setYear} ssp={ssp} setSsp={setSsp}
-          handleInitialize={() => handleInitialize()} isLoading={isLoading} isInitialized={isInitialized}
+          handleInitialize={handleInitializeClick} isLoading={isLoading} isInitialized={isInitialized}
           canGenerate={canGenerate} canopy={canopy} coolRoof={coolRoof}
-          handleMitigationChange={(t: 'canopy' | 'coolRoof', v: number) => t === 'canopy' ? setCanopy(v) : setCoolRoof(v)}
+          handleMitigationChange={handleMitigationChange}
           isSimulating={isSimulating}
           isSearchingRemote={isSearchingRemote}
           climateIntelligence={scientificNoteClimateIntel}
         />
         <div className="order-1 lg:order-2 flex-1 flex flex-col min-w-0 min-h-0 w-full h-[52vh] min-h-[340px] lg:h-full">
           <MapCanvas
-            mapRef={mapRef} viewState={viewState} onMove={(vs) => setViewState(vs)}
+            mapRef={mapRef} viewState={viewState} onMove={setViewState}
             isVisible={isVisible}
             isLoading={isLoading} isInitialized={isInitialized} isMobile={isMobile}
             mapInteractive={mapInteractive} hexGeoJson={hexGeoJson} onHexHover={setHoveredHex} selectedCity={selectedCity}
             year={year} ssp={ssp} apiError={apiError}
             colorScaleDomain={colorScaleDomain}
             hoveredHex={hoveredHex}
-            onZoomIn={() => mapRef.current?.zoomIn()} onZoomOut={() => mapRef.current?.zoomOut()}
+            onZoomIn={handleZoomIn} onZoomOut={handleZoomOut}
             onLockMap={lockMap} handleOverlayTouchStart={handleOverlayTouchStart}
             handleOverlayTouchEnd={handleOverlayTouchEnd}
           />
@@ -716,4 +714,6 @@ export default function MapModule({
       />
     </div>
   );
-}
+});
+
+export default MapModule;

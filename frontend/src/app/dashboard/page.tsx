@@ -5,9 +5,9 @@ import { createPortal } from 'react-dom';
 import { useSession } from 'next-auth/react';
 import dynamic from "next/dynamic";
 
-import CompareModule from "@/components/CompareModule";
-import ResearchModule from "@/components/ResearchModule";
-import MethodologyModule from "@/components/MethodologyModule";
+const CompareModule = dynamic(() => import("@/components/CompareModule"), { ssr: false });
+const ResearchModule = dynamic(() => import("@/components/ResearchModule"), { ssr: false });
+const MethodologyModule = dynamic(() => import("@/components/MethodologyModule"), { ssr: false });
 import { ClimateDataProvider } from "@/context/ClimateDataContext";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import {
