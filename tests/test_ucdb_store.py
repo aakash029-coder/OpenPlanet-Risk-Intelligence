@@ -58,3 +58,16 @@ def test_ucdb_urban_profile_labels_ranks_and_null_guards():
     assert pyo_profile["gdp_per_capita_usd"] is None
     if pyo_profile["hospitals_count"] is None:
         assert pyo_profile["hospitals_per_100k"] is None
+
+    # ERA5-HEAT UTCI 50yr trend (Mumbai) & 2070 climate shift (London)
+    mum = store.lookup_by_name("Mumbai", "India")
+    assert mum is not None
+    mum_profile = UcdbStore.build_urban_profile(mum)
+    assert mum_profile["utci_hot_days_2020"] == 255
+    assert mum_profile["utci_hot_days_delta_50yr"] == 26
+
+    lon = store.lookup_by_name("London", "United Kingdom")
+    assert lon is not None
+    lon_profile = UcdbStore.build_urban_profile(lon)
+    assert lon_profile["koppen_ssp585_2070"] == "Cfa"
+    assert lon_profile["koppen_ssp585_2070_label"] == "Humid Subtropical"

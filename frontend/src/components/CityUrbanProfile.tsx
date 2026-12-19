@@ -92,6 +92,29 @@ export default function CityUrbanProfile({ profile }: { profile: UrbanProfileDat
           <p className="text-[11px] font-sans text-[#8B95A5] mt-1.5">
             More built-up than {builtBetterThan}% of global cities
           </p>
+          {profile.utci_hot_days_2020 != null && (
+            <div className="mt-2 pt-2 border-t border-white/[0.06] text-[11.5px] font-sans tabular-nums">
+              <p className="text-[#CBD5E1] font-medium">
+                Strong Heat-Stress (UTCI &gt; 32°C): {profile.utci_hot_days_2020} days/yr
+              </p>
+              {profile.utci_hot_days_delta_50yr != null && (
+                <p className="text-[#8B95A5] text-[11px]">
+                  {profile.utci_hot_days_delta_50yr > 0
+                    ? `+${profile.utci_hot_days_delta_50yr} days since 1970 (ERA5-HEAT)`
+                    : profile.utci_hot_days_delta_50yr === 0
+                    ? 'Stable since 1970 (ERA5-HEAT)'
+                    : `${profile.utci_hot_days_delta_50yr} days since 1970 (ERA5-HEAT)`}
+                </p>
+              )}
+            </div>
+          )}
+          {profile.koppen_ssp585_2070 && (
+            <p className="mt-1.5 text-[11px] font-sans text-[#9AA5B4]">
+              {profile.koppen_ssp585_2070 !== profile.koppen_code
+                ? `→ 2070: ${profile.koppen_ssp585_2070_label ?? profile.koppen_ssp585_2070} (${profile.koppen_ssp585_2070})`
+                : 'Stable climate zone through 2070'}
+            </p>
+          )}
         </div>
 
         {/* 3. Economy & Development */}

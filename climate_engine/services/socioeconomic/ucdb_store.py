@@ -243,6 +243,12 @@ class UcdbStore:
                 hosp_pc = _safe_float(cols["hospitals_per_capita_2025"][i])
                 lcz_code = _safe_int(cols["lcz_dominant_2025"][i])
                 koppen_code = str(cols["koppen_code"][i] or "").strip() or None
+                koppen_245 = str(cols.get("koppen_ssp245_2070", [None] * n)[i] or "").strip() or None
+                koppen_585 = str(cols.get("koppen_ssp585_2070", [None] * n)[i] or "").strip() or None
+                utci_1970 = _safe_int(cols.get("utci_hot_days_1970", [None] * n)[i])
+                utci_1990 = _safe_int(cols.get("utci_hot_days_1990", [None] * n)[i])
+                utci_2020 = _safe_int(cols.get("utci_hot_days_2020", [None] * n)[i])
+                utci_delta = _safe_int(cols.get("utci_hot_days_delta_50yr", [None] * n)[i])
 
                 rows.append({
                     "ucdb_id": int(cols["ucdb_id"][i]),
@@ -258,6 +264,12 @@ class UcdbStore:
                     "building_height_avg_m": _safe_float(cols["building_height_avg_m"][i]),
                     "lcz_code": lcz_code,
                     "koppen_code": koppen_code,
+                    "koppen_ssp245_2070": koppen_245,
+                    "koppen_ssp585_2070": koppen_585,
+                    "utci_hot_days_1970": utci_1970,
+                    "utci_hot_days_1990": utci_1990,
+                    "utci_hot_days_2020": utci_2020,
+                    "utci_hot_days_delta_50yr": utci_delta,
                     "hdi_2020": _safe_float(cols["hdi_2020"][i]),
                     "life_expectancy_2020": _safe_float(cols["life_expectancy_2020"][i]),
                     "hospitals_count": hosp_cnt,
@@ -371,6 +383,14 @@ class UcdbStore:
             "lcz_label": _lcz_label(r.get("lcz_code")),
             "koppen_code": r.get("koppen_code"),
             "koppen_label": _koppen_label(r.get("koppen_code")),
+            "koppen_ssp245_2070": r.get("koppen_ssp245_2070"),
+            "koppen_ssp245_2070_label": _koppen_label(r.get("koppen_ssp245_2070")) if r.get("koppen_ssp245_2070") else None,
+            "koppen_ssp585_2070": r.get("koppen_ssp585_2070"),
+            "koppen_ssp585_2070_label": _koppen_label(r.get("koppen_ssp585_2070")) if r.get("koppen_ssp585_2070") else None,
+            "utci_hot_days_1970": r.get("utci_hot_days_1970"),
+            "utci_hot_days_1990": r.get("utci_hot_days_1990"),
+            "utci_hot_days_2020": r.get("utci_hot_days_2020"),
+            "utci_hot_days_delta_50yr": r.get("utci_hot_days_delta_50yr"),
             "gdp_nominal_usd": round(r["gdp_nominal_usd"]) if r.get("gdp_nominal_usd") is not None else None,
             "gdp_per_capita_usd": round(r["gdp_per_capita_usd"]) if r.get("gdp_per_capita_usd") is not None else None,
             "gdp_year": r.get("gdp_year"),

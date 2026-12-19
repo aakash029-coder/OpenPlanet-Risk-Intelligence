@@ -99,6 +99,14 @@ export interface UrbanProfileData {
   lcz_label: string;
   koppen_code: string | null;
   koppen_label: string;
+  koppen_ssp245_2070?: string | null;
+  koppen_ssp245_2070_label?: string | null;
+  koppen_ssp585_2070?: string | null;
+  koppen_ssp585_2070_label?: string | null;
+  utci_hot_days_1970?: number | null;
+  utci_hot_days_1990?: number | null;
+  utci_hot_days_2020?: number | null;
+  utci_hot_days_delta_50yr?: number | null;
   gdp_nominal_usd: number | null;
   gdp_per_capita_usd: number | null;
   gdp_year: number | null;
