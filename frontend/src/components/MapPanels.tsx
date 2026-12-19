@@ -126,7 +126,7 @@ function compactLossLabel(raw: string): string {
   const low = raw.toLowerCase();
   if (low.includes('outdoor')) return 'Outdoor labor loss';
   if (low.includes('0.38')) return 'AC service loss (0.38×)';
-  if (low.includes('heat-exposed') || low.includes('macro')) return 'Labor & macro loss';
+  if (low.includes('heat-exposed') || low.includes('macro')) return 'Direct labor & macro loss only';
   return raw;
 }
 
@@ -725,7 +725,7 @@ export const RightPanel = React.memo(({ isInitialized, isLoading = false, select
   const heatwave = projection ? Math.round(projection.heatwave_days).toString() : '--';
   const peakTxxVal = projection ? (projection.peak_txx_c ?? projection.peak_tx5d_c) : null;
   const temp     = peakTxxVal != null ? peakTxxVal.toFixed(1) : '--';
-  const resolvedLossLabel = compactLossLabel(projection?.loss_label ?? lossLabel ?? 'Labor & macro loss');
+  const resolvedLossLabel = compactLossLabel(projection?.loss_label ?? lossLabel ?? 'Direct labor & macro loss only');
 
   const isReady = isInitialized && !showLoading && projection != null;
   const confTier = confidence?.tier ?? (primaryData?.metadata?.data_lineage === 'statistical_fallback' ? 'LOW_PROXY' : 'MODERATE');
@@ -842,7 +842,7 @@ export const RightPanel = React.memo(({ isInitialized, isLoading = false, select
               )}
             </div>
             <p className="mt-1 text-[10.5px] font-sans text-[#8b95a5] leading-tight">
-              {resolvedLossLabel} · Dunne/Kjellstrom
+              {resolvedLossLabel} (excl. infrastructure/health)
             </p>
             {isSimulating && mitigatedData && <SavedBadge value={mitigatedData.savedLoss || '0'} />}
             <AuditButton label="Show derivation" onClick={() => openAudit('economics')} />
