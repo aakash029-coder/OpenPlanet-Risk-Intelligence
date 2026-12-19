@@ -31,6 +31,7 @@ export interface ExportOpenDataPayload {
   historicalEras?: Record<string, unknown> | null;
   climateIntelligence?: Record<string, unknown> | null;
   climate_intelligence?: Record<string, unknown> | null;
+  confidence?: { tier?: string; label?: string; uncertainty_note?: string } | null;
   auditTrail?: Record<string, unknown> | null;
   hexes: H3Datum[];
 }
@@ -91,6 +92,7 @@ export function buildExportJson(payload: ExportOpenDataPayload): string {
       adaptation: payload.adaptation,
     },
     climateIntelligence: payload.climateIntelligence ?? null,
+    confidence: payload.confidence ?? null,
     metrics: payload.metrics,
     historicalEras: payload.historicalEras ?? null,
     auditTrail: payload.auditTrail ?? null,
@@ -157,6 +159,7 @@ export function buildExportCsv(payload: ExportOpenDataPayload): string {
     payload.adaptation.cool_roof_pct,
   ];
 
+  const confTier = payload.confidence?.tier ?? 'MODERATE';
   const rows: string[] = [
     headers.join(','),
     [
@@ -166,7 +169,7 @@ export function buildExportCsv(payload: ExportOpenDataPayload): string {
       'export_metadata',
       'CC-BY-4.0',
       'license',
-      'license=CC-BY-4.0; crs=WGS84; sources=Copernicus ERA5, CMIP6 WCRP, Uber H3, OpenStreetMap ODbL',
+      `license=CC-BY-4.0; crs=WGS84; confidence_tier=${confTier}; sources=Copernicus ERA5, CMIP6 WCRP, Uber H3, OpenStreetMap ODbL`,
     ]
       .map(escapeCsvCell)
       .join(','),
@@ -278,6 +281,7 @@ export function buildExportGeoJson(payload: ExportOpenDataPayload): string {
       metadata: {
         license: 'CC-BY-4.0',
         crs: 'WGS84 (EPSG:4326)',
+        confidence_tier: payload.confidence?.tier ?? 'MODERATE',
         attribution: 'OpenPlanet Risk Intelligence · Copernicus ERA5 · CMIP6 WCRP · Uber H3 · OpenStreetMap ODbL',
       },
       features,

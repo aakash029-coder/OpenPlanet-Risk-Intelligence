@@ -39,9 +39,9 @@ const MODAL_TITLES: Record<DerivationKind, string> = {
 };
 
 const DEFAULT_SCOPES: Record<DerivationKind, string> = {
-  mortality: 'Gasparrini et al. (2017) saturating exposure-response · ±15% CI',
-  economics: 'Burke (2018) macroeconomic decay + ILO outdoor labor loss · ±8% SE',
-  wetbulb: 'Stull (2011) empirical wet-bulb equation · 35°C physiological cap',
+  mortality: 'Acute Heatwave-Attributable Deaths (>P95 days, reduced-form proxy)',
+  economics: 'WBGT labor productivity loss (Dunne 2013 + Kjellstrom 2018) + Reduced-form Burke macro proxy',
+  wetbulb: 'ERA5 co-occurring daily-max WBT (Stull 2011) + CMIP6 warming delta · 35°C cap',
 };
 
 function formatCompactUsd(usd: number): string {
@@ -98,6 +98,16 @@ export function formatVariableEntry(key: string, value: unknown): { label: strin
         label: 'Vulnerability Multiplier',
         formatted: num != null ? `${num.toFixed(3)}×` : String(value ?? '—'),
       };
+    case 'V_components': {
+      const vc = (value && typeof value === 'object') ? (value as Record<string, unknown>) : {};
+      const ac = vc.gdp_ac_factor != null ? `${Number(vc.gdp_ac_factor).toFixed(2)}×` : '—';
+      const age = vc.demographic_elderly_factor != null ? `${Number(vc.demographic_elderly_factor).toFixed(2)}×` : '—';
+      const hlth = vc.healthcare_capacity_factor != null ? `${Number(vc.healthcare_capacity_factor).toFixed(2)}×` : '—';
+      return {
+        label: 'V Sub-Factors (AC · Age · Health)',
+        formatted: `AC ${ac} · Age ${age} · Health ${hlth}`,
+      };
+    }
     case 'beta':
       return {
         label: 'Exposure Slope (β)',
@@ -145,13 +155,33 @@ export function formatVariableEntry(key: string, value: unknown): { label: strin
       };
     case 'baseline_loss_usd':
       return {
-        label: 'Burke Chronic Baseline Loss',
+        label: 'Reduced-form Burke macro proxy',
         formatted: num != null ? formatCompactUsd(num) : String(value ?? '—'),
       };
     case 'shock_loss_usd':
       return {
-        label: 'Acute Heatwave Shock Loss',
+        label: 'WBGT Labor Shock Loss',
         formatted: num != null ? formatCompactUsd(num) : String(value ?? '—'),
+      };
+    case 'wbgt_shade_c':
+      return {
+        label: 'Shaded WBGT (Dunne 2013)',
+        formatted: num != null ? `${num.toFixed(2)}°C` : String(value ?? '—'),
+      };
+    case 'heavy_loss_pct':
+      return {
+        label: 'Heavy Labor Loss (400W)',
+        formatted: num != null ? `${num.toFixed(2)}%` : String(value ?? '—'),
+      };
+    case 'moderate_loss_pct':
+      return {
+        label: 'Moderate Labor Loss (300W)',
+        formatted: num != null ? `${num.toFixed(2)}%` : String(value ?? '—'),
+      };
+    case 'light_loss_pct':
+      return {
+        label: 'Light / Service Loss (200W)',
+        formatted: num != null ? `${num.toFixed(2)}%` : String(value ?? '—'),
       };
     case 'baseline_pct_gdp':
       return {
@@ -175,6 +205,26 @@ export function formatVariableEntry(key: string, value: unknown): { label: strin
         formatted: branchLabels[raw] ?? raw,
       };
     }
+    case 'wbt_baseline_p95_c':
+      return {
+        label: 'ERA5 P95 Co-Occurring WBT',
+        formatted: num != null ? `${num.toFixed(2)}°C` : '—',
+      };
+    case 'wbt_warming_delta_c':
+      return {
+        label: 'CMIP6 Wet-Bulb Delta',
+        formatted: num != null ? `${num >= 0 ? '+' : ''}${num.toFixed(2)}°C` : '—',
+      };
+    case 'tx5d_c':
+      return {
+        label: '5-Day Peak Mean (Tx5d)',
+        formatted: num != null ? `${num.toFixed(2)}°C` : String(value ?? '—'),
+      };
+    case 'rh_p95_context_pct':
+      return {
+        label: 'ERA5 P95 RH (context)',
+        formatted: num != null ? `${num.toFixed(1)}%` : String(value ?? '—'),
+      };
     case 'T':
       return {
         label: 'Dry-Bulb Peak (Tx5d)',

@@ -156,7 +156,7 @@ const METRICS: MetricConfig[] = [
   {
     key: 'attributable_deaths',
     label: 'Attributable Deaths',
-    subLabel: 'Gasparrini et al. (2017) · ±15% CI',
+    subLabel: 'Acute proxy · Gasparrini et al. (2017)',
     unit: 'est/yr',
     fmt: (v) => Math.round(v).toLocaleString('en-US'),
     fmtDelta: (d) => `+${Math.round(d).toLocaleString('en-US')}/yr`,
@@ -165,7 +165,7 @@ const METRICS: MetricConfig[] = [
   {
     key: 'economic_decay_usd',
     label: 'Economic Impact',
-    subLabel: 'Burke (2018) + ILO (2019) · ±8% SE',
+    subLabel: 'Reduced-form Burke + Dunne/Kjellstrom WBGT',
     unit: 'USD/yr',
     fmt: (v) => fmtUSD(v),
     fmtDelta: (d) => `+${fmtUSD(d)}`,
@@ -563,7 +563,7 @@ export function CompareTable({
           </p>
         )}
         <p className="font-sans text-[11.5px] text-[#6B7686] mt-4 pt-3 border-t border-white/[0.06]">
-          All figures reflect CMIP6 ensemble projections calibrated against ERA5 historical baselines; confidence intervals reflect Gasparrini (2017) mortality (±15%) and Burke (2018)/ILO economic bounds (±8%).
+          All figures reflect CMIP6 ensemble projections calibrated against ERA5 historical baselines using reduced-form Gasparrini (2017) acute mortality and Burke (2018) / Dunne-Kjellstrom WBGT labor models.
         </p>
       </div>
     </div>

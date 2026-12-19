@@ -89,7 +89,7 @@ test('buildExportCsv produces strictly rectangular RFC 4180 CSV rows', () => {
   const lines = csv.trim().split('\n');
   assert.equal(lines.length, 1 + 1 + 5 + 2); // header + metadata + 5 summary metrics + 2 hex cells
   assert.match(lines[0], /^record_type,city,lat,lng,year,ssp,koppen_code/);
-  assert.match(lines[1], /^metadata,"New Delhi, India",28\.613900,77\.209000,2050,SSP2-4\.5,BSh,15,20,,export_metadata,CC-BY-4\.0,license,"license=CC-BY-4\.0; crs=WGS84; sources=Copernicus ERA5, CMIP6 WCRP, Uber H3, OpenStreetMap ODbL"$/);
+  assert.match(lines[1], /^metadata,"New Delhi, India",28\.613900,77\.209000,2050,SSP2-4\.5,BSh,15,20,,export_metadata,CC-BY-4\.0,license,"license=CC-BY-4\.0; crs=WGS84; confidence_tier=MODERATE; sources=Copernicus ERA5, CMIP6 WCRP, Uber H3, OpenStreetMap ODbL"$/);
   assert.match(lines[2], /^summary,"New Delhi, India",28\.613900,77\.209000,2050,SSP2-4\.5,BSh,15,20,,peak_txx_c,44\.2,degC,/);
   assert.match(lines[lines.length - 1], /^hex_cell,"New Delhi, India".*893da104b03ffff,hex_peak_txx_c,43\.7,degC,risk_weight=0\.74/);
 });

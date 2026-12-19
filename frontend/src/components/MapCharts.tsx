@@ -126,7 +126,7 @@ const EconomicTooltip = ({
         {fmtLoss(usd)} / yr
       </p>
       <p className="font-sans tabular-nums text-[11px] text-[#CBD5E1] mt-0.5">
-        ±8% SE range: {fmtLoss(usd * 0.92)} – {fmtLoss(usd * 1.08)}
+        Ensemble sensitivity: {fmtLoss(usd * 0.92)} – {fmtLoss(usd * 1.08)}
       </p>
     </div>
   );
@@ -593,11 +593,11 @@ export const AnalyticsSection = ({
                   Data Confidence
                 </p>
                 <span className="font-sans text-[10px] font-semibold uppercase tracking-[0.06em] text-[#4B9CD3]">
-                  HIGH
+                  ENSEMBLE
                 </span>
               </div>
               <p className="font-sans text-[12.5px] leading-relaxed text-[#9AA5B4] flex-grow">
-                High confidence in temperature and heat stress projections across CMIP6 multi-model ensembles.
+                CMIP6 multi-model ensemble projections calibrated against ERA5 historical baselines.
               </p>
             </div>
           </div>

@@ -3,19 +3,26 @@ import React from 'react';
 
 type EraData = {
   label?: string;
-  peak_temp?: string;
-  peak_txx?: string;
-  avg_mean_temp?: string;
+  peak_temp?: string | number | null;
+  peak_txx?: string | number | null;
+  avg_mean_temp?: string | number | null;
 };
 
 const fmtTemp1 = (val: string | number | undefined | null): string => {
-  if (val === undefined || val === null || val === '') return '--';
+  if (val === undefined || val === null || val === '') return '—';
   const n = Number(val);
-  return Number.isFinite(n) ? n.toFixed(1) : '--';
+  return Number.isFinite(n) ? `${n.toFixed(1)}°C` : '—';
+};
+
+const parseNullableNum = (val: string | number | undefined | null): number | null => {
+  if (val === undefined || val === null || val === '') return null;
+  const n = Number(val);
+  return Number.isFinite(n) ? n : null;
 };
 
 export interface HistoricalErasPanelProps {
   historicalEras: Record<string, EraData>;
+  historicalDataAvailable?: boolean;
   projectedPeakTemp?: number | null;
   projectedTx5d?: number | null;
   targetYear?: number | string;
@@ -116,51 +123,65 @@ function SustainedHeatLabel() {
 
 export default function HistoricalErasPanel({
   historicalEras,
+  historicalDataAvailable,
   projectedPeakTemp,
   projectedTx5d,
   targetYear = 2050,
 }: HistoricalErasPanelProps) {
-  const baseTx5d = parseFloat(historicalEras.era1?.peak_temp ?? '0');
-  const era2Tx5d = parseFloat(historicalEras.era2?.peak_temp ?? '0');
-  const era3Tx5d = parseFloat(historicalEras.era3?.peak_temp ?? '0');
+  const baseTx5d = parseNullableNum(historicalEras.era1?.peak_temp);
+  const era2Tx5d = parseNullableNum(historicalEras.era2?.peak_temp);
+  const era3Tx5d = parseNullableNum(historicalEras.era3?.peak_temp);
 
-  const baseTxx = parseFloat(historicalEras.era1?.peak_txx ?? historicalEras.era1?.peak_temp ?? '0');
-  const era2Txx = parseFloat(historicalEras.era2?.peak_txx ?? historicalEras.era2?.peak_temp ?? '0');
-  const era3Txx = parseFloat(historicalEras.era3?.peak_txx ?? historicalEras.era3?.peak_temp ?? '0');
+  const eraMissing =
+    historicalDataAvailable === false ||
+    baseTx5d === null ||
+    era2Tx5d === null ||
+    era3Tx5d === null;
 
-  const delta2 = (era2Tx5d - baseTx5d).toFixed(1);
-  const delta2Val = parseFloat(delta2);
-  const delta2Icon = delta2Val < 0 ? '▼' : '▲';
-  const delta2Text = `${delta2Icon} ${delta2Val >= 0 ? `+${delta2}` : delta2}°C`;
+  const computeDelta = (eraVal: number | null, baseVal: number | null) => {
+    if (eraMissing || eraVal === null || baseVal === null) {
+      return { text: null as string | null, warming: false };
+    }
+    const delta = (eraVal - baseVal).toFixed(1);
+    const deltaVal = parseFloat(delta);
+    const icon = deltaVal < 0 ? '▼' : '▲';
+    return {
+      text: `${icon} ${deltaVal >= 0 ? `+${delta}` : delta}°C`,
+      warming: deltaVal > 0.1,
+    };
+  };
 
-  const delta3 = (era3Tx5d - baseTx5d).toFixed(1);
-  const delta3Val = parseFloat(delta3);
-  const delta3Icon = delta3Val < 0 ? '▼' : '▲';
-  const delta3Text = `${delta3Icon} ${delta3Val >= 0 ? `+${delta3}` : delta3}°C`;
+  const d2 = computeDelta(era2Tx5d, baseTx5d);
+  const d3 = computeDelta(era3Tx5d, baseTx5d);
 
   const projTx5d = projectedTx5d ?? projectedPeakTemp ?? null;
   const referenceMax = Math.max(
     projTx5d && Number.isFinite(projTx5d) ? projTx5d : 0,
-    baseTx5d,
-    era2Tx5d,
-    era3Tx5d,
+    baseTx5d ?? 0,
+    era2Tx5d ?? 0,
+    era3Tx5d ?? 0,
     1,
   );
   const hasProjectedRef = Boolean(projTx5d !== null && Number.isFinite(projTx5d));
 
-  const m1Val = historicalEras.era1?.avg_mean_temp != null ? parseFloat(historicalEras.era1.avg_mean_temp) : null;
-  const m3Val = historicalEras.era3?.avg_mean_temp != null ? parseFloat(historicalEras.era3.avg_mean_temp) : null;
-  const trendNote = hasProjectedRef
-    ? getGlobalTrendNote({
-        e1: baseTx5d,
-        e2: era2Tx5d,
-        e3: era3Tx5d,
-        m1: m1Val,
-        m3: m3Val,
-        proj: projTx5d!,
-        targetYear,
-      })
-    : null;
+  const m1Val = parseNullableNum(historicalEras.era1?.avg_mean_temp);
+  const m3Val = parseNullableNum(historicalEras.era3?.avg_mean_temp);
+  const trendNote =
+    !eraMissing &&
+    hasProjectedRef &&
+    baseTx5d !== null &&
+    era2Tx5d !== null &&
+    era3Tx5d !== null
+      ? getGlobalTrendNote({
+          e1: baseTx5d,
+          e2: era2Tx5d,
+          e3: era3Tx5d,
+          m1: m1Val,
+          m3: m3Val,
+          proj: projTx5d!,
+          targetYear,
+        })
+      : null;
 
   const cards = [
     {
@@ -178,8 +199,8 @@ export default function HistoricalErasPanel({
       peak: historicalEras.era2?.peak_temp,
       peakNum: era2Tx5d,
       mean: historicalEras.era2?.avg_mean_temp,
-      delta: delta2Text,
-      deltaWarming: delta2Val > 0.1,
+      delta: d2.text,
+      deltaWarming: d2.warming,
     },
     {
       title: 'Current Climate',
@@ -187,8 +208,8 @@ export default function HistoricalErasPanel({
       peak: historicalEras.era3?.peak_temp,
       peakNum: era3Tx5d,
       mean: historicalEras.era3?.avg_mean_temp,
-      delta: delta3Text,
-      deltaWarming: delta3Val > 0.1,
+      delta: d3.text,
+      deltaWarming: d3.warming,
     },
   ];
 
@@ -205,7 +226,7 @@ export default function HistoricalErasPanel({
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         {cards.map((c) => {
-          const fillPct = Math.max(8, Math.min(100, (c.peakNum / referenceMax) * 100));
+          const fillPct = c.peakNum !== null ? Math.max(8, Math.min(100, (c.peakNum / referenceMax) * 100)) : 0;
           return (
             <div
               key={c.title}
@@ -239,7 +260,7 @@ export default function HistoricalErasPanel({
                   <div>
                     <SustainedHeatLabel />
                     <p className="text-[32px] md:text-[34px] font-sans font-semibold leading-none tabular-nums tracking-[-0.02em] text-[#F1F5F9]">
-                      {fmtTemp1(c.peak)}°C
+                      {fmtTemp1(c.peak)}
                     </p>
                   </div>
                   <div className="text-right">
@@ -247,7 +268,7 @@ export default function HistoricalErasPanel({
                       Mean Temp
                     </p>
                     <p className="text-[17px] font-sans font-medium tabular-nums text-[#F3F6FA]">
-                      {fmtTemp1(c.mean)}°C
+                      {fmtTemp1(c.mean)}
                     </p>
                   </div>
                 </div>
@@ -257,7 +278,7 @@ export default function HistoricalErasPanel({
                 <div className="flex items-center justify-between text-[11px] font-sans tabular-nums text-[#8B95A5] mb-1.5">
                   <span>{hasProjectedRef ? `vs ${targetYear} Projected Tx5d` : 'Observed Tx5d'}</span>
                   <span>
-                    {c.peakNum.toFixed(1)}°C{hasProjectedRef ? ` vs ${projTx5d!.toFixed(1)}°C` : ''}
+                    {c.peakNum !== null ? `${c.peakNum.toFixed(1)}°C` : '—'}{hasProjectedRef ? ` vs ${projTx5d!.toFixed(1)}°C` : ''}
                   </span>
                 </div>
                 <div className="w-full h-1.5 rounded-full bg-white/[0.06] overflow-hidden">
@@ -271,6 +292,12 @@ export default function HistoricalErasPanel({
           );
         })}
       </div>
+
+      {eraMissing && (
+        <div className="mt-3 rounded-lg border border-amber-500/25 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-200 leading-relaxed">
+          Historical ERA5 baseline unavailable for this coordinate.
+        </div>
+      )}
 
       {trendNote && (
         <div className="mt-3 rounded-lg border border-slate-800 bg-slate-900/60 px-3.5 py-2.5 text-xs text-slate-300 leading-relaxed">

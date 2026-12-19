@@ -679,14 +679,14 @@ const LineageBadge = ({ metadata }: { metadata: { data_lineage: 'empirical_api' 
   return (
     <div className={`px-4 py-2 border-t flex items-center justify-between ${isEmpirical ? 'bg-[#0e1116] border-[#1f2630]' : 'bg-amber-950/20 border-amber-900/35'}`}>
       <span className={`text-[11px] font-sans font-medium truncate ${isEmpirical ? 'text-[#5E8C6A]' : 'text-amber-300'}`}>
-        {isEmpirical ? 'Empirical API · Verified' : 'Statistical fallback active'}
+        {isEmpirical ? 'Empirical API · Calibrated' : 'Statistical fallback active'}
       </span>
     </div>
   );
 };
 
 /* ─── RIGHT PANEL ─── */
-export const RightPanel = ({ isInitialized, isLoading = false, selectedCity, year, isSimulating, mitigatedData, openAudit, lossLabel }: {
+export const RightPanel = ({ isInitialized, isLoading = false, selectedCity, year, isSimulating, mitigatedData, openAudit, lossLabel, confidence }: {
   isInitialized: boolean;
   isLoading?: boolean;
   selectedCity?: PanelSelectedCity | null;
@@ -695,6 +695,7 @@ export const RightPanel = ({ isInitialized, isLoading = false, selectedCity, yea
   mitigatedData: MitigatedData | null;
   openAudit: (k: 'mortality' | 'economics' | 'wetbulb') => void;
   lossLabel?: string;
+  confidence?: { tier?: string; label?: string; uncertainty_note?: string } | null;
 }) => {
   const { primaryData, primaryLoading } = useClimateData();
 
@@ -720,18 +721,37 @@ export const RightPanel = ({ isInitialized, isLoading = false, selectedCity, yea
   const resolvedLossLabel = compactLossLabel(projection?.loss_label ?? lossLabel ?? 'Labor & macro loss');
 
   const isReady = isInitialized && !showLoading && projection != null;
+  const confTier = confidence?.tier ?? (primaryData?.metadata?.data_lineage === 'statistical_fallback' ? 'LOW_PROXY' : 'MODERATE');
+  const confBadge =
+    confTier === 'HIGH'
+      ? {
+          text: 'Calibrated · ERA5 + CMIP6',
+          cls: 'text-[#5E8C6A] border-[#5E8C6A]/30 bg-[#5E8C6A]/10',
+        }
+      : confTier === 'LOW_PROXY'
+      ? {
+          text: 'Low confidence · Proxy baseline',
+          cls: 'text-amber-300 border-amber-500/30 bg-amber-500/10',
+        }
+      : {
+          text: 'Moderate · Model screening',
+          cls: 'text-slate-300 border-white/[0.12] bg-white/[0.04]',
+        };
 
   return (
     <div className="order-3 w-full lg:w-[288px] lg:min-w-[288px] flex flex-col lg:h-full pointer-events-auto overflow-hidden border-t lg:border-t-0 lg:border-l border-[#1f2630]"
          style={{ background: 'var(--panel)' }}>
       {/* Header */}
-      <div className="flex items-center justify-between px-4 py-2.5 shrink-0 border-b border-[#1f2630]">
+      <div className="flex items-center justify-between gap-2 px-4 py-2.5 shrink-0 border-b border-[#1f2630]">
         <span className="text-xs font-sans font-semibold tracking-normal text-[#eef2f6]">
           Projected Indicators
         </span>
         {isReady && (
-          <span className="font-sans text-[11px] font-medium text-[#5E8C6A]">
-            Verified
+          <span
+            className={`font-sans text-[10px] font-medium px-2 py-0.5 rounded border whitespace-nowrap ${confBadge.cls}`}
+            title={confidence?.uncertainty_note}
+          >
+            {confBadge.text}
           </span>
         )}
         {showLoading && isInitialized && (
@@ -783,7 +803,7 @@ export const RightPanel = ({ isInitialized, isLoading = false, selectedCity, yea
               )}
             </div>
             <p className="mt-1 text-[10.5px] font-sans text-[#8b95a5] leading-tight">
-              Medium confidence · Gasparrini 2017 · ±15%
+              Acute proxy · Gasparrini 2017
             </p>
             {isSimulating && mitigatedData && <SavedBadge value={mitigatedData.savedDeaths || '0'} />}
             <AuditButton label="Show derivation" onClick={() => openAudit('mortality')} />
@@ -815,7 +835,7 @@ export const RightPanel = ({ isInitialized, isLoading = false, selectedCity, yea
               )}
             </div>
             <p className="mt-1 text-[10.5px] font-sans text-[#8b95a5] leading-tight">
-              High confidence · {resolvedLossLabel} · ±8% SE
+              {resolvedLossLabel} · Dunne/Kjellstrom
             </p>
             {isSimulating && mitigatedData && <SavedBadge value={mitigatedData.savedLoss || '0'} />}
             <AuditButton label="Show derivation" onClick={() => openAudit('economics')} />
@@ -846,7 +866,7 @@ export const RightPanel = ({ isInitialized, isLoading = false, selectedCity, yea
               )}
             </div>
             <p className="mt-1 text-[10.5px] font-sans text-[#8b95a5] leading-tight">
-              High confidence · Days &gt; P95 · CMIP6
+              Days &gt; P95 · CMIP6 ensemble
             </p>
           </div>
 
@@ -875,7 +895,7 @@ export const RightPanel = ({ isInitialized, isLoading = false, selectedCity, yea
               )}
             </div>
             <p className="mt-1 text-[10.5px] font-sans text-[#8b95a5] leading-tight">
-              High confidence · Annual max TXx · CMIP6
+              Annual max TXx · CMIP6 ensemble
             </p>
           </div>
         </div>

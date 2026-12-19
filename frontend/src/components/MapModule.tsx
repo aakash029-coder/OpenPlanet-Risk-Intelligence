@@ -129,6 +129,7 @@ export default function MapModule({
   const [hoveredHex, setHoveredHex] = useState<{ object: H3Datum; x: number; y: number } | null>(null);
   const [predictClimateIntel, setPredictClimateIntel] = useState<Record<string, unknown> | null>(null);
   const [predictLossMeta, setPredictLossMeta] = useState<{ label?: string; scope?: string } | null>(null);
+  const [predictConfidence, setPredictConfidence] = useState<{ tier?: string; label?: string; uncertainty_note?: string; historical_data_available?: boolean } | null>(null);
   const [auditTrail, setAuditTrail] = useState<Record<string, unknown> | null>(null);
   const [aiAnalysis, setAiAnalysis] = useState<Record<string, string> | null>(null);
   const [chartData, setChartData] = useState<{ heatwave: Array<{ year: string; val: number }>; economic: Array<{ year: string; noAction: number; adapt: number }> }>({ heatwave: [], economic: [] });
@@ -417,7 +418,19 @@ export default function MapModule({
       });
       const elevVal = typeof resolved?.elevation === 'number' ? resolved.elevation : null;
 
-      const metaObj = (data.metadata as { color_scale_domain?: unknown[] }) ?? {};
+      const metaObj = (data.metadata as { color_scale_domain?: unknown[]; historical_data_available?: boolean }) ?? {};
+      const confObj = (data.confidence as { tier?: string; label?: string; uncertainty_note?: string; historical_data_available?: boolean } | undefined) ?? null;
+      setPredictConfidence(
+        confObj
+          ? {
+              ...confObj,
+              historical_data_available:
+                confObj.historical_data_available ?? metaObj.historical_data_available,
+            }
+          : metaObj.historical_data_available !== undefined
+          ? { historical_data_available: metaObj.historical_data_available }
+          : null,
+      );
       const dom = metaObj.color_scale_domain;
       setBackendDomain(Array.isArray(dom) && dom.length === 2 ? [Number(dom[0]), Number(dom[1])] : null);
       const chartsObj = (data.charts as { heatwave?: Array<{ year: string; val: number }>; economic?: Array<{ year: string; noAction: number; adapt: number }> }) ?? {};
@@ -559,6 +572,7 @@ export default function MapModule({
       },
       historicalEras,
       climateIntelligence: primaryData?.climateIntelligence ?? predictClimateIntel,
+      confidence: predictConfidence,
       auditTrail: (currentProjection.audit_trail ?? auditTrail) as Record<string, unknown> | null,
       hexes: h3Data,
     });
@@ -577,6 +591,7 @@ export default function MapModule({
     historicalEras,
     primaryData?.climateIntelligence,
     predictClimateIntel,
+    predictConfidence,
     predictLossMeta,
     auditTrail,
   ]);
@@ -620,12 +635,14 @@ export default function MapModule({
           mitigatedData={mitigatedData}
           openAudit={openAudit}
           lossLabel={predictLossMeta?.label}
+          confidence={predictConfidence}
         />
       </div>
 
-      {isInitialized && historicalEras && (
+      {isInitialized && (
         <HistoricalErasPanel
-          historicalEras={historicalEras}
+          historicalEras={historicalEras ?? {}}
+          historicalDataAvailable={predictConfidence?.historical_data_available}
           projectedPeakTemp={currentProjection ? (currentProjection.peak_txx_c ?? currentProjection.peak_tx5d_c) : null}
           projectedTx5d={currentProjection ? (currentProjection.peak_tx5d_c ?? currentProjection.peak_txx_c) : null}
           targetYear={year}
