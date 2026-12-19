@@ -493,7 +493,7 @@ export const LeftPanel = ({
                   className="absolute top-full left-0 w-full mt-1 bg-[#0e1116] border border-amber-500/30 p-2.5 z-[9999] shadow-2xl rounded-[4px]"
                 >
                   <p className="text-xs font-sans text-amber-300">
-                    No matching city in GHS-UCDB (11,422 urban centres)
+                    No verified city match (11,117 global urban centres)
                   </p>
                 </div>
               )}

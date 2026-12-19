@@ -151,7 +151,7 @@ export default function LandingPage() {
                 className="font-serif font-medium tracking-[-0.02em] leading-[1.06] text-[#F3F6FA]"
                 style={{ fontSize: 'clamp(2rem, 4.8vw, 3.75rem)' }}
               >
-                Auditable heat risk for any city on Earth.
+                Auditable heat risk for 11,117 verified global urban centres.
               </h1>
 
               <p
@@ -373,7 +373,7 @@ export default function LandingPage() {
 
             <div className="space-y-4 font-sans text-[14.5px] sm:text-[15px] leading-[1.72] text-slate-300">
               <p>
-                OpenPlanet is an open-source, edge-computed physical climate risk engine built so urban planners, public health researchers, journalists, and citizens can inspect localized heat exposure for any city on Earth—from dense mega-cities to small coastal municipalities—without institutional subscriptions or proprietary opaque scores.
+                OpenPlanet is an open-source, edge-computed physical climate risk engine built so urban planners, public health researchers, journalists, and citizens can inspect localized heat exposure across 11,117 verified global urban centres (EC JRC GHS-UCDB R2024A + World Bank WDI Nominal USD)—from dense mega-cities to small coastal municipalities—without institutional subscriptions or proprietary opaque scores.
               </p>
               <p>
                 Every projection runs live against public Copernicus ERA5 archives and CMIP6 ensembles, adapts dynamically to each city&apos;s latitude, elevation, and Köppen climate biome, and exposes its exact epidemiological and economic derivations right inside the interface.

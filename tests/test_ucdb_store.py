@@ -25,6 +25,11 @@ def test_cities_search_endpoint_strict_ucdb():
     assert len(mex_results) >= 1
     assert any("Mexico" in item["city_name"] or "México" in item["city_name"] for item in mex_results)
 
+    # Cities without official World Bank Nominal GDP (e.g. Pyongyang) return [] in search
+    r_pyo = client.get("/api/cities/search?q=Pyongyang&limit=10")
+    assert r_pyo.status_code == 200
+    assert r_pyo.json()["results"] == []
+
     # Unlisted rural coordinate/village returns []
     r_swem = client.get("/api/cities/search?q=Swem&limit=10")
     assert r_swem.status_code == 200

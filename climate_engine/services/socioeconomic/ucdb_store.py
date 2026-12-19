@@ -315,6 +315,8 @@ class UcdbStore:
         lim = max(1, min(50, int(limit)))
         matches: List[Tuple[int, float, Dict[str, Any]]] = []
         for r in self.rows:
+            if r["pop_2025"] <= 0 or r["gdp_nominal_usd"] is None or r["gdp_nominal_usd"] <= 0:
+                continue
             cf = r["_city_fold"]
             ff = r["_full_fold"]
             if cf == q or ff == q:
