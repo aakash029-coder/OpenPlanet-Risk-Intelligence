@@ -42,7 +42,7 @@ export default function CityUrbanProfile({ profile }: { profile: UrbanProfileDat
             {profile.country_city_count.toLocaleString('en-US')} cities in {profile.country_name}
           </h3>
           <p className="text-[12px] font-sans text-[#9AA5B4] mt-0.5 tabular-nums">
-            Global rank #{profile.global_pop_rank.toLocaleString('en-US')} of 11,422 urban centres · {profile.area_km2.toLocaleString('en-US')} km² urban footprint
+            Global rank #{profile.global_pop_rank.toLocaleString('en-US')} of 11,117 urban centres · {profile.area_km2.toLocaleString('en-US')} km² urban footprint
           </p>
         </div>
         <span className="font-sans text-[11px] font-medium px-2.5 py-1 rounded-md border border-white/[0.08] bg-[#131922] text-[#9AA5B4] self-start sm:self-auto shrink-0">

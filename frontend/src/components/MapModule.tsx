@@ -276,7 +276,7 @@ const MapModule = React.memo(function MapModule({
       return;
     }
 
-    // Strict 11,422-city GHS-UCDB search via /api/geocode-search -> /api/cities/search
+    // Strict 11,117-city GHS-UCDB search via /api/geocode-search -> /api/cities/search
     if (remoteAbortRef.current) {
       remoteAbortRef.current.abort();
     }
