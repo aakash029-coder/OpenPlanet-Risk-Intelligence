@@ -8,6 +8,8 @@ import { AnalyticsSection } from './MapCharts';
 import { buildReportModel } from '@/lib/reportData';
 import MapCanvas from './map/MapCanvas';
 import HistoricalErasPanel from './map/HistoricalErasPanel';
+import CityUrbanProfile from './CityUrbanProfile';
+import type { UrbanProfileData } from '@/types/climate';
 import DerivationModal, { type DerivationSectionData } from './ui/DerivationModal';
 import { buildHexGeoJson, computeColorScaleDomain, type H3Datum } from './map/hexLayer';
 import type { ExportOpenDataPayload } from '@/lib/exportOpenData';
@@ -128,6 +130,7 @@ export default function MapModule({
   const [backendDomain, setBackendDomain] = useState<[number, number] | null>(null);
   const [hoveredHex, setHoveredHex] = useState<{ object: H3Datum; x: number; y: number } | null>(null);
   const [predictClimateIntel, setPredictClimateIntel] = useState<Record<string, unknown> | null>(null);
+  const [predictUrbanProfile, setPredictUrbanProfile] = useState<UrbanProfileData | null>(null);
   const [predictLossMeta, setPredictLossMeta] = useState<{ label?: string; scope?: string } | null>(null);
   const [predictConfidence, setPredictConfidence] = useState<{ tier?: string; label?: string; uncertainty_note?: string; historical_data_available?: boolean } | null>(null);
   const [auditTrail, setAuditTrail] = useState<Record<string, unknown> | null>(null);
@@ -366,7 +369,7 @@ export default function MapModule({
     predictAbortRef.current = controller;
 
     setIsLoading(true); setApiError(null); setCanopy(0); setCoolRoof(0);
-    setHistoricalEras(null); setHexData([]); setBackendDomain(null); setHoveredHex(null); setIsInitialized(false);
+    setHistoricalEras(null); setHexData([]); setBackendDomain(null); setHoveredHex(null); setIsInitialized(false); setPredictUrbanProfile(null);
     const cleanName = cityToLoad.name && cityToLoad.country
       ? `${cityToLoad.name}, ${cityToLoad.country}`
       : locationQuery.split(',').slice(0, 2).map(s => s.trim()).join(', ') || locationQuery;
@@ -415,6 +418,7 @@ export default function MapModule({
       setHistoricalEras((data.historicalEras as Record<string, { label: string; peak_temp: string; avg_mean_temp: string }>) ?? null);
       const ciIntel = (data.climateIntelligence as Record<string, unknown>) ?? null;
       setPredictClimateIntel(ciIntel);
+      setPredictUrbanProfile((data.urban_profile as UrbanProfileData | null) ?? null);
       const metricsObj = (data.metrics as Record<string, unknown>) ?? {};
       setPredictLossMeta({
         label: typeof metricsObj.loss_label === 'string' ? metricsObj.loss_label : undefined,
@@ -600,6 +604,23 @@ export default function MapModule({
     auditTrail,
   ]);
 
+  const activeUrbanProfile = primaryData?.urban_profile ?? predictUrbanProfile;
+  const rawClimateIntel = primaryData?.climateIntelligence ?? predictClimateIntel;
+  const scientificNoteClimateIntel = useMemo(() => {
+    if (!rawClimateIntel && !activeUrbanProfile?.koppen_code) return null;
+    const base = rawClimateIntel ? { ...rawClimateIntel } : {};
+    const ucdbCode = activeUrbanProfile?.koppen_code?.trim();
+    if (ucdbCode) {
+      const prevCode = typeof base.koppen_class === 'string' ? base.koppen_class.trim() : '';
+      if (prevCode !== ucdbCode) {
+        delete base.biome_adaptation_note;
+      }
+      base.koppen_class = ucdbCode;
+      base.koppen_main_group = ucdbCode[0] || '';
+    }
+    return base;
+  }, [rawClimateIntel, activeUrbanProfile?.koppen_code]);
+
   return (
     <div className="w-full flex flex-col items-center px-2 sm:px-3 py-2 bg-[var(--canvas)] flex-1 min-h-0 gap-2">
       <div className="w-full max-w-[1440px] flex flex-col lg:flex-row gap-0 relative z-10 lg:h-[calc(100vh-116px)] lg:min-h-[560px] overflow-visible lg:overflow-hidden border border-white/[0.08]">
@@ -614,7 +635,7 @@ export default function MapModule({
           handleMitigationChange={(t: 'canopy' | 'coolRoof', v: number) => t === 'canopy' ? setCanopy(v) : setCoolRoof(v)}
           isSimulating={isSimulating}
           isSearchingRemote={isSearchingRemote}
-          climateIntelligence={primaryData?.climateIntelligence ?? predictClimateIntel}
+          climateIntelligence={scientificNoteClimateIntel}
         />
         <div className="order-1 lg:order-2 flex-1 flex flex-col min-w-0 min-h-0 w-full h-[52vh] min-h-[340px] lg:h-full">
           <MapCanvas
@@ -642,6 +663,12 @@ export default function MapModule({
           confidence={predictConfidence}
         />
       </div>
+
+      {isInitialized && activeUrbanProfile && (
+        <div className="w-full max-w-[1440px]">
+          <CityUrbanProfile profile={activeUrbanProfile} />
+        </div>
+      )}
 
       {isInitialized && (
         <HistoricalErasPanel

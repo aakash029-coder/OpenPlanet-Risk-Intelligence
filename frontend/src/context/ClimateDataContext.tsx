@@ -366,8 +366,8 @@ export function getBiomeAdaptationNote(
   if (grp === "A") {
     return "In monsoon and savanna biomes, pre-monsoon dry heat peaks respond strongly to reflective cool roofs and shaded streetscapes, while humid months require ventilated shade corridors.";
   }
-  if (grp === "B") {
-    return "In arid and semi-arid biomes, high-albedo cool roofs produce the largest peak temperature reductions by reflecting solar load, while drought-adapted shade canopy cuts street-level heat stress.";
+  if (code === "BSh" || code === "BSk" || code === "BWh" || code === "BWk" || grp === "B") {
+    return "In arid and semi-arid biomes, high-albedo surfaces and cool roofs produce the largest peak temperature reductions by reflecting solar load, while shaded corridors and water-wise urban greening cut street-level heat stress.";
   }
   if (code.startsWith("Cs")) {
     return "In dry-summer Mediterranean climates, reflective roofing and drought-resilient urban tree cover blunt prolonged summer heat domes and moderate nocturnal heat islands.";
