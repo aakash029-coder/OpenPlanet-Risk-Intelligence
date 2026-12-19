@@ -475,24 +475,33 @@ async def predict(request: Request, req: PredictionRequest, response: Response):
     pop_source = socio.get("_geocoder_source", "geocoder")
     mort_conf = mortality_confidence_level(hw_days_tgt, pop_source)
     n_models = int(tgt.get("n_models", 1) or 1)
+    has_urban_profile = socio.get("urban_profile") is not None
+    gdp_is_proxy = bool(socio.get("_gdp_is_proxy", False))
 
-    if any_fallback or not historical_data_available or pop_source not in (
-        "verified_city_vault",
-        "verified_city_vault_proximity",
-        "natural_earth_metro",
-        "geonames_open_meteo",
+    if (
+        any_fallback
+        or not historical_data_available
+        or not has_urban_profile
+        or gdp_is_proxy
+        or pop_source not in (
+            "ghs_ucdb_r2024a",
+            "verified_city_vault",
+            "verified_city_vault_proximity",
+            "natural_earth_metro",
+            "geonames_open_meteo",
+        )
     ):
         conf_tier = "LOW_PROXY"
         conf_label = "Low Confidence · Proxy Baseline"
         conf_note = (
-            "One or more upstream inputs (ERA5 history, CMIP6 ensemble, or metro socioeconomics) "
-            "relied on statistical or regional proxy fallbacks."
+            "Coordinate is outside curated GHS-UCDB urban centres, lacks reported nominal GDP, "
+            "or relied on statistical/proxy climate fallbacks."
         )
-    elif "verified_city_vault" in pop_source and verification.get("status") == "verified":
+    elif pop_source in ("ghs_ucdb_r2024a", "verified_city_vault", "verified_city_vault_proximity") and verification.get("status") == "verified":
         conf_tier = "HIGH"
         conf_label = "Model Ensemble Spread"
         conf_note = (
-            f"Curated metro vault + observed ERA5 baseline + CMIP6 ensemble spread "
+            f"GHS-UCDB R2024A + World Bank nominal GDP + observed ERA5 baseline + CMIP6 ensemble spread "
             f"({n_models} models); accuracy guard status={verification.get('status')}."
         )
     else:
@@ -656,6 +665,7 @@ async def predict(request: Request, req: PredictionRequest, response: Response):
             country_code=geo.country_code,
         ),
         "historicalEras": historical_eras,
+        "urban_profile": socio.get("urban_profile"),
         "hexGrid": hex_grid_data,
         "aiAnalysis": ai,
         "auditTrail": audit,

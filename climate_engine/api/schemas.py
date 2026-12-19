@@ -154,6 +154,7 @@ class SimulationResponse(BaseModel):
     auditTrail:          Optional[Dict[str, Any]]        = None
     charts:              Dict[str, List[Dict[str, Any]]] = None
     historicalEras:      Optional[Dict[str, Any]]        = None
+    urban_profile:       Optional[Dict[str, Any]]        = None
     metadata:            Optional[ResponseMetadata]      = None
     climateIntelligence: Optional[Dict[str, Any]]        = None
 

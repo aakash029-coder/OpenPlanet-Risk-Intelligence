@@ -54,5 +54,7 @@ npm-debug.log*
 
 # Runtime disk cache (heavy upstream API payloads)
 climate_engine/data/cache/
+climate_engine/data/cities_11k.parquet
+data/etl/
 .aider*
 scripts/audit_100_cities_report.json

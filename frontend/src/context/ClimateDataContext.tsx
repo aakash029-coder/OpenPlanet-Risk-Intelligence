@@ -187,6 +187,7 @@ export function ClimateDataProvider({ children }: { children: React.ReactNode })
         baseline:           raw.baseline,
         era5_humidity_p95:    raw.era5_humidity_p95 ?? 70.0,
         climateIntelligence:  raw.climateIntelligence ?? null,
+        urban_profile:        raw.urban_profile ?? null,
         elevation:            params.elevation ?? 0,
         metadata:             raw.metadata ?? undefined,
         fetched_at:         Date.now(),

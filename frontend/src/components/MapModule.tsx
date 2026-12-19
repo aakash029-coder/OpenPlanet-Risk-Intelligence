@@ -254,27 +254,30 @@ export default function MapModule({
       return;
     }
 
-    // 1. Instant <10ms local search + filter match
-    const localMatches = searchLocalCities(q, hasFilter ? 12 : 8, {
-      koppenGroup: koppenFilter,
-      region: regionFilter,
-    });
-    setSuggestions(localMatches);
+    if (hasFilter) {
+      const localMatches = searchLocalCities(q, 12, {
+        koppenGroup: koppenFilter,
+        region: regionFilter,
+      });
+      setSuggestions(localMatches);
+      setIsSearchingRemote(false);
+      return;
+    }
 
-    // 2. Skip remote lookup on browse-only mode, short queries, or strict climate/region browsing
-    if (!q || q.length < 3 || hasFilter) {
+    if (!q || q.length < 2) {
+      setSuggestions([]);
       setIsSearchingRemote(false);
       return;
     }
 
     const cached = getCachedSuggestions(q);
-    if (cached && cached.length > 0) {
+    if (cached) {
       setSuggestions(cached);
       setIsSearchingRemote(false);
       return;
     }
 
-    // 3. Debounced (180ms) remote lookup with cancellation
+    // Strict 11,422-city GHS-UCDB search via /api/geocode-search -> /api/cities/search
     if (remoteAbortRef.current) {
       remoteAbortRef.current.abort();
     }
@@ -286,18 +289,19 @@ export default function MapModule({
       try {
         const remoteResults = await fetchRemoteGeocodeCandidates(q, controller.signal);
         if (activeQueryRef.current === q && !controller.signal.aborted) {
-          const merged = mergeSuggestions(localMatches, remoteResults, 8);
-          setSuggestions(merged);
-          setCachedSuggestions(q, merged);
+          setSuggestions(remoteResults);
+          setCachedSuggestions(q, remoteResults);
         }
       } catch {
-        // Silently handled: keep local matches
+        if (activeQueryRef.current === q && !controller.signal.aborted) {
+          setSuggestions([]);
+        }
       } finally {
         if (activeQueryRef.current === q) {
           setIsSearchingRemote(false);
         }
       }
-    }, 180);
+    }, 140);
 
     return () => {
       clearTimeout(timer);

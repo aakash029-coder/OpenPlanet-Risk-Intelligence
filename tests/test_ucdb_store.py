@@ -1,0 +1,55 @@
+"""Unit tests for R2-backed 11,422-city UCDB store, search endpoint, and urban_profile."""
+from __future__ import annotations
+
+from fastapi.testclient import TestClient
+
+from climate_engine.api.main import app
+from climate_engine.services.socioeconomic.ucdb_store import UcdbStore, get_ucdb_store
+
+
+def test_cities_search_endpoint_strict_ucdb():
+    client = TestClient(app)
+
+    r_ahm = client.get("/api/cities/search?q=Ahmedabad&limit=5")
+    assert r_ahm.status_code == 200
+    ahm_results = r_ahm.json()["results"]
+    assert len(ahm_results) >= 1
+    assert ahm_results[0]["city_name"] == "Ahmedabad"
+    assert ahm_results[0]["country_name"] == "India"
+    assert ahm_results[0]["pop_2025"] > 7_000_000
+
+    # Unicode / accent folding: "Mexico" matches "México"
+    r_mex = client.get("/api/cities/search?q=Mexico&limit=5")
+    assert r_mex.status_code == 200
+    mex_results = r_mex.json()["results"]
+    assert len(mex_results) >= 1
+    assert any("Mexico" in item["city_name"] or "México" in item["city_name"] for item in mex_results)
+
+    # Unlisted rural coordinate/village returns []
+    r_swem = client.get("/api/cities/search?q=Swem&limit=10")
+    assert r_swem.status_code == 200
+    assert r_swem.json()["results"] == []
+
+
+def test_ucdb_urban_profile_labels_ranks_and_null_guards():
+    store = get_ucdb_store()
+    assert len(store.rows) == 11422
+
+    ahm = store.lookup_by_name("Ahmedabad", "India")
+    assert ahm is not None
+    profile = UcdbStore.build_urban_profile(ahm)
+    assert profile["koppen_code"] == "BSh"
+    assert profile["koppen_label"] == "Hot Semi-Arid"
+    assert profile["lcz_label"] != "Unclassified"
+    assert profile["country_pop_rank"] >= 1
+    assert profile["country_city_count"] >= 1000
+    assert profile["gdp_nominal_usd"] is not None and profile["gdp_nominal_usd"] > 40_000_000_000
+
+    # Missing nominal GDP must remain None (never 0)
+    pyo = store.lookup_by_name("Pyongyang")
+    assert pyo is not None
+    pyo_profile = UcdbStore.build_urban_profile(pyo)
+    assert pyo_profile["gdp_nominal_usd"] is None
+    assert pyo_profile["gdp_per_capita_usd"] is None
+    if pyo_profile["hospitals_count"] is None:
+        assert pyo_profile["hospitals_per_100k"] is None

@@ -80,6 +80,36 @@ export interface ResponseMetadata {
   color_scale_domain?: [number, number] | null;
 }
 
+export interface UrbanProfileData {
+  ucdb_id: number;
+  city_name: string;
+  country_name: string;
+  iso3: string;
+  pop_2025: number;
+  area_km2: number;
+  pop_density_per_km2: number;
+  global_pop_rank: number;
+  country_pop_rank: number;
+  country_city_count: number;
+  global_density_percentile: number;
+  built_pct: number | null;
+  global_built_percentile: number;
+  building_height_avg_m: number | null;
+  lcz_code: number | null;
+  lcz_label: string;
+  koppen_code: string | null;
+  koppen_label: string;
+  gdp_nominal_usd: number | null;
+  gdp_per_capita_usd: number | null;
+  gdp_year: number | null;
+  hdi_2020: number | null;
+  hdi_tier: string | null;
+  life_expectancy_2020: number | null;
+  hospitals_count: number | null;
+  hospitals_per_100k: number | null;
+  source: string;
+}
+
 export interface CityClimateData {
   // Identity
   city_name: string;
@@ -113,6 +143,9 @@ export interface CityClimateData {
 
   // Köppen-Geiger climate intelligence from backend classifier
   climateIntelligence?: Record<string, unknown> | null;
+
+  // GHS-UCDB R2024A urban profile
+  urban_profile?: UrbanProfileData | null;
 
   // Data lineage and cache freshness from backend compliance metadata
   metadata?: ResponseMetadata;

@@ -15,6 +15,7 @@ import {
 } from "./ResearchComponents";
 import { useProgressiveText } from "@/hooks/useProgressiveText";
 import { SkeletonText } from "@/components/ui/primitives";
+import CityUrbanProfile from "@/components/CityUrbanProfile";
 
 // ─────────────────────────────────────────────────────────────────
 // MOBILE COLLAPSIBLE SECTION
@@ -639,6 +640,9 @@ export default function ResearchModule({ baseTarget }: { baseTarget: string }) {
             </div>
           </div>
           </MobileSection>
+
+          {/* ── GHS-UCDB URBAN PROFILE ── */}
+          <CityUrbanProfile profile={result.urban_profile} />
 
           {/* ── ADAPTATION ROI + MORTALITY ── */}
           <AdaptationROI

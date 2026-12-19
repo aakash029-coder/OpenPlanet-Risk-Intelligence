@@ -29,6 +29,7 @@ from .vulnerability import (
     compute_vulnerability_multiplier,
     apply_metro_gdp_cap,
 )
+from .ucdb_store import UcdbStore, get_ucdb_store
 from .geocoding import (
     geocode_city,
     search_geocode_candidates,
@@ -123,6 +124,70 @@ async def fetch_live_socioeconomics(
             _city_cache.stats["hit_rate"] * 100,
         )
         return cached
+
+    # ── Priority 0: GHS-UCDB R2024A (11,422 urban centres) ───────────────────
+    ucdb_store = get_ucdb_store()
+    ucdb_row = None
+    if pre_resolved_geo is not None and (pre_resolved_geo.latitude != 0.0 or pre_resolved_geo.longitude != 0.0):
+        ucdb_row = ucdb_store.lookup_by_coords(pre_resolved_geo.latitude, pre_resolved_geo.longitude, max_km=35.0)
+    if ucdb_row is None and city:
+        parts = [p.strip() for p in city.split(",") if p.strip()]
+        c_name = parts[0] if parts else city
+        cnt_name = parts[-1] if len(parts) >= 2 else None
+        ucdb_row = ucdb_store.lookup_by_name(c_name, cnt_name)
+
+    if ucdb_row is not None:
+        raw_pop = max(1, int(round(ucdb_row["pop_2025"])))
+        iso3 = ucdb_row["iso3"] or (iso2_to_iso3(pre_resolved_geo.country_code) if pre_resolved_geo else "")
+        iso2 = (pre_resolved_geo.country_code if pre_resolved_geo and pre_resolved_geo.country_code else iso3[:2]).upper()
+        country_data = _OFFLINE_VAULT.get(iso3, {})
+        tier = get_tier_for_country(iso2)
+        physicians = country_data.get("physicians_per_1000") or tier.physicians_per1000
+        death_rate_val = country_data.get("death_rate") or tier.death_rate
+        pct_u15 = country_data.get("pct_under15") or tier.pct_under15
+        pct_o65 = country_data.get("pct_over65") or tier.pct_over65
+        median_age = compute_median_age(pct_u15, pct_o65)
+        life_exp = ucdb_row.get("life_expectancy_2020") or country_data.get("life_expectancy") or tier.life_expectancy
+        national_gdp_total = country_data.get("gdp_total_usd")
+
+        if ucdb_row.get("gdp_nominal_usd") is not None and ucdb_row["gdp_nominal_usd"] > 0:
+            city_gdp = float(ucdb_row["gdp_nominal_usd"])
+            gdp_pc = float(ucdb_row["gdp_per_capita_usd"] or (city_gdp / raw_pop))
+            gdp_is_proxy = False
+        else:
+            gdp_pc = float(country_data.get("gdp_per_capita") or tier.gdp_per_capita)
+            city_gdp = float(raw_pop * gdp_pc)
+            gdp_is_proxy = True
+
+        v_bd = compute_vulnerability_breakdown(gdp_pc, median_age, physicians)
+        urban_profile = UcdbStore.build_urban_profile(ucdb_row)
+        result: Dict[str, Any] = {
+            "population": raw_pop,
+            "city_gdp_usd": city_gdp,
+            "gdp_basis": "nominal_usd",
+            "gdp_productivity_premium": 1.0,
+            "gdp_capped_at_national": False,
+            "national_gdp_usd": national_gdp_total,
+            "country_code": iso2,
+            "vulnerability_multiplier": v_bd["vulnerability_multiplier"],
+            "vulnerability_components": {
+                "gdp_ac_factor": v_bd["gdp_ac_factor"],
+                "demographic_elderly_factor": v_bd["demographic_elderly_factor"],
+                "healthcare_capacity_factor": v_bd["healthcare_capacity_factor"],
+            },
+            "gdp_per_capita": gdp_pc,
+            "median_age": median_age,
+            "life_expectancy": life_exp,
+            "physicians_per1000": physicians,
+            "death_rate_per1000": death_rate_val,
+            "urban_profile": urban_profile,
+            "_gdp_is_proxy": gdp_is_proxy,
+            "_geocoder_source": "ghs_ucdb_r2024a_proxy" if gdp_is_proxy else "ghs_ucdb_r2024a",
+            "_tier_imputed": COUNTRY_TO_TIER.get(iso2, DEFAULT_TIER),
+            "_cache_stats": _city_cache.stats,
+        }
+        await _city_cache.set(cache_key, result)
+        return result
 
     # ── Priority 1: Verified City Vault ──────────────────────────────────────
     vault_key = _city_vault_key(city)

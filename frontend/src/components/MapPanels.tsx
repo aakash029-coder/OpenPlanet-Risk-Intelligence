@@ -19,6 +19,7 @@ export interface SuggestionCity {
   region?:      'Asia' | 'Europe' | 'Americas' | 'Africa' | 'Oceania';
   hemisphere?:  'N' | 'S';
   areaKm2?:     number;
+  population?:  number;
 }
 
 export interface PanelSelectedCity {
@@ -469,24 +470,30 @@ export const LeftPanel = ({
                             </span>
                           </div>
                         </div>
-                        {city.koppenGroup && (
+                        {city.population != null && city.population > 0 ? (
+                          <span className="shrink-0 font-sans tabular-nums text-[10px] font-medium px-1.5 py-0.5 rounded-[2px] bg-[#141922] border border-[#1f2630] text-slate-300">
+                            {city.population >= 1e6
+                              ? `${(city.population / 1e6).toFixed(1)}M`
+                              : `${Math.round(city.population / 1e3)}k`}
+                          </span>
+                        ) : city.koppenGroup ? (
                           <span className="shrink-0 font-sans tabular-nums text-[10px] font-medium px-1.5 py-0.5 rounded-[2px] bg-[#141922] border border-[#1f2630] text-slate-300">
                             {city.koppenGroup}
                           </span>
-                        )}
+                        ) : null}
                       </div>
                     );
                   })}
                 </div>
               )}
 
-              {/* When all tiers return empty / location not found */}
+              {/* When GHS-UCDB returns empty */}
               {suggestions.length === 0 && !selectedCity && searchQuery.trim().length >= 2 && !isSearchingRemote && (
                 <div
                   className="absolute top-full left-0 w-full mt-1 bg-[#0e1116] border border-amber-500/30 p-2.5 z-[9999] shadow-2xl rounded-[4px]"
                 >
                   <p className="text-xs font-sans text-amber-300">
-                    Location not found—please select from dropdown.
+                    No matching city in GHS-UCDB (11,422 urban centres)
                   </p>
                 </div>
               )}

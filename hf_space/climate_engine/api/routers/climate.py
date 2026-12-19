@@ -18,6 +18,7 @@ from climate_engine.services.cmip6_service import (
     fetch_wetbulb_profile,
 )
 from climate_engine.services.socioeconomic_service import fetch_live_socioeconomics
+from climate_engine.services.socioeconomic.ucdb_store import get_ucdb_store
 from climate_engine.api.physics import (
     ZoneClassification,
     detect_climate_archetype,
@@ -347,6 +348,7 @@ async def climate_risk(request: Request, req: ClimateRiskRequest, response: Resp
             lng=req.lng,
             country_code=iso2,
         ),
+        "urban_profile": socio.get("urban_profile"),
         "hexGrid": hex_grid_data,
         "_data_confidence": {
             "peak_tx5d":     {"level": "high",   "source": "CMIP6 ensemble + ERA5 P95"},
@@ -355,9 +357,9 @@ async def climate_risk(request: Request, req: ClimateRiskRequest, response: Resp
             "heatwave_days": {"level": "high",   "source": "CMIP6 ensemble + ERA5 P95",
                               "definition": "Days/year exceeding the 2011-2020 local 95th-percentile daily max temperature (extreme-heat days vs the city's own historical baseline), not absolute-threshold heatwaves."},
             "deaths":        cr_mort_conf,
-            "economic_loss": {"level": "medium", "source": "Burke 2018 + ILO bipartite model",
-                              "note": "Indicative directional estimate. +-8% CI."},
-            "population":    {"level": "high" if "verified_city_vault" in cr_pop_source else "medium",
+            "economic_loss": {"level": "medium", "source": "Burke 2018 + Dunne/Kjellstrom WBGT",
+                              "note": "Reduced-form Burke macro proxy + WBGT labor loss."},
+            "population":    {"level": "high" if ("verified_city_vault" in cr_pop_source or cr_pop_source == "ghs_ucdb_r2024a") else "medium",
                               "source": cr_pop_source},
         },
         "metadata": {
@@ -368,3 +370,10 @@ async def climate_risk(request: Request, req: ClimateRiskRequest, response: Resp
             "color_scale_domain": hex_grid_meta.get("color_scale_domain"),
         },
     }
+
+
+@router.get("/api/cities/search", tags=["Geocoding"])
+async def search_ucdb_cities(q: str = "", limit: int = 10):
+    """Strict 11,422-city search over GHS-UCDB R2024A (zero external geocoders)."""
+    store = get_ucdb_store()
+    return {"results": store.search_cities(q, limit=limit)}

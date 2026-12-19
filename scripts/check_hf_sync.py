@@ -23,6 +23,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 ALLOWED_SUFFIXES = {".py", ".json", ".parquet"}
 EXCLUDED_PARTS = {"__pycache__", "cache"}
+EXCLUDED_FILES = {"cities_11k.parquet"}
 
 # Files that must exist in the root physics package (guards against accidental
 # deletion of a module after a future refactor).
@@ -50,6 +51,8 @@ def iter_canonical_files(root: Path = ROOT) -> list[str]:
             continue
         rel = path.relative_to(root)
         if any(part in EXCLUDED_PARTS for part in rel.parts):
+            continue
+        if path.name in EXCLUDED_FILES:
             continue
         if path.suffix.lower() not in ALLOWED_SUFFIXES:
             continue

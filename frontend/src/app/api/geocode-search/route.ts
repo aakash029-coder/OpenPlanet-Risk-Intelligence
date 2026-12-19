@@ -1,166 +1,61 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getEngineBaseUrl } from '@/lib/engine';
 
-interface RawCandidate {
-  id: string;
+interface UcdbSearchItem {
+  ucdb_id: number;
   name: string;
-  display_name: string;
-  country: string;
-  country_code?: string;
-  latitude: number;
-  longitude: number;
-  source?: string;
-}
-
-function canonicalizeAndDeduplicate(items: RawCandidate[]): RawCandidate[] {
-  const seen = new Set<string>();
-  const out: RawCandidate[] = [];
-  for (const item of items) {
-    let name = (item.name || '').trim();
-    const country = (item.country || '').trim();
-    const cc = (item.country_code || '').toUpperCase();
-    let lat = Number(item.latitude);
-    let lng = Number(item.longitude);
-
-    const low = name.toLowerCase();
-    if ((low === 'delhi' || low === 'new delhi' || low === 'delhi ncr' || low === 'nct delhi') && (cc === 'IN' || country.toLowerCase() === 'india')) {
-      name = 'New Delhi';
-      lat = 28.6139;
-      lng = 77.2090;
-    }
-
-    const dedup = `${name.toLowerCase()}|${country.toLowerCase()}`;
-    if (!name || seen.has(dedup)) continue;
-    seen.add(dedup);
-    out.push({
-      ...item,
-      name,
-      display_name: country ? `${name}, ${country}` : item.display_name || name,
-      latitude: lat,
-      longitude: lng,
-    });
-  }
-  return out;
+  city_name: string;
+  country_name: string;
+  iso3: string;
+  lat: number;
+  lng: number;
+  pop_2025: number;
+  has_nominal_gdp?: boolean;
 }
 
 export async function GET(req: NextRequest) {
   const q = req.nextUrl.searchParams.get('q') ?? '';
+  const limitRaw = req.nextUrl.searchParams.get('limit') ?? '10';
+  const limit = Math.max(1, Math.min(25, Number(limitRaw) || 10));
 
   if (!q || q.trim().length < 2) {
     return NextResponse.json({ results: [] });
   }
 
-  const trimmed = q.trim();
-
-  // Tier 1 & Backend Engine: Query python backend first
   try {
     const engineBase = getEngineBaseUrl();
     const upstream = await fetch(
-      `${engineBase}/api/geocode-search?q=${encodeURIComponent(trimmed)}`,
+      `${engineBase}/api/cities/search?q=${encodeURIComponent(q.trim())}&limit=${limit}`,
       {
         method: 'GET',
         headers: {
-          'Accept': 'application/json',
+          Accept: 'application/json',
           'User-Agent': 'OpenPlanet-Frontend/2.0',
         },
-        next: { revalidate: 300 },
-      }
+        cache: 'no-store',
+      },
     );
 
-    if (upstream.ok) {
-      const data = await upstream.json();
-      if (data.results && Array.isArray(data.results) && data.results.length > 0) {
-        return NextResponse.json({ results: canonicalizeAndDeduplicate(data.results) });
-      }
+    if (!upstream.ok) {
+      return NextResponse.json({ results: [] }, { status: upstream.status });
     }
-  } catch {
-    // Engine unreachable; fall through to direct fallback
-  }
 
-  // Tier 2 Direct Fallback: Open-Meteo Geocoding API
-  try {
-    const omRes = await fetch(
-      `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(trimmed)}&count=8&language=en&format=json`,
-      {
-        headers: { 'User-Agent': 'OpenPlanet-Climate/2.0 (climate@openplanet.dev)' },
-        next: { revalidate: 300 },
-      }
-    );
-    if (omRes.ok) {
-      const omData = await omRes.json();
-      if (omData.results && Array.isArray(omData.results) && omData.results.length > 0) {
-        const results = omData.results
-          .filter((item: { latitude?: number; longitude?: number }) => {
-            const lat = Number(item.latitude);
-            const lng = Number(item.longitude);
-            return Number.isFinite(lat) && Number.isFinite(lng) && (Math.abs(lat) >= 0.001 || Math.abs(lng) >= 0.001);
-          })
-          .map((item: { id?: string | number; name: string; country?: string; country_code?: string; latitude: number; longitude: number }) => ({
-            id: `om-${item.id || item.name}`,
-            name: item.name,
-            display_name: `${item.name}, ${item.country || ''}`,
-            country: item.country || '',
-            country_code: (item.country_code || '').toUpperCase(),
-            latitude: item.latitude,
-            longitude: item.longitude,
-            source: 'openmeteo',
-          }));
-        if (results.length > 0) {
-          return NextResponse.json({ results: canonicalizeAndDeduplicate(results) });
-        }
-      }
-    }
-  } catch {
-    // Open-Meteo direct fetch failed
-  }
+    const data = (await upstream.json()) as { results?: UcdbSearchItem[] };
+    const items = Array.isArray(data.results) ? data.results : [];
+    const results = items.map((item) => ({
+      id: item.ucdb_id,
+      name: item.city_name,
+      display_name: item.name || `${item.city_name}, ${item.country_name}`,
+      country: item.country_name,
+      country_code: item.iso3,
+      latitude: item.lat,
+      longitude: item.lng,
+      population: item.pop_2025,
+      source: 'remote' as const,
+    }));
 
-  // Tier 3 Direct Fallback: Nominatim OpenStreetMap Search
-  try {
-    const nomRes = await fetch(
-      `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(trimmed)}&format=json&limit=5&addressdetails=1`,
-      {
-        headers: {
-          'User-Agent': 'OpenPlanet-Climate/2.0 (contact@openplanet.network)',
-          'Accept': 'application/json',
-        },
-        next: { revalidate: 300 },
-      }
-    );
-    if (nomRes.ok) {
-      const nomData = await nomRes.json();
-      if (Array.isArray(nomData) && nomData.length > 0) {
-        const results = nomData
-          .filter((item: { lat?: string; lon?: string }) => {
-            const lat = parseFloat(item.lat || '0');
-            const lng = parseFloat(item.lon || '0');
-            return Number.isFinite(lat) && Number.isFinite(lng) && (Math.abs(lat) >= 0.001 || Math.abs(lng) >= 0.001);
-          })
-          .map((item: { place_id?: string | number; display_name: string; address?: { city?: string; town?: string; village?: string; country?: string; country_code?: string }; lat: string; lon: string }) => {
-            const addr = item.address || {};
-            const cityName = addr.city || addr.town || addr.village || item.display_name.split(',')[0].trim();
-            const countryName = addr.country || '';
-            const lat = parseFloat(item.lat);
-            const lng = parseFloat(item.lon);
-            return {
-              id: `nom-${item.place_id}`,
-              name: cityName,
-              display_name: item.display_name,
-              country: countryName,
-              country_code: (addr.country_code || '').toUpperCase(),
-              latitude: lat,
-              longitude: lng,
-              source: 'nominatim',
-            };
-          });
-        if (results.length > 0) {
-          return NextResponse.json({ results: canonicalizeAndDeduplicate(results) });
-        }
-      }
-    }
+    return NextResponse.json({ results });
   } catch {
-    // Nominatim fallback failed
+    return NextResponse.json({ results: [] });
   }
-
-  return NextResponse.json({ results: [] });
 }
-
