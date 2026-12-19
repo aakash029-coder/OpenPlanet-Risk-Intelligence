@@ -214,6 +214,7 @@ async def climate_risk(request: Request, req: ClimateRiskRequest, response: Resp
                 tx5d=tx5d,
                 hw_days=hw_days,
                 gdp_per_capita=gdp_pc,
+                wbt_max_c=true_wbt_yr,
             )
             econ_scope = describe_economic_scope(
                 t_mean=mean_temp,
@@ -253,6 +254,7 @@ async def climate_risk(request: Request, req: ClimateRiskRequest, response: Resp
                     if wb_profile_yr
                     else None
                 ),
+                vuln_components=socio.get("vulnerability_components"),
             )
 
             if wbt >= 31:

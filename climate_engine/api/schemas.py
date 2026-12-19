@@ -134,6 +134,8 @@ class CompareAnalysisRequest(BaseModel):
 class ResponseMetadata(BaseModel):
     """Data lineage and geospatial coverage marker for compliance and audit tracing."""
     data_lineage:       Literal["empirical_api", "statistical_fallback"]
+    historical_data_available: Optional[bool] = None
+    data_quality_tier:  Optional[str] = None
     coverage_method:    Optional[str] = None
     grid_temp_min:      Optional[float] = None
     grid_temp_max:      Optional[float] = None
@@ -145,6 +147,7 @@ class SimulationResponse(BaseModel):
 
     resolvedLocation:    Optional[Dict[str, Any]] = None
     verification:        Optional[Dict[str, Any]] = None
+    confidence:          Optional[Dict[str, Any]] = None
     metrics:             Dict[str, Any]
     hexGrid:             List[Dict[str, Any]]
     aiAnalysis:          Optional[Dict[str, str]]        = None

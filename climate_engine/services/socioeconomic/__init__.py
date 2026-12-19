@@ -25,6 +25,7 @@ from .population import _metro_pop_lookup, validate_census_data, compute_metro_p
 from .vulnerability import (
     compute_median_age,
     compute_urban_productivity_ratio,
+    compute_vulnerability_breakdown,
     compute_vulnerability_multiplier,
     apply_metro_gdp_cap,
 )
@@ -149,7 +150,8 @@ async def fetch_live_socioeconomics(
             national_gdp_total = country_data.get("gdp_total_usd")
             city_gdp = raw_pop * gdp_pc
             city_gdp, gdp_capped = apply_metro_gdp_cap(city_gdp, national_gdp_total)
-            vulnerability = compute_vulnerability_multiplier(gdp_pc, median_age, physicians)
+            v_bd = compute_vulnerability_breakdown(gdp_pc, median_age, physicians)
+            vulnerability = v_bd["vulnerability_multiplier"]
             result: Dict[str, Any] = {
                 "population": raw_pop,
                 "city_gdp_usd": city_gdp,
@@ -159,6 +161,11 @@ async def fetch_live_socioeconomics(
                 "national_gdp_usd": national_gdp_total,
                 "country_code": iso2,
                 "vulnerability_multiplier": vulnerability,
+                "vulnerability_components": {
+                    "gdp_ac_factor": v_bd["gdp_ac_factor"],
+                    "demographic_elderly_factor": v_bd["demographic_elderly_factor"],
+                    "healthcare_capacity_factor": v_bd["healthcare_capacity_factor"],
+                },
                 "gdp_per_capita": gdp_pc,
                 "median_age": median_age,
                 "life_expectancy": life_exp,
@@ -205,7 +212,8 @@ async def fetch_live_socioeconomics(
                 national_gdp_total = country_data.get("gdp_total_usd")
                 city_gdp = raw_pop * gdp_pc
                 city_gdp, gdp_capped = apply_metro_gdp_cap(city_gdp, national_gdp_total)
-                vulnerability = compute_vulnerability_multiplier(gdp_pc, median_age, physicians)
+                v_bd = compute_vulnerability_breakdown(gdp_pc, median_age, physicians)
+                vulnerability = v_bd["vulnerability_multiplier"]
                 result: Dict[str, Any] = {
                     "population": raw_pop,
                     "city_gdp_usd": city_gdp,
@@ -215,6 +223,11 @@ async def fetch_live_socioeconomics(
                     "national_gdp_usd": national_gdp_total,
                     "country_code": iso2,
                     "vulnerability_multiplier": vulnerability,
+                    "vulnerability_components": {
+                        "gdp_ac_factor": v_bd["gdp_ac_factor"],
+                        "demographic_elderly_factor": v_bd["demographic_elderly_factor"],
+                        "healthcare_capacity_factor": v_bd["healthcare_capacity_factor"],
+                    },
                     "gdp_per_capita": gdp_pc,
                     "median_age": median_age,
                     "life_expectancy": life_exp,
@@ -301,11 +314,12 @@ async def fetch_live_socioeconomics(
             city, city_gdp / 1e6,
         )
 
-    vulnerability = compute_vulnerability_multiplier(
+    v_bd = compute_vulnerability_breakdown(
         indicators["gdp_per_capita"],
         median_age,
         indicators["physicians_per1000"],
     )
+    vulnerability = v_bd["vulnerability_multiplier"]
 
     result: Dict[str, Any] = {
         "population": metro_pop,
@@ -316,6 +330,11 @@ async def fetch_live_socioeconomics(
         "national_gdp_usd": national_gdp_total,
         "country_code": iso2,
         "vulnerability_multiplier": vulnerability,
+        "vulnerability_components": {
+            "gdp_ac_factor": v_bd["gdp_ac_factor"],
+            "demographic_elderly_factor": v_bd["demographic_elderly_factor"],
+            "healthcare_capacity_factor": v_bd["healthcare_capacity_factor"],
+        },
         "gdp_per_capita": indicators["gdp_per_capita"],
         "median_age": median_age,
         "life_expectancy": indicators["life_expectancy"],

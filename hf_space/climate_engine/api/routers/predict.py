@@ -388,6 +388,7 @@ async def predict(request: Request, req: PredictionRequest, response: Response):
         tx5d=tx5d,
         hw_days=hw_days_tgt,
         gdp_per_capita=gdp_pc,
+        wbt_max_c=wb_profile["projected_wb_c"] if wb_profile else None,
     )
     econ_scope = describe_economic_scope(
         t_mean=mean_temp_tgt,
@@ -459,6 +460,56 @@ async def predict(request: Request, req: PredictionRequest, response: Response):
     else:
         loss_str = "$0"
 
+    any_fallback = (
+        baseline.get("_lineage") == "statistical_fallback"
+        or any("fallback" in str(projections.get(yr, {}).get("source", "")) for yr in projections)
+    )
+    historical_data_available = bool(
+        isinstance(historical_eras, dict)
+        and isinstance(historical_eras.get("era1"), dict)
+        and isinstance(historical_eras.get("era3"), dict)
+        and historical_eras["era1"].get("peak_temp") is not None
+        and historical_eras["era3"].get("peak_temp") is not None
+    )
+
+    pop_source = socio.get("_geocoder_source", "geocoder")
+    mort_conf = mortality_confidence_level(hw_days_tgt, pop_source)
+    n_models = int(tgt.get("n_models", 1) or 1)
+
+    if any_fallback or not historical_data_available or pop_source not in (
+        "verified_city_vault",
+        "verified_city_vault_proximity",
+        "natural_earth_metro",
+        "geonames_open_meteo",
+    ):
+        conf_tier = "LOW_PROXY"
+        conf_label = "Low Confidence · Proxy Baseline"
+        conf_note = (
+            "One or more upstream inputs (ERA5 history, CMIP6 ensemble, or metro socioeconomics) "
+            "relied on statistical or regional proxy fallbacks."
+        )
+    elif "verified_city_vault" in pop_source and verification.get("status") == "verified":
+        conf_tier = "HIGH"
+        conf_label = "Model Ensemble Spread"
+        conf_note = (
+            f"Curated metro vault + observed ERA5 baseline + CMIP6 ensemble spread "
+            f"({n_models} models); accuracy guard status={verification.get('status')}."
+        )
+    else:
+        conf_tier = "MODERATE"
+        conf_label = "Regional Proxy Estimate"
+        conf_note = (
+            f"Observed ERA5 baseline + CMIP6 ensemble ({n_models} models) paired with "
+            f"regional socioeconomic baseline ({pop_source})."
+        )
+
+    confidence_obj = {
+        "tier": conf_tier,
+        "label": conf_label,
+        "uncertainty_note": conf_note,
+        "historical_data_available": historical_data_available,
+    }
+
     audit = _build_audit_trail(
         pop=pop,
         death_rate=death_rate,
@@ -480,6 +531,8 @@ async def predict(request: Request, req: PredictionRequest, response: Response):
             if (wb_profile and wbt_proj is not None)
             else None
         ),
+        vuln_components=socio.get("vulnerability_components"),
+        confidence_obj=confidence_obj,
     )
 
     logger.info(
@@ -524,14 +577,6 @@ async def predict(request: Request, req: PredictionRequest, response: Response):
     except Exception as exc:
         logger.warning("[predict] AI narrative failed (non-fatal): %s", exc)
 
-    any_fallback = (
-        baseline.get("_lineage") == "statistical_fallback"
-        or any("fallback" in str(projections.get(yr, {}).get("source", "")) for yr in projections)
-    )
-
-    pop_source = socio.get("_geocoder_source", "geocoder")
-    mort_conf = mortality_confidence_level(hw_days_tgt, pop_source)
-
     # None-safe rendering for any field the guard withheld (never show a guess).
     wbt_str = f"{wbt_proj:.1f}" if wbt_proj is not None else None
     elevation_out = round(elevation_m, 1) if elevation_m is not None else None
@@ -557,6 +602,7 @@ async def predict(request: Request, req: PredictionRequest, response: Response):
             "geocoder_source": geo.source,
         },
         "verification": verification,
+        "confidence": confidence_obj,
         "metrics": {
             "baseTemp": str(txx_baseline),
             "temp": f"{txx:.1f}",
@@ -619,6 +665,8 @@ async def predict(request: Request, req: PredictionRequest, response: Response):
         },
         "metadata": {
             "data_lineage": "statistical_fallback" if any_fallback else "empirical_api",
+            "historical_data_available": historical_data_available,
+            "data_quality_tier": conf_tier,
             "coverage_method": hex_coverage_method,
             "grid_temp_min": hex_grid_meta.get("grid_temp_min"),
             "grid_temp_max": hex_grid_meta.get("grid_temp_max"),

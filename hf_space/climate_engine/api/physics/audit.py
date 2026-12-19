@@ -33,6 +33,8 @@ def _build_audit_trail(
     econ_loss: Optional[float] = None,
     wbt_baseline_p95_c: Optional[float] = None,
     wbt_warming_delta_c: Optional[float] = None,
+    vuln_components: Optional[dict] = None,
+    confidence_obj: Optional[dict] = None,
 ) -> dict:
     """Build a transparent, human-readable audit trail for all scientific formulas."""
     if zone is None:
@@ -49,9 +51,12 @@ def _build_audit_trail(
         else _gasparrini_mortality(pop, death_rate, temp_excess, hw_days, vuln)
     )
 
+    wbt_result = _stull_wetbulb(tx5d, rh, zone.zone)
+    wbt_display = round(true_wbt if true_wbt is not None else wbt_result.wbt_celsius, 2)
+
     gdp_pc = gdp / max(1.0, pop)
     econ_bd = compute_hybrid_economic_breakdown(
-        gdp, mean_temp, tx5d, hw_days, gdp_per_capita=gdp_pc
+        gdp, mean_temp, tx5d, hw_days, gdp_per_capita=gdp_pc, wbt_max_c=wbt_display
     )
     resolved_econ_loss = (
         float(econ_loss) if econ_loss is not None else float(econ_bd["total_loss_usd"])
@@ -81,30 +86,27 @@ def _build_audit_trail(
             f"({total_pct:.4f}% GDP over {hw_days:.1f} HW days; Tx5d {tx5d:.1f}°C < 26°C)"
         )
     elif econ_branch == "tropical_ac_service":
-        econ_formula = "Loss = 0.38 × [Burke(T_mean, normal days) + ILO(Tx5d − T_adapt, HW_days)]"
+        econ_formula = "Loss = 0.38 × [Burke(T_mean, normal days) + WBGT_Labor(wbgt_shade_c, HW_days)]"
         econ_notes = [
-            f"Burke (2018) baseline (T_mean {mean_temp:.1f}°C > 13°C) + ILO heat-stress threshold ({adapt_thresh:.1f}°C)",
+            f"Reduced-form Burke (2018) macro proxy (T_mean {mean_temp:.1f}°C > 13°C) + Dunne/Kjellstrom WBGT labor curve ({econ_bd['wbgt_shade_c']:.2f}°C)",
             f"Acclimatized high-income service dampener (0.38×) applied (GDP/cap ${gdp_pc:,.0f} > $40k, T_mean > 24°C, Tx5d < 36.5°C)",
         ]
         econ_computation = (
             f"{_format_usd_compact(resolved_econ_loss)} = 0.38 × ["
-            f"{_format_usd_compact(raw_base_loss)} (Burke baseline, {raw_base_pct:.2f}% GDP) + "
-            f"{_format_usd_compact(raw_shock_loss)} (ILO shock, {raw_shock_pct:.2f}% GDP)]"
+            f"{_format_usd_compact(raw_base_loss)} (Burke proxy, {raw_base_pct:.2f}% GDP) + "
+            f"{_format_usd_compact(raw_shock_loss)} (WBGT labor shock, {raw_shock_pct:.2f}% GDP)]"
         )
     else:
-        econ_formula = "Loss = Burke(T_mean, normal days) + ILO(Tx5d − T_adapt, HW_days)"
+        econ_formula = "Loss = Burke(T_mean, normal days) + WBGT_Labor(wbgt_shade_c, HW_days)"
         econ_notes = [
-            f"Burke (2018) chronic decay applied on {max(0.0, 365.0 - min(365.0, hw_days)):.1f} non-heatwave days (T_mean={mean_temp:.1f}°C)",
-            f"ILO heat-stress curve applied above acclimatization threshold T_adapt={adapt_thresh:.1f}°C ({hw_days:.1f} HW days/yr)",
+            f"Reduced-form Burke (2018) macro proxy applied on {max(0.0, 365.0 - min(365.0, hw_days)):.1f} non-heatwave days (T_mean={mean_temp:.1f}°C)",
+            f"Dunne (2013) shaded WBGT ({econ_bd['wbgt_shade_c']:.2f}°C) + Kjellstrom (2018) erf labor loss over {hw_days:.1f} HW days/yr",
         ]
         econ_computation = (
             f"{_format_usd_compact(resolved_econ_loss)} = "
-            f"{_format_usd_compact(base_loss)} (Burke baseline, {base_pct:.2f}% GDP) + "
-            f"{_format_usd_compact(shock_loss)} (ILO extreme heat shock, {shock_pct:.2f}% GDP)"
+            f"{_format_usd_compact(base_loss)} (Burke proxy, {base_pct:.2f}% GDP) + "
+            f"{_format_usd_compact(shock_loss)} (WBGT labor shock, {shock_pct:.2f}% GDP)"
         )
-
-    wbt_result = _stull_wetbulb(tx5d, rh, zone.zone)
-    wbt_display = round(true_wbt if true_wbt is not None else wbt_result.wbt_celsius, 2)
 
     if true_wbt is not None and wbt_baseline_p95_c is not None:
         wb_base = round(wbt_baseline_p95_c, 2)
@@ -149,6 +151,11 @@ def _build_audit_trail(
                 "HW": round(hw_days, 1),
                 "AF": af,
                 "V": round(vuln, 3),
+                "V_components": vuln_components or {
+                    "gdp_ac_factor": None,
+                    "demographic_elderly_factor": None,
+                    "healthcare_capacity_factor": None,
+                },
                 "beta": beta,
                 "RR": round(rr, 4),
                 "temp_excess_c": round(temp_excess, 2),
@@ -161,8 +168,8 @@ def _build_audit_trail(
             ),
             "result": deaths_result,
             "source": (
-                "Gasparrini et al. (2017), Lancet Planetary Health — "
-                "saturating exposure-response (ΔT asymptote 6°C, AF cap 0.35)"
+                "Reduced-form acute heatwave approximation (>P95 days, saturating ΔT "
+                "asymptote 6°C, AF cap 0.35) parameterized from Gasparrini et al. (2017)"
             ),
         },
         "economics": {
@@ -177,6 +184,10 @@ def _build_audit_trail(
                 "TXx": round(txx if txx is not None else tx5d, 2),
                 "HW_days": round(hw_days, 1),
                 "T_adapt": round(adapt_thresh, 2),
+                "wbgt_shade_c": econ_bd["wbgt_shade_c"],
+                "heavy_loss_pct": econ_bd["heavy_loss_pct"],
+                "moderate_loss_pct": econ_bd["moderate_loss_pct"],
+                "light_loss_pct": econ_bd["light_loss_pct"],
                 "baseline_loss_usd": round(base_loss),
                 "shock_loss_usd": round(shock_loss),
                 "baseline_pct_gdp": round(base_pct, 4),
@@ -186,8 +197,12 @@ def _build_audit_trail(
             "adjustment_notes": econ_notes,
             "computation": econ_computation,
             "result": round(resolved_econ_loss),
-            "source": "Burke et al. (2018), Nature & ILO Heat Stress Standards",
+            "source": (
+                "WBGT-based labor productivity loss (Dunne 2013 shaded WBGT + "
+                "Kjellstrom 2018 / Parsons 2021 erf curve) + Reduced-form Burke et al. (2018) macro proxy"
+            ),
         },
+        "confidence": confidence_obj or {},
         "wetbulb": {
             "formula": wb_formula,
             "variables": wb_vars,

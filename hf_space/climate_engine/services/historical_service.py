@@ -13,6 +13,7 @@ If all 4 tiers are exhausted, raises ValueError — no arithmetic fallbacks.
 
 import logging
 import asyncio
+import math
 import time
 import os
 import urllib.parse
@@ -142,8 +143,12 @@ def _process_eras_from_arrays(
             break
         if tmax_list[i] is None or tmean_list[i] is None:
             continue
+        tmax_raw = float(tmax_list[i])
+        tmean_raw = float(tmean_list[i])
+        if math.isnan(tmax_raw) or math.isinf(tmax_raw) or math.isnan(tmean_raw) or math.isinf(tmean_raw):
+            continue
         # Skip NASA POWER fill-value
-        if float(tmax_list[i]) == -999.0 or float(tmean_list[i]) == -999.0:
+        if tmax_raw == -999.0 or tmean_raw == -999.0:
             continue
 
         raw_year = int(str(t)[:4])
@@ -156,8 +161,8 @@ def _process_eras_from_arrays(
         if month < 1 or month > 12:
             continue
         year = raw_year + 1 if (lat < 0.0 and month >= 7) else raw_year
-        tmax = float(tmax_list[i]) + lapse_delta_c
-        tmean = float(tmean_list[i]) + lapse_delta_c
+        tmax = tmax_raw + lapse_delta_c
+        tmean = tmean_raw + lapse_delta_c
 
         for era_key, era_cfg in eras.items():
             if era_cfg["start"] <= year <= era_cfg["end"]:
@@ -174,21 +179,28 @@ def _process_eras_from_arrays(
         yearly_tmax = era_cfg["yearly_tmax"]
         yearly_tmean = era_cfg["yearly_tmean"]
         if yearly_tmax and yearly_tmean:
-            any_data = True
             # Arithmetic mean of yearly Tx5d and yearly TXx values across the decade
             annual_tx5d_vals = [
                 _annual_tx5d(days, is_monthly)
                 for y, days in sorted(yearly_tmax.items())
                 if days
             ]
-            decade_tx5d = sum(annual_tx5d_vals) / len(annual_tx5d_vals) if annual_tx5d_vals else 0.0
+            decade_tx5d: Optional[float] = (
+                sum(annual_tx5d_vals) / len(annual_tx5d_vals)
+                if annual_tx5d_vals
+                else None
+            )
 
             annual_txx_vals = [
                 _annual_txx(days)
                 for y, days in sorted(yearly_tmax.items())
                 if days
             ]
-            decade_txx = sum(annual_txx_vals) / len(annual_txx_vals) if annual_txx_vals else decade_tx5d
+            decade_txx: Optional[float] = (
+                sum(annual_txx_vals) / len(annual_txx_vals)
+                if annual_txx_vals
+                else decade_tx5d
+            )
 
             # Compute each decade's average Mean Temperature across its 10 years
             yearly_mean_vals = [
@@ -196,13 +208,20 @@ def _process_eras_from_arrays(
                 for y, days in sorted(yearly_tmean.items())
                 if days
             ]
-            decade_mean = sum(yearly_mean_vals) / len(yearly_mean_vals) if yearly_mean_vals else 0.0
+            decade_mean: Optional[float] = (
+                sum(yearly_mean_vals) / len(yearly_mean_vals)
+                if yearly_mean_vals
+                else None
+            )
+
+            if decade_tx5d is not None and decade_mean is not None:
+                any_data = True
 
             result[key] = {
                 "label": era_cfg["label"],
-                "avg_mean_temp": round(decade_mean, 1),
-                "peak_temp": round(decade_tx5d, 1),
-                "peak_txx": round(decade_txx, 1),
+                "avg_mean_temp": round(decade_mean, 1) if decade_mean is not None else None,
+                "peak_temp": round(decade_tx5d, 1) if decade_tx5d is not None else None,
+                "peak_txx": round(decade_txx, 1) if decade_txx is not None else None,
             }
         else:
             result[key] = {
