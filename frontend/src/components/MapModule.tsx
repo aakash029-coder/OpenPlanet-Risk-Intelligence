@@ -219,11 +219,11 @@ const MapModule = React.memo(function MapModule({
     const mitD = Math.round(baseD * combined), savedD = Math.max(0, Math.round(baseD - mitD));
     const mitL = baseL * combined;
     return {
-      temp: mitTemp.toFixed(1), tempDelta: Math.max(0, baseT - mitTemp).toFixed(1),
+      temp: mitTemp.toFixed(1), tempDelta: Math.max(0, baseT - mitTemp).toFixed(1), tempNum: mitTemp,
       wbt: mitWbt.toFixed(1), wbtDelta: Math.max(0, baseW - mitWbt).toFixed(1),
-      heatwave: mitHW.toString(), hwDelta: Math.max(0, baseH - mitHW).toString(),
-      deaths: mitD.toLocaleString(), savedDeaths: savedD.toLocaleString(), savedDeathsNum: savedD,
-      loss: fmtLoss(mitL), savedLoss: fmtLoss(Math.max(0, baseL - mitL)), savedLossNum: Math.max(0, baseL - mitL),
+      heatwave: mitHW.toString(), hwDelta: Math.max(0, baseH - mitHW).toString(), heatwaveNum: mitHW,
+      deaths: mitD.toLocaleString(), savedDeaths: savedD.toLocaleString(), savedDeathsNum: savedD, deathsNum: mitD,
+      loss: fmtLoss(mitL), savedLoss: fmtLoss(Math.max(0, baseL - mitL)), savedLossNum: Math.max(0, baseL - mitL), lossNum: mitL,
     };
   }, [isInitialized, currentProjection, canopy, coolRoof, biomeCoolingParams, activeAdaptationLat]);
 

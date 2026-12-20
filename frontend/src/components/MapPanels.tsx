@@ -38,16 +38,20 @@ export interface PanelSelectedCity {
 export interface MitigatedData {
   temp:           string;
   tempDelta:      string;
+  tempNum:        number;
   wbt:            string;
   wbtDelta:       string;
   heatwave:       string;
   hwDelta:        string;
+  heatwaveNum:    number;
   deaths:         string;
   savedDeaths:    string;
   savedDeathsNum: number;
+  deathsNum:      number;
   loss:           string;
   savedLoss:      string;
   savedLossNum:   number;
+  lossNum:        number;
 }
 
 interface LeftPanelProps {
@@ -608,6 +612,37 @@ export const LeftPanel = React.memo(({
             </div>
 
             <div className="flex flex-col gap-2 p-2.5 border border-white/[0.08] rounded-[4px]" style={{ background: 'var(--raised)' }}>
+              {/* 1-Click Adaptation Presets */}
+              <div className="grid grid-cols-3 gap-1 pb-1">
+                {[
+                  { label: 'Baseline (0%)', c: 0, a: 0 },
+                  { label: 'Moderate', sub: '+15/+25%', c: 15, a: 25 },
+                  { label: 'Aggressive', sub: '+30/+50%', c: 30, a: 50 },
+                ].map((preset) => {
+                  const active = canopy === preset.c && coolRoof === preset.a;
+                  return (
+                    <button
+                      key={preset.label}
+                      type="button"
+                      onClick={() => {
+                        handleMitigationChange('canopy', preset.c);
+                        handleMitigationChange('coolRoof', preset.a);
+                      }}
+                      title={preset.sub ? `${preset.label} (${preset.sub})` : preset.label}
+                      className={`px-1.5 py-1 rounded-[3px] text-[10px] font-sans font-medium leading-tight border transition-colors ${
+                        active
+                          ? 'border-white/[0.26] bg-white/[0.09] text-[#F3F6FA]'
+                          : 'border-white/[0.08] bg-[#0D1117] text-[#9AA5B4] hover:text-[#F3F6FA] hover:border-white/[0.16]'
+                      }`}
+                    >
+                      <span className="block truncate">{preset.label}</span>
+                      {preset.sub && (
+                        <span className="block text-[9px] tabular-nums text-[#8B95A5]">{preset.sub}</span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
               {/* Canopy */}
               <div className="space-y-1">
                 <div className="flex justify-between items-center">
@@ -728,6 +763,23 @@ export const RightPanel = React.memo(({ isInitialized, isLoading = false, select
   const resolvedLossLabel = compactLossLabel(projection?.loss_label ?? lossLabel ?? 'Direct labor & macro loss only');
 
   const isReady = isInitialized && !showLoading && projection != null;
+  const deathsChanged = isSimulating && Boolean(mitigatedData) && mitigatedData!.deaths !== deaths && mitigatedData!.savedDeathsNum > 0;
+  const lossChanged = isSimulating && Boolean(mitigatedData) && mitigatedData!.loss !== loss && mitigatedData!.savedLossNum > 0;
+  const hwChanged = isSimulating && Boolean(mitigatedData) && mitigatedData!.heatwave !== heatwave;
+  const tempChanged = isSimulating && Boolean(mitigatedData) && mitigatedData!.temp !== temp;
+
+  const effDeathsVal = projection
+    ? (deathsChanged && mitigatedData ? mitigatedData.deathsNum : projection.attributable_deaths)
+    : 0;
+  const effLossVal = projection
+    ? (lossChanged && mitigatedData ? mitigatedData.lossNum : projection.economic_decay_usd)
+    : 0;
+  const effHwVal = projection
+    ? (hwChanged && mitigatedData ? mitigatedData.heatwaveNum : projection.heatwave_days)
+    : 0;
+  const txxShift = peakTxxVal != null && tempChanged && mitigatedData
+    ? mitigatedData.tempNum - peakTxxVal
+    : 0;
   const confTier = confidence?.tier ?? (primaryData?.metadata?.data_lineage === 'statistical_fallback' ? 'LOW_PROXY' : 'MODERATE');
   const confBadge =
     confTier === 'HIGH'
@@ -795,24 +847,28 @@ export const RightPanel = React.memo(({ isInitialized, isLoading = false, select
                   <div className="h-7 w-24 bg-white/[0.06] animate-pulse rounded" />
                   <div className="h-3 w-20 bg-white/[0.03] animate-pulse rounded" />
                 </div>
-              ) : isSimulating ? (
+              ) : deathsChanged && mitigatedData ? (
                 <div>
                   <p className="text-[11px] font-sans tabular-nums text-[#8b95a5]">{deaths} <span className="text-[10px]">baseline</span></p>
-                  <p className="text-2xl leading-tight font-sans font-semibold tabular-nums" style={{ color: 'var(--positive)' }}>↓ {mitigatedData?.deaths || deaths}</p>
+                  <p className="text-2xl leading-tight font-sans font-semibold tabular-nums" style={{ color: 'var(--positive)' }}>↓ {mitigatedData.deaths}</p>
                 </div>
               ) : (
                 <p className="text-2xl leading-tight font-sans font-semibold tabular-nums" data-metric-value="deaths" style={{ color: 'var(--heat-4)' }}>{deaths}</p>
               )}
               {!showLoading && projection && (
                 <p className="mt-0.5 font-sans text-[11px] text-[#8b95a5] tabular-nums">
-                  {formatDeathsRange(projection.attributable_deaths)} est/yr
+                  {formatDeathsRange(effDeathsVal)} est/yr
                 </p>
               )}
             </div>
             <p className="mt-1 text-[10.5px] font-sans text-[#8b95a5] leading-tight">
               Acute heat-only proxy · Gasparrini 2017
             </p>
-            {isSimulating && mitigatedData && <SavedBadge value={mitigatedData.savedDeaths || '0'} />}
+            {deathsChanged && mitigatedData ? (
+              <SavedBadge value={mitigatedData.savedDeaths} />
+            ) : isSimulating && !showLoading ? (
+              <span className="mt-0.5 text-[10px] font-sans text-[#6B7686]">No shift</span>
+            ) : null}
             <AuditButton label="Show derivation" onClick={() => openAudit('mortality')} />
           </div>
 
@@ -827,24 +883,28 @@ export const RightPanel = React.memo(({ isInitialized, isLoading = false, select
                   <div className="h-7 w-24 bg-white/[0.06] animate-pulse rounded" />
                   <div className="h-3 w-16 bg-white/[0.03] animate-pulse rounded" />
                 </div>
-              ) : isSimulating ? (
+              ) : lossChanged && mitigatedData ? (
                 <div>
-                  <p className="text-[11px] font-sans tabular-nums text-[#8b95a5]">{loss} <span className="text-[10px]">baseline</span></p>
-                  <p className="text-2xl leading-tight font-sans font-semibold tabular-nums" style={{ color: 'var(--positive)' }}>↓ {mitigatedData?.loss || loss}</p>
+                  <p className="text-[11px] font-sans tabular-nums text-[#8b95a5]">{loss}/yr <span className="text-[10px]">baseline</span></p>
+                  <p className="text-2xl leading-tight font-sans font-semibold tabular-nums" style={{ color: 'var(--positive)' }}>↓ {mitigatedData.loss}/yr</p>
                 </div>
               ) : (
-                <p className="text-2xl leading-tight font-sans font-semibold tabular-nums" data-metric-value="loss" style={{ color: 'var(--heat-2)' }}>{loss}</p>
+                <p className="text-2xl leading-tight font-sans font-semibold tabular-nums" data-metric-value="loss" style={{ color: 'var(--heat-2)' }}>{loss}/yr</p>
               )}
               {!showLoading && projection && (
                 <p className="mt-0.5 font-sans text-[11px] text-[#8b95a5] tabular-nums">
-                  {formatEconomicRange(projection.economic_decay_usd)}
+                  {formatEconomicRange(effLossVal)}
                 </p>
               )}
             </div>
             <p className="mt-1 text-[10.5px] font-sans text-[#8b95a5] leading-tight">
               {resolvedLossLabel} (excl. infrastructure/health)
             </p>
-            {isSimulating && mitigatedData && <SavedBadge value={mitigatedData.savedLoss || '0'} />}
+            {lossChanged && mitigatedData ? (
+              <SavedBadge value={`${mitigatedData.savedLoss}/yr`} />
+            ) : isSimulating && !showLoading ? (
+              <span className="mt-0.5 text-[10px] font-sans text-[#6B7686]">No shift</span>
+            ) : null}
             <AuditButton label="Show derivation" onClick={() => openAudit('economics')} />
           </div>
 
@@ -858,23 +918,26 @@ export const RightPanel = React.memo(({ isInitialized, isLoading = false, select
                 <div className="space-y-1 py-0.5">
                   <div className="h-7 w-20 bg-white/[0.06] animate-pulse rounded" />
                 </div>
-              ) : isSimulating ? (
+              ) : hwChanged && mitigatedData ? (
                 <div>
                   <p className="text-[11px] font-sans tabular-nums text-[#8b95a5]">{heatwave}d <span className="text-[10px]">baseline</span></p>
-                  <p className="text-2xl leading-tight font-sans font-semibold tabular-nums" style={{ color: 'var(--positive)' }}>↓ {mitigatedData?.heatwave || heatwave}d</p>
+                  <p className="text-2xl leading-tight font-sans font-semibold tabular-nums" style={{ color: 'var(--positive)' }}>↓ {mitigatedData.heatwave}d</p>
                 </div>
               ) : (
                 <p className="text-2xl leading-tight font-sans font-semibold tabular-nums" data-metric-value="heatwave" style={{ color: 'var(--heat-3)' }}>{heatwave}d</p>
               )}
               {!showLoading && projection && (
                 <p className="mt-0.5 font-sans text-[11px] text-[#8b95a5] tabular-nums">
-                  {Math.round(projection.heatwave_days * 0.82)}–{Math.round(projection.heatwave_days * 1.18)} d/yr
+                  {Math.round(effHwVal * 0.82)}–{Math.round(effHwVal * 1.18)} d/yr
                 </p>
               )}
             </div>
             <p className="mt-1 text-[10.5px] font-sans text-[#8b95a5] leading-tight">
               Days &gt; P95 · CMIP6 ensemble
             </p>
+            {!hwChanged && isSimulating && !showLoading && (
+              <span className="mt-0.5 text-[10px] font-sans text-[#6B7686]">No shift</span>
+            )}
           </div>
 
           {/* ── 4. PEAK TXx ── */}
@@ -887,23 +950,26 @@ export const RightPanel = React.memo(({ isInitialized, isLoading = false, select
                 <div className="space-y-1 py-0.5">
                   <div className="h-7 w-20 bg-white/[0.06] animate-pulse rounded" />
                 </div>
-              ) : isSimulating ? (
+              ) : tempChanged && mitigatedData ? (
                 <div>
                   <p className="text-[11px] font-sans tabular-nums text-[#8b95a5]">{temp}°C <span className="text-[10px]">baseline</span></p>
-                  <p className="text-2xl leading-tight font-sans font-semibold tabular-nums" style={{ color: 'var(--positive)' }}>↓ {mitigatedData?.temp || temp}°C</p>
+                  <p className="text-2xl leading-tight font-sans font-semibold tabular-nums" style={{ color: 'var(--positive)' }}>↓ {mitigatedData.temp}°C</p>
                 </div>
               ) : (
                 <p className="text-2xl leading-tight font-sans font-semibold tabular-nums" data-metric-value="temp" style={{ color: 'var(--heat-2)' }}>{temp}°C</p>
               )}
               {!showLoading && peakTxxVal != null && (
                 <p className="mt-0.5 font-sans text-[11px] text-[#8b95a5] tabular-nums">
-                  {(peakTxxVal - 0.8).toFixed(1)}–{(peakTxxVal + 0.8).toFixed(1)}°C
+                  {(peakTxxVal + txxShift - 0.8).toFixed(1)}–{(peakTxxVal + txxShift + 0.8).toFixed(1)}°C
                 </p>
               )}
             </div>
             <p className="mt-1 text-[10.5px] font-sans text-[#8b95a5] leading-tight">
               Annual max TXx · CMIP6 ensemble
             </p>
+            {!tempChanged && isSimulating && !showLoading && (
+              <span className="mt-0.5 text-[10px] font-sans text-[#6B7686]">No shift</span>
+            )}
           </div>
         </div>
       )}
