@@ -134,8 +134,15 @@ async def climate_risk(request: Request, req: ClimateRiskRequest, response: Resp
     koppen_code = koppen["koppen_code"]
     koppen_source = koppen["source"]
     city_climate_intelligence = koppen["macro"]
+    _up_constraints = socio.get("urban_profile") or {}
     biome_cooling = compute_biome_cooling(
-        city_climate_intelligence, req.canopy_offset_pct, req.albedo_offset_pct, rh_p95=rh_p95
+        city_climate_intelligence,
+        req.canopy_offset_pct,
+        req.albedo_offset_pct,
+        rh_p95=rh_p95,
+        max_feasible_canopy_increase_pct=_up_constraints.get("max_feasible_canopy_increase_pct"),
+        paintable_roof_fraction_cap=_up_constraints.get("paintable_roof_fraction_cap"),
+        water_stress_score=_up_constraints.get("water_stress_score"),
     )
     total_cooling = biome_cooling["dry_cooling_c"]
 
@@ -390,3 +397,107 @@ async def search_ucdb_cities(q: str = "", limit: int = 10):
     """Strict 11,422-city search over GHS-UCDB R2024A (zero external geocoders)."""
     store = get_ucdb_store()
     return {"results": store.search_cities(q, limit=limit)}
+
+
+@router.get("/v1/city", tags=["Cities"])
+async def get_v1_city(
+    name: Optional[str] = None,
+    lat: Optional[float] = None,
+    lng: Optional[float] = None,
+):
+    """Return full UCDB city profile, multi-hazard scores, and slider constraints."""
+    store = get_ucdb_store()
+    row = None
+    if lat is not None and lng is not None:
+        row = store.lookup_by_coords(lat, lng)
+    elif name and name.strip():
+        q = name.strip()
+        parts = [p.strip() for p in q.split(",", 1)]
+        row = store.lookup_by_name(parts[0], parts[1] if len(parts) > 1 else None)
+        if row is None:
+            hits = store.search_cities(q, limit=1)
+            if hits:
+                row = store.lookup_by_name(hits[0]["city_name"], hits[0]["country_name"])
+    else:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Provide ?name= or ?lat=&lng= query parameters.",
+        )
+
+    if row is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="City not found in GHS-UCDB dataset.",
+        )
+
+    profile = store.build_urban_profile(row)
+    ws_score = profile.get("water_stress_score")
+    canopy_warn = bool(
+        profile.get("canopy_water_warning")
+        or (ws_score is not None and float(ws_score) >= 3.0)
+    )
+    return {
+        "meta": {
+            "ucdb_id": profile["ucdb_id"],
+            "city_name": profile["city_name"],
+            "country_name": profile["country_name"],
+            "iso3": profile["iso3"],
+            "lat": round(row["lat"], 5),
+            "lng": round(row["lng"], 5),
+            "koppen_code": profile.get("koppen_code"),
+            "koppen_label": profile.get("koppen_label"),
+            "source": profile["source"],
+        },
+        "demographics_and_exposure": {
+            "pop_2025": profile["pop_2025"],
+            "area_km2": profile["area_km2"],
+            "pop_density_per_km2": profile["pop_density_per_km2"],
+            "gdp_nominal_usd": profile["gdp_nominal_usd"],
+            "gdp_per_capita_usd": profile["gdp_per_capita_usd"],
+            "hdi_2020": profile["hdi_2020"],
+            "hospitals_per_100k": profile["hospitals_per_100k"],
+        },
+        "urban_morphology": {
+            "built_pct": profile["built_pct"],
+            "building_height_avg_m": profile["building_height_avg_m"],
+            "lcz_code": profile["lcz_code"],
+            "lcz_label": profile["lcz_label"],
+            "current_tree_canopy_pct": profile.get("current_tree_canopy_pct"),
+            "current_surface_albedo": profile.get("current_surface_albedo"),
+        },
+        "hazards": {
+            "heat": {
+                "utci_hot_days_1970": profile.get("utci_hot_days_1970"),
+                "utci_hot_days_1990": profile.get("utci_hot_days_1990"),
+                "utci_hot_days_2020": profile.get("utci_hot_days_2020"),
+                "utci_hot_days_delta_50yr": profile.get("utci_hot_days_delta_50yr"),
+                "koppen_ssp245_2070": profile.get("koppen_ssp245_2070"),
+                "koppen_ssp585_2070": profile.get("koppen_ssp585_2070"),
+            },
+            "water_and_drought": {
+                "water_stress_score": ws_score,
+                "water_stress_label": profile.get("water_stress_label"),
+                "water_depletion_score": profile.get("water_depletion_score"),
+                "drought_risk_score": profile.get("drought_risk_score"),
+                "overall_water_risk_score": profile.get("overall_water_risk_score"),
+            },
+            "flood": {
+                "riverine_flood_risk_score": profile.get("riverine_flood_risk_score"),
+                "coastal_flood_risk_score": profile.get("coastal_flood_risk_score"),
+                "pluvial_flood_risk_score": profile.get("pluvial_flood_risk_score"),
+                "rx1day_mm": profile.get("rx1day_mm"),
+                "dominant_flood_type": profile.get("dominant_flood_type"),
+            },
+        },
+        "mitigation_plan": {
+            "primary_action": profile.get("mitigation_primary_action"),
+            "secondary_action": profile.get("mitigation_secondary_action"),
+            "priority": profile.get("mitigation_priority"),
+            "reason": profile.get("mitigation_reason"),
+            "slider_constraints": {
+                "max_feasible_canopy_increase_pct": profile.get("max_feasible_canopy_increase_pct"),
+                "paintable_roof_fraction_cap": profile.get("paintable_roof_fraction_cap"),
+                "canopy_water_warning": canopy_warn,
+            },
+        },
+    }

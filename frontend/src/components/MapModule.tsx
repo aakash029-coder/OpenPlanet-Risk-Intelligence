@@ -640,6 +640,7 @@ const MapModule = React.memo(function MapModule({
           isSimulating={isSimulating}
           isSearchingRemote={isSearchingRemote}
           climateIntelligence={scientificNoteClimateIntel}
+          urbanProfile={activeUrbanProfile}
         />
         <div className="order-1 lg:order-2 flex-1 flex flex-col min-w-0 min-h-0 w-full h-[52vh] min-h-[340px] lg:h-full">
           <MapCanvas
@@ -668,20 +669,27 @@ const MapModule = React.memo(function MapModule({
         />
       </div>
 
-      {isInitialized && activeUrbanProfile && (
-        <div className="w-full max-w-[1440px]">
-          <CityUrbanProfile profile={activeUrbanProfile} />
-        </div>
-      )}
-
       {isInitialized && (
-        <HistoricalErasPanel
-          historicalEras={historicalEras ?? {}}
-          historicalDataAvailable={predictConfidence?.historical_data_available}
-          projectedPeakTemp={currentProjection ? (currentProjection.peak_txx_c ?? currentProjection.peak_tx5d_c) : null}
-          projectedTx5d={currentProjection ? (currentProjection.peak_tx5d_c ?? currentProjection.peak_txx_c) : null}
-          targetYear={year}
-        />
+        <details className="w-full max-w-[1440px] rounded-xl border border-white/[0.08] bg-[#0D1117]">
+          <summary className="cursor-pointer select-none px-4 py-3 text-[12px] font-sans font-semibold text-[#F3F6FA] flex items-center justify-between">
+            <span>Technical &amp; Methodology (UTCI Baselines, H3 Metadata, Decadal Masking &amp; GHG Scenario Notes)</span>
+            <span className="text-[11px] font-normal text-[#9AA5B4]">Expand / Collapse</span>
+          </summary>
+          <div className="px-4 pb-4 space-y-3 border-t border-white/[0.06] pt-3">
+            {activeUrbanProfile && <CityUrbanProfile profile={activeUrbanProfile} />}
+            <HistoricalErasPanel
+              historicalEras={historicalEras ?? {}}
+              historicalDataAvailable={predictConfidence?.historical_data_available}
+              projectedPeakTemp={currentProjection ? (currentProjection.peak_txx_c ?? currentProjection.peak_tx5d_c) : null}
+              projectedTx5d={currentProjection ? (currentProjection.peak_tx5d_c ?? currentProjection.peak_txx_c) : null}
+              targetYear={year}
+              isSimulating={isSimulating}
+            />
+            <p className="text-[11px] font-sans text-[#8B95A5] leading-relaxed">
+              Scenario: {ssp} · Target Horizon: {year} · Coordinates: {selectedCity?.lat?.toFixed(4) ?? '—'}, {selectedCity?.lng?.toFixed(4) ?? '—'} · H3 spatial interpolation reflects city-scale modelled gradients calibrated to Copernicus ERA5 (0.25°) &amp; CMIP6 multi-model ensembles.
+            </p>
+          </div>
+        </details>
       )}
 
       <div className="w-full max-w-[1440px] z-0 mt-3 overflow-hidden rounded-xl" style={{ border: '1px solid var(--hairline)', background: 'var(--panel)' }}>

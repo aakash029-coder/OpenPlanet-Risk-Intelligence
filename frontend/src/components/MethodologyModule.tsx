@@ -301,7 +301,7 @@ export default function MethodologyModule() {
           {/* 05 Urban Heat Island & H3 */}
           <SectionHead id="uhi-h3" num="05" title="Urban Heat Island &amp; H3 Spatial Grid" />
           <Prose>
-            Intra-city temperature heterogeneity is mapped across an adaptive <Cite>Uber H3 Resolution 9</Cite> hexagonal lattice clipped directly to genuine OpenStreetMap administrative boundaries (with land-mask protection for coastal and island municipalities). Each hexagon anchors to the city&apos;s projected <Cite>Peak TXx</Cite> and applies an urban heat island decay gradient (<Cite>Oke 1982</Cite>) away from dense impervious cores.
+            Intra-city temperature heterogeneity is mapped across an adaptive <Cite>Uber H3</Cite> hexagonal lattice (dynamically scaled across r7/r8/r9 by city footprint) clipped directly to genuine OpenStreetMap administrative boundaries (with land-mask protection for coastal and island municipalities). Each hexagon anchors to the city&apos;s projected <Cite>Peak TXx</Cite> and applies an urban heat island decay gradient (<Cite>Oke 1982</Cite>) away from dense impervious cores.
           </Prose>
           <Prose>
             Directional adaptation scenarios (urban tree canopy expansion and high-albedo cool roofs) are calibrated dynamically by each city&apos;s <Cite>Köppen-Geiger climate classification</Cite> (<Cite>Bowler et al. 2010</Cite>; <Cite>Santamouris 2015</Cite>). In humid tropical coastal biomes, tree canopy moisture retention effects on wet-bulb comfort are explicitly weighted against dry-bulb shading benefits.
@@ -348,7 +348,7 @@ export default function MethodologyModule() {
                 Interoperability &amp; Open Standards
               </h3>
               <ul className="space-y-1 text-[#9AA5B4] text-[13px]">
-                <li>• <strong className="text-slate-200">Geospatial:</strong> WGS84 (EPSG:4326), RFC 7946 GeoJSON, Uber H3 r9</li>
+                <li>• <strong className="text-slate-200">Geospatial:</strong> WGS84 (EPSG:4326), RFC 7946 GeoJSON, Uber H3 (r7/r8/r9 adaptive)</li>
                 <li>• <strong className="text-slate-200">Open Data Exports:</strong> CC-BY-4.0 JSON, RFC 4180 CSV, GeoJSON</li>
                 <li>• <strong className="text-slate-200">Climate &amp; API:</strong> IPCC AR6 SSPs, CMIP6, ERA5, OpenAPI 3.0</li>
                 <li>• <strong className="text-slate-200">Design &amp; Security:</strong> WCAG 2.1 AA contrast/keyboard, OWASP, Principles for Digital Development</li>

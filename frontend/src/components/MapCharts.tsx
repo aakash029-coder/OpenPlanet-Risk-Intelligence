@@ -210,7 +210,7 @@ const AdaptationImpactSummary = ({
             Combined peak cooling
           </p>
           <p className="font-sans tabular-nums text-[20px] font-semibold text-[#F3F6FA]">
-            {totalCooling > 0 ? `−${totalCooling.toFixed(2)}°C` : '0.00°C'}
+            {totalCooling > 0 ? `−${totalCooling.toFixed(1)}°C` : '0.0°C'}
           </p>
         </div>
       </div>
@@ -220,7 +220,7 @@ const AdaptationImpactSummary = ({
           <div className="flex justify-between text-[12px] mb-1.5 font-sans tabular-nums">
             <span className="text-[#CBD5E1]">Urban Canopy (+{canopy}%)</span>
             <span className={canopy > 0 ? 'text-[#34B37E] font-medium' : 'text-[#6B7686]'}>
-              −{canopyCool.toFixed(2)}°C
+              −{canopyCool.toFixed(1)}°C
             </span>
           </div>
           <SegmentedBar pct={canopyBarPct} color="#34B37E" />
@@ -230,7 +230,7 @@ const AdaptationImpactSummary = ({
           <div className="flex justify-between text-[12px] mb-1.5 font-sans tabular-nums">
             <span className="text-[#CBD5E1]">Albedo Roofs (+{albedo}%)</span>
             <span className={albedo > 0 ? 'text-[#4B9CD3] font-medium' : 'text-[#6B7686]'}>
-              −{albedoCool.toFixed(2)}°C
+              −{albedoCool.toFixed(1)}°C
             </span>
           </div>
           <SegmentedBar pct={albedoBarPct} color="#4B9CD3" />
@@ -331,9 +331,26 @@ export const AnalyticsSection = React.memo(({
     return Math.round((saved / baseDeathsNum) * 100);
   })();
 
+  const isAdapting = canopy > 0 || coolRoof > 0;
+  const { totalCooling: chartCooling } = computeAdaptationCooling({
+    canopy,
+    albedo: coolRoof,
+    canopyMax: biomeCoolingParams?.canopyMax ?? 1.2,
+    albedoMax: biomeCoolingParams?.albedoMax ?? 0.8,
+    lat: selectedCity?.lat ?? selectedCity?.latitude ?? 0,
+    koppen: biomeCoolingParams?.koppen,
+  });
+
   const normalizedHeatwave = React.useMemo(() => {
     if (!chartData?.heatwave || chartData.heatwave.length === 0) return [];
-    const list = chartData.heatwave.map((d: any) => ({ ...d, val: Math.round(Number(d.val ?? 0)) }));
+    const list = chartData.heatwave.map((d: any) => {
+      const val = Math.round(Number(d.val ?? 0));
+      return {
+        ...d,
+        val,
+        ...(isAdapting ? { adaptVal: Math.max(0, Math.round(val - chartCooling * 3.5)) } : {}),
+      };
+    });
     const has2050 = list.some((d: any) => String(d.year) === '2050');
     if (!has2050) {
       const p2050 = projection && projection.year === 2050 ? Math.round(projection.heatwave_days) : null;
@@ -341,10 +358,29 @@ export const AnalyticsSection = React.memo(({
       const prev = list.length >= 2 ? list[list.length - 2] : last;
       const growth = last && prev ? Math.max(3, Math.round(last.val - prev.val)) : 10;
       const val2050 = p2050 ?? (last ? last.val + growth : 50);
-      list.push({ year: '2050', val: Math.max(last?.val ?? 0, val2050) });
+      const val = Math.max(last?.val ?? 0, val2050);
+      list.push({
+        year: '2050',
+        val,
+        ...(isAdapting ? { adaptVal: Math.max(0, Math.round(val - chartCooling * 3.5)) } : {}),
+      });
     }
     return list;
-  }, [chartData?.heatwave, projection]);
+  }, [chartData?.heatwave, projection, isAdapting, chartCooling]);
+
+  const economicChartData = React.useMemo(() => {
+    if (!chartData?.economic) return [];
+    return chartData.economic.map((d: any) => {
+      const noAction = Number(d.noAction ?? 0);
+      if (!isAdapting) return { ...d, adapt: null };
+      const hwMatch = normalizedHeatwave.find((h: any) => String(h.year) === String(d.year));
+      const baseHw = Number(hwMatch?.val ?? projection?.heatwave_days ?? 30);
+      const effHw = Math.max(0, baseHw - chartCooling * 3.5);
+      const hwR = baseHw > 0 ? effHw / baseHw : 1;
+      const combined = hwR * Math.max(0, 1 - chartCooling * 0.08);
+      return { ...d, adapt: Number((noAction * combined).toFixed(1)) };
+    });
+  }, [chartData?.economic, normalizedHeatwave, projection?.heatwave_days, isAdapting, chartCooling]);
 
   if (isLoading) return <LoadingSpinner />;
   if (!isInitialized) return null;
@@ -448,6 +484,19 @@ export const AnalyticsSection = React.memo(({
                         activeDot={{ r: 6, fill: '#E89B3C', stroke: '#F3F6FA', strokeWidth: 2 }}
                         connectNulls
                       />
+                      {isAdapting && (
+                        <Area
+                          type="monotone"
+                          dataKey="adaptVal"
+                          stroke="#34B37E"
+                          strokeWidth={2}
+                          strokeDasharray="4 3"
+                          fill="none"
+                          dot={{ r: 4, fill: '#34B37E', stroke: '#0D1117', strokeWidth: 1.5 }}
+                          activeDot={{ r: 6, fill: '#34B37E', stroke: '#F3F6FA', strokeWidth: 2 }}
+                          connectNulls
+                        />
+                      )}
                     </AreaChart>
                   </ResponsiveContainer>
                 </div>
@@ -479,7 +528,7 @@ export const AnalyticsSection = React.memo(({
                 <div className="w-full relative pt-3 border-t border-white/[0.06]" style={{ height: 'clamp(190px, 28vw, 236px)' }}>
                   <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={190} initialDimension={{ width: 420, height: 224 }}>
                     <BarChart
-                      data={chartData.economic.map((d: any) => ({ ...d, adapt: d.adapt ?? null }))}
+                      data={economicChartData}
                       margin={{ top: 24, right: 16, bottom: 5, left: 0 }}
                     >
                       <defs>
@@ -521,6 +570,15 @@ export const AnalyticsSection = React.memo(({
                           }}
                         />
                       </Bar>
+                      {isAdapting && (
+                        <Bar
+                          dataKey="adapt"
+                          name="With Adaptation"
+                          fill="#34B37E"
+                          radius={[6, 6, 0, 0]}
+                          maxBarSize={56}
+                        />
+                      )}
                     </BarChart>
                   </ResponsiveContainer>
                 </div>

@@ -115,6 +115,25 @@ export interface UrbanProfileData {
   life_expectancy_2020: number | null;
   hospitals_count: number | null;
   hospitals_per_100k: number | null;
+  current_tree_canopy_pct?: number | null;
+  current_surface_albedo?: number | null;
+  water_stress_score?: number | null;
+  water_stress_label?: string | null;
+  water_depletion_score?: number | null;
+  drought_risk_score?: number | null;
+  riverine_flood_risk_score?: number | null;
+  coastal_flood_risk_score?: number | null;
+  pluvial_flood_risk_score?: number | null;
+  overall_water_risk_score?: number | null;
+  rx1day_mm?: number | null;
+  dominant_flood_type?: string | null;
+  mitigation_primary_action?: string | null;
+  mitigation_secondary_action?: string | null;
+  mitigation_priority?: string | null;
+  mitigation_reason?: string | null;
+  max_feasible_canopy_increase_pct?: number | null;
+  canopy_water_warning?: boolean | null;
+  paintable_roof_fraction_cap?: number | null;
   source: string;
 }
 

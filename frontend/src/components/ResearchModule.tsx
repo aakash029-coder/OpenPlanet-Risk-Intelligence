@@ -88,24 +88,23 @@ export default function ResearchModule({ baseTarget }: { baseTarget: string }) {
     }
   }, [primaryData]);
 
-  // When SSP / mitigation changes, re-fetch via context (cache prevents duplicates)
-  const lastFetchParamsRef = useRef({ ssp: '', canopy: -1, albedo: -1 });
+  // Only re-fetch baseline when SSP changes; adaptation sliders apply client-side without double-counting
+  const lastFetchSspRef = useRef('');
   useEffect(() => {
     const pd = primaryDataRef.current;
     if (!pd) return;
-    const p = lastFetchParamsRef.current;
-    if (p.ssp === ssp && p.canopy === canopy && p.albedo === albedo) return;
-    lastFetchParamsRef.current = { ssp, canopy, albedo };
+    if (lastFetchSspRef.current === ssp) return;
+    lastFetchSspRef.current = ssp;
     fetchPrimaryCity({
       city_name:         pd.city_name,
       lat:               pd.lat,
       lng:               pd.lng,
       ssp,
-      canopy_offset_pct: canopy,
-      albedo_offset_pct: albedo,
+      canopy_offset_pct: 0,
+      albedo_offset_pct: 0,
       elevation:         pd.elevation,
     });
-  }, [ssp, canopy, albedo]); // intentionally omit primaryData/fetchPrimaryCity
+  }, [ssp]); // intentionally omit primaryData/fetchPrimaryCity
 
   // Trigger AI analysis whenever the city or SSP changes
   const runAiAnalysis = useCallback(async (data: CityClimateData, targetYear: number) => {
@@ -218,6 +217,7 @@ export default function ResearchModule({ baseTarget }: { baseTarget: string }) {
       savedLoss:     selectedProj.economic_decay_usd - mitLoss,
       combinedRatio: combined,
       hwDays:        Math.round(effHW),
+      cooling,
     };
   };
 
@@ -485,7 +485,7 @@ export default function ResearchModule({ baseTarget }: { baseTarget: string }) {
                 {[
                   { label: "ERA5 Historical Mean",  val: `${fmt(result.baseline?.baseline_mean_c)}°C`, color: "text-[#CBD5E1]", barColor: "#4B9CD3", w: "60%", source: "ERA5 1991–2020" },
                   { label: "Urban Heat Island",     val: `+${fmt(dynamicData.uhi)}°C`, color: "text-[#E89B3C]", barColor: "#E89B3C", w: `${Math.min(100, Math.max(10, (dynamicData.uhi / 8) * 100))}%`, source: "Oke (1982) · cap 8°C" },
-                  { label: "Albedo / Canopy Offset", val: `−${fmt((canopy / 100) * 1.2 + (albedo / 100) * 0.8)}°C`, color: "text-[#34B37E]", barColor: "#34B37E", w: `${Math.min(100, (canopy + albedo) / 2)}%`, source: "Bowler (2010) · Santamouris (2015)" },
+                  { label: "Albedo / Canopy Offset", val: `−${fmt(dynamicData.cooling ?? 0, 1)}°C`, color: "text-[#34B37E]", barColor: "#34B37E", w: `${Math.min(100, (canopy + albedo) / 2)}%`, source: "Bowler (2010) · Santamouris (2015)" },
                 ].map((item, i) => (
                   <div key={i}>
                     <div className="flex justify-between text-[12.5px] font-sans mb-1.5">

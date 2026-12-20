@@ -320,7 +320,7 @@ _TEMPERATE_OCEANIC = ClimateIntelligence(
     ),
     ipcc_reference="IPCC AR6 WG1 Ch. 11.3.5 (WCE, ENA) — near global mean rate; 1.0× used",
     biome_adaptation_note=(
-        "In temperate oceanic and mild coastal biomes with low air-conditioning penetration, "
+        "In temperate oceanic, mild coastal, and tropical highland biomes with low air-conditioning penetration, "
         "street-level tree canopy and reflective roofs mitigate acute summer heat-dome spikes and "
         "reduce unacclimatized indoor overheating without wet-bulb humidity penalties."
     ),
@@ -575,14 +575,28 @@ def compute_biome_cooling(
     canopy_pct: float,
     cool_roof_pct: float,
     rh_p95: float = 65.0,
+    max_feasible_canopy_increase_pct: Optional[float] = None,
+    paintable_roof_fraction_cap: Optional[float] = None,
+    water_stress_score: Optional[float] = None,
 ) -> dict:
     """
     Compute biome-gated dry-bulb and wet-bulb cooling offsets from adaptation sliders.
     Humid basins (high RH + humid Koppen class) dampen net wet-bulb reduction while
     clear-sky arid zones amplify albedo effectiveness.
+    Enforces city-specific feasible canopy & paintable roof caps when provided.
     """
-    canopy_frac = max(0.0, min(1.0, float(canopy_pct) / 100.0))
-    albedo_frac = max(0.0, min(1.0, float(cool_roof_pct) / 100.0))
+    eff_canopy_pct = max(0.0, float(canopy_pct))
+    if max_feasible_canopy_increase_pct is not None:
+        eff_canopy_pct = min(eff_canopy_pct, max(0.0, float(max_feasible_canopy_increase_pct)))
+
+    eff_roof_pct = max(0.0, float(cool_roof_pct))
+    if paintable_roof_fraction_cap is not None:
+        cap_val = float(paintable_roof_fraction_cap)
+        roof_cap_pct = cap_val * 100.0 if cap_val <= 1.0 else cap_val
+        eff_roof_pct = min(eff_roof_pct, max(0.0, roof_cap_pct))
+
+    canopy_frac = max(0.0, min(1.0, eff_canopy_pct / 100.0))
+    albedo_frac = max(0.0, min(1.0, eff_roof_pct / 100.0))
     # Slider max for canopy is typically 50%; full 100% slider scales linearly.
     canopy_delta = canopy_frac * ci.canopy_cooling_max_c
     albedo_delta = albedo_frac * ci.albedo_cooling_max_c
@@ -591,6 +605,7 @@ def compute_biome_cooling(
     humidity_dampener = 0.85 if (rh_p95 >= 78.0 and ci.koppen_class in (KoppenMacro.TROPICAL_HUMID, KoppenMacro.TROPICAL_SAVANNA)) else 1.0
     wbt_eff = ci.wbt_cooling_efficiency * humidity_dampener
     wbt_cooling = round(dry_cooling * wbt_eff, 3)
+    canopy_water_warning = bool(water_stress_score is not None and float(water_stress_score) >= 3.0)
 
     return {
         "dry_cooling_c": dry_cooling,
@@ -598,6 +613,9 @@ def compute_biome_cooling(
         "wbt_efficiency": round(wbt_eff, 2),
         "canopy_max_c": ci.canopy_cooling_max_c,
         "albedo_max_c": ci.albedo_cooling_max_c,
+        "effective_canopy_pct": round(eff_canopy_pct, 2),
+        "effective_cool_roof_pct": round(eff_roof_pct, 2),
+        "canopy_water_warning": canopy_water_warning,
     }
 
 

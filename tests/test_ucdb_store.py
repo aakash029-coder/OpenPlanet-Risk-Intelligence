@@ -38,7 +38,7 @@ def test_cities_search_endpoint_strict_ucdb():
 
 def test_ucdb_urban_profile_labels_ranks_and_null_guards():
     store = get_ucdb_store()
-    assert len(store.rows) == 11422
+    assert len(store.rows) == 11117
 
     ahm = store.lookup_by_name("Ahmedabad", "India")
     assert ahm is not None
@@ -50,14 +50,22 @@ def test_ucdb_urban_profile_labels_ranks_and_null_guards():
     assert profile["country_city_count"] >= 1000
     assert profile["gdp_nominal_usd"] is not None and profile["gdp_nominal_usd"] > 40_000_000_000
 
-    # Missing nominal GDP must remain None (never 0)
-    pyo = store.lookup_by_name("Pyongyang")
-    assert pyo is not None
-    pyo_profile = UcdbStore.build_urban_profile(pyo)
-    assert pyo_profile["gdp_nominal_usd"] is None
-    assert pyo_profile["gdp_per_capita_usd"] is None
-    if pyo_profile["hospitals_count"] is None:
-        assert pyo_profile["hospitals_per_100k"] is None
+    # Unverified cities lacking nominal GDP are excluded from the 11,117-city parquet
+    assert store.lookup_by_name("Pyongyang") is None
+
+    # Synthetic null-GDP row guard must remain None (never 0)
+    null_row = {**ahm, "gdp_nominal_usd": None, "gdp_per_capita_usd": None, "hospitals_count": None, "hospitals_per_100k": None}
+    null_profile = UcdbStore.build_urban_profile(null_row)
+    assert null_profile["gdp_nominal_usd"] is None
+    assert null_profile["gdp_per_capita_usd"] is None
+    assert null_profile["hospitals_per_100k"] is None
+
+    # New hazard, mitigation, and slider constraint fields
+    assert profile["water_stress_score"] is not None
+    assert profile["mitigation_primary_action"] is not None
+    assert profile["max_feasible_canopy_increase_pct"] is not None
+    assert profile["paintable_roof_fraction_cap"] is not None
+    assert isinstance(profile["canopy_water_warning"], bool)
 
     # ERA5-HEAT UTCI 50yr trend (Mumbai) & 2070 climate shift (London)
     mum = store.lookup_by_name("Mumbai", "India")

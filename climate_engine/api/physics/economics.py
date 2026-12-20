@@ -139,13 +139,22 @@ def compute_hybrid_economic_breakdown(
     else:
         extreme_loss_raw = apply_burke_formula(extreme_economy_share, t_mean)
 
+    # 2b. Acute Unadapted Infrastructure & Service Disruption Shock
+    l_infra_shock = 0.0
+    if hw_days_capped > 0 and tx5d > adaptation_threshold:
+        exceedance_c = float(tx5d) - adaptation_threshold
+        unadapted_factor = max(0.25, 1.0 - 0.70 * ac_shield)
+        infra_disruption_frac = min(0.18, 0.008 * (exceedance_c ** 1.35)) * unadapted_factor
+        l_infra_shock = extreme_economy_share * infra_disruption_frac
+
     # 3. Science v2 sector/AC attenuation + anti-double-counting combination
     l_labor = extreme_loss_raw * s_outdoor * (1.0 - 0.5 * ac_shield)
+    l_acute = max(l_labor, l_infra_shock)
     l_macro = baseline_loss_raw * (1.0 - 0.65 * ac_shield)
-    total_loss = max(l_macro, l_labor) + 0.35 * min(l_macro, l_labor)
+    total_loss = max(l_macro, l_acute) + 0.35 * min(l_macro, l_acute)
     baseline_loss = l_macro
     extreme_loss = max(0.0, total_loss - baseline_loss)
-    branch = "science_v2_hybrid"
+    branch = "temperate_acute_shock" if (l_infra_shock > l_labor and l_infra_shock >= l_macro) else "science_v2_hybrid"
     ac_factor = 1.0 - 0.65 * ac_shield
 
     # ── Archetype Adjustment: Cool / High-Altitude Anomaly Disruption Floor ──

@@ -358,7 +358,7 @@ export function getBiomeAdaptationNote(
   if (typeof backendNote === "string" && backendNote.trim().length > 0) {
     return backendNote.trim();
   }
-  const code = String(climateIntelligence?.koppen_class ?? "");
+  const code = String(climateIntelligence?.koppen_class ?? "").trim();
   const grp = code[0] ?? "";
   if (code === "Af" || code === "Am") {
     return "In persistently humid equatorial biomes, dense tree canopy delivers radiative shade cooling while evapotranspirative moisture slightly dampens wet-bulb gains; pair ventilated green corridors with high-albedo roofs.";
@@ -372,8 +372,11 @@ export function getBiomeAdaptationNote(
   if (code.startsWith("Cs")) {
     return "In dry-summer Mediterranean climates, reflective roofing and drought-resilient urban tree cover blunt prolonged summer heat domes and moderate nocturnal heat islands.";
   }
-  if (code.startsWith("Cf")) {
-    return "In temperate oceanic and coastal biomes with lower air-conditioning penetration, street-level tree canopy and reflective roofs attenuate acute summer heat spikes and indoor overheating.";
+  if (code === "Cwa" || code === "Cfa") {
+    return "In humid subtropical climates with hot summers and seasonal moisture surges, expanded tree canopy shade and high-albedo roofs lower peak sensible heat load, reduce building cooling demand, and curb urban heat-island amplification.";
+  }
+  if (code.startsWith("Cf") || code.startsWith("Cw")) {
+    return "In temperate oceanic, mild coastal, and tropical highland biomes with lower air-conditioning penetration, street-level tree canopy and reflective roofs attenuate acute summer heat spikes and indoor overheating.";
   }
   if (code === "Dfc" || code === "Dfd" || grp === "E") {
     return "In subarctic, boreal, and high-altitude biomes, summer heat extremes are brief while winter cold dominates; targeted heat-health early warning and shaded civic spaces outperform heavy year-round reflectivity.";

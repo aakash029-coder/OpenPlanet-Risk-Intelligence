@@ -26,6 +26,7 @@ export interface HistoricalErasPanelProps {
   projectedPeakTemp?: number | null;
   projectedTx5d?: number | null;
   targetYear?: number | string;
+  isSimulating?: boolean;
 }
 
 const round1 = (v: number): number => {
@@ -134,6 +135,7 @@ export default function HistoricalErasPanel({
   projectedPeakTemp,
   projectedTx5d,
   targetYear = 2050,
+  isSimulating = false,
 }: HistoricalErasPanelProps) {
   const baseTx5d = parseNullableNum(historicalEras.era1?.peak_temp);
   const era2Tx5d = parseNullableNum(historicalEras.era2?.peak_temp);
@@ -283,7 +285,13 @@ export default function HistoricalErasPanel({
 
               <div className="mt-5 pt-3 border-t border-white/[0.06]">
                 <div className="flex items-center justify-between text-[11px] font-sans tabular-nums text-[#8B95A5] mb-1.5">
-                  <span>{hasProjectedRef ? `vs ${targetYear} Projected Tx5d` : 'Observed Tx5d'}</span>
+                  <span>
+                    {hasProjectedRef
+                      ? isSimulating
+                        ? `vs Unmitigated ${targetYear} Baseline`
+                        : `vs ${targetYear} Projected Tx5d`
+                      : 'Observed Tx5d'}
+                  </span>
                   <span>
                     {c.peakNum !== null ? `${c.peakNum.toFixed(1)}°C` : '—'}{hasProjectedRef ? ` vs ${projTx5d!.toFixed(1)}°C` : ''}
                   </span>

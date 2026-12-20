@@ -60,3 +60,4 @@ climate_engine/data/cities_11k.parquet
 data/etl/
 .aider*
 scripts/audit_100_cities_report.json
+gee-key.json

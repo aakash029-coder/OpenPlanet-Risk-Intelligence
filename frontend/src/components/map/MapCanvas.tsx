@@ -420,8 +420,11 @@ const MapCanvas = React.memo(function MapCanvas({
       {/* Risk legend */}
       {isInitialized && (
         <div className="absolute bottom-4 left-3 z-40 bg-[#0e1116]/95 px-2.5 py-2 md:px-3 md:py-2.5 rounded-[4px] origin-bottom-left scale-90 md:scale-100 border border-[#1f2630]">
-          <p className="font-sans font-medium tabular-nums mb-1.5 text-[11px] text-slate-200">
+          <p className="font-sans font-medium tabular-nums mb-1 text-[11px] text-slate-200">
             Peak TXx (°C) · {year} · {ssp}
+          </p>
+          <p className="font-sans mb-1.5 text-[10px] text-[#9AA5B4]">
+            City-Scale Modelled Gradient (Not Street-Level LST)
           </p>
           <div className="flex items-center gap-0">
             {getLegendStops(colorScaleDomain).map(({ color, label }, idx) => (

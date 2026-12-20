@@ -88,8 +88,13 @@ export function getMitigatedValue(
     return Math.max(0, baseValue - cooling);
   }
   if (metricKey === 'wbt_max_c') return Math.min(35.0, Math.max(0, baseValue - cooling));
-  if (metricKey === 'heatwave_days') return Math.max(0, baseValue - cooling * 3.5);
-  if (['attributable_deaths', 'economic_decay_usd'].includes(metricKey)) {
+  if (metricKey === 'heatwave_days') return Math.max(0, Math.round(baseValue - cooling * 3.5));
+  if (metricKey === 'attributable_deaths') {
+    const effHW = Math.max(0, baseHW - cooling * 3.5);
+    const hwR = baseHW > 0 ? effHW / baseHW : 1;
+    return Math.round(baseValue * hwR * Math.max(0, 1 - cooling * 0.08));
+  }
+  if (metricKey === 'economic_decay_usd') {
     const effHW = Math.max(0, baseHW - cooling * 3.5);
     const hwR = baseHW > 0 ? effHW / baseHW : 1;
     return baseValue * hwR * Math.max(0, 1 - cooling * 0.08);

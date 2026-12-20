@@ -232,19 +232,18 @@ export default function CompareModule({ baseTarget }: { baseTarget: string }) {
     localStorage.setItem('op_sync_state', JSON.stringify({ ssp, year: compareYear.toString() }));
   }, [ssp, compareYear]);
 
-  // When SSP / mitigation changes, re-fetch City A via context
-  const lastFetchParamsRef = useRef({ ssp: '', canopy: -1, albedo: -1 });
+  // Only re-fetch baseline when SSP changes; adaptation sliders apply client-side without double-counting
+  const lastFetchSspRef = useRef('');
   useEffect(() => {
     const pd = primaryDataRef.current;
     if (!pd) return;
-    const p = lastFetchParamsRef.current;
-    if (p.ssp === ssp && p.canopy === canopy && p.albedo === albedo) return;
-    lastFetchParamsRef.current = { ssp, canopy, albedo };
+    if (lastFetchSspRef.current === ssp) return;
+    lastFetchSspRef.current = ssp;
     fetchPrimaryCity({
       city_name: pd.city_name, lat: pd.lat, lng: pd.lng,
-      ssp, canopy_offset_pct: canopy, albedo_offset_pct: albedo, elevation: pd.elevation,
+      ssp, canopy_offset_pct: 0, albedo_offset_pct: 0, elevation: pd.elevation,
     });
-  }, [ssp, canopy, albedo]); // intentionally omit primaryData/fetchPrimaryCity
+  }, [ssp]); // intentionally omit primaryData/fetchPrimaryCity
 
   useEffect(() => {
     const q = searchQuery2.trim();

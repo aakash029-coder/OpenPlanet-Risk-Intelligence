@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { fmtLoss } from './MapHelpers';
 import { useClimateData, formatDeathsRange, formatEconomicRange, getBiomeAdaptationNote } from '@/context/ClimateDataContext';
+import type { UrbanProfileData } from '@/types/climate';
 import { formatCoord } from '@/lib/format';
 import { MapPin, X, Loader2, SlidersHorizontal } from 'lucide-react';
 import { formatCityCountry, cleanCityName, searchLocalCities, type KoppenFilter, type RegionFilter } from '@/lib/citySearch';
@@ -79,6 +80,7 @@ interface LeftPanelProps {
   isSimulating:          boolean;
   isSearchingRemote?:    boolean;
   climateIntelligence?:  Record<string, unknown> | null;
+  urbanProfile?:         UrbanProfileData | null;
 }
 
 /* ─── Shared sub-components ─── */
@@ -157,8 +159,23 @@ export const LeftPanel = React.memo(({
   selectedCity, searchQuery, setSearchQuery, suggestions, setSuggestions, setSelectedCity,
   koppenFilter = 'ALL', setKoppenFilter, regionFilter = 'GLOBAL', setRegionFilter,
   year, setYear, ssp, setSsp, handleInitialize, isLoading, isInitialized, canGenerate,
-  canopy, coolRoof, handleMitigationChange, isSimulating, isSearchingRemote, climateIntelligence,
+  canopy, coolRoof, handleMitigationChange, isSimulating, isSearchingRemote, climateIntelligence, urbanProfile,
 }: LeftPanelProps) => {
+  const maxCanopyCap =
+    urbanProfile?.max_feasible_canopy_increase_pct != null
+      ? Math.max(5, Math.round(urbanProfile.max_feasible_canopy_increase_pct))
+      : 50;
+  const maxRoofCap =
+    urbanProfile?.paintable_roof_fraction_cap != null
+      ? Math.max(
+          5,
+          Math.round(
+            urbanProfile.paintable_roof_fraction_cap <= 1
+              ? urbanProfile.paintable_roof_fraction_cap * 100
+              : urbanProfile.paintable_roof_fraction_cap,
+          ),
+        )
+      : 100;
   const [slowLoad, setSlowLoad] = useState(false);
   const [highlightedIndex, setHighlightedIndex] = useState(-1);
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -612,12 +629,24 @@ export const LeftPanel = React.memo(({
             </div>
 
             <div className="flex flex-col gap-2 p-2.5 border border-white/[0.08] rounded-[4px]" style={{ background: 'var(--raised)' }}>
+              {urbanProfile?.mitigation_primary_action && (
+                <div className="pb-1.5 mb-0.5 border-b border-white/[0.06]">
+                  <p className="text-[11px] font-sans font-semibold text-[#F3F6FA] leading-snug">
+                    {urbanProfile.mitigation_primary_action}
+                  </p>
+                  {urbanProfile.mitigation_reason && (
+                    <p className="text-[10.5px] font-sans text-[#9AA5B4] leading-snug mt-0.5">
+                      {urbanProfile.mitigation_reason}
+                    </p>
+                  )}
+                </div>
+              )}
               {/* 1-Click Adaptation Presets */}
               <div className="grid grid-cols-3 gap-1 pb-1">
                 {[
                   { label: 'Baseline (0%)', c: 0, a: 0 },
-                  { label: 'Moderate', sub: '+15/+25%', c: 15, a: 25 },
-                  { label: 'Aggressive', sub: '+30/+50%', c: 30, a: 50 },
+                  { label: 'Moderate', sub: `+${Math.min(15, maxCanopyCap)}/+${Math.min(25, maxRoofCap)}%`, c: Math.min(15, maxCanopyCap), a: Math.min(25, maxRoofCap) },
+                  { label: 'Aggressive', sub: `+${Math.min(30, maxCanopyCap)}/+${Math.min(50, maxRoofCap)}%`, c: Math.min(30, maxCanopyCap), a: Math.min(50, maxRoofCap) },
                 ].map((preset) => {
                   const active = canopy === preset.c && coolRoof === preset.a;
                   return (
@@ -647,13 +676,13 @@ export const LeftPanel = React.memo(({
               <div className="space-y-1">
                 <div className="flex justify-between items-center">
                   <label className="text-[11.5px] font-sans font-medium text-[#CBD5E1]">
-                    Canopy
+                    Canopy <span className="text-[10px] text-[#6B7686]">(cap {maxCanopyCap}%)</span>
                   </label>
-                  <span className="text-[11.5px] font-sans font-medium tabular-nums text-[#F3F6FA]">+{canopy}%</span>
+                  <span className="text-[11.5px] font-sans font-medium tabular-nums text-[#F3F6FA]">+{Math.min(canopy, maxCanopyCap)}%</span>
                 </div>
                 <div className="relative flex items-center">
                   <input
-                    type="range" min="0" max="50" value={canopy}
+                    type="range" min="0" max={maxCanopyCap} value={Math.min(canopy, maxCanopyCap)}
                     onChange={(e) => handleMitigationChange('canopy', Number(e.target.value))}
                     className="op-slider"
                     style={{ touchAction: 'pan-y' }}
@@ -661,22 +690,27 @@ export const LeftPanel = React.memo(({
                   {canopy > 0 && (
                     <div
                       className="absolute left-0 h-1 rounded-l-[2px] pointer-events-none"
-                      style={{ width: `${(canopy / 50) * 100}%`, background: '#34B37E' }}
+                      style={{ width: `${(Math.min(canopy, maxCanopyCap) / maxCanopyCap) * 100}%`, background: '#34B37E' }}
                     />
                   )}
                 </div>
+                {urbanProfile?.canopy_water_warning && (
+                  <p className="text-[10px] font-sans text-amber-300/90 leading-snug">
+                    Water-stress constraint: high-irrigation canopy expansion limited.
+                  </p>
+                )}
               </div>
               {/* Albedo */}
               <div className="space-y-1">
                 <div className="flex justify-between items-center">
                   <label className="text-[11.5px] font-sans font-medium text-[#CBD5E1]">
-                    Albedo Roofs
+                    Albedo Roofs <span className="text-[10px] text-[#6B7686]">(cap {maxRoofCap}%)</span>
                   </label>
-                  <span className="text-[11.5px] font-sans font-medium tabular-nums text-[#F3F6FA]">+{coolRoof}%</span>
+                  <span className="text-[11.5px] font-sans font-medium tabular-nums text-[#F3F6FA]">+{Math.min(coolRoof, maxRoofCap)}%</span>
                 </div>
                 <div className="relative flex items-center">
                   <input
-                    type="range" min="0" max="100" value={coolRoof}
+                    type="range" min="0" max={maxRoofCap} value={Math.min(coolRoof, maxRoofCap)}
                     onChange={(e) => handleMitigationChange('coolRoof', Number(e.target.value))}
                     className="op-slider"
                     style={{ touchAction: 'pan-y' }}
@@ -684,7 +718,7 @@ export const LeftPanel = React.memo(({
                   {coolRoof > 0 && (
                     <div
                       className="absolute left-0 h-1 rounded-l-[2px] pointer-events-none"
-                      style={{ width: `${(coolRoof / 100) * 100}%`, background: '#4B9CD3' }}
+                      style={{ width: `${(Math.min(coolRoof, maxRoofCap) / maxRoofCap) * 100}%`, background: '#4B9CD3' }}
                     />
                   )}
                 </div>
@@ -692,21 +726,31 @@ export const LeftPanel = React.memo(({
             </div>
 
             {/* Biome-calibrated scientific adaptation note */}
-            <div className="p-2.5 border border-white/[0.08] rounded-[4px]" style={{ background: 'var(--raised)' }}>
-              <div className="flex items-center justify-between gap-2 mb-1">
-                <p className="text-[11px] font-sans font-semibold text-[#F3F6FA]">
-                  Scientific Note
-                </p>
-                {typeof climateIntelligence?.koppen_class === 'string' && climateIntelligence.koppen_class && (
-                  <span className="text-[10.5px] font-sans tabular-nums px-1.5 py-0.5 rounded-[2px] text-[#CBD5E1] border border-white/[0.08] bg-[#0D1117]">
-                    {climateIntelligence.koppen_class}
-                  </span>
-                )}
-              </div>
-              <p className="text-[11px] font-sans leading-[1.36] text-[#9AA5B4]">
-                {getBiomeAdaptationNote(climateIntelligence)}
-              </p>
-            </div>
+            {(() => {
+              const koppenCode = typeof climateIntelligence?.koppen_class === 'string'
+                ? climateIntelligence.koppen_class.trim()
+                : '';
+              const normalizedIntel = koppenCode
+                ? { ...climateIntelligence, koppen_class: koppenCode }
+                : climateIntelligence;
+              return (
+                <div className="p-2.5 border border-white/[0.08] rounded-[4px]" style={{ background: 'var(--raised)' }}>
+                  <div className="flex items-center justify-between gap-2 mb-1">
+                    <p className="text-[11px] font-sans font-semibold text-[#F3F6FA]">
+                      Scientific Note
+                    </p>
+                    {koppenCode && (
+                      <span className="text-[10.5px] font-sans tabular-nums px-1.5 py-0.5 rounded-[2px] text-[#CBD5E1] border border-white/[0.08] bg-[#0D1117]">
+                        {koppenCode}
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-[11px] font-sans leading-[1.36] text-[#9AA5B4]">
+                    {getBiomeAdaptationNote(normalizedIntel)}
+                  </p>
+                </div>
+              );
+            })()}
           </div>
         )}
       </div>
@@ -935,9 +979,15 @@ export const RightPanel = React.memo(({ isInitialized, isLoading = false, select
             <p className="mt-1 text-[10.5px] font-sans text-[#8b95a5] leading-tight">
               Days &gt; P95 · CMIP6 ensemble
             </p>
-            {!hwChanged && isSimulating && !showLoading && (
+            {hwChanged && mitigatedData ? (
+              <div className="inline-flex items-center px-2 py-0.5 mt-0.5 rounded-[4px] bg-[var(--raised)]" style={{ border: '1px solid var(--hairline)' }}>
+                <span className="text-[11px] font-sans font-medium tabular-nums" style={{ color: 'var(--positive)' }}>
+                  −{Math.max(0, Math.round(Number(heatwave) - mitigatedData.heatwaveNum))} days/yr
+                </span>
+              </div>
+            ) : isSimulating && !showLoading ? (
               <span className="mt-0.5 text-[10px] font-sans text-[#6B7686]">No shift</span>
-            )}
+            ) : null}
           </div>
 
           {/* ── 4. PEAK TXx ── */}
@@ -967,9 +1017,15 @@ export const RightPanel = React.memo(({ isInitialized, isLoading = false, select
             <p className="mt-1 text-[10.5px] font-sans text-[#8b95a5] leading-tight">
               Annual max TXx · CMIP6 ensemble
             </p>
-            {!tempChanged && isSimulating && !showLoading && (
+            {tempChanged && mitigatedData ? (
+              <div className="inline-flex items-center px-2 py-0.5 mt-0.5 rounded-[4px] bg-[var(--raised)]" style={{ border: '1px solid var(--hairline)' }}>
+                <span className="text-[11px] font-sans font-medium tabular-nums" style={{ color: 'var(--positive)' }}>
+                  −{mitigatedData.tempDelta}°C
+                </span>
+              </div>
+            ) : isSimulating && !showLoading ? (
               <span className="mt-0.5 text-[10px] font-sans text-[#6B7686]">No shift</span>
-            )}
+            ) : null}
           </div>
         </div>
       )}

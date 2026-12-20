@@ -201,11 +201,11 @@ class UcdbStore:
 
         dens_order = sorted(range(n), key=lambda i: rows[i]["pop_density_per_km2"])
         for pos, row_idx in enumerate(dens_order):
-            rows[row_idx]["global_density_percentile"] = round((pos / max(1, n - 1)) * 100.0, 1)
+            rows[row_idx]["global_density_percentile"] = min(99.9, round((pos / max(1, n - 1)) * 100.0, 1))
 
         built_order = sorted(range(n), key=lambda i: rows[i]["built_frac_2025"] or 0.0)
         for pos, row_idx in enumerate(built_order):
-            rows[row_idx]["global_built_percentile"] = round((pos / max(1, n - 1)) * 100.0, 1)
+            rows[row_idx]["global_built_percentile"] = min(99.9, round((pos / max(1, n - 1)) * 100.0, 1))
 
         for idx, r in enumerate(rows):
             cf = _fold_text(r["city_name"])
@@ -249,6 +249,18 @@ class UcdbStore:
                 utci_1990 = _safe_int(cols.get("utci_hot_days_1990", [None] * n)[i])
                 utci_2020 = _safe_int(cols.get("utci_hot_days_2020", [None] * n)[i])
                 utci_delta = _safe_int(cols.get("utci_hot_days_delta_50yr", [None] * n)[i])
+                water_stress = _safe_float(cols.get("water_stress_score", [None] * n)[i])
+                raw_canopy_warn = cols.get("canopy_water_warning", [None] * n)[i]
+                canopy_warn = (
+                    bool(raw_canopy_warn)
+                    if raw_canopy_warn is not None
+                    else (water_stress is not None and water_stress >= 3.0)
+                )
+
+                def _opt_str(col_name: str) -> Optional[str]:
+                    v = cols.get(col_name, [None] * n)[i]
+                    s = str(v or "").strip()
+                    return s or None
 
                 rows.append({
                     "ucdb_id": int(cols["ucdb_id"][i]),
@@ -277,6 +289,25 @@ class UcdbStore:
                     "gdp_nominal_usd": gdp_nom if (gdp_nom is not None and gdp_nom > 0) else None,
                     "gdp_per_capita_usd": gdp_pc_nom if (gdp_pc_nom is not None and gdp_pc_nom > 0) else None,
                     "gdp_year": _safe_int(cols["wb_nom_year"][i]),
+                    "current_tree_canopy_pct": _safe_float(cols.get("current_tree_canopy_pct", [None] * n)[i]),
+                    "current_surface_albedo": _safe_float(cols.get("current_surface_albedo", [None] * n)[i]),
+                    "water_stress_score": water_stress,
+                    "water_stress_label": _opt_str("water_stress_label"),
+                    "water_depletion_score": _safe_float(cols.get("water_depletion_score", [None] * n)[i]),
+                    "drought_risk_score": _safe_float(cols.get("drought_risk_score", [None] * n)[i]),
+                    "riverine_flood_risk_score": _safe_float(cols.get("riverine_flood_risk_score", [None] * n)[i]),
+                    "coastal_flood_risk_score": _safe_float(cols.get("coastal_flood_risk_score", [None] * n)[i]),
+                    "pluvial_flood_risk_score": _safe_float(cols.get("pluvial_flood_risk_score", [None] * n)[i]),
+                    "overall_water_risk_score": _safe_float(cols.get("overall_water_risk_score", [None] * n)[i]),
+                    "rx1day_mm": _safe_float(cols.get("rx1day_mm", [None] * n)[i]),
+                    "dominant_flood_type": _opt_str("dominant_flood_type"),
+                    "mitigation_primary_action": _opt_str("mitigation_primary_action"),
+                    "mitigation_secondary_action": _opt_str("mitigation_secondary_action"),
+                    "mitigation_priority": _opt_str("mitigation_priority"),
+                    "mitigation_reason": _opt_str("mitigation_reason"),
+                    "max_feasible_canopy_increase_pct": _safe_float(cols.get("max_feasible_canopy_increase_pct", [None] * n)[i]),
+                    "canopy_water_warning": canopy_warn,
+                    "paintable_roof_fraction_cap": _safe_float(cols.get("paintable_roof_fraction_cap", [None] * n)[i]),
                 })
             logger.info("[ucdb_store] Loaded %d GHS-UCDB R2024A urban centres from %s", len(rows), path)
             return cls(rows)
@@ -307,15 +338,20 @@ class UcdbStore:
         deg_lat = max_km / 111.0
         cos_lat = max(0.15, abs(math.cos(math.radians(lat))))
         deg_lng = max_km / (111.0 * cos_lat)
+        within_25km: List[Tuple[float, Dict[str, Any]]] = []
         best_row: Optional[Dict[str, Any]] = None
         best_dist = max_km + 1.0
         for r in self.rows:
             if abs(r["lat"] - lat) > deg_lat or abs(r["lng"] - lng) > deg_lng:
                 continue
             d = _haversine_km(lat, lng, r["lat"], r["lng"])
+            if d <= 25.0:
+                within_25km.append((d, r))
             if d <= max_km and d < best_dist:
                 best_dist = d
                 best_row = r
+        if within_25km:
+            return max(within_25km, key=lambda item: (item[1]["pop_2025"], -item[0]))[1]
         return best_row
 
     def search_cities(self, query: str, limit: int = 10) -> List[Dict[str, Any]]:
@@ -360,6 +396,12 @@ class UcdbStore:
     @staticmethod
     def build_urban_profile(r: Dict[str, Any]) -> Dict[str, Any]:
         built_frac = r.get("built_frac_2025")
+        b_height = r.get("building_height_avg_m")
+        lcz_code_val = r.get("lcz_code")
+        if b_height is not None and b_height >= 15.0 and lcz_code_val in (11, 12, 13, 14):
+            lcz_label = "Compact High-Rise"
+        else:
+            lcz_label = _lcz_label(lcz_code_val)
         return {
             "ucdb_id": r["ucdb_id"],
             "city_name": r["city_name"],
@@ -379,8 +421,8 @@ class UcdbStore:
                 if r.get("building_height_avg_m") is not None
                 else None
             ),
-            "lcz_code": r.get("lcz_code"),
-            "lcz_label": _lcz_label(r.get("lcz_code")),
+            "lcz_code": lcz_code_val,
+            "lcz_label": lcz_label,
             "koppen_code": r.get("koppen_code"),
             "koppen_label": _koppen_label(r.get("koppen_code")),
             "koppen_ssp245_2070": r.get("koppen_ssp245_2070"),
@@ -403,6 +445,25 @@ class UcdbStore:
             ),
             "hospitals_count": r.get("hospitals_count"),
             "hospitals_per_100k": r.get("hospitals_per_100k"),
+            "current_tree_canopy_pct": r.get("current_tree_canopy_pct"),
+            "current_surface_albedo": r.get("current_surface_albedo"),
+            "water_stress_score": r.get("water_stress_score"),
+            "water_stress_label": r.get("water_stress_label"),
+            "water_depletion_score": r.get("water_depletion_score"),
+            "drought_risk_score": r.get("drought_risk_score"),
+            "riverine_flood_risk_score": r.get("riverine_flood_risk_score"),
+            "coastal_flood_risk_score": r.get("coastal_flood_risk_score"),
+            "pluvial_flood_risk_score": r.get("pluvial_flood_risk_score"),
+            "overall_water_risk_score": r.get("overall_water_risk_score"),
+            "rx1day_mm": r.get("rx1day_mm"),
+            "dominant_flood_type": r.get("dominant_flood_type"),
+            "mitigation_primary_action": r.get("mitigation_primary_action"),
+            "mitigation_secondary_action": r.get("mitigation_secondary_action"),
+            "mitigation_priority": r.get("mitigation_priority"),
+            "mitigation_reason": r.get("mitigation_reason"),
+            "max_feasible_canopy_increase_pct": r.get("max_feasible_canopy_increase_pct"),
+            "canopy_water_warning": r.get("canopy_water_warning"),
+            "paintable_roof_fraction_cap": r.get("paintable_roof_fraction_cap"),
             "source": "GHS-UCDB R2024A (EC JRC) + World Bank WDI Nominal USD",
         }
 

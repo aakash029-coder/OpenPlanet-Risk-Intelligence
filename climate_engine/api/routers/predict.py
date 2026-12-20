@@ -236,8 +236,15 @@ async def predict(request: Request, req: PredictionRequest, response: Response):
     koppen_code = koppen["koppen_code"]
     koppen_source = koppen["source"]
     city_climate_intelligence = koppen["macro"]
+    _up_constraints = socio.get("urban_profile") or {}
     biome_cooling = compute_biome_cooling(
-        city_climate_intelligence, req.canopy, req.coolRoof, rh_p95=rh_p95
+        city_climate_intelligence,
+        req.canopy,
+        req.coolRoof,
+        rh_p95=rh_p95,
+        max_feasible_canopy_increase_pct=_up_constraints.get("max_feasible_canopy_increase_pct"),
+        paintable_roof_fraction_cap=_up_constraints.get("paintable_roof_fraction_cap"),
+        water_stress_score=_up_constraints.get("water_stress_score"),
     )
     total_cooling = biome_cooling["dry_cooling_c"]
     logger.info(
