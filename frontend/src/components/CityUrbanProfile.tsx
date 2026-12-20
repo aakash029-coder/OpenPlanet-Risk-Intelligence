@@ -24,11 +24,17 @@ function fmtCompactUsd(usd: number | null): string {
   return `$${Math.round(usd).toLocaleString('en-US')}`;
 }
 
+function fmtPercentile(p: number): string {
+  if (!Number.isFinite(p)) return '—';
+  if (p >= 99.9) return '99.9%';
+  return `${Math.round(p)}%`;
+}
+
 export default function CityUrbanProfile({ profile }: { profile: UrbanProfileData | null | undefined }) {
   if (!profile) return null;
 
-  const densityBetterThan = Math.round(profile.global_density_percentile);
-  const builtBetterThan = Math.round(profile.global_built_percentile);
+  const densityBetterThan = fmtPercentile(profile.global_density_percentile);
+  const builtBetterThan = fmtPercentile(profile.global_built_percentile);
 
   return (
     <section
@@ -63,7 +69,7 @@ export default function CityUrbanProfile({ profile }: { profile: UrbanProfileDat
             </p>
           </div>
           <p className="text-[12px] font-sans tabular-nums text-[#CBD5E1] mt-2 leading-snug">
-            {fmtDensity(profile.pop_density_per_km2)} · Denser than {densityBetterThan}% of global cities
+            {fmtDensity(profile.pop_density_per_km2)} · Denser than {densityBetterThan} of global cities
           </p>
         </div>
 
@@ -90,7 +96,7 @@ export default function CityUrbanProfile({ profile }: { profile: UrbanProfileDat
             </span>
           </div>
           <p className="text-[11px] font-sans text-[#8B95A5] mt-1.5">
-            More built-up than {builtBetterThan}% of global cities
+            More built-up than {builtBetterThan} of global cities
           </p>
           {profile.utci_hot_days_2020 != null && (
             <div className="mt-2 pt-2 border-t border-white/[0.06] text-[11.5px] font-sans tabular-nums">

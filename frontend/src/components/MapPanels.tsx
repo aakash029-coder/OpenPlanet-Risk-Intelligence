@@ -236,7 +236,7 @@ export const LeftPanel = React.memo(({
   return (
     /* Mobile & Tablet: natural vertical stack; Desktop (>= lg): viewport-locked zero-scroll sidebar. */
     <div
-      className="order-2 lg:order-1 relative w-full lg:w-[292px] lg:min-w-[292px] flex flex-col lg:h-full lg:overflow-hidden [@media(max-height:620px)]:overflow-y-auto overflow-visible pointer-events-auto border-t lg:border-t-0 lg:border-r border-white/[0.08]"
+      className="order-2 lg:order-1 relative w-full lg:w-[292px] lg:min-w-[292px] flex flex-col lg:h-full lg:overflow-y-auto custom-scrollbar overflow-visible pb-4 pointer-events-auto border-t lg:border-t-0 lg:border-r border-white/[0.08]"
       style={{ background: 'var(--panel)' }}
     >
       {/* Panel header */}
@@ -643,23 +643,36 @@ export const LeftPanel = React.memo(({
               )}
               {/* 1-Click Adaptation Presets */}
               <div className="grid grid-cols-3 gap-1 pb-1">
-                {[
-                  { label: 'Baseline (0%)', c: 0, a: 0 },
-                  { label: 'Moderate', sub: `+${Math.min(15, maxCanopyCap)}/+${Math.min(25, maxRoofCap)}%`, c: Math.min(15, maxCanopyCap), a: Math.min(25, maxRoofCap) },
-                  { label: 'Aggressive', sub: `+${Math.min(30, maxCanopyCap)}/+${Math.min(50, maxRoofCap)}%`, c: Math.min(30, maxCanopyCap), a: Math.min(50, maxRoofCap) },
-                ].map((preset) => {
-                  const active = canopy === preset.c && coolRoof === preset.a;
+                {(() => {
+                  const modC = Math.min(15, maxCanopyCap);
+                  const modA = Math.min(25, maxRoofCap);
+                  const aggC = Math.min(30, maxCanopyCap);
+                  const aggA = Math.min(50, maxRoofCap);
+                  const aggMatchesMod = aggC === modC && aggA === modA;
+                  return [
+                    { label: 'Baseline (0%)', c: 0, a: 0, disabled: false },
+                    { label: 'Moderate', sub: `+${modC}/+${modA}%`, c: modC, a: modA, disabled: false },
+                    aggMatchesMod
+                      ? { label: 'Max Cap', sub: 'At limit', c: aggC, a: aggA, disabled: true }
+                      : { label: 'Aggressive', sub: `+${aggC}/+${aggA}%`, c: aggC, a: aggA, disabled: false },
+                  ];
+                })().map((preset) => {
+                  const active = !preset.disabled && canopy === preset.c && coolRoof === preset.a;
                   return (
                     <button
                       key={preset.label}
                       type="button"
+                      disabled={preset.disabled}
                       onClick={() => {
+                        if (preset.disabled) return;
                         handleMitigationChange('canopy', preset.c);
                         handleMitigationChange('coolRoof', preset.a);
                       }}
                       title={preset.sub ? `${preset.label} (${preset.sub})` : preset.label}
                       className={`px-1.5 py-1 rounded-[3px] text-[10px] font-sans font-medium leading-tight border transition-colors ${
-                        active
+                        preset.disabled
+                          ? 'border-white/[0.05] bg-[#0D1117]/60 text-[#6B7686] opacity-55 cursor-not-allowed'
+                          : active
                           ? 'border-white/[0.26] bg-white/[0.09] text-[#F3F6FA]'
                           : 'border-white/[0.08] bg-[#0D1117] text-[#9AA5B4] hover:text-[#F3F6FA] hover:border-white/[0.16]'
                       }`}
@@ -1020,7 +1033,7 @@ export const RightPanel = React.memo(({ isInitialized, isLoading = false, select
             {tempChanged && mitigatedData ? (
               <div className="inline-flex items-center px-2 py-0.5 mt-0.5 rounded-[4px] bg-[var(--raised)]" style={{ border: '1px solid var(--hairline)' }}>
                 <span className="text-[11px] font-sans font-medium tabular-nums" style={{ color: 'var(--positive)' }}>
-                  −{mitigatedData.tempDelta}°C
+                  −{Math.max(0, Number(temp) - Number(mitigatedData.temp)).toFixed(1)}°C
                 </span>
               </div>
             ) : isSimulating && !showLoading ? (
