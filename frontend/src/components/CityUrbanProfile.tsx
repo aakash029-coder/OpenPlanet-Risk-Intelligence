@@ -26,7 +26,7 @@ function fmtCompactUsd(usd: number | null): string {
 
 function fmtPercentile(p: number): string {
   if (!Number.isFinite(p)) return '—';
-  if (p >= 99.9) return '99.9%';
+  if (p >= 99.5) return `${Math.min(99.9, p).toFixed(1)}%`;
   return `${Math.round(p)}%`;
 }
 
