@@ -669,24 +669,38 @@ const MapModule = React.memo(function MapModule({
         />
       </div>
 
+      {isInitialized && activeUrbanProfile && (
+        <div className="w-full max-w-[1440px]">
+          <CityUrbanProfile profile={activeUrbanProfile} />
+        </div>
+      )}
+
+      {isInitialized && (
+        <HistoricalErasPanel
+          historicalEras={historicalEras ?? {}}
+          historicalDataAvailable={predictConfidence?.historical_data_available}
+          projectedPeakTemp={currentProjection ? (currentProjection.peak_txx_c ?? currentProjection.peak_tx5d_c) : null}
+          projectedTx5d={currentProjection ? (currentProjection.peak_tx5d_c ?? currentProjection.peak_txx_c) : null}
+          targetYear={year}
+          isSimulating={isSimulating}
+        />
+      )}
+
       {isInitialized && (
         <details className="w-full max-w-[1440px] rounded-xl border border-white/[0.08] bg-[#0D1117]">
           <summary className="cursor-pointer select-none px-4 py-3 text-[12px] font-sans font-semibold text-[#F3F6FA] flex items-center justify-between">
-            <span>Technical &amp; Methodology (UTCI Baselines, H3 Metadata, Decadal Masking &amp; GHG Scenario Notes)</span>
+            <span>Technical &amp; Methodology (H3 Metadata, Decadal Masking &amp; GHG Scenario Notes)</span>
             <span className="text-[11px] font-normal text-[#9AA5B4]">Expand / Collapse</span>
           </summary>
-          <div className="px-4 pb-4 space-y-3 border-t border-white/[0.06] pt-3">
-            {activeUrbanProfile && <CityUrbanProfile profile={activeUrbanProfile} />}
-            <HistoricalErasPanel
-              historicalEras={historicalEras ?? {}}
-              historicalDataAvailable={predictConfidence?.historical_data_available}
-              projectedPeakTemp={currentProjection ? (currentProjection.peak_txx_c ?? currentProjection.peak_tx5d_c) : null}
-              projectedTx5d={currentProjection ? (currentProjection.peak_tx5d_c ?? currentProjection.peak_txx_c) : null}
-              targetYear={year}
-              isSimulating={isSimulating}
-            />
-            <p className="text-[11px] font-sans text-[#8B95A5] leading-relaxed">
-              Scenario: {ssp} · Target Horizon: {year} · Coordinates: {selectedCity?.lat?.toFixed(4) ?? '—'}, {selectedCity?.lng?.toFixed(4) ?? '—'} · H3 spatial interpolation reflects city-scale modelled gradients calibrated to Copernicus ERA5 (0.25°) &amp; CMIP6 multi-model ensembles.
+          <div className="px-4 pb-4 space-y-2 border-t border-white/[0.06] pt-3 text-[11px] font-sans text-[#8B95A5] leading-relaxed">
+            <p>
+              <strong className="text-[#CBD5E1]">H3 &amp; Coordinate Metadata:</strong> Coordinates {selectedCity?.lat?.toFixed(4) ?? '—'}, {selectedCity?.lng?.toFixed(4) ?? '—'} · Dynamic H3 lattice (r7/r8/r9 by city footprint) reflects city-scale modelled gradients calibrated to Copernicus ERA5 (0.25°) &amp; CMIP6 multi-model ensembles.
+            </p>
+            <p>
+              <strong className="text-[#CBD5E1]">Decadal Masking Note:</strong> 10-year ERA5 daytime maxima can exhibit short-term regional variability (aerosols, irrigation, ENSO/NAO) before forced radiative warming accelerates post-2030.
+            </p>
+            <p>
+              <strong className="text-[#CBD5E1]">GHG Scenario Footnote:</strong> Active forcing {ssp} at target horizon {year} (CMIP6 ensemble mean across SSP2-4.5 moderate / SSP5-8.5 high emissions).
             </p>
           </div>
         </details>
