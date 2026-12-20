@@ -234,9 +234,9 @@ export const LeftPanel = React.memo(({
   };
 
   return (
-    /* Mobile & Tablet: natural vertical stack; Desktop (>= lg): viewport-locked zero-scroll sidebar. */
+    /* Mobile & Tablet: natural vertical stack; Desktop (>= lg): natural height, zero clipping. */
     <div
-      className="order-2 lg:order-1 relative w-full lg:w-[292px] lg:min-w-[292px] flex flex-col lg:h-full lg:overflow-y-auto custom-scrollbar overflow-visible pb-4 pointer-events-auto border-t lg:border-t-0 lg:border-r border-white/[0.08]"
+      className="order-2 lg:order-1 relative w-full lg:w-[292px] lg:min-w-[292px] flex flex-col overflow-visible pb-3 pointer-events-auto border-t lg:border-t-0 lg:border-r border-white/[0.08]"
       style={{ background: 'var(--panel)' }}
     >
       {/* Panel header */}
@@ -618,7 +618,7 @@ export const LeftPanel = React.memo(({
 
         {/* Lower Context Stack directly below Run projection */}
         {isInitialized && (
-          <div className="border-t border-slate-800/80 px-4 pt-4 pb-3 space-y-2.5">
+          <div className="border-t border-slate-800/80 px-4 pt-3 pb-2.5 space-y-2.5">
             <div className="flex items-baseline justify-between gap-2">
               <span className="text-[11.5px] font-sans font-semibold text-[#F3F6FA]">
                 Adaptation Scenario
@@ -644,43 +644,58 @@ export const LeftPanel = React.memo(({
               {/* 1-Click Adaptation Presets */}
               <div className="grid grid-cols-3 gap-1 pb-1">
                 {(() => {
-                  const modC = Math.min(15, maxCanopyCap);
-                  const modA = Math.min(25, maxRoofCap);
-                  const aggC = Math.min(30, maxCanopyCap);
-                  const aggA = Math.min(50, maxRoofCap);
-                  const aggMatchesMod = aggC === modC && aggA === modA;
-                  return [
-                    { label: 'Baseline (0%)', c: 0, a: 0, disabled: false },
-                    { label: 'Moderate', sub: `+${modC}/+${modA}%`, c: modC, a: modA, disabled: false },
-                    aggMatchesMod
-                      ? { label: 'Max Cap', sub: 'At limit', c: aggC, a: aggA, disabled: true }
-                      : { label: 'Aggressive', sub: `+${aggC}/+${aggA}%`, c: aggC, a: aggA, disabled: false },
-                  ];
+                  const isConstrained = maxCanopyCap < 20 && maxRoofCap < 30;
+                  const presets = isConstrained
+                    ? [
+                        { label: 'Baseline', sub: '0/0%', c: 0, a: 0 },
+                        {
+                          label: 'Partial',
+                          sub: `+${Math.max(1, Math.round(maxCanopyCap * 0.5))}/+${Math.max(1, Math.round(maxRoofCap * 0.5))}%`,
+                          c: Math.max(1, Math.round(maxCanopyCap * 0.5)),
+                          a: Math.max(1, Math.round(maxRoofCap * 0.5)),
+                        },
+                        {
+                          label: 'Max Feasible',
+                          sub: `+${maxCanopyCap}/+${maxRoofCap}%`,
+                          c: maxCanopyCap,
+                          a: maxRoofCap,
+                        },
+                      ]
+                    : [
+                        { label: 'Baseline', sub: '0/0%', c: 0, a: 0 },
+                        {
+                          label: 'Moderate',
+                          sub: `+${Math.min(15, maxCanopyCap)}/+${Math.min(25, maxRoofCap)}%`,
+                          c: Math.min(15, maxCanopyCap),
+                          a: Math.min(25, maxRoofCap),
+                        },
+                        {
+                          label: 'Aggressive',
+                          sub: `+${Math.min(30, maxCanopyCap)}/+${Math.min(50, maxRoofCap)}%`,
+                          c: Math.min(30, maxCanopyCap),
+                          a: Math.min(50, maxRoofCap),
+                        },
+                      ];
+                  return presets;
                 })().map((preset) => {
-                  const active = !preset.disabled && canopy === preset.c && coolRoof === preset.a;
+                  const active = canopy === preset.c && coolRoof === preset.a;
                   return (
                     <button
                       key={preset.label}
                       type="button"
-                      disabled={preset.disabled}
                       onClick={() => {
-                        if (preset.disabled) return;
                         handleMitigationChange('canopy', preset.c);
                         handleMitigationChange('coolRoof', preset.a);
                       }}
-                      title={preset.sub ? `${preset.label} (${preset.sub})` : preset.label}
+                      title={`${preset.label} (${preset.sub})`}
                       className={`px-1.5 py-1 rounded-[3px] text-[10px] font-sans font-medium leading-tight border transition-colors ${
-                        preset.disabled
-                          ? 'border-white/[0.05] bg-[#0D1117]/60 text-[#6B7686] opacity-55 cursor-not-allowed'
-                          : active
+                        active
                           ? 'border-white/[0.26] bg-white/[0.09] text-[#F3F6FA]'
                           : 'border-white/[0.08] bg-[#0D1117] text-[#9AA5B4] hover:text-[#F3F6FA] hover:border-white/[0.16]'
                       }`}
                     >
                       <span className="block truncate">{preset.label}</span>
-                      {preset.sub && (
-                        <span className="block text-[9px] tabular-nums text-[#8B95A5]">{preset.sub}</span>
-                      )}
+                      <span className="block text-[9px] tabular-nums text-[#8B95A5]">{preset.sub}</span>
                     </button>
                   );
                 })}
@@ -758,7 +773,7 @@ export const LeftPanel = React.memo(({
                       </span>
                     )}
                   </div>
-                  <p className="text-[11px] font-sans leading-[1.36] text-[#9AA5B4]">
+                  <p className="text-xs font-sans leading-relaxed text-[#9AA5B4]">
                     {getBiomeAdaptationNote(normalizedIntel)}
                   </p>
                 </div>
@@ -992,13 +1007,16 @@ export const RightPanel = React.memo(({ isInitialized, isLoading = false, select
             <p className="mt-1 text-[10.5px] font-sans text-[#8b95a5] leading-tight">
               Days &gt; P95 · CMIP6 ensemble
             </p>
-            {hwChanged && mitigatedData ? (
-              <div className="inline-flex items-center px-2 py-0.5 mt-0.5 rounded-[4px] bg-[var(--raised)]" style={{ border: '1px solid var(--hairline)' }}>
-                <span className="text-[11px] font-sans font-medium tabular-nums" style={{ color: 'var(--positive)' }}>
-                  −{Math.max(0, Math.round(Number(heatwave) - mitigatedData.heatwaveNum))} days/yr
-                </span>
-              </div>
-            ) : isSimulating && !showLoading ? (
+            {hwChanged && mitigatedData ? (() => {
+              const hwDeltaVal = Math.max(0, Math.round(Number(heatwave) - mitigatedData.heatwaveNum));
+              return (
+                <div className="inline-flex items-center px-2 py-0.5 mt-0.5 rounded-[4px] bg-[var(--raised)]" style={{ border: '1px solid var(--hairline)' }}>
+                  <span className="text-[11px] font-sans font-medium tabular-nums" style={{ color: 'var(--positive)' }}>
+                    −{hwDeltaVal} {hwDeltaVal === 1 ? 'day/yr' : 'days/yr'}
+                  </span>
+                </div>
+              );
+            })() : isSimulating && !showLoading ? (
               <span className="mt-0.5 text-[10px] font-sans text-[#6B7686]">No shift</span>
             ) : null}
           </div>

@@ -627,7 +627,7 @@ const MapModule = React.memo(function MapModule({
 
   return (
     <div className="w-full flex flex-col items-center px-2 sm:px-3 py-2 bg-[var(--canvas)] flex-1 min-h-0 gap-2">
-      <div className="w-full max-w-[1440px] flex flex-col lg:flex-row gap-0 relative z-10 lg:h-[calc(100vh-116px)] lg:min-h-[560px] overflow-visible lg:overflow-hidden border border-white/[0.08]">
+      <div className="w-full max-w-[1440px] flex flex-col lg:flex-row lg:items-stretch lg:min-h-[600px] gap-0 relative z-10 overflow-visible border border-white/[0.08]">
         <LeftPanel
           selectedCity={selectedCity} searchQuery={searchQuery} setSearchQuery={setSearchQuery}
           suggestions={suggestions} setSuggestions={setSuggestions} setSelectedCity={setSelectedCity}
@@ -642,7 +642,7 @@ const MapModule = React.memo(function MapModule({
           climateIntelligence={scientificNoteClimateIntel}
           urbanProfile={activeUrbanProfile}
         />
-        <div className="order-1 lg:order-2 flex-1 flex flex-col min-w-0 min-h-0 w-full h-[52vh] min-h-[340px] lg:h-full">
+        <div className="order-1 lg:order-2 flex-1 flex flex-col min-w-0 min-h-0 w-full h-[52vh] min-h-[340px] lg:h-auto lg:min-h-[600px]">
           <MapCanvas
             mapRef={mapRef} viewState={viewState} onMove={setViewState}
             isVisible={isVisible}
@@ -700,7 +700,7 @@ const MapModule = React.memo(function MapModule({
               <strong className="text-[#CBD5E1]">Decadal Masking Note:</strong> 10-year ERA5 daytime maxima can exhibit short-term regional variability (aerosols, irrigation, ENSO/NAO) before forced radiative warming accelerates post-2030.
             </p>
             <p>
-              <strong className="text-[#CBD5E1]">GHG Scenario Footnote:</strong> Active forcing {ssp} at target horizon {year} (CMIP6 ensemble mean across SSP2-4.5 moderate / SSP5-8.5 high emissions).
+              <strong className="text-[#CBD5E1]">GHG Scenario Footnote:</strong> Active forcing at target horizon {year} — CMIP6 ensemble mean — {ssp === 'SSP5-8.5' ? 'SSP5-8.5 (High Emissions)' : 'SSP2-4.5 (Moderate Emissions)'}.
             </p>
           </div>
         </details>
