@@ -2,8 +2,19 @@
 
 import React from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
+import dynamic from 'next/dynamic';
 import { ArrowRight } from 'lucide-react';
-import PlanetaryGlobe from './PlanetaryGlobe';
+
+const PlanetaryGlobe = dynamic(() => import('./PlanetaryGlobe'), {
+  ssr: false,
+  loading: () => (
+    <div
+      className="w-[300px] h-[300px] md:w-[330px] md:h-[330px] lg:w-[400px] lg:h-[400px] xl:w-[440px] xl:h-[440px] rounded-full bg-[#0B111C]/70 border border-white/[0.06] mx-auto shrink-0"
+      aria-hidden="true"
+    />
+  ),
+});
 
 const TELEMETRY_STRIP = [
   {
@@ -118,11 +129,15 @@ export default function LandingPage() {
     <div className="w-full bg-[#07090D] text-[#F3F6FA]">
       {/* ── HERO SECTION (Calibrated satellite map strictly inside hero + multi-stop directional scrim) ── */}
       <section className="relative overflow-hidden border-b border-white/[0.08] bg-[#07090D]">
-        <img
+        <Image
           src="/satellite-map.jpeg"
           alt=""
           aria-hidden="true"
-          className="absolute inset-0 w-full h-full object-cover object-center opacity-[0.42] contrast-[1.15] brightness-[0.85] saturate-[1.05] pointer-events-none select-none"
+          fill
+          priority
+          quality={75}
+          sizes="100vw"
+          className="object-cover object-center opacity-[0.42] contrast-[1.15] brightness-[0.85] saturate-[1.05] pointer-events-none select-none"
         />
         {/* Left-side editorial reading protection scrim */}
         <div

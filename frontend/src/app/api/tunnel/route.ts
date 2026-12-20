@@ -9,9 +9,7 @@ const ALLOWED_PREFIXES = [
   'https://api.open-meteo.com/',
   'https://archive-api.open-meteo.com/',
   'https://climate-api.open-meteo.com/',
-  'https://geocoding-api.open-meteo.com/',
   'https://power.larc.nasa.gov/',
-  'https://photon.komoot.io/',
 ];
 
 export async function POST(req: NextRequest) {

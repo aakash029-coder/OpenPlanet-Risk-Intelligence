@@ -29,72 +29,91 @@ export default function PlanetaryGlobe() {
     const host = hostRef.current;
     if (!wrapper || !host) return;
 
-    const rect = wrapper.getBoundingClientRect();
-    if (rect.width <= 0) return;
-
-    // Mount canvas imperatively so cobe v2's internal wrapper never conflicts with React cleanup.
-    host.innerHTML = '';
-    const canvas = document.createElement('canvas');
-    canvas.setAttribute('aria-label', 'Auto-rotating 3D Earth globe');
-    canvas.style.width = '100%';
-    canvas.style.height = '100%';
-    canvas.style.display = 'block';
-    canvas.style.pointerEvents = 'none';
-    host.appendChild(canvas);
-
-    const getSize = () => {
-      const r = wrapper.getBoundingClientRect();
-      return Math.max(200, Math.round(Math.min(r.width, r.height || r.width)));
-    };
-
-    let size = getSize();
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-
-    const globe = createGlobe(canvas, {
-      devicePixelRatio: dpr,
-      width: size,
-      height: size,
-      phi: phiRef.current,
-      theta: INITIAL_THETA,
-      dark: 1,
-      diffuse: 1.6,
-      mapSamples: 20000,
-      mapBrightness: 5.5,
-      baseColor: [0.14, 0.21, 0.32],
-      markerColor: [0.38, 0.65, 0.98],
-      glowColor: [0.18, 0.35, 0.56],
-      markers: [],
-    });
-
-    const ro = new ResizeObserver(() => {
-      const next = getSize();
-      if (next !== size) {
-        size = next;
-        globe.update({ width: size, height: size, phi: phiRef.current, theta: INITIAL_THETA });
-      }
-    });
-    ro.observe(wrapper);
-
+    let cancelled = false;
     let rafId = 0;
-    const animate = () => {
-      phiRef.current += 0.0022;
-      globe.update({
-        phi: phiRef.current,
-        theta: INITIAL_THETA,
+    let ro: ResizeObserver | null = null;
+    let globe: ReturnType<typeof createGlobe> | null = null;
+
+    const initGlobe = () => {
+      if (cancelled) return;
+      const rect = wrapper.getBoundingClientRect();
+      if (rect.width <= 0) return;
+
+      // Mount canvas imperatively so cobe v2's internal wrapper never conflicts with React cleanup.
+      host.innerHTML = '';
+      const canvas = document.createElement('canvas');
+      canvas.setAttribute('aria-label', 'Auto-rotating 3D Earth globe');
+      canvas.style.width = '100%';
+      canvas.style.height = '100%';
+      canvas.style.display = 'block';
+      canvas.style.pointerEvents = 'none';
+      host.appendChild(canvas);
+
+      const getSize = () => {
+        const r = wrapper.getBoundingClientRect();
+        return Math.max(200, Math.round(Math.min(r.width, r.height || r.width)));
+      };
+
+      let size = getSize();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+      globe = createGlobe(canvas, {
+        devicePixelRatio: dpr,
         width: size,
         height: size,
+        phi: phiRef.current,
+        theta: INITIAL_THETA,
+        dark: 1,
+        diffuse: 1.6,
+        mapSamples: 20000,
+        mapBrightness: 5.5,
+        baseColor: [0.14, 0.21, 0.32],
+        markerColor: [0.38, 0.65, 0.98],
+        glowColor: [0.18, 0.35, 0.56],
+        markers: [],
       });
-      rafId = requestAnimationFrame(animate);
+
+      ro = new ResizeObserver(() => {
+        const next = getSize();
+        if (next !== size && globe) {
+          size = next;
+          globe.update({ width: size, height: size, phi: phiRef.current, theta: INITIAL_THETA });
+        }
+      });
+      ro.observe(wrapper);
+
+      const animate = () => {
+        if (cancelled || !globe) return;
+        phiRef.current += 0.0022;
+        globe.update({
+          phi: phiRef.current,
+          theta: INITIAL_THETA,
+          width: size,
+          height: size,
+        });
+        rafId = requestAnimationFrame(animate);
+      };
+
+      if (!reducedMotion) {
+        rafId = requestAnimationFrame(animate);
+      }
     };
 
-    if (!reducedMotion) {
-      rafId = requestAnimationFrame(animate);
-    }
+    const idleWin = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    const idleId = idleWin.requestIdleCallback
+      ? idleWin.requestIdleCallback(initGlobe, { timeout: 300 })
+      : window.setTimeout(initGlobe, 80);
 
     return () => {
+      cancelled = true;
+      if (idleWin.cancelIdleCallback) idleWin.cancelIdleCallback(idleId);
+      else window.clearTimeout(idleId);
       cancelAnimationFrame(rafId);
-      ro.disconnect();
-      globe.destroy();
+      ro?.disconnect();
+      globe?.destroy();
       host.innerHTML = '';
     };
   }, [reducedMotion, isTabletOrDesktop]);

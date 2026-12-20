@@ -36,26 +36,35 @@ function fmtUSD(n: number | null | undefined): string {
 // ─────────────────────────────────────────────────────────────────
 // CACHES
 // ─────────────────────────────────────────────────────────────────
-interface NominatimResult { place_id: string; name: string; display_name: string; lat: string; lon: string }
+interface GeocodeHit { place_id: string; name: string; display_name: string; lat: string; lon: string }
 
-const nominatimCache = new Map<string, NominatimResult[]>();
+const geocodeCache = new Map<string, GeocodeHit[]>();
 const elevationCache = new Map<string, number>();
 
-async function fetchNominatimSafe(query: string): Promise<NominatimResult[]> {
+async function fetchUcdbSearchSafe(query: string): Promise<GeocodeHit[]> {
   const key = query.toLowerCase().trim();
-  if (nominatimCache.has(key)) return nominatimCache.get(key)!;
+  if (geocodeCache.has(key)) return geocodeCache.get(key)!;
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 6000);
+  const timer = setTimeout(() => controller.abort(), 5000);
   try {
     const res = await fetch(
-      `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(query)}&format=json&limit=5`,
-      { headers: { "Accept-Language": "en", "User-Agent": "OpenPlanetRiskIntelligence/1.0" }, signal: controller.signal }
+      `/api/geocode-search?q=${encodeURIComponent(query)}&limit=5`,
+      { signal: controller.signal }
     );
     clearTimeout(timer);
     if (!res.ok) return [];
-    const data = await res.json();
-    nominatimCache.set(key, data);
-    return data;
+    const data = (await res.json()) as {
+      results?: Array<{ id: string | number; name: string; display_name?: string; latitude: number; longitude: number }>;
+    };
+    const hits: GeocodeHit[] = (data.results || []).map((r) => ({
+      place_id: String(r.id),
+      name: r.name,
+      display_name: r.display_name || r.name,
+      lat: String(r.latitude),
+      lon: String(r.longitude),
+    }));
+    geocodeCache.set(key, hits);
+    return hits;
   } catch { clearTimeout(timer); return []; }
 }
 
@@ -129,7 +138,7 @@ async function geocodeAndFetch(
   let displayName = query;
 
   if (Math.abs(lat) < 0.001 && Math.abs(lng) < 0.001) {
-    const geoData = await fetchNominatimSafe(query);
+    const geoData = await fetchUcdbSearchSafe(query);
     if (!geoData.length) throw new Error("Location not found.");
     const g = geoData[0];
     lat = parseFloat(g.lat);

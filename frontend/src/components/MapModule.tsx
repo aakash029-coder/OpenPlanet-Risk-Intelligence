@@ -27,6 +27,9 @@ import {
 type SelectedCity = PanelSelectedCity;
 type ViewState = { longitude: number; latitude: number; zoom: number; pitch: number; bearing: number };
 
+const PREDICT_CACHE = new Map<string, Record<string, unknown>>();
+const MAX_PREDICT_CACHE = 40;
+
 const MapModule = React.memo(function MapModule({
   onTargetLocked,
   onExportDataReady,
@@ -49,7 +52,6 @@ const MapModule = React.memo(function MapModule({
   const [isSearchingRemote, setIsSearchingRemote] = useState(false);
   const remoteAbortRef = useRef<AbortController | null>(null);
   const predictAbortRef = useRef<AbortController | null>(null);
-  const predictCacheRef = useRef<Map<string, Record<string, unknown>>>(new Map());
   const activeQueryRef = useRef<string>('');
   const [viewState, setViewState] = useState<ViewState>({ longitude: 0, latitude: 20, zoom: 1.8, pitch: 0, bearing: 0 });
 
@@ -369,9 +371,9 @@ const MapModule = React.memo(function MapModule({
     const cleanName = cityToLoad.name && cityToLoad.country
       ? `${cityToLoad.name}, ${cityToLoad.country}`
       : locationQuery.split(',').slice(0, 2).map(s => s.trim()).join(', ') || locationQuery;
-    const cacheKey = `${requestLat.toFixed(2)}_${requestLng.toFixed(2)}_${year}_${ssp}`;
+    const cacheKey = `${cleanName.toLowerCase()}_${requestLat.toFixed(2)}_${requestLng.toFixed(2)}_${year}_${ssp}_0_0`;
     try {
-      let data = predictCacheRef.current.get(cacheKey);
+      let data = PREDICT_CACHE.get(cacheKey);
       if (!data) {
         const res = await fetch('/api/engine', {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -399,7 +401,11 @@ const MapModule = React.memo(function MapModule({
           }
           throw new Error(String(data.error));
         }
-        predictCacheRef.current.set(cacheKey, data);
+        if (PREDICT_CACHE.size >= MAX_PREDICT_CACHE) {
+          const oldestKey = PREDICT_CACHE.keys().next().value;
+          if (oldestKey) PREDICT_CACHE.delete(oldestKey);
+        }
+        PREDICT_CACHE.set(cacheKey, data);
       }
       if (controller.signal.aborted) return;
 
