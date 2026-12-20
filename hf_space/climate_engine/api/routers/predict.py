@@ -308,7 +308,25 @@ async def predict(request: Request, req: PredictionRequest, response: Response):
         proj["hw_days_raw"] = round(mono_hw_raw, 1)
         _prev_tx5d, _prev_txx, _prev_hw, _prev_hw_raw = mono_tx5d, mono_txx, mono_hw, mono_hw_raw
 
-    # ── 6. Zone-aware chart series ────────────────────────────────────────────
+    # ── 6. Zone-aware chart series & wet-bulb profiles ────────────────────────
+    wb_results = await asyncio.gather(
+        *[
+            fetch_wetbulb_profile(lat, lng, ssp_code, yr)
+            for yr in chart_years
+        ],
+        return_exceptions=True,
+    )
+    wb_profiles: dict = {}
+    for yr, wb_res in zip(chart_years, wb_results):
+        if isinstance(wb_res, Exception):
+            logger.warning(
+                "[predict] Physical wet-bulb unavailable for year=%d (%s); falling back to legacy estimate.",
+                yr,
+                wb_res,
+            )
+            continue
+        wb_profiles[yr] = wb_res
+
     heatwave_chart: list = []
     economic_chart: list = []
 
@@ -316,20 +334,23 @@ async def predict(request: Request, req: PredictionRequest, response: Response):
         if yr not in projections:
             continue
         proj = projections[yr]
-        hw_days = proj.get("hw_days_raw", proj["hw_days"])
+        hw_days_raw = proj.get("hw_days_raw", proj["hw_days"])
+        hw_days_chart = proj["hw_days"]
         mean_temp = proj["mean_temp_c"]
         tx5d = proj["tx5d_c"]
+        wb_yr = wb_profiles.get(yr)
 
         loss = compute_hybrid_economic_loss(
             city_gdp=gdp,
             t_mean=mean_temp,
             tx5d=tx5d,
-            hw_days=hw_days,
+            hw_days=hw_days_chart,
             gdp_per_capita=gdp_pc,
+            wbt_max_c=wb_yr["projected_wb_c"] if wb_yr else None,
         )
         loss_mit = loss * (1.0 - total_cooling * 0.05)
 
-        heatwave_chart.append({"year": str(yr), "val": int(hw_days)})
+        heatwave_chart.append({"year": str(yr), "val": int(hw_days_raw)})
         economic_chart.append({
             "year": str(yr),
             "noAction": round(loss / 1_000_000, 1),
@@ -349,14 +370,7 @@ async def predict(request: Request, req: PredictionRequest, response: Response):
     mean_temp_tgt = tgt["mean_temp_c"]
     temp_excess = max(0.0, tx5d - p95)
 
-    wb_profile: Optional[dict] = None
-    try:
-        wb_profile = await fetch_wetbulb_profile(lat, lng, ssp_code, target_year)
-    except Exception as exc:
-        logger.warning(
-            "[predict] Physical wet-bulb unavailable (%s); falling back to legacy estimate.",
-            exc,
-        )
+    wb_profile: Optional[dict] = wb_profiles.get(target_year)
 
     true_wbt_proj = wb_profile["projected_wb_c"] if wb_profile else None
 
