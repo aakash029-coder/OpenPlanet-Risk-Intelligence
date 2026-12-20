@@ -68,9 +68,16 @@ function getGlobalTrendNote(params: {
     };
   }
   if (r2 < r1) {
+    const midDelta = r2 - r1;
+    const midPhrase =
+      midDelta < -0.3
+        ? `Mid-record dip reflects natural decadal variability (a quieter heatwave decade) rather than cooling; ${targetYear} CMIP6 warming (${rp.toFixed(1)}°C) anchors forced radiative warming to the recent climatological baseline.`
+        : midDelta > 0.3
+        ? `Mid-record spike reflects intense single-decade heatwave clusters inside a 10-yr window; ${targetYear} CMIP6 warming (${rp.toFixed(1)}°C) anchors forced radiative warming to the recent climatological baseline.`
+        : `10-yr windows reflect natural climate variability (ENSO/regional circulation) around a warming trend; ${targetYear} CMIP6 warming (${rp.toFixed(1)}°C) anchors forced radiative warming to the recent climatological baseline.`;
     return {
       label: "EXTREME-EVENT VARIANCE",
-      text: `30-yr net shift: ${fmtDelta(netTx)} Tx5d${meanPart}. Mid-record dip reflects single-decade extreme heatwaves inside a 10-yr window rather than cooling; ${futureClause}`,
+      text: `30-yr net shift: ${fmtDelta(netTx)} Tx5d${meanPart}. ${midPhrase}`,
     };
   }
   if (r2 > r3) {
