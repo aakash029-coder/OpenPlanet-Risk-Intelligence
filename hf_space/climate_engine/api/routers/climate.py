@@ -35,6 +35,7 @@ from climate_engine.api.physics import (
     compute_biome_cooling,
 )
 from climate_engine.api.physics.koppen import classify_koppen_live
+from climate_engine.science import compute_healthcare_vuln_mult, get_climate_regime
 from climate_engine.api._helpers import (
     _data_unavailable,
     _normalize_ssp,
@@ -201,12 +202,22 @@ async def climate_risk(request: Request, req: ClimateRiskRequest, response: Resp
                 true_wbt=true_wbt_yr,
             )
 
+            urban_prof = socio.get("urban_profile") or {}
+            effective_koppen = urban_prof.get("koppen_code") or koppen_code
+            built_up_pct = urban_prof.get("built_pct")
+            sci_regime = get_climate_regime(effective_koppen)
+            hc_vuln_mult = compute_healthcare_vuln_mult(
+                urban_prof.get("hospitals_per_100k"),
+                urban_prof.get("hdi_2020"),
+            )
+            eff_vuln = vuln * sci_regime.mort_acclim_mult * hc_vuln_mult
+
             deaths = _gasparrini_mortality(
                 pop=pop,
                 baseline_death_rate_per1000=death_rate,
                 temp_excess_c=temp_excess,
                 hw_days=hw_days,
-                vulnerability_multiplier=vuln,
+                vulnerability_multiplier=eff_vuln,
             )
 
             econ_loss = compute_hybrid_economic_loss(
@@ -216,6 +227,8 @@ async def climate_risk(request: Request, req: ClimateRiskRequest, response: Resp
                 hw_days=hw_days,
                 gdp_per_capita=gdp_pc,
                 wbt_max_c=true_wbt_yr,
+                koppen_code=effective_koppen,
+                built_up_pct=built_up_pct,
             )
             econ_scope = describe_economic_scope(
                 t_mean=mean_temp,
@@ -239,7 +252,7 @@ async def climate_risk(request: Request, req: ClimateRiskRequest, response: Resp
                 death_rate=death_rate,
                 hw_days=hw_days,
                 temp_excess=temp_excess,
-                vuln=vuln,
+                vuln=eff_vuln,
                 gdp=gdp,
                 mean_temp=mean_temp,
                 tx5d=tx5d,

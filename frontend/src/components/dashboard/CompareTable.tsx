@@ -156,7 +156,7 @@ const METRICS: MetricConfig[] = [
   {
     key: 'attributable_deaths',
     label: 'Attributable Deaths',
-    subLabel: 'Acute proxy · Gasparrini et al. (2017)',
+    subLabel: 'Acute heat-only proxy · Gasparrini et al. (2017)',
     unit: 'est/yr',
     fmt: (v) => Math.round(v).toLocaleString('en-US'),
     fmtDelta: (d) => `+${Math.round(d).toLocaleString('en-US')}/yr`,

@@ -50,6 +50,7 @@ from climate_engine.api.physics import (
 )
 from climate_engine.api.physics.koppen import classify_koppen_live
 from climate_engine.api.physics.accuracy_guard import verify_prediction
+from climate_engine.science import compute_healthcare_vuln_mult, get_climate_regime
 from climate_engine.api._helpers import (
     _data_unavailable,
     _normalize_ssp,
@@ -330,6 +331,15 @@ async def predict(request: Request, req: PredictionRequest, response: Response):
     heatwave_chart: list = []
     economic_chart: list = []
 
+    urban_prof = socio.get("urban_profile") or {}
+    effective_koppen = urban_prof.get("koppen_code") or koppen_code
+    built_up_pct = urban_prof.get("built_pct")
+    hospitals_per_100k = urban_prof.get("hospitals_per_100k")
+    hdi_val = urban_prof.get("hdi_2020")
+    sci_regime = get_climate_regime(effective_koppen)
+    hc_vuln_mult = compute_healthcare_vuln_mult(hospitals_per_100k, hdi_val)
+    eff_vuln = vuln * sci_regime.mort_acclim_mult * hc_vuln_mult
+
     for yr in chart_years:
         if yr not in projections:
             continue
@@ -347,6 +357,8 @@ async def predict(request: Request, req: PredictionRequest, response: Response):
             hw_days=hw_days_chart,
             gdp_per_capita=gdp_pc,
             wbt_max_c=wb_yr["projected_wb_c"] if wb_yr else None,
+            koppen_code=effective_koppen,
+            built_up_pct=built_up_pct,
         )
         loss_mit = loss * (1.0 - total_cooling * 0.05)
 
@@ -393,7 +405,7 @@ async def predict(request: Request, req: PredictionRequest, response: Response):
         baseline_death_rate_per1000=death_rate,
         temp_excess_c=temp_excess,
         hw_days=hw_days_tgt,
-        vulnerability_multiplier=vuln,
+        vulnerability_multiplier=eff_vuln,
     )
 
     final_loss = compute_hybrid_economic_loss(
@@ -403,6 +415,8 @@ async def predict(request: Request, req: PredictionRequest, response: Response):
         hw_days=hw_days_tgt,
         gdp_per_capita=gdp_pc,
         wbt_max_c=wb_profile["projected_wb_c"] if wb_profile else None,
+        koppen_code=effective_koppen,
+        built_up_pct=built_up_pct,
     )
     econ_scope = describe_economic_scope(
         t_mean=mean_temp_tgt,
@@ -538,7 +552,7 @@ async def predict(request: Request, req: PredictionRequest, response: Response):
         death_rate=death_rate,
         hw_days=hw_days_tgt,
         temp_excess=temp_excess,
-        vuln=vuln,
+        vuln=eff_vuln,
         gdp=gdp,
         mean_temp=mean_temp_tgt,
         tx5d=tx5d,

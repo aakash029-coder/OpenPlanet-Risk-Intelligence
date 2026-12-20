@@ -6,6 +6,12 @@ from __future__ import annotations
 import math
 
 from .wetbulb import _stull_wetbulb
+from climate_engine.science import (
+    compute_ac_shield,
+    compute_outdoor_labor_share,
+    compute_udi_wbt_offset,
+    get_climate_regime,
+)
 
 
 def apply_burke_formula(gdp_share: float, t_mean: float) -> float:
@@ -88,16 +94,25 @@ def compute_hybrid_economic_breakdown(
     hw_days: float,
     gdp_per_capita: float | None = None,
     wbt_max_c: float | None = None,
+    koppen_code: str | None = None,
+    built_up_pct: float | None = None,
 ) -> dict[str, float | str]:
     """
     Resolve economic damages and return full branch-aware component breakdown
-    using Dunne (2013) shaded WBGT + Kjellstrom (2018) / Parsons (2021) erf labor loss
-    alongside reduced-form Burke et al. (2018) chronic decay.
+    using Science v2 5-regime stratification, income/AC attenuation,
+    Dunne (2013) shaded WBGT + Kjellstrom (2018) / Parsons (2021) erf labor loss,
+    and reduced-form Burke et al. (2018) chronic decay.
     """
     total_days = 365.0
     hw_days_capped = min(365.0, max(0.0, float(hw_days)))
     normal_days = max(0.0, total_days - hw_days_capped)
     safe_gdp = max(1.0, float(city_gdp))
+
+    regime = get_climate_regime(koppen_code)
+    udi_offset = compute_udi_wbt_offset(built_up_pct, regime)
+    gdp_pc_val = float(gdp_per_capita) if gdp_per_capita is not None and gdp_per_capita > 0 else 12000.0
+    s_outdoor = compute_outdoor_labor_share(gdp_pc_val)
+    ac_shield = compute_ac_shield(gdp_pc_val, regime)
 
     # 1. Baseline chronic heat operation (applies when annual t_mean > 13°C)
     normal_economy_share = (normal_days / total_days) * city_gdp
@@ -106,9 +121,16 @@ def compute_hybrid_economic_breakdown(
     # 2. Acute heatwave labor productivity shock via Dunne (2013) + Kjellstrom (2018)
     extreme_economy_share = (hw_days_capped / total_days) * city_gdp
     adaptation_threshold = min(34.0, max(26.0, t_mean + 8.0))
+    if wbt_max_c is not None:
+        eff_wbt_max_c: float | None = float(wbt_max_c) + udi_offset
+    elif udi_offset != 0.0:
+        eff_wbt_max_c = _stull_wetbulb(float(tx5d), 50.0).wbt_celsius + udi_offset
+    else:
+        eff_wbt_max_c = None
+
     labor = compute_dunne_kjellstrom_labor_loss(
         tx5d=tx5d,
-        wbt_max_c=wbt_max_c,
+        wbt_max_c=eff_wbt_max_c,
         gdp_per_capita=gdp_per_capita,
     )
 
@@ -117,31 +139,25 @@ def compute_hybrid_economic_breakdown(
     else:
         extreme_loss_raw = apply_burke_formula(extreme_economy_share, t_mean)
 
-    raw_sum = baseline_loss_raw + extreme_loss_raw
-    total_loss = raw_sum
-    baseline_loss = baseline_loss_raw
-    extreme_loss = extreme_loss_raw
-    branch = "burke_ilo_hybrid"
-    ac_factor = 1.0
+    # 3. Science v2 sector/AC attenuation + anti-double-counting combination
+    l_labor = extreme_loss_raw * s_outdoor * (1.0 - 0.5 * ac_shield)
+    l_macro = baseline_loss_raw * (1.0 - 0.65 * ac_shield)
+    total_loss = max(l_macro, l_labor) + 0.35 * min(l_macro, l_labor)
+    baseline_loss = l_macro
+    extreme_loss = max(0.0, total_loss - baseline_loss)
+    branch = "science_v2_hybrid"
+    ac_factor = 1.0 - 0.65 * ac_shield
 
-    # ── Archetype Adjustment 1: Cool / High-Altitude Anomaly Disruption Floor ──
+    # ── Archetype Adjustment: Cool / High-Altitude Anomaly Disruption Floor ──
     if tx5d < 26.0 and hw_days_capped > 0:
         anomaly_floor = city_gdp * 0.00015 * (hw_days_capped / total_days)
-        if anomaly_floor > raw_sum:
+        if anomaly_floor > total_loss:
             total_loss = anomaly_floor
-            baseline_loss = baseline_loss_raw
+            baseline_loss = l_macro
             extreme_loss = max(0.0, total_loss - baseline_loss)
             branch = "cool_anomaly_floor"
         elif t_mean <= 13.0:
             branch = "cool_anomaly_floor"
-
-    # ── Archetype Adjustment 2: Tropical High-Income Indoor Adaptation Dampener ──
-    if gdp_per_capita is not None and t_mean > 24.0 and tx5d < 36.5 and gdp_per_capita > 40000:
-        ac_factor = 0.38
-        total_loss *= ac_factor
-        baseline_loss *= ac_factor
-        extreme_loss *= ac_factor
-        branch = "tropical_ac_service"
 
     return {
         "total_loss_usd": float(total_loss),
@@ -156,6 +172,10 @@ def compute_hybrid_economic_breakdown(
         "total_pct_gdp": float(total_loss / safe_gdp * 100.0),
         "adaptation_threshold_c": float(adaptation_threshold),
         "ac_dampener_factor": float(ac_factor),
+        "ac_shield": round(ac_shield, 4),
+        "s_outdoor": round(s_outdoor, 4),
+        "udi_wbt_offset_c": round(udi_offset, 3),
+        "regime": regime.name,
         "wbgt_shade_c": labor["wbgt_shade_c"],
         "heavy_loss_pct": labor["heavy_loss_pct"],
         "moderate_loss_pct": labor["moderate_loss_pct"],
@@ -171,11 +191,14 @@ def compute_hybrid_economic_loss(
     hw_days: float,
     gdp_per_capita: float | None = None,
     wbt_max_c: float | None = None,
+    koppen_code: str | None = None,
+    built_up_pct: float | None = None,
 ) -> float:
     """
     Resolves economic damages using a bipartite modeling approach:
     1. Reduced-form Burke et al. (2018) chronic macro decay (when T_mean > 13°C)
     2. WBGT-based labor productivity loss (Dunne 2013 + Kjellstrom 2018 / Parsons 2021 erf)
+    with Science v2 5-regime AC/sector attenuation.
     """
     return float(
         compute_hybrid_economic_breakdown(
@@ -185,6 +208,8 @@ def compute_hybrid_economic_loss(
             hw_days=hw_days,
             gdp_per_capita=gdp_per_capita,
             wbt_max_c=wbt_max_c,
+            koppen_code=koppen_code,
+            built_up_pct=built_up_pct,
         )["total_loss_usd"]
     )
 

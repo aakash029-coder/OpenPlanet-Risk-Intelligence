@@ -152,24 +152,23 @@ def test_economic_loss_archetype_adjustments():
     assert abs(lapaz_loss - expected_floor) < 1e-3
     assert 1e5 < lapaz_loss < 3e6  # ~$0.25M to $3M realistic non-zero floor
 
-    # 2. Tropical high-income indoor adaptation dampener (Singapore, Hong Kong)
-    # T_mean > 24, Tx5d < 36.5, GDP_pc > 40000
-    sg_base = dict(city_gdp=500e9, t_mean=28.0, tx5d=35.0, hw_days=150.0)
-    unadjusted_sg = physics.compute_hybrid_economic_loss(gdp_per_capita=30000, **sg_base)
-    adjusted_sg = physics.compute_hybrid_economic_loss(gdp_per_capita=85000, **sg_base)
-    assert abs(adjusted_sg - unadjusted_sg * 0.38) < 1e-3
+    # 2. Tropical high-income smooth AC & outdoor-sector attenuation (Singapore, Hong Kong)
+    sg_base = dict(city_gdp=500e9, t_mean=28.0, tx5d=35.0, hw_days=150.0, koppen_code="Af")
+    mid_income_sg = physics.compute_hybrid_economic_loss(gdp_per_capita=30000, **sg_base)
+    high_income_sg = physics.compute_hybrid_economic_loss(gdp_per_capita=85000, **sg_base)
+    assert high_income_sg < mid_income_sg
 
-    # 3. Untouched cities:
-    # Hot desert city (Dubai: Tx5d=47 > 36.5) -> dampener not triggered
+    # 3. Smooth income/AC attenuation in hot-arid cities (Dubai):
+    # Higher GDP/capita yields stronger AC shield and lower outdoor labor share
     dxb_high_pc = physics.compute_hybrid_economic_loss(
-        city_gdp=100e9, t_mean=30.0, tx5d=47.0, hw_days=100.0, gdp_per_capita=60000
+        city_gdp=100e9, t_mean=30.0, tx5d=47.0, hw_days=100.0, gdp_per_capita=60000, koppen_code="BWh"
     )
     dxb_low_pc = physics.compute_hybrid_economic_loss(
-        city_gdp=100e9, t_mean=30.0, tx5d=47.0, hw_days=100.0, gdp_per_capita=30000
+        city_gdp=100e9, t_mean=30.0, tx5d=47.0, hw_days=100.0, gdp_per_capita=30000, koppen_code="BWh"
     )
-    assert dxb_high_pc == dxb_low_pc
+    assert dxb_high_pc < dxb_low_pc
 
-    # Developing tropical city (Kolkata: GDP_pc=2500 < 40000, Tx5d=42 > 36.5) -> untouched
+    # Developing tropical city (Kolkata: GDP_pc=2500) retains full physical heat risk
     kolkata = physics.compute_hybrid_economic_loss(
         city_gdp=50e9, t_mean=27.0, tx5d=42.0, hw_days=60.0, gdp_per_capita=2500
     )

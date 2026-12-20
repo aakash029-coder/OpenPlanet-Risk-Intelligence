@@ -810,7 +810,7 @@ export const RightPanel = React.memo(({ isInitialized, isLoading = false, select
               )}
             </div>
             <p className="mt-1 text-[10.5px] font-sans text-[#8b95a5] leading-tight">
-              Acute proxy · Gasparrini 2017
+              Acute heat-only proxy · Gasparrini 2017
             </p>
             {isSimulating && mitigatedData && <SavedBadge value={mitigatedData.savedDeaths || '0'} />}
             <AuditButton label="Show derivation" onClick={() => openAudit('mortality')} />
