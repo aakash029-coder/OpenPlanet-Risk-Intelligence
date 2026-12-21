@@ -164,7 +164,30 @@ STRICT RULES:
 2. Each section must be 2–3 dense, concrete, publication-grade sentences in crisp authoritative prose (no fluff, no filler, no bullet lists).
 3. USE ONLY the exact numbers, metrics, city attributes, constraints, and data sources present in the supplied JSON payload.
 4. NEVER invent numbers, percentages, citations, or cooling rates not in the payload. If a metric is null, omit it cleanly rather than guessing.
-5. Output strict JSON only—no markdown fences or extra commentary."""
+5. Never print raw snake_case internal identifiers (refer to economic_branch in natural prose such as "hybrid chronic–acute" or "temperate acute-shock").
+6. Output strict JSON only—no markdown fences or extra commentary."""
+
+
+_BRANCH_LABELS: Dict[str, str] = {
+    "science_v2_hybrid": "hybrid chronic–acute",
+    "temperate_acute_shock": "temperate acute-shock",
+    "cool_anomaly_floor": "cool-anomaly disruption floor",
+}
+
+
+def _join_prose(items: list[str]) -> str:
+    if not items:
+        return ""
+    if len(items) == 1:
+        return items[0]
+    if len(items) == 2:
+        return f"{items[0]} and {items[1]}"
+    return f"{', '.join(items[:-1])}, and {items[-1]}"
+
+
+def _format_flood_types(raw: str) -> str:
+    parts = [p.strip().lower() for p in re.split(r"\s*[&,/]\s*", raw) if p.strip()]
+    return _join_prose(parts) or raw.lower()
 
 
 def build_analyst_brief_payload(
@@ -277,20 +300,21 @@ def build_deterministic_analyst_brief(payload: Dict[str, Any]) -> Dict[str, str]
     loss_str = payload.get("total_loss_formatted") or _fmt_loss(float(payload.get("total_loss_usd", 0.0)))
     pct_gdp = payload.get("total_pct_gdp", 0.0)
     branch = payload.get("economic_branch", "science_v2_hybrid")
+    branch_label = _BRANCH_LABELS.get(branch, "hybrid chronic–acute")
 
     if branch == "temperate_acute_shock":
         mech_phrase = (
-            "under the temperate_acute_shock pathway, where acute heat-dome spikes disrupt grid load, "
+            f"under the {branch_label} pathway, where acute heat-dome spikes disrupt grid load, "
             "hospital capacity, and unacclimatized indoor environments despite modest annual mean temperatures"
         )
     elif branch == "cool_anomaly_floor":
         mech_phrase = (
-            "under the cool_anomaly_floor pathway, capturing localized P95 heatwave disruption "
+            f"under the {branch_label} pathway, capturing localized P95 heatwave disruption "
             "in high-altitude or cool-climate urban systems"
         )
     else:
         mech_phrase = (
-            "under the science_v2_hybrid pathway, combining chronic Burke macroeconomic drag with "
+            f"under the {branch_label} pathway, combining chronic Burke macroeconomic drag with "
             "acute Dunne–Kjellstrom WBGT labor productivity losses attenuated by income-linked AC adoption"
         )
 
@@ -314,7 +338,7 @@ def build_deterministic_analyst_brief(payload: Dict[str, Any]) -> Dict[str, str]
         morph_bits.append(f"{payload['current_tree_canopy_pct']:.1f}% baseline tree canopy")
     if payload.get("current_surface_albedo") is not None:
         morph_bits.append(f"{payload['current_surface_albedo']:.3f} surface albedo")
-    morph_clause = ", ".join(morph_bits) if morph_bits else "dense urban surface geometry"
+    morph_clause = _join_prose(morph_bits) if morph_bits else "dense urban surface geometry"
 
     hydro_bits = []
     if payload.get("koppen_label") and payload.get("koppen_code"):
@@ -325,7 +349,8 @@ def build_deterministic_analyst_brief(payload: Dict[str, Any]) -> Dict[str, str]
         ws_lbl = f" ({payload['water_stress_label']})" if payload.get("water_stress_label") else ""
         hydro_bits.append(f"baseline water stress of {payload['water_stress_score']:.1f}/5{ws_lbl}")
     if payload.get("dominant_flood_type") and payload.get("rx1day_mm") is not None:
-        hydro_bits.append(f"dominant {payload['dominant_flood_type'].lower()} flood exposure (Rx1day {payload['rx1day_mm']:.0f} mm)")
+        flood_prose = _format_flood_types(str(payload["dominant_flood_type"]))
+        hydro_bits.append(f"dominant {flood_prose} flood exposure (Rx1day {payload['rx1day_mm']:.0f} mm)")
     hydro_clause = " and ".join(hydro_bits) if hydro_bits else "regional hydro-climatic forcing"
 
     causal_chain = (
@@ -375,8 +400,9 @@ def build_deterministic_analyst_brief(payload: Dict[str, Any]) -> Dict[str, str]
             f"area-averaged cooling, preventing ~{payload.get('lives_saved', 0):,} deaths/yr and saving {payload.get('gdp_saved_formatted', '$0.0M')}/yr."
         )
 
+    reason_clean = reason.strip().rstrip(".") + "."
     constrained_adapt = (
-        f"Priority interventions pair {primary_act} with {secondary_act}, reflecting that {reason.rstrip('.')} "
+        f"Priority interventions pair {primary_act} with {secondary_act}: {reason_clean} "
         f"Implementation is bounded by {caps_clause}.{water_clause}{sens_clause}{sim_clause}"
     )
 
