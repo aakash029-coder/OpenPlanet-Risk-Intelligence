@@ -8,6 +8,7 @@ Provider-neutral LLM client configured via environment variables:
 
 Supports OpenAI-compatible APIs including Groq, OpenRouter, Ollama, vLLM, etc.
 AI is optional; climate calculations must work without it.
+Analyst Summary uses Gemini Flash, then Groq, then deterministic synthesis.
 """
 
 from __future__ import annotations
@@ -17,12 +18,19 @@ import json
 import logging
 import os
 import re
-from typing import Any, Dict, Optional
+import time
+from collections import OrderedDict
+from decimal import Decimal, InvalidOperation
+from typing import Any, Callable, Dict, Optional
+
+import httpx
 
 try:
     from openai import AsyncOpenAI
 except Exception:  # pragma: no cover
     AsyncOpenAI = None  # type: ignore
+
+from climate_engine.services.climate_phenomena import get_local_climate_phenomena
 
 logger = logging.getLogger(__name__)
 
@@ -57,7 +65,7 @@ def _get_llm_client() -> AsyncOpenAI:
                             api_key = val
                         if api_key:
                             break
-                    except Exception:
+                    except InvalidOperation:
                         continue
         except Exception:
             pass
@@ -154,8 +162,14 @@ TONE:
 # 1. Analyst Summary Brief (4-section deterministic + LLM parity)
 # ─────────────────────────────────────────────────────────────────────────────
 
-_ANALYST_BRIEF_CACHE: Dict[tuple, Dict[str, str]] = {}
+_ANALYST_BRIEF_CACHE: OrderedDict[tuple, tuple[float, Dict[str, str]]] = OrderedDict()
 _MAX_BRIEF_CACHE = 256
+_ANALYST_BRIEF_CACHE_TTL_SECONDS = 900
+_ANALYST_PROVIDER_TIMEOUT_SECONDS = 8.0
+_NUMBER_PATTERN = re.compile(
+    r"(?<![\w.])[-+]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?(?:[eE][-+]?\d+)?%?(?![\w.])"
+)
+_SNAKE_CASE_PATTERN = re.compile(r"\b[a-z][a-z0-9]*(?:_[a-z0-9]+)+\b")
 
 _ANALYST_SYSTEM_PROMPT = """You are a senior climate-economics analyst writing an executive urban heat risk brief.
 STRICT RULES:
@@ -166,7 +180,8 @@ STRICT RULES:
 4. NEVER invent numbers, percentages, citations, or cooling rates not in the payload. If a metric is null, omit it cleanly rather than guessing.
 5. Never print raw snake_case internal identifiers. Render economic_branch using clean prose labels: "science_v2_hybrid" as "hybrid chronic–acute" and "temperate_acute_shock" as "temperate acute-shock".
 6. Format multi-flood lists with an Oxford comma, such as "pluvial, riverine, and coastal"; never join flood types with ampersands.
-7. Output strict JSON only—no markdown fences or extra commentary."""
+7. In causal_chain, weave the local_phenomena names and physical mechanisms naturally into the prose.
+8. Output strict JSON only—no markdown fences or extra commentary."""
 
 
 _BRANCH_LABELS: Dict[str, str] = {
@@ -211,6 +226,9 @@ def build_analyst_brief_payload(
     ucdb_id: Optional[int] = None,
     city_name: str,
     country_name: str = "",
+    lat: Optional[float] = None,
+    lon: Optional[float] = None,
+    country_code: Optional[str] = None,
     pop_2025: float = 0,
     pop_density_per_km2: Optional[float] = None,
     koppen_code: Optional[str] = None,
@@ -252,6 +270,7 @@ def build_analyst_brief_payload(
         "ucdb_id": ucdb_id,
         "city_name": city_name,
         "country_name": country_name,
+        "local_phenomena": get_local_climate_phenomena(lat, lon, country_code, koppen_code),
         "pop_2025": round(float(pop_2025)) if pop_2025 else 0,
         "pop_density_per_km2": round(float(pop_density_per_km2)) if pop_density_per_km2 is not None else None,
         "koppen_code": koppen_code,
@@ -301,6 +320,136 @@ def _attach_legacy_aliases(brief: Dict[str, str]) -> Dict[str, str]:
         "infrastructure": brief["constrained_adaptation"],
         "mitigation": brief["scope_and_caveats"],
     }
+
+
+def _provider_api_key(setting_name: str) -> str:
+    key = os.environ.get(setting_name, "").strip()
+    if key:
+        return key
+    try:
+        from climate_engine.settings import settings
+
+        value = getattr(settings, setting_name, "")
+        if hasattr(value, "get_secret_value"):
+            return value.get_secret_value()
+        return value.strip() if isinstance(value, str) else ""
+    except Exception as exc:
+        logger.debug("[llm_service] Could not load %s from settings (%s).", setting_name, type(exc).__name__)
+        return ""
+
+
+def _numeric_values(text: str) -> set[Decimal]:
+    values = set()
+    for match in _NUMBER_PATTERN.finditer(text):
+        try:
+            values.add(Decimal(match.group().replace(",", "").rstrip("%")))
+        except Exception:
+            continue
+    return values
+
+
+def _validated_analyst_brief(raw_text: str, payload: Dict[str, Any]) -> Dict[str, str]:
+    parsed = json.loads(raw_text)
+    required_keys = {
+        "executive_thesis",
+        "causal_chain",
+        "constrained_adaptation",
+        "scope_and_caveats",
+    }
+    if not isinstance(parsed, dict) or set(parsed) != required_keys:
+        raise ValueError("LLM response did not contain exactly the required brief sections.")
+
+    values = [parsed[key].strip() for key in required_keys if isinstance(parsed[key], str)]
+    if len(values) != len(required_keys) or any(not value for value in values):
+        raise ValueError("LLM response contained missing or non-string brief sections.")
+    if any(_SNAKE_CASE_PATTERN.search(value) for value in values):
+        raise ValueError("LLM response contained an internal snake_case identifier.")
+
+    allowed_numbers = _numeric_values(json.dumps(payload, ensure_ascii=False))
+    if not set().union(*(_numeric_values(value) for value in values)).issubset(allowed_numbers):
+        raise ValueError("LLM response introduced a number absent from the verified payload.")
+
+    return _attach_legacy_aliases({
+        key: _format_flood_mentions(parsed[key].strip())
+        for key in required_keys
+    })
+
+
+async def _request_gemini_brief(payload: Dict[str, Any], api_key: str) -> Dict[str, str]:
+    request_body = {
+        "systemInstruction": {"parts": [{"text": _ANALYST_SYSTEM_PROMPT}]},
+        "contents": [{
+            "role": "user",
+            "parts": [{"text": json.dumps(payload, ensure_ascii=False)}],
+        }],
+        "generationConfig": {
+            "responseMimeType": "application/json",
+            "temperature": 0.15,
+            "maxOutputTokens": 900,
+        },
+    }
+    async with httpx.AsyncClient(timeout=_ANALYST_PROVIDER_TIMEOUT_SECONDS, trust_env=False) as client:
+        response = await client.post(
+            "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent",
+            headers={"x-goog-api-key": api_key},
+            json=request_body,
+        )
+    response.raise_for_status()
+    response_body = response.json()
+    raw_text = response_body["candidates"][0]["content"]["parts"][0]["text"].strip()
+    return _validated_analyst_brief(raw_text, payload)
+
+
+async def _request_groq_brief(payload: Dict[str, Any], api_key: str) -> Dict[str, str]:
+    if AsyncOpenAI is None:
+        raise RuntimeError("openai package is unavailable.")
+    client = AsyncOpenAI(
+        api_key=api_key,
+        base_url="https://api.groq.com/openai/v1",
+        timeout=_ANALYST_PROVIDER_TIMEOUT_SECONDS,
+        max_retries=0,
+    )
+    try:
+        response = await client.chat.completions.create(
+            model="llama-3.3-70b-versatile",
+            messages=[
+                {"role": "system", "content": _ANALYST_SYSTEM_PROMPT},
+                {"role": "user", "content": json.dumps(payload, ensure_ascii=False)},
+            ],
+            temperature=0.15,
+            max_tokens=900,
+            response_format={"type": "json_object"},
+        )
+    finally:
+        await client.close()
+    raw_text = (response.choices[0].message.content or "").strip()
+    return _validated_analyst_brief(raw_text, payload)
+
+
+def _cached_analyst_brief(cache_key: tuple) -> Optional[Dict[str, str]]:
+    cached = _ANALYST_BRIEF_CACHE.get(cache_key)
+    if cached is None:
+        return None
+    expires_at, brief = cached
+    if expires_at <= time.monotonic():
+        del _ANALYST_BRIEF_CACHE[cache_key]
+        return None
+    _ANALYST_BRIEF_CACHE.move_to_end(cache_key)
+    return brief
+
+
+def _store_analyst_brief(cache_key: tuple, brief: Dict[str, str]) -> None:
+    now = time.monotonic()
+    for key, (expires_at, _) in list(_ANALYST_BRIEF_CACHE.items()):
+        if expires_at <= now:
+            del _ANALYST_BRIEF_CACHE[key]
+    _ANALYST_BRIEF_CACHE[cache_key] = (
+        now + _ANALYST_BRIEF_CACHE_TTL_SECONDS,
+        brief,
+    )
+    _ANALYST_BRIEF_CACHE.move_to_end(cache_key)
+    while len(_ANALYST_BRIEF_CACHE) > _MAX_BRIEF_CACHE:
+        _ANALYST_BRIEF_CACHE.popitem(last=False)
 
 
 def build_deterministic_analyst_brief(payload: Dict[str, Any]) -> Dict[str, str]:
@@ -369,10 +518,29 @@ def build_deterministic_analyst_brief(payload: Dict[str, Any]) -> Dict[str, str]
         hydro_bits.append(f"dominant {flood_prose} flood exposure (Rx1day {payload['rx1day_mm']:.0f} mm)")
     hydro_clause = " and ".join(hydro_bits) if hydro_bits else "regional hydro-climatic forcing"
 
+    local_phenomena = payload.get("local_phenomena")
+    if not isinstance(local_phenomena, list) or not local_phenomena:
+        local_phenomena = get_local_climate_phenomena(
+            None, None, None, payload.get("koppen_code")
+        )
+    phenomena_bits = [
+        f"{item['name']}—{item['mechanism']}"
+        for item in local_phenomena
+        if isinstance(item, dict) and item.get("name") and item.get("mechanism")
+    ]
+    if not phenomena_bits:
+        phenomena_bits = [
+            f"{item['name']}—{item['mechanism']}"
+            for item in get_local_climate_phenomena(
+                None, None, None, payload.get("koppen_code")
+            )
+        ]
+    phenomena_clause = _join_prose(phenomena_bits)
+
     causal_chain = (
         f"Urban thermal amplification in {city} is governed by {morph_clause}, which elevates daytime sensible "
         f"heat storage and slows nocturnal cooling within a {hydro_clause}. "
-        f"When multi-day >P95 heatwaves coincide with elevated humidity and peak grid demand, rising shaded WBGT "
+        f"Regional forcing includes {phenomena_clause}. When multi-day >P95 heatwaves coincide with elevated humidity and peak grid demand, rising shaded WBGT "
         f"compresses outdoor and industrial work capacity while compounding cardiovascular mortality among older and medically vulnerable cohorts."
     )
 
@@ -457,8 +625,8 @@ async def generate_strategic_analysis(
 ) -> dict:
     """
     Generate a 4-section Analyst Summary brief using the verified live payload.
-    Uses cached LLM synthesis when an API key is configured, falling back seamlessly
-    to the deterministic builder on any missing key, timeout, or API error.
+    Uses TTL/LRU-cached Gemini then Groq synthesis, falling back to the deterministic
+    builder when keys are missing or a provider fails.
     """
     payload = brief_payload or build_analyst_brief_payload(
         city_name=city,
@@ -472,51 +640,48 @@ async def generate_strategic_analysis(
         total_loss_usd=calc_loss_usd,
     )
 
+    ucdb_id = payload.get("ucdb_id")
+    cache_location = (
+        ucdb_id
+        if ucdb_id is not None
+        else ("city", str(payload.get("city_name", city)).casefold())
+    )
     cache_key = (
-        payload.get("ucdb_id") or str(payload.get("city_name", city)).lower(),
+        cache_location,
         str(payload.get("ssp", ssp)),
         str(payload.get("year", year)),
-        int(payload.get("canopy_offset", canopy)),
-        int(payload.get("albedo_offset", coolRoof)),
+        round(float(payload.get("canopy_offset", canopy)), 1),
+        round(float(payload.get("albedo_offset", coolRoof)), 1),
     )
-    if cache_key in _ANALYST_BRIEF_CACHE:
-        return _ANALYST_BRIEF_CACHE[cache_key]
+    cached = _cached_analyst_brief(cache_key)
+    if cached is not None:
+        return cached
 
-    try:
-        client = _get_llm_client()
-        model = _get_default_model()
-        resp = await asyncio.wait_for(
-            client.chat.completions.create(
-                model=model,
-                messages=[
-                    {"role": "system", "content": _ANALYST_SYSTEM_PROMPT},
-                    {"role": "user", "content": json.dumps(payload, ensure_ascii=False)},
-                ],
-                temperature=0.15,
-                max_tokens=900,
-                response_format={"type": "json_object"},
-            ),
-            timeout=3.0,
-        )
-        raw_text = (resp.choices[0].message.content or "").strip()
-        parsed = json.loads(raw_text)
-        req_keys = ("executive_thesis", "causal_chain", "constrained_adaptation", "scope_and_caveats")
-        if all(isinstance(parsed.get(k), str) and parsed[k].strip() for k in req_keys):
-            result = _attach_legacy_aliases({
-                k: _format_flood_mentions(parsed[k].strip())
-                for k in req_keys
-            })
-            if len(_ANALYST_BRIEF_CACHE) >= _MAX_BRIEF_CACHE:
-                _ANALYST_BRIEF_CACHE.pop(next(iter(_ANALYST_BRIEF_CACHE)))
-            _ANALYST_BRIEF_CACHE[cache_key] = result
-            return result
-    except Exception as exc:
-        logger.debug("[llm_service] LLM brief unavailable (%s); using deterministic builder.", exc)
+    providers: tuple[tuple[str, str, Callable[[Dict[str, Any], str], Any]], ...] = (
+        ("Gemini", "GEMINI_API_KEY", _request_gemini_brief),
+        ("Groq", "GROQ_API_KEY", _request_groq_brief),
+    )
+    for provider_name, setting_name, request in providers:
+        api_key = _provider_api_key(setting_name)
+        if not api_key:
+            continue
+        try:
+            result = await asyncio.wait_for(
+                request(payload, api_key),
+                timeout=_ANALYST_PROVIDER_TIMEOUT_SECONDS,
+            )
+        except Exception as exc:
+            logger.info(
+                "[llm_service] %s Analyst Summary provider failed (%s); trying next tier.",
+                provider_name,
+                type(exc).__name__,
+            )
+            continue
+        _store_analyst_brief(cache_key, result)
+        return result
 
     deterministic = build_deterministic_analyst_brief(payload)
-    if len(_ANALYST_BRIEF_CACHE) >= _MAX_BRIEF_CACHE:
-        _ANALYST_BRIEF_CACHE.pop(next(iter(_ANALYST_BRIEF_CACHE)))
-    _ANALYST_BRIEF_CACHE[cache_key] = deterministic
+    _store_analyst_brief(cache_key, deterministic)
     return deterministic
 
 # ─────────────────────────────────────────────────────────────────────────────

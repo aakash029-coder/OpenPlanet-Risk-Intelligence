@@ -53,6 +53,7 @@ class Settings(BaseSettings):
     )
 
     # ── API credentials ───────────────────────────────────────────────────
+    GEMINI_API_KEY: SecretStr = SecretStr("")
     GROQ_API_KEY: SecretStr = SecretStr("")
     ECMWF_UID: SecretStr = SecretStr("")
     ECMWF_API_KEY: SecretStr = SecretStr("")
