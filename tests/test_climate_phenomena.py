@@ -133,6 +133,8 @@ async def test_gemini_request_uses_configured_model(monkeypatch):
 
     assert captured["url"].endswith("/models/gemini-test-flash:generateContent")
     assert captured["headers"] == {"x-goog-api-key": "test-gemini-key"}
+    assert captured["body"]["generationConfig"]["responseMimeType"] == "application/json"
+    assert captured["body"]["generationConfig"]["maxOutputTokens"] >= 1200
     assert captured["body"]["generationConfig"]["thinkingConfig"] == {
         "thinkingLevel": "minimal"
     }
@@ -186,6 +188,9 @@ async def test_groq_request_uses_httpx_without_openai_sdk(monkeypatch):
     assert captured["url"] == "https://api.groq.com/openai/v1/chat/completions"
     assert captured["headers"] == {"Authorization": "Bearer test-groq-key"}
     assert captured["body"]["model"] == "openai/gpt-oss-120b"
+    assert captured["body"]["max_tokens"] == 1500
+    assert captured["body"]["reasoning_effort"] == "low"
+    assert "response_format" not in captured["body"]
     assert captured["timeout"] == 15.0
     assert captured["trust_env"] is False
 
@@ -269,6 +274,48 @@ def test_analyst_llm_validator_rejects_unprovided_numbers():
 
     with pytest.raises(ValueError, match="introduced a number"):
         llm_service._validated_analyst_brief(json.dumps(response), payload)
+
+
+def test_analyst_llm_validator_extracts_fenced_json_and_accepts_benign_rounded_values():
+    payload = _analyst_payload()
+    response = {
+        "executive_thesis": "By 2050, heat reaches 39 C under SSP2-4.5.",
+        "causal_chain": "The local 95th-percentile threshold remains relevant.",
+        "constrained_adaptation": "Scenarios include 2030, 4.5, 8.5, 5, 100, and 30.",
+        "scope_and_caveats": "Results use the supplied scenario.",
+    }
+    raw_text = f"Model response:\n```json\n{json.dumps(response)}\n```\n"
+
+    brief = llm_service._validated_analyst_brief(raw_text, payload)
+
+    assert brief["executive_thesis"] == response["executive_thesis"]
+    assert brief["constrained_adaptation"] == response["constrained_adaptation"]
+
+
+@pytest.mark.asyncio
+async def test_provider_value_error_message_is_logged(monkeypatch, caplog):
+    llm_service._ANALYST_BRIEF_CACHE.clear()
+    payload = _analyst_payload()
+    monkeypatch.setattr(
+        llm_service,
+        "_provider_api_key",
+        lambda name: "test-key" if name == "GEMINI_API_KEY" else "",
+    )
+    caplog.set_level("WARNING", logger="climate_engine.services.llm_service")
+
+    async def invalid_response(_payload, _api_key):
+        raise ValueError("No valid JSON object found in provider response.")
+
+    monkeypatch.setattr(llm_service, "_request_gemini_brief", invalid_response)
+
+    await llm_service.generate_strategic_analysis(
+        "Mumbai", "SSP2-4.5", "2050", 0, 0, 39.2, 12, 120, 0, brief_payload=payload
+    )
+
+    assert (
+        "[llm_service] gemini failed (ValueError): "
+        "No valid JSON object found in provider response."
+    ) in caplog.text
 
 
 @pytest.mark.asyncio

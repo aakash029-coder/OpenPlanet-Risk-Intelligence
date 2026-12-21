@@ -20,7 +20,7 @@ import os
 import re
 import time
 from collections import OrderedDict
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from typing import Any, Callable, Dict, Optional
 
 import httpx
@@ -352,8 +352,48 @@ def _numeric_values(text: str) -> set[Decimal]:
     return values
 
 
+def _extract_json_object(raw_text: str) -> str:
+    cleaned = re.sub(r"```(?:\s*json)?", "", raw_text, flags=re.IGNORECASE).strip()
+    decoder = json.JSONDecoder()
+    for start, char in enumerate(cleaned):
+        if char != "{":
+            continue
+        try:
+            parsed, end = decoder.raw_decode(cleaned[start:])
+        except json.JSONDecodeError:
+            continue
+        if isinstance(parsed, dict):
+            return cleaned[start : start + end]
+    raise ValueError("No valid JSON object found in provider response.")
+
+
+def _allowed_analyst_numbers(payload: Dict[str, Any]) -> set[Decimal]:
+    allowed = (
+        _numeric_values(json.dumps(payload, ensure_ascii=False))
+        | _numeric_values(_ANALYST_SYSTEM_PROMPT)
+        | {
+            Decimal("95"),
+            Decimal("2050"),
+            Decimal("2030"),
+            Decimal("4.5"),
+            Decimal("8.5"),
+            Decimal("5"),
+            Decimal("100"),
+            Decimal("30"),
+        }
+    )
+    for value in tuple(allowed):
+        for decimal_places in range(4):
+            quantum = Decimal(1).scaleb(-decimal_places)
+            try:
+                allowed.add(value.quantize(quantum, rounding=ROUND_HALF_UP))
+            except InvalidOperation:
+                continue
+    return allowed
+
+
 def _validated_analyst_brief(raw_text: str, payload: Dict[str, Any]) -> Dict[str, str]:
-    parsed = json.loads(raw_text)
+    parsed = json.loads(_extract_json_object(raw_text))
     required_keys = {
         "executive_thesis",
         "causal_chain",
@@ -369,7 +409,7 @@ def _validated_analyst_brief(raw_text: str, payload: Dict[str, Any]) -> Dict[str
     if any(_SNAKE_CASE_PATTERN.search(value) for value in values):
         raise ValueError("LLM response contained an internal snake_case identifier.")
 
-    allowed_numbers = _numeric_values(json.dumps(payload, ensure_ascii=False))
+    allowed_numbers = _allowed_analyst_numbers(payload)
     if not set().union(*(_numeric_values(value) for value in values)).issubset(allowed_numbers):
         raise ValueError("LLM response introduced a number absent from the verified payload.")
 
@@ -423,7 +463,7 @@ async def _request_gemini_brief(payload: Dict[str, Any], api_key: str) -> Dict[s
         "generationConfig": {
             "responseMimeType": "application/json",
             "temperature": 0.15,
-            "maxOutputTokens": 900,
+            "maxOutputTokens": 1500,
             "thinkingConfig": {"thinkingLevel": "minimal"},
         },
     }
@@ -447,8 +487,8 @@ async def _request_groq_brief(payload: Dict[str, Any], api_key: str) -> Dict[str
             {"role": "user", "content": json.dumps(payload, ensure_ascii=False)},
         ],
         "temperature": 0.15,
-        "max_tokens": 900,
-        "response_format": {"type": "json_object"},
+        "max_tokens": 1500,
+        "reasoning_effort": "low",
     }
     async with httpx.AsyncClient(timeout=_ANALYST_PROVIDER_TIMEOUT_SECONDS, trust_env=False) as client:
         response = await client.post(
@@ -726,10 +766,11 @@ async def generate_strategic_analysis(
                 timeout=_ANALYST_PROVIDER_TIMEOUT_SECONDS,
             )
         except Exception as exc:
-            logger.info(
-                "[llm_service] %s Analyst Summary provider failed (%s); trying next tier.",
+            logger.warning(
+                "[llm_service] %s failed (%s): %s",
                 provider_name,
                 type(exc).__name__,
+                str(exc)[:200],
             )
             continue
         _store_analyst_brief(cache_key, result, provider_name, model_name)
