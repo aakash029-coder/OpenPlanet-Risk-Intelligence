@@ -25,7 +25,11 @@ from climate_engine.services.socioeconomic_service import (
     GeocodingResult,
 )
 from climate_engine.services.historical_service import fetch_historical_eras
-from climate_engine.services.llm_service import generate_strategic_analysis
+from climate_engine.services.llm_service import (
+    build_analyst_brief_payload,
+    generate_strategic_analysis,
+)
+from climate_engine.api.physics.economics import compute_hybrid_economic_breakdown
 from climate_engine.api.physics import (
     ClimateZone,
     ZoneClassification,
@@ -607,6 +611,54 @@ async def predict(request: Request, req: PredictionRequest, response: Response):
     # ── 9. Optional AI narrative ───────────────────────────────────────────────
     ai: Optional[dict] = None
     try:
+        _econ_breakdown = compute_hybrid_economic_breakdown(
+            city_gdp=gdp,
+            t_mean=mean_temp_tgt,
+            tx5d=tx5d,
+            hw_days=hw_days_tgt,
+            gdp_per_capita=gdp_pc,
+            wbt_max_c=wb_profile["projected_wb_c"] if wb_profile else None,
+            koppen_code=effective_koppen,
+            built_up_pct=built_up_pct,
+        )
+        _brief_payload = build_analyst_brief_payload(
+            ucdb_id=urban_prof.get("ucdb_id"),
+            city_name=urban_prof.get("city_name") or location_hint,
+            country_name=urban_prof.get("country_name") or (geo.country_code or ""),
+            pop_2025=urban_prof.get("pop_2025") or pop,
+            pop_density_per_km2=urban_prof.get("pop_density_per_km2"),
+            koppen_code=effective_koppen,
+            koppen_label=urban_prof.get("koppen_label") or city_climate_intelligence.koppen_label,
+            lcz_label=urban_prof.get("lcz_label"),
+            built_pct=urban_prof.get("built_pct"),
+            building_height_avg_m=urban_prof.get("building_height_avg_m"),
+            current_tree_canopy_pct=urban_prof.get("current_tree_canopy_pct"),
+            current_surface_albedo=urban_prof.get("current_surface_albedo"),
+            water_stress_score=urban_prof.get("water_stress_score"),
+            water_stress_label=urban_prof.get("water_stress_label"),
+            drought_risk_score=urban_prof.get("drought_risk_score"),
+            dominant_flood_type=urban_prof.get("dominant_flood_type"),
+            rx1day_mm=urban_prof.get("rx1day_mm"),
+            ssp=req.ssp,
+            year=req.year,
+            peak_txx_c=round(txx, 1),
+            heatwave_days=int(round(hw_days_tgt)),
+            attributable_deaths=deaths,
+            total_loss_usd=final_loss,
+            total_pct_gdp=float(_econ_breakdown.get("total_pct_gdp", 0.0)),
+            economic_branch=str(_econ_breakdown.get("branch", "science_v2_hybrid")),
+            mitigation_primary_action=urban_prof.get("mitigation_primary_action"),
+            mitigation_secondary_action=urban_prof.get("mitigation_secondary_action"),
+            mitigation_reason=urban_prof.get("mitigation_reason"),
+            max_feasible_canopy_increase_pct=urban_prof.get("max_feasible_canopy_increase_pct"),
+            paintable_roof_fraction_cap=urban_prof.get("paintable_roof_fraction_cap"),
+            canopy_water_warning=bool(biome_cooling.get("canopy_water_warning")),
+            canopy_max_c=biome_cooling.get("canopy_max_c"),
+            albedo_max_c=biome_cooling.get("albedo_max_c"),
+            canopy_offset=req.canopy,
+            albedo_offset=req.coolRoof,
+            cooling_c=float(biome_cooling.get("dry_cooling_c", 0.0)),
+        )
         ai = await generate_strategic_analysis(
             location_hint,
             req.ssp,
@@ -617,6 +669,7 @@ async def predict(request: Request, req: PredictionRequest, response: Response):
             int(hw_days_tgt),
             deaths,
             final_loss,
+            brief_payload=_brief_payload,
         )
     except Exception as exc:
         logger.warning("[predict] AI narrative failed (non-fatal): %s", exc)

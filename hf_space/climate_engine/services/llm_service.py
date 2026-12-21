@@ -151,8 +151,254 @@ TONE:
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# 1. Strategic analysis (4-card JSON) — FULLY DETERMINISTIC (NO AI WRITING)
+# 1. Analyst Summary Brief (4-section deterministic + LLM parity)
 # ─────────────────────────────────────────────────────────────────────────────
+
+_ANALYST_BRIEF_CACHE: Dict[tuple, Dict[str, str]] = {}
+_MAX_BRIEF_CACHE = 256
+
+_ANALYST_SYSTEM_PROMPT = """You are a senior climate-economics analyst writing an executive urban heat risk brief.
+STRICT RULES:
+1. Return a valid JSON object with EXACTLY 4 string keys:
+   "executive_thesis", "causal_chain", "constrained_adaptation", "scope_and_caveats".
+2. Each section must be 2–3 dense, concrete, publication-grade sentences in crisp authoritative prose (no fluff, no filler, no bullet lists).
+3. USE ONLY the exact numbers, metrics, city attributes, constraints, and data sources present in the supplied JSON payload.
+4. NEVER invent numbers, percentages, citations, or cooling rates not in the payload. If a metric is null, omit it cleanly rather than guessing.
+5. Output strict JSON only—no markdown fences or extra commentary."""
+
+
+def build_analyst_brief_payload(
+    *,
+    ucdb_id: Optional[int] = None,
+    city_name: str,
+    country_name: str = "",
+    pop_2025: float = 0,
+    pop_density_per_km2: Optional[float] = None,
+    koppen_code: Optional[str] = None,
+    koppen_label: Optional[str] = None,
+    lcz_label: Optional[str] = None,
+    built_pct: Optional[float] = None,
+    building_height_avg_m: Optional[float] = None,
+    current_tree_canopy_pct: Optional[float] = None,
+    current_surface_albedo: Optional[float] = None,
+    water_stress_score: Optional[float] = None,
+    water_stress_label: Optional[str] = None,
+    drought_risk_score: Optional[float] = None,
+    dominant_flood_type: Optional[str] = None,
+    rx1day_mm: Optional[float] = None,
+    ssp: str = "SSP2-4.5",
+    year: str | int = "2050",
+    peak_txx_c: float = 0.0,
+    heatwave_days: int = 0,
+    attributable_deaths: int = 0,
+    total_loss_usd: float = 0.0,
+    total_pct_gdp: float = 0.0,
+    economic_branch: str = "science_v2_hybrid",
+    mitigation_primary_action: Optional[str] = None,
+    mitigation_secondary_action: Optional[str] = None,
+    mitigation_reason: Optional[str] = None,
+    max_feasible_canopy_increase_pct: Optional[float] = None,
+    paintable_roof_fraction_cap: Optional[float] = None,
+    canopy_water_warning: bool = False,
+    canopy_max_c: Optional[float] = None,
+    albedo_max_c: Optional[float] = None,
+    canopy_offset: int = 0,
+    albedo_offset: int = 0,
+    cooling_c: float = 0.0,
+    lives_saved: int = 0,
+    gdp_saved: float = 0.0,
+) -> Dict[str, Any]:
+    """Assemble verified live metrics for the active city Analyst Summary brief."""
+    return {
+        "ucdb_id": ucdb_id,
+        "city_name": city_name,
+        "country_name": country_name,
+        "pop_2025": round(float(pop_2025)) if pop_2025 else 0,
+        "pop_density_per_km2": round(float(pop_density_per_km2)) if pop_density_per_km2 is not None else None,
+        "koppen_code": koppen_code,
+        "koppen_label": koppen_label,
+        "lcz_label": lcz_label,
+        "built_pct": round(float(built_pct), 1) if built_pct is not None else None,
+        "building_height_avg_m": round(float(building_height_avg_m), 1) if building_height_avg_m is not None else None,
+        "current_tree_canopy_pct": round(float(current_tree_canopy_pct), 1) if current_tree_canopy_pct is not None else None,
+        "current_surface_albedo": round(float(current_surface_albedo), 3) if current_surface_albedo is not None else None,
+        "water_stress_score": round(float(water_stress_score), 2) if water_stress_score is not None else None,
+        "water_stress_label": water_stress_label,
+        "drought_risk_score": round(float(drought_risk_score), 2) if drought_risk_score is not None else None,
+        "dominant_flood_type": dominant_flood_type,
+        "rx1day_mm": round(float(rx1day_mm), 1) if rx1day_mm is not None else None,
+        "ssp": str(ssp),
+        "year": str(year),
+        "peak_txx_c": round(float(peak_txx_c), 1),
+        "heatwave_days": int(heatwave_days),
+        "attributable_deaths": int(attributable_deaths),
+        "total_loss_usd": round(float(total_loss_usd)),
+        "total_loss_formatted": _fmt_loss(float(total_loss_usd)),
+        "total_pct_gdp": round(float(total_pct_gdp), 2),
+        "economic_branch": economic_branch,
+        "mitigation_primary_action": mitigation_primary_action,
+        "mitigation_secondary_action": mitigation_secondary_action,
+        "mitigation_reason": mitigation_reason,
+        "max_feasible_canopy_increase_pct": round(float(max_feasible_canopy_increase_pct), 1) if max_feasible_canopy_increase_pct is not None else None,
+        "paintable_roof_fraction_cap": round(float(paintable_roof_fraction_cap), 2) if paintable_roof_fraction_cap is not None else None,
+        "canopy_water_warning": bool(canopy_water_warning),
+        "canopy_max_c": round(float(canopy_max_c), 2) if canopy_max_c is not None else None,
+        "albedo_max_c": round(float(albedo_max_c), 2) if albedo_max_c is not None else None,
+        "canopy_offset": int(canopy_offset),
+        "albedo_offset": int(albedo_offset),
+        "cooling_c": round(float(cooling_c), 2),
+        "lives_saved": int(lives_saved),
+        "gdp_saved": round(float(gdp_saved)),
+        "gdp_saved_formatted": _fmt_loss(float(gdp_saved)) if gdp_saved > 0 else "$0.0M",
+    }
+
+
+def _attach_legacy_aliases(brief: Dict[str, str]) -> Dict[str, str]:
+    """Attach legacy keys so existing PDF/consumers keep working seamlessly."""
+    return {
+        **brief,
+        "mortality": brief["executive_thesis"],
+        "economic": brief["causal_chain"],
+        "infrastructure": brief["constrained_adaptation"],
+        "mitigation": brief["scope_and_caveats"],
+    }
+
+
+def build_deterministic_analyst_brief(payload: Dict[str, Any]) -> Dict[str, str]:
+    """Build a publication-grade 4-section Analyst Summary brief without an LLM."""
+    city = payload.get("city_name") or "Target City"
+    country = payload.get("country_name")
+    place = f"{city}, {country}" if country and country.lower() not in city.lower() else city
+    ssp = payload.get("ssp", "SSP2-4.5")
+    year = payload.get("year", "2050")
+    txx = payload.get("peak_txx_c", 0.0)
+    hw = payload.get("heatwave_days", 0)
+    deaths = payload.get("attributable_deaths", 0)
+    loss_str = payload.get("total_loss_formatted") or _fmt_loss(float(payload.get("total_loss_usd", 0.0)))
+    pct_gdp = payload.get("total_pct_gdp", 0.0)
+    branch = payload.get("economic_branch", "science_v2_hybrid")
+
+    if branch == "temperate_acute_shock":
+        mech_phrase = (
+            "under the temperate_acute_shock pathway, where acute heat-dome spikes disrupt grid load, "
+            "hospital capacity, and unacclimatized indoor environments despite modest annual mean temperatures"
+        )
+    elif branch == "cool_anomaly_floor":
+        mech_phrase = (
+            "under the cool_anomaly_floor pathway, capturing localized P95 heatwave disruption "
+            "in high-altitude or cool-climate urban systems"
+        )
+    else:
+        mech_phrase = (
+            "under the science_v2_hybrid pathway, combining chronic Burke macroeconomic drag with "
+            "acute Dunne–Kjellstrom WBGT labor productivity losses attenuated by income-linked AC adoption"
+        )
+
+    pop_val = payload.get("pop_2025") or 0
+    pop_str = f"across {pop_val:,} residents " if pop_val > 0 else ""
+    exec_thesis = (
+        f"Under {ssp} at {year}, {place} faces a projected annual peak temperature (Peak TXx) of {txx}°C "
+        f"and {hw} extreme-heat days/yr above the local 95th-percentile threshold. "
+        f"Acute thermal exposure {pop_str}drives an estimated {deaths:,} heat-attributable deaths/yr and "
+        f"{loss_str}/yr in direct economic output loss ({pct_gdp:.2f}% of city GDP) {mech_phrase}."
+    )
+
+    morph_bits = []
+    if payload.get("lcz_label"):
+        morph_bits.append(f"{payload['lcz_label']} morphology")
+    if payload.get("built_pct") is not None:
+        morph_bits.append(f"{payload['built_pct']:.1f}% impervious built surface")
+    if payload.get("building_height_avg_m") is not None:
+        morph_bits.append(f"{payload['building_height_avg_m']:.1f} m mean building height")
+    if payload.get("current_tree_canopy_pct") is not None:
+        morph_bits.append(f"{payload['current_tree_canopy_pct']:.1f}% baseline tree canopy")
+    if payload.get("current_surface_albedo") is not None:
+        morph_bits.append(f"{payload['current_surface_albedo']:.3f} surface albedo")
+    morph_clause = ", ".join(morph_bits) if morph_bits else "dense urban surface geometry"
+
+    hydro_bits = []
+    if payload.get("koppen_label") and payload.get("koppen_code"):
+        hydro_bits.append(f"{payload['koppen_label']} ({payload['koppen_code']}) climate regime")
+    elif payload.get("koppen_code"):
+        hydro_bits.append(f"{payload['koppen_code']} climate regime")
+    if payload.get("water_stress_score") is not None:
+        ws_lbl = f" ({payload['water_stress_label']})" if payload.get("water_stress_label") else ""
+        hydro_bits.append(f"baseline water stress of {payload['water_stress_score']:.1f}/5{ws_lbl}")
+    if payload.get("dominant_flood_type") and payload.get("rx1day_mm") is not None:
+        hydro_bits.append(f"dominant {payload['dominant_flood_type'].lower()} flood exposure (Rx1day {payload['rx1day_mm']:.0f} mm)")
+    hydro_clause = " and ".join(hydro_bits) if hydro_bits else "regional hydro-climatic forcing"
+
+    causal_chain = (
+        f"Urban thermal amplification in {city} is governed by {morph_clause}, which elevates daytime sensible "
+        f"heat storage and slows nocturnal cooling within a {hydro_clause}. "
+        f"When multi-day >P95 heatwaves coincide with elevated humidity and peak grid demand, rising shaded WBGT "
+        f"compresses outdoor and industrial work capacity while compounding cardiovascular mortality among older and medically vulnerable cohorts."
+    )
+
+    primary_act = payload.get("mitigation_primary_action") or "High-Albedo Cool Roofs & Targeted Shade"
+    secondary_act = payload.get("mitigation_secondary_action") or "Heat-Health Early Warning Systems"
+    reason = payload.get("mitigation_reason") or (
+        "reflective surfaces and targeted vegetative shade reduce peak radiative load where urban geometry permits"
+    )
+    cap_parts = []
+    if payload.get("max_feasible_canopy_increase_pct") is not None:
+        cap_parts.append(f"a feasible canopy expansion cap of +{payload['max_feasible_canopy_increase_pct']:.0f}%")
+    if payload.get("paintable_roof_fraction_cap") is not None:
+        roof_pct = round(float(payload["paintable_roof_fraction_cap"]) * 100.0)
+        cap_parts.append(f"a paintable roof albedo cap of +{roof_pct}%")
+    caps_clause = " and ".join(cap_parts) if cap_parts else "city-specific land-cover limits"
+
+    water_clause = (
+        " Because water stress reaches >=3.0/5, mass irrigation-dependent tree planting faces acute hydrological "
+        "trade-offs, prioritizing drought-tolerant species and cool roofs."
+        if payload.get("canopy_water_warning")
+        else ""
+    )
+
+    sens_bits = []
+    if payload.get("canopy_max_c") is not None:
+        sens_bits.append(f"biome canopy ceiling of {payload['canopy_max_c']:.2f}°C")
+    if payload.get("albedo_max_c") is not None:
+        sens_bits.append(f"albedo ceiling of {payload['albedo_max_c']:.2f}°C")
+    sens_clause = (
+        f" City-scale area-averaged cooling sensitivity scales against a {' and '.join(sens_bits)}."
+        if sens_bits
+        else ""
+    )
+
+    c_off = payload.get("canopy_offset", 0)
+    a_off = payload.get("albedo_offset", 0)
+    sim_clause = ""
+    if c_off > 0 or a_off > 0:
+        sim_clause = (
+            f" Active simulation (+{c_off}% canopy, +{a_off}% albedo) yields {payload.get('cooling_c', 0.0):.2f}°C "
+            f"area-averaged cooling, preventing ~{payload.get('lives_saved', 0):,} deaths/yr and saving {payload.get('gdp_saved_formatted', '$0.0M')}/yr."
+        )
+
+    constrained_adapt = (
+        f"Priority interventions pair {primary_act} with {secondary_act}, reflecting that {reason.rstrip('.')} "
+        f"Implementation is bounded by {caps_clause}.{water_clause}{sens_clause}{sim_clause}"
+    )
+
+    state_label = (
+        f"active adaptation simulation (+{c_off}% canopy, +{a_off}% albedo)"
+        if (c_off > 0 or a_off > 0)
+        else "unmitigated baseline forcing"
+    )
+    scope_caveats = (
+        f"Figures represent {state_label} under {ssp} at {year}; economic totals capture direct labor productivity "
+        f"and reduced-form macroeconomic drag only (excluding insured infrastructure damage and public healthcare outlays). "
+        f"Cooling offsets are city-scale area-averaged estimates rather than localized street-level shade or land-surface temperature (LST). "
+        f"Data lineage: EC JRC GHS-UCDB R2024A, Copernicus ERA5 (0.25°), CMIP6 multi-model ensemble, and WRI Aqueduct 4.0."
+    )
+
+    return _attach_legacy_aliases({
+        "executive_thesis": exec_thesis,
+        "causal_chain": causal_chain,
+        "constrained_adaptation": constrained_adapt,
+        "scope_and_caveats": scope_caveats,
+    })
+
 
 async def generate_strategic_analysis(
     city: str,
@@ -164,47 +410,68 @@ async def generate_strategic_analysis(
     calc_heatwaves: int,
     calc_deaths: int,
     calc_loss_usd: float,
+    brief_payload: Optional[Dict[str, Any]] = None,
 ) -> dict:
     """
-    Fully deterministic 4-card climate risk brief.
-    NO LLM generation for core cards — eliminates all hallucination risk.
+    Generate a 4-section Analyst Summary brief using the verified live payload.
+    Uses cached LLM synthesis when an API key is configured, falling back seamlessly
+    to the deterministic builder on any missing key, timeout, or API error.
     """
+    payload = brief_payload or build_analyst_brief_payload(
+        city_name=city,
+        ssp=ssp,
+        year=year,
+        canopy_offset=canopy,
+        albedo_offset=coolRoof,
+        peak_txx_c=calc_temp,
+        heatwave_days=calc_heatwaves,
+        attributable_deaths=calc_deaths,
+        total_loss_usd=calc_loss_usd,
+    )
 
-    loss_str = _fmt_loss(calc_loss_usd)
+    cache_key = (
+        payload.get("ucdb_id") or str(payload.get("city_name", city)).lower(),
+        str(payload.get("ssp", ssp)),
+        str(payload.get("year", year)),
+        int(payload.get("canopy_offset", canopy)),
+        int(payload.get("albedo_offset", coolRoof)),
+    )
+    if cache_key in _ANALYST_BRIEF_CACHE:
+        return _ANALYST_BRIEF_CACHE[cache_key]
 
     try:
-        return {
-            "mortality": (
-                f"CAUSE: Elevated temperature ({calc_temp}°C) and {calc_heatwaves} heatwave days increase thermal stress. "
-                f"EFFECT: {calc_deaths:,} attributable deaths. "
-                f"SOLUTION: Heat mitigation and exposure reduction."
+        client = _get_llm_client()
+        model = _get_default_model()
+        resp = await asyncio.wait_for(
+            client.chat.completions.create(
+                model=model,
+                messages=[
+                    {"role": "system", "content": _ANALYST_SYSTEM_PROMPT},
+                    {"role": "user", "content": json.dumps(payload, ensure_ascii=False)},
+                ],
+                temperature=0.15,
+                max_tokens=900,
+                response_format={"type": "json_object"},
             ),
+            timeout=3.0,
+        )
+        raw_text = (resp.choices[0].message.content or "").strip()
+        parsed = json.loads(raw_text)
+        req_keys = ("executive_thesis", "causal_chain", "constrained_adaptation", "scope_and_caveats")
+        if all(isinstance(parsed.get(k), str) and parsed[k].strip() for k in req_keys):
+            result = _attach_legacy_aliases({k: parsed[k].strip() for k in req_keys})
+            if len(_ANALYST_BRIEF_CACHE) >= _MAX_BRIEF_CACHE:
+                _ANALYST_BRIEF_CACHE.pop(next(iter(_ANALYST_BRIEF_CACHE)))
+            _ANALYST_BRIEF_CACHE[cache_key] = result
+            return result
+    except Exception as exc:
+        logger.debug("[llm_service] LLM brief unavailable (%s); using deterministic builder.", exc)
 
-            "economic": (
-                f"CAUSE: Temperature of {calc_temp}°C reduces labor productivity during {calc_heatwaves} heatwave days. "
-                f"EFFECT: {loss_str} economic loss. "
-                f"SOLUTION: Heat-resilient work systems and scheduling adjustments."
-            ),
-
-            "infrastructure": (
-                f"CAUSE: Sustained temperature of {calc_temp}°C increases thermal load on urban systems. "
-                f"EFFECT: elevated stress on cooling and energy infrastructure. "
-                f"SOLUTION: load management and passive cooling infrastructure."
-            ),
-
-            "mitigation": (
-                "CAUSE: Urban heat accumulation. "
-                "EFFECT: increased surface temperature above ambient. "
-                "SOLUTION: Vegetation cover triggers evapotranspiration cooling; "
-                "reflective roofing reduces absorbed solar radiation. "
-                "Every 10% canopy increase delivers approximately 1.2°C peak cooling; "
-                "every 10% cool roof deployment delivers approximately 0.8°C."
-            ),
-        }
-
-    except Exception as e:
-        logger.error("[llm_service] deterministic generation failed: %s", e)
-        return _fallback_error("Deterministic Generation Failed", str(e))
+    deterministic = build_deterministic_analyst_brief(payload)
+    if len(_ANALYST_BRIEF_CACHE) >= _MAX_BRIEF_CACHE:
+        _ANALYST_BRIEF_CACHE.pop(next(iter(_ANALYST_BRIEF_CACHE)))
+    _ANALYST_BRIEF_CACHE[cache_key] = deterministic
+    return deterministic
 
 # ─────────────────────────────────────────────────────────────────────────────
 # 2. Research narrative (single paragraph, plain text)

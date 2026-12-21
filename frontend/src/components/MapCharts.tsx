@@ -622,42 +622,59 @@ export const AnalyticsSection = React.memo(({
             </span>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-3 mb-6">
-            <AiCard text={aiAnalysis.mortality} title="Mortality Risk" severity="CRITICAL" />
-            <AiCard text={aiAnalysis.economic} title="Economic Impact" severity="HIGH" />
-            <AiCard text={aiAnalysis.infrastructure} title="Infrastructure" severity="HIGH" />
-
-            <div className="border border-white/[0.08] bg-[#131922] p-4 rounded-xl h-full flex flex-col gap-3">
-              <div className="flex items-start justify-between gap-2 pb-2.5 border-b border-white/[0.06]">
-                <p className="font-sans text-[13px] font-semibold text-[#F3F6FA]">
-                  Mitigation Potential
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 mb-6">
+            {[
+              {
+                label: 'Executive Thesis',
+                tag: 'RISK PROFILE',
+                tagColor: '#E89B3C',
+                body: aiAnalysis.executive_thesis || aiAnalysis.mortality,
+              },
+              {
+                label: 'Causal Chain',
+                tag: 'MECHANISM',
+                tagColor: '#4B9CD3',
+                body: aiAnalysis.causal_chain || aiAnalysis.economic,
+              },
+              {
+                label: 'Constrained Adaptation',
+                tag: 'TRADE-OFFS',
+                tagColor: '#34B37E',
+                body:
+                  aiAnalysis.constrained_adaptation ||
+                  aiAnalysis.infrastructure ||
+                  'Adjust adaptation sliders to evaluate city-constrained mitigation impact.',
+              },
+              {
+                label: 'Scope & Caveats',
+                tag: 'PROVENANCE',
+                tagColor: '#9AA5B4',
+                body:
+                  aiAnalysis.scope_and_caveats ||
+                  aiAnalysis.mitigation ||
+                  'CMIP6 multi-model ensemble projections calibrated against ERA5 historical baselines.',
+              },
+            ].map((sec) => (
+              <div
+                key={sec.label}
+                className="border border-white/[0.08] bg-[#131922] p-4 rounded-xl h-full flex flex-col gap-2.5"
+              >
+                <div className="flex items-start justify-between gap-2 pb-2 border-b border-white/[0.06]">
+                  <p className="font-sans text-[13px] font-semibold text-[#F3F6FA]">
+                    {sec.label}
+                  </p>
+                  <span
+                    className="font-sans text-[10px] font-semibold uppercase tracking-[0.06em]"
+                    style={{ color: sec.tagColor }}
+                  >
+                    {sec.tag}
+                  </span>
+                </div>
+                <p className="font-sans text-[12.5px] leading-relaxed text-[#CBD5E1] flex-grow">
+                  {sec.body}
                 </p>
-                <span className="font-sans text-[10px] font-semibold uppercase tracking-[0.06em] text-[#34B37E]">
-                  STRONG
-                </span>
               </div>
-              <p className="font-sans text-[12.5px] leading-relaxed text-[#9AA5B4] flex-grow">
-                {mitigatedData && mitigatedData.savedDeaths !== '0'
-                  ? `Integrated mitigation could prevent ~${mitigatedData.savedDeaths} deaths and save ${mitigatedData.savedLoss ?? 'significant'} in economic losses.`
-                  : aiAnalysis.mitigation
-                  ? aiAnalysis.mitigation.replace(/\*\*.*?\*\*:?/g, '').replace(/^:\s*/, '').trim()
-                  : 'Adjust adaptation sliders to compute mitigation impact.'}
-              </p>
-            </div>
-
-            <div className="border border-white/[0.08] bg-[#131922] p-4 rounded-xl h-full flex flex-col gap-3">
-              <div className="flex items-start justify-between gap-2 pb-2.5 border-b border-white/[0.06]">
-                <p className="font-sans text-[13px] font-semibold text-[#F3F6FA]">
-                  Data Confidence
-                </p>
-                <span className="font-sans text-[10px] font-semibold uppercase tracking-[0.06em] text-[#4B9CD3]">
-                  ENSEMBLE
-                </span>
-              </div>
-              <p className="font-sans text-[12.5px] leading-relaxed text-[#9AA5B4] flex-grow">
-                CMIP6 multi-model ensemble projections calibrated against ERA5 historical baselines.
-              </p>
-            </div>
+            ))}
           </div>
 
           {mitigatedData && (
