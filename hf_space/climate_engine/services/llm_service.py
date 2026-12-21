@@ -162,10 +162,14 @@ TONE:
 # 1. Analyst Summary Brief (4-section deterministic + LLM parity)
 # ─────────────────────────────────────────────────────────────────────────────
 
-_ANALYST_BRIEF_CACHE: OrderedDict[tuple, tuple[float, Dict[str, str]]] = OrderedDict()
+_ANALYST_BRIEF_CACHE: OrderedDict[
+    tuple, tuple[float, Dict[str, str], str, str]
+] = OrderedDict()
 _MAX_BRIEF_CACHE = 256
 _ANALYST_BRIEF_CACHE_TTL_SECONDS = 900
-_ANALYST_PROVIDER_TIMEOUT_SECONDS = 8.0
+_ANALYST_PROVIDER_TIMEOUT_SECONDS = 15.0
+_DEFAULT_GEMINI_ANALYST_MODEL = "gemini-3.5-flash-lite"
+_DEFAULT_GROQ_ANALYST_MODEL = "openai/gpt-oss-120b"
 _NUMBER_PATTERN = re.compile(
     r"(?<![\w.])[-+]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?(?:[eE][-+]?\d+)?%?(?![\w.])"
 )
@@ -375,7 +379,41 @@ def _validated_analyst_brief(raw_text: str, payload: Dict[str, Any]) -> Dict[str
     })
 
 
+def _raise_for_provider_response(
+    response: httpx.Response,
+    provider_name: str,
+    api_key: str,
+) -> None:
+    if response.status_code != 200:
+        error_body = response.text.replace(api_key, "[redacted]")
+        error_body = re.sub(
+            r"(?i)\bBearer\s+[^\s\"']+",
+            "Bearer [redacted]",
+            error_body,
+        )
+        logger.warning(
+            "[llm_service] %s Analyst Summary HTTP %d: %s",
+            provider_name,
+            response.status_code,
+            error_body[:200],
+        )
+        response.raise_for_status()
+
+
+def _configured_gemini_model() -> str:
+    from climate_engine.settings import settings
+
+    return settings.GEMINI_MODEL or _DEFAULT_GEMINI_ANALYST_MODEL
+
+
+def _configured_groq_model() -> str:
+    from climate_engine.settings import settings
+
+    return settings.GROQ_MODEL or _DEFAULT_GROQ_ANALYST_MODEL
+
+
 async def _request_gemini_brief(payload: Dict[str, Any], api_key: str) -> Dict[str, str]:
+    model_name = _configured_gemini_model()
     request_body = {
         "systemInstruction": {"parts": [{"text": _ANALYST_SYSTEM_PROMPT}]},
         "contents": [{
@@ -386,66 +424,73 @@ async def _request_gemini_brief(payload: Dict[str, Any], api_key: str) -> Dict[s
             "responseMimeType": "application/json",
             "temperature": 0.15,
             "maxOutputTokens": 900,
+            "thinkingConfig": {"thinkingLevel": "minimal"},
         },
     }
     async with httpx.AsyncClient(timeout=_ANALYST_PROVIDER_TIMEOUT_SECONDS, trust_env=False) as client:
         response = await client.post(
-            "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent",
+            f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent",
             headers={"x-goog-api-key": api_key},
             json=request_body,
         )
-    response.raise_for_status()
+    _raise_for_provider_response(response, "Gemini", api_key)
     response_body = response.json()
     raw_text = response_body["candidates"][0]["content"]["parts"][0]["text"].strip()
     return _validated_analyst_brief(raw_text, payload)
 
 
 async def _request_groq_brief(payload: Dict[str, Any], api_key: str) -> Dict[str, str]:
-    if AsyncOpenAI is None:
-        raise RuntimeError("openai package is unavailable.")
-    client = AsyncOpenAI(
-        api_key=api_key,
-        base_url="https://api.groq.com/openai/v1",
-        timeout=_ANALYST_PROVIDER_TIMEOUT_SECONDS,
-        max_retries=0,
-    )
-    try:
-        response = await client.chat.completions.create(
-            model="llama-3.3-70b-versatile",
-            messages=[
-                {"role": "system", "content": _ANALYST_SYSTEM_PROMPT},
-                {"role": "user", "content": json.dumps(payload, ensure_ascii=False)},
-            ],
-            temperature=0.15,
-            max_tokens=900,
-            response_format={"type": "json_object"},
+    request_body = {
+        "model": _configured_groq_model(),
+        "messages": [
+            {"role": "system", "content": _ANALYST_SYSTEM_PROMPT},
+            {"role": "user", "content": json.dumps(payload, ensure_ascii=False)},
+        ],
+        "temperature": 0.15,
+        "max_tokens": 900,
+        "response_format": {"type": "json_object"},
+    }
+    async with httpx.AsyncClient(timeout=_ANALYST_PROVIDER_TIMEOUT_SECONDS, trust_env=False) as client:
+        response = await client.post(
+            "https://api.groq.com/openai/v1/chat/completions",
+            headers={"Authorization": f"Bearer {api_key}"},
+            json=request_body,
         )
-    finally:
-        await client.close()
-    raw_text = (response.choices[0].message.content or "").strip()
+    _raise_for_provider_response(response, "Groq", api_key)
+    response_body = response.json()
+    raw_text = response_body["choices"][0]["message"]["content"].strip()
     return _validated_analyst_brief(raw_text, payload)
 
 
-def _cached_analyst_brief(cache_key: tuple) -> Optional[Dict[str, str]]:
+def _cached_analyst_brief(
+    cache_key: tuple,
+) -> Optional[tuple[Dict[str, str], str, str]]:
     cached = _ANALYST_BRIEF_CACHE.get(cache_key)
     if cached is None:
         return None
-    expires_at, brief = cached
+    expires_at, brief, provider_name, model_name = cached
     if expires_at <= time.monotonic():
         del _ANALYST_BRIEF_CACHE[cache_key]
         return None
     _ANALYST_BRIEF_CACHE.move_to_end(cache_key)
-    return brief
+    return brief, provider_name, model_name
 
 
-def _store_analyst_brief(cache_key: tuple, brief: Dict[str, str]) -> None:
+def _store_analyst_brief(
+    cache_key: tuple,
+    brief: Dict[str, str],
+    provider_name: str,
+    model_name: str,
+) -> None:
     now = time.monotonic()
-    for key, (expires_at, _) in list(_ANALYST_BRIEF_CACHE.items()):
+    for key, (expires_at, _, _, _) in list(_ANALYST_BRIEF_CACHE.items()):
         if expires_at <= now:
             del _ANALYST_BRIEF_CACHE[key]
     _ANALYST_BRIEF_CACHE[cache_key] = (
         now + _ANALYST_BRIEF_CACHE_TTL_SECONDS,
         brief,
+        provider_name,
+        model_name,
     )
     _ANALYST_BRIEF_CACHE.move_to_end(cache_key)
     while len(_ANALYST_BRIEF_CACHE) > _MAX_BRIEF_CACHE:
@@ -655,17 +700,27 @@ async def generate_strategic_analysis(
     )
     cached = _cached_analyst_brief(cache_key)
     if cached is not None:
-        return cached
+        brief, provider_name, model_name = cached
+        logger.info(
+            "[llm_service] Analyst Summary served by provider=%s model=%s",
+            provider_name,
+            model_name,
+        )
+        return brief
 
-    providers: tuple[tuple[str, str, Callable[[Dict[str, Any], str], Any]], ...] = (
-        ("Gemini", "GEMINI_API_KEY", _request_gemini_brief),
-        ("Groq", "GROQ_API_KEY", _request_groq_brief),
+    providers: tuple[
+        tuple[str, str, Callable[[Dict[str, Any], str], Any], Callable[[], str]],
+        ...,
+    ] = (
+        ("gemini", "GEMINI_API_KEY", _request_gemini_brief, _configured_gemini_model),
+        ("groq", "GROQ_API_KEY", _request_groq_brief, _configured_groq_model),
     )
-    for provider_name, setting_name, request in providers:
+    for provider_name, setting_name, request, model_getter in providers:
         api_key = _provider_api_key(setting_name)
         if not api_key:
             continue
         try:
+            model_name = model_getter()
             result = await asyncio.wait_for(
                 request(payload, api_key),
                 timeout=_ANALYST_PROVIDER_TIMEOUT_SECONDS,
@@ -677,11 +732,21 @@ async def generate_strategic_analysis(
                 type(exc).__name__,
             )
             continue
-        _store_analyst_brief(cache_key, result)
+        _store_analyst_brief(cache_key, result, provider_name, model_name)
+        logger.info(
+            "[llm_service] Analyst Summary served by provider=%s model=%s",
+            provider_name,
+            model_name,
+        )
         return result
 
     deterministic = build_deterministic_analyst_brief(payload)
-    _store_analyst_brief(cache_key, deterministic)
+    _store_analyst_brief(cache_key, deterministic, "deterministic", "deterministic")
+    logger.info(
+        "[llm_service] Analyst Summary served by provider=%s model=%s",
+        "deterministic",
+        "deterministic",
+    )
     return deterministic
 
 # ─────────────────────────────────────────────────────────────────────────────

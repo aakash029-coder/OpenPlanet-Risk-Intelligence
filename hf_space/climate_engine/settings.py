@@ -54,7 +54,9 @@ class Settings(BaseSettings):
 
     # ── API credentials ───────────────────────────────────────────────────
     GEMINI_API_KEY: SecretStr = SecretStr("")
+    GEMINI_MODEL: str = "gemini-3.5-flash-lite"
     GROQ_API_KEY: SecretStr = SecretStr("")
+    GROQ_MODEL: str = "openai/gpt-oss-120b"
     ECMWF_UID: SecretStr = SecretStr("")
     ECMWF_API_KEY: SecretStr = SecretStr("")
     NASA_EARTHDATA_USERNAME: SecretStr = SecretStr("")

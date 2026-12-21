@@ -61,10 +61,13 @@ def test_deterministic_brief_weaves_local_phenomena_into_causal_chain():
 
 
 @pytest.mark.asyncio
-async def test_analyst_summary_uses_deterministic_fallback_without_provider_keys(monkeypatch):
+async def test_analyst_summary_uses_deterministic_fallback_without_provider_keys(
+    monkeypatch, caplog
+):
     llm_service._ANALYST_BRIEF_CACHE.clear()
     payload = _analyst_payload()
     called = []
+    caplog.set_level("INFO", logger="climate_engine.services.llm_service")
     monkeypatch.setattr(llm_service, "_provider_api_key", lambda _name: "")
 
     async def unexpected_request(*_args):
@@ -80,6 +83,179 @@ async def test_analyst_summary_uses_deterministic_fallback_without_provider_keys
 
     assert result == llm_service.build_deterministic_analyst_brief(payload)
     assert not called
+    assert (
+        "[llm_service] Analyst Summary served by provider=deterministic "
+        "model=deterministic"
+    ) in caplog.text
+
+
+@pytest.mark.asyncio
+async def test_gemini_request_uses_configured_model(monkeypatch):
+    from climate_engine.settings import settings
+
+    payload = _analyst_payload()
+    captured = {}
+    response_text = json.dumps({
+        "executive_thesis": "Heat exposure remains material.",
+        "causal_chain": "Regional circulation shapes heat.",
+        "constrained_adaptation": "Actions remain bounded.",
+        "scope_and_caveats": "Results use the supplied scenario.",
+    })
+
+    class FakeResponse:
+        status_code = 200
+
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return {"candidates": [{"content": {"parts": [{"text": response_text}]}}]}
+
+    class FakeClient:
+        def __init__(self, *, timeout, trust_env):
+            captured["timeout"] = timeout
+            captured["trust_env"] = trust_env
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *_args):
+            return None
+
+        async def post(self, url, *, headers, json):
+            captured.update(url=url, headers=headers, body=json)
+            return FakeResponse()
+
+    monkeypatch.setattr(settings, "GEMINI_MODEL", "gemini-test-flash")
+    monkeypatch.setattr(llm_service.httpx, "AsyncClient", FakeClient)
+
+    await llm_service._request_gemini_brief(payload, "test-gemini-key")
+
+    assert captured["url"].endswith("/models/gemini-test-flash:generateContent")
+    assert captured["headers"] == {"x-goog-api-key": "test-gemini-key"}
+    assert captured["body"]["generationConfig"]["thinkingConfig"] == {
+        "thinkingLevel": "minimal"
+    }
+    assert captured["timeout"] == 15.0
+    assert captured["trust_env"] is False
+
+
+@pytest.mark.asyncio
+async def test_groq_request_uses_httpx_without_openai_sdk(monkeypatch):
+    from climate_engine.settings import settings
+
+    payload = _analyst_payload()
+    captured = {}
+    response_text = json.dumps({
+        "executive_thesis": "Heat exposure remains material.",
+        "causal_chain": "Regional circulation shapes heat.",
+        "constrained_adaptation": "Actions remain bounded.",
+        "scope_and_caveats": "Results use the supplied scenario.",
+    })
+
+    class FakeResponse:
+        status_code = 200
+
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return {"choices": [{"message": {"content": response_text}}]}
+
+    class FakeClient:
+        def __init__(self, *, timeout, trust_env):
+            captured["timeout"] = timeout
+            captured["trust_env"] = trust_env
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *_args):
+            return None
+
+        async def post(self, url, *, headers, json):
+            captured.update(url=url, headers=headers, body=json)
+            return FakeResponse()
+
+    monkeypatch.setattr(llm_service, "AsyncOpenAI", None)
+    monkeypatch.setattr(settings, "GROQ_MODEL", "openai/gpt-oss-120b")
+    monkeypatch.setattr(llm_service.httpx, "AsyncClient", FakeClient)
+
+    await llm_service._request_groq_brief(payload, "test-groq-key")
+
+    assert captured["url"] == "https://api.groq.com/openai/v1/chat/completions"
+    assert captured["headers"] == {"Authorization": "Bearer test-groq-key"}
+    assert captured["body"]["model"] == "openai/gpt-oss-120b"
+    assert captured["timeout"] == 15.0
+    assert captured["trust_env"] is False
+
+
+@pytest.mark.asyncio
+async def test_groq_http_errors_log_status_and_redact_keys(monkeypatch, caplog):
+    payload = _analyst_payload()
+    api_key = "test-groq-secret"
+
+    class ErrorResponse:
+        status_code = 404
+        text = f'{{"error":"invalid key {api_key} Bearer {api_key}"}}' + ("x" * 250)
+
+        def raise_for_status(self):
+            raise RuntimeError("simulated HTTP error")
+
+    class FakeClient:
+        def __init__(self, *, timeout, trust_env):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *_args):
+            return None
+
+        async def post(self, *_args, **_kwargs):
+            return ErrorResponse()
+
+    monkeypatch.setattr(llm_service.httpx, "AsyncClient", FakeClient)
+    caplog.set_level("WARNING", logger="climate_engine.services.llm_service")
+
+    with pytest.raises(RuntimeError, match="simulated HTTP error"):
+        await llm_service._request_groq_brief(payload, api_key)
+
+    error_log = next(record.getMessage() for record in caplog.records if "HTTP 404" in record.getMessage())
+    logged_body = error_log.split(": ", 1)[1]
+    assert len(logged_body) <= 200
+    assert api_key not in error_log
+
+
+@pytest.mark.asyncio
+async def test_analyst_summary_logs_provider_for_fresh_and_cached_results(monkeypatch, caplog):
+    from climate_engine.settings import settings
+
+    llm_service._ANALYST_BRIEF_CACHE.clear()
+    payload = _analyst_payload()
+    caplog.set_level("INFO", logger="climate_engine.services.llm_service")
+    monkeypatch.setattr(settings, "GROQ_MODEL", "openai/gpt-oss-120b")
+    monkeypatch.setattr(
+        llm_service,
+        "_provider_api_key",
+        lambda name: "test-groq-key" if name == "GROQ_API_KEY" else "",
+    )
+
+    async def successful_groq(_payload, _api_key):
+        return llm_service.build_deterministic_analyst_brief(payload)
+
+    monkeypatch.setattr(llm_service, "_request_groq_brief", successful_groq)
+
+    for _ in range(2):
+        await llm_service.generate_strategic_analysis(
+            "Mumbai", "SSP2-4.5", "2050", 0, 0, 39.2, 12, 120, 0, brief_payload=payload
+        )
+
+    served_log = (
+        "[llm_service] Analyst Summary served by provider=groq "
+        "model=openai/gpt-oss-120b"
+    )
+    assert caplog.text.count(served_log) == 2
 
 
 def test_analyst_llm_validator_rejects_unprovided_numbers():
