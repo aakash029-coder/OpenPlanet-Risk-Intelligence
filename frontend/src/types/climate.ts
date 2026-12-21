@@ -57,6 +57,7 @@ export interface Projection {
   mean_temp_c: number;
   attributable_deaths: number;
   economic_decay_usd: number;
+  economic_branch?: string;
   loss_label?: string;
   loss_scope?: string;
   wbt_max_c: number;

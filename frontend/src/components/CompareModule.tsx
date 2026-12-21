@@ -18,21 +18,6 @@ import {
   type CitySuggestion,
 } from '@/lib/citySearch';
 
-function fmt(n: number | null | undefined, d = 1): string {
-  if (n == null || isNaN(n)) return "—";
-  return n.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
-}
-
-function fmtUSD(n: number | null | undefined): string {
-  if (n == null || isNaN(n)) return "—";
-  const sign = n < 0 ? "−$" : "$";
-  const abs  = Math.abs(n);
-  if (abs >= 1e12) return `${sign}${(abs / 1e12).toFixed(1)}T`;
-  if (abs >= 1e9)  return `${sign}${(abs / 1e9).toFixed(1)}B`;
-  if (abs >= 1e6)  return `${sign}${(abs / 1e6).toFixed(1)}M`;
-  return `${sign}${abs.toLocaleString("en-US", { maximumFractionDigits: 0 })}`;
-}
-
 // ─────────────────────────────────────────────────────────────────
 // CACHES
 // ─────────────────────────────────────────────────────────────────
@@ -216,8 +201,6 @@ export default function CompareModule({ baseTarget }: { baseTarget: string }) {
   const [results, setResults]         = useState<CityResult[]>([]);
   const [running, setRunning]         = useState(false);
   const [globalError, setGlobalError] = useState<string | null>(null);
-  const [aiAnalysis, setAiAnalysis]   = useState<string | null>(null);
-  const [aiLoading, setAiLoading]     = useState(false);
   const [retryStatus, setRetryStatus] = useState<string | null>(null);
   const [mathModal, setMathModal]     = useState<{
     open: boolean; metricLabel: string; metricKey: string;
@@ -300,7 +283,7 @@ export default function CompareModule({ baseTarget }: { baseTarget: string }) {
 
   const handleCompare = async () => {
     if (!primaryData || !city2Geo || running) return;
-    setGlobalError(null); setRunning(true); setAiAnalysis(null); setRetryStatus(null);
+    setGlobalError(null); setRunning(true); setRetryStatus(null);
 
     const cityAResult: CityResult = {
       query:            primaryData.city_name,
@@ -313,11 +296,13 @@ export default function CompareModule({ baseTarget }: { baseTarget: string }) {
       gdp_usd:          primaryData.gdp_usd ?? null,
       population:       primaryData.population ?? null,
       climateIntelligence: primaryData.climateIntelligence ?? null,
+      urban_profile: primaryData.urban_profile ?? null,
       projections:      primaryData.projections.map(p => ({
         year: p.year, source: p.source, heatwave_days: p.heatwave_days,
         peak_tx5d_c: p.peak_tx5d_c, peak_txx_c: p.peak_txx_c,
         wbt_max_c: p.wbt_max_c, uhi_intensity_c: p.uhi_intensity_c,
         attributable_deaths: p.attributable_deaths, economic_decay_usd: p.economic_decay_usd,
+        economic_branch: p.economic_branch,
         loss_scope: p.loss_scope, region: p.region, audit_trail: p.audit_trail,
       })),
       baseline: primaryData.baseline,
@@ -353,63 +338,6 @@ export default function CompareModule({ baseTarget }: { baseTarget: string }) {
     }
     setResults(newResults);
     setRunning(false);
-
-    const okRes = newResults.filter(r => !r.error);
-    if (okRes.length === 2) {
-      setAiLoading(true);
-      const p1 = (okRes[0].projections.find(p => p.year === compareYear) || okRes[0].projections[0]) ?? null;
-      const p2 = (okRes[1].projections.find(p => p.year === compareYear) || okRes[1].projections[0]) ?? null;
-      await new Promise(r => setTimeout(r, 2000));
-      let aiSuccess = false; let aiRetries = 3;
-      while (!aiSuccess && aiRetries > 0) {
-        try {
-          if (aiRetries < 3) setRetryStatus(`Generating AI comparison... (${4 - aiRetries}/3)`);
-          if (!p1 || !p2) throw new Error('Projection data unavailable for comparison');
-          const controller = new AbortController();
-          const timer = setTimeout(() => controller.abort(), 30000);
-
-          const aiResp = await fetch("/api/engine", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              endpoint: '/api/research-analysis',
-              payload: {
-                city_name: `${okRes[0].query} vs ${okRes[1].query}`,
-                context:   "Comparative climate risk analysis between two urban centers.",
-                metrics: {
-                  temp:      `${okRes[0].query}: ${fmt(p1?.peak_txx_c ?? p1?.peak_tx5d_c)}°C | ${okRes[1].query}: ${fmt(p2?.peak_txx_c ?? p2?.peak_tx5d_c)}°C`,
-                  elevation: `${okRes[0].query}: ${fmt(okRes[0].elevation, 0)}m | ${okRes[1].query}: ${fmt(okRes[1].elevation, 0)}m`,
-                  heatwave:  `${okRes[0].query}: ${fmt(p1?.heatwave_days, 0)} days | ${okRes[1].query}: ${fmt(p2?.heatwave_days, 0)} days`,
-                  loss:      `${okRes[0].query}: ${fmtUSD(p1?.economic_decay_usd)} | ${okRes[1].query}: ${fmtUSD(p2?.economic_decay_usd)}`,
-                  deaths:    `${okRes[0].query}: ${fmt(p1?.attributable_deaths, 0)} | ${okRes[1].query}: ${fmt(p2?.attributable_deaths, 0)}`,
-                  lat:       `${okRes[0].lat} | ${okRes[1].lat}`,
-                  lng:       `${okRes[0].lng} | ${okRes[1].lng}`,
-                },
-              },
-            }),
-            signal: controller.signal,
-          });
-
-          clearTimeout(timer);
-          if (!aiResp.ok) throw new Error(`AI API ${aiResp.status}`);
-          const aiData = await aiResp.json();
-          const text   = aiData.comparison || aiData.reasoning || "";
-          if (text && text.length > 10 && !text.toLowerCase().includes("api key missing")) {
-            setAiAnalysis(text); aiSuccess = true; setRetryStatus(null);
-          } else {
-            throw new Error("Empty or invalid AI response");
-          }
-        } catch {
-          aiRetries--;
-          if (aiRetries > 0) await new Promise(r => setTimeout(r, 2000));
-          else {
-            const fallbackCompare = `Comparative climate analysis indicates higher aggregate heat vulnerability in ${okRes[0].query} relative to ${okRes[1].query}, with ${fmt(p1?.attributable_deaths, 0)} projected attributable deaths compared to ${fmt(p2?.attributable_deaths, 0)}. ${okRes[0].query} experiences annual peak temperatures (Peak TXx) of ${fmt(p1?.peak_txx_c ?? p1?.peak_tx5d_c)}°C across ${fmt(p1?.heatwave_days, 0)} heatwave days with ${fmtUSD(p1?.economic_decay_usd)} in economic disruption, while ${okRes[1].query} projects ${fmt(p2?.peak_txx_c ?? p2?.peak_tx5d_c)}°C across ${fmt(p2?.heatwave_days, 0)} heatwave days with ${fmtUSD(p2?.economic_decay_usd)} in economic decay. Both metropolitan areas face compounding heat exposure requiring prioritized urban cooling and heat-health action protocols.`;
-            setAiAnalysis(fallbackCompare);
-          }
-        }
-      }
-      setAiLoading(false); setRetryStatus(null);
-    }
   };
 
   const okResults = results.filter(r => !r.loading && !r.error && r.projections?.length > 0);
@@ -670,8 +598,6 @@ export default function CompareModule({ baseTarget }: { baseTarget: string }) {
           ssp={ssp}
           projA={projA}
           projB={projB}
-          aiAnalysis={aiAnalysis}
-          aiLoading={aiLoading}
           onMathModal={(p) => setMathModal({ ...p, open: true })}
         />
       )}

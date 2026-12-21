@@ -15,6 +15,7 @@ export interface Projection {
   uhi_intensity_c?: number;
   attributable_deaths: number;
   economic_decay_usd: number;
+  economic_branch?: string;
   loss_scope?: string;
   climate_zone?: string;
   region?: string;

@@ -164,7 +164,7 @@ STRICT RULES:
 2. Each section must be 2–3 dense, concrete, publication-grade sentences in crisp authoritative prose (no fluff, no filler, no bullet lists).
 3. USE ONLY the exact numbers, metrics, city attributes, constraints, and data sources present in the supplied JSON payload.
 4. NEVER invent numbers, percentages, citations, or cooling rates not in the payload. If a metric is null, omit it cleanly rather than guessing.
-5. Never print raw snake_case internal identifiers (refer to economic_branch in natural prose such as "hybrid chronic–acute" or "temperate acute-shock").
+5. Never print raw snake_case internal identifiers. Render economic_branch using clean prose labels: "science_v2_hybrid" as "hybrid chronic–acute" and "temperate_acute_shock" as "temperate acute-shock".
 6. Output strict JSON only—no markdown fences or extra commentary."""
 
 
@@ -186,7 +186,11 @@ def _join_prose(items: list[str]) -> str:
 
 
 def _format_flood_types(raw: str) -> str:
-    parts = [p.strip().lower() for p in re.split(r"\s*[&,/]\s*", raw) if p.strip()]
+    parts = [
+        part.strip().lower()
+        for part in re.split(r"\s*(?:&|/|,|\band\b)\s*", raw, flags=re.IGNORECASE)
+        if part.strip()
+    ]
     return _join_prose(parts) or raw.lower()
 
 
@@ -299,8 +303,8 @@ def build_deterministic_analyst_brief(payload: Dict[str, Any]) -> Dict[str, str]
     deaths = payload.get("attributable_deaths", 0)
     loss_str = payload.get("total_loss_formatted") or _fmt_loss(float(payload.get("total_loss_usd", 0.0)))
     pct_gdp = payload.get("total_pct_gdp", 0.0)
-    branch = payload.get("economic_branch", "science_v2_hybrid")
-    branch_label = _BRANCH_LABELS.get(branch, "hybrid chronic–acute")
+    branch = str(payload.get("economic_branch") or "science_v2_hybrid")
+    branch_label = _BRANCH_LABELS.get(branch, branch.replace("_", " "))
 
     if branch == "temperate_acute_shock":
         mech_phrase = (

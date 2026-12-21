@@ -28,13 +28,13 @@ from climate_engine.api.physics import (
     _fetch_worldbank_death_rate,
     _gasparrini_mortality,
     mortality_confidence_level,
-    compute_hybrid_economic_loss,
     describe_economic_scope,
     _build_audit_trail,
     climate_intelligence_to_dict,
     compute_biome_cooling,
 )
 from climate_engine.api.physics.koppen import classify_koppen_live
+from climate_engine.api.physics.economics import compute_hybrid_economic_breakdown
 from climate_engine.science import compute_healthcare_vuln_mult, get_climate_regime
 from climate_engine.api._helpers import (
     _data_unavailable,
@@ -227,7 +227,7 @@ async def climate_risk(request: Request, req: ClimateRiskRequest, response: Resp
                 vulnerability_multiplier=eff_vuln,
             )
 
-            econ_loss = compute_hybrid_economic_loss(
+            econ_breakdown = compute_hybrid_economic_breakdown(
                 city_gdp=gdp,
                 t_mean=mean_temp,
                 tx5d=tx5d,
@@ -237,6 +237,7 @@ async def climate_risk(request: Request, req: ClimateRiskRequest, response: Resp
                 koppen_code=effective_koppen,
                 built_up_pct=built_up_pct,
             )
+            econ_loss = float(econ_breakdown["total_loss_usd"])
             econ_scope = describe_economic_scope(
                 t_mean=mean_temp,
                 tx5d=tx5d,
@@ -294,6 +295,7 @@ async def climate_risk(request: Request, req: ClimateRiskRequest, response: Resp
                 "mean_temp_c": round(mean_temp, 2),
                 "attributable_deaths": deaths,
                 "economic_decay_usd": round(econ_loss, 2),
+                "economic_branch": econ_breakdown["branch"],
                 "loss_label": econ_scope["label"],
                 "loss_scope": econ_scope["scope"],
                 "wbt_max_c": wbt,
