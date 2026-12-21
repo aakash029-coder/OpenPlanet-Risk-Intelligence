@@ -113,12 +113,19 @@ const TOC_ITEMS = [
 ] as const;
 
 const BACKTESTS = [
-  { event: 'Andhra Pradesh, India', year: '2015', duration: '12 days', error: '+9.8%', status: 'Within 2×' },
-  { event: 'England, United Kingdom', year: '2022', duration: '5 days', error: '−16.7%', status: 'Within 2×' },
-  { event: 'Moscow, Russia', year: '2010', duration: '44 days', error: '−28.3%', status: 'Within 2×' },
-  { event: 'Paris, France', year: '2003', duration: '9 days', error: '−73.4%', status: 'Within 2× (acute shock)' },
-  { event: 'Chicago, United States', year: '1995', duration: '5 days', error: '−75.1%', status: 'Within 2× (acute shock)' },
+  { event: 'Andhra Pradesh, India', year: '2015', duration: '12 days', residual: 9.8 },
+  { event: 'England, United Kingdom', year: '2022', duration: '5 days', residual: -16.7 },
+  { event: 'Moscow, Russia', year: '2010', duration: '44 days', residual: -28.3 },
+  { event: 'Paris, France', year: '2003', duration: '9 days', residual: -73.4 },
+  { event: 'Chicago, United States', year: '1995', duration: '5 days', residual: -75.1 },
 ] as const;
+
+function backtestValidationStatus(residual: number): string {
+  if (Math.abs(residual) <= 30) return 'Within ±30%';
+  if (residual >= -50 && residual <= 100) return 'Within 2×';
+  if (residual < -50) return 'Documented undershoot (acute shock)';
+  return 'Outside stated thresholds';
+}
 
 const DEMO_EXCEL: ExcelExportData = {
   city_name: 'TEMPLATE — run a city analysis to populate',
@@ -228,6 +235,9 @@ export default function MethodologyModule() {
             Future climate forcing is generated from a two-model CMIP6 ensemble (<Cite>MRI-AGCM3-2-S</Cite> and <Cite>MPI-ESM1-2-XR</Cite>) for SSP2-4.5 and SSP5-8.5, with hemisphere-aware warm-season windows locked to latitude and calibrated across the validated horizon through 2050.
           </Prose>
           <Prose>
+            Urban footprints, morphology, built-area fractions, and population use the <Cite>EC JRC GHS-UCDB R2024A</Cite> dataset (11,117 urban centres). Baseline water stress and flood exposure are sourced from <Cite>WRI Aqueduct 4.0</Cite>.
+          </Prose>
+          <Prose>
             The engine tracks both the <Cite>annual peak daily maximum temperature (Peak TXx)</Cite> for acute heat-extremes and the <Cite>5-day consecutive daily maximum temperature mean (Tx5d)</Cite> at 0.25° spatial resolution for sustained multi-day stress, alongside co-occurring relative humidity (<Cite>relative_humidity_2m_mean</Cite>).
           </Prose>
           <div className="bg-[#0D1117] border border-white/[0.08] rounded-xl p-4 sm:p-5 mt-5">
@@ -262,7 +272,7 @@ export default function MethodologyModule() {
           </Prose>
           <Eq display math="D = P \cdot \frac{r}{1000} \cdot \frac{h}{365} \cdot AF \cdot V" />
           <div className="my-4 bg-[#0D1117] border border-white/[0.08] rounded-xl px-4 py-2">
-            <Def sym="P" desc="Metropolitan urban agglomeration population (UN / GeoNames / Census)" />
+            <Def sym="P" desc="Metropolitan urban agglomeration population (EC JRC GHS-UCDB R2024A)" />
             <Def sym="r" desc="Baseline crude death rate per 1,000 inhabitants (World Bank)" />
             <Def sym="h" desc="Projected annual days exceeding historical P95 (CMIP6)" />
             <Def sym="AF" desc="Saturating heat attributable fraction (Gasparrini 2017)" />
@@ -275,7 +285,7 @@ export default function MethodologyModule() {
           {/* 03 Economic Loss Model */}
           <SectionHead id="economics" num="03" title="Economic Loss Model" />
           <Prose>
-            Economic impact combines the macroeconomic temperature-growth non-linearity of <Cite>Burke et al. (2018, Nature)</Cite> with physical <Cite>ILO (2019)</Cite> outdoor and heat-exposed labor productivity standards.
+            The live hybrid engine pairs <Cite>Burke et al. (2018)</Cite> chronic macroeconomic drag with acute labor-productivity losses estimated from shaded WBGT (<Cite>Dunne et al. 2013</Cite>, Kjellstrom, and ILO guidance). Income-linked air-conditioning shielding attenuates both components; a temperate acute-shock pathway captures unadapted-city infrastructure disruption when it dominates WBGT labor loss.
           </Prose>
           <Eq display math="\frac{\Delta y}{y} = \hat{\beta}_1\,(T - T^*) + \hat{\beta}_2\,(T - T^*)^2" />
           <div className="my-4 bg-[#0D1117] border border-white/[0.08] rounded-xl px-4 py-2">
@@ -304,13 +314,13 @@ export default function MethodologyModule() {
             Intra-city temperature heterogeneity is mapped across an adaptive <Cite>Uber H3</Cite> hexagonal lattice (dynamically scaled across r7/r8/r9 by city footprint) clipped directly to genuine OpenStreetMap administrative boundaries (with land-mask protection for coastal and island municipalities). Each hexagon anchors to the city&apos;s projected <Cite>Peak TXx</Cite> and applies an urban heat island decay gradient (<Cite>Oke 1982</Cite>) away from dense impervious cores.
           </Prose>
           <Prose>
-            Directional adaptation scenarios (urban tree canopy expansion and high-albedo cool roofs) are calibrated dynamically by each city&apos;s <Cite>Köppen-Geiger climate classification</Cite> (<Cite>Bowler et al. 2010</Cite>; <Cite>Santamouris 2015</Cite>). In humid tropical coastal biomes, tree canopy moisture retention effects on wet-bulb comfort are explicitly weighted against dry-bulb shading benefits.
+            Canopy and cool-roof sliders are dynamically constrained by local <Cite>WRI Aqueduct 4.0</Cite> water-stress signals and <Cite>GHS-UCDB R2024A</Cite> built-area and paintable-roof fractions. Simulated cooling is biome-adjusted, city-scale area-averaged cooling—not street-level shade or land-surface temperature (LST); the response is calibrated by <Cite>Köppen-Geiger climate classification</Cite> (<Cite>Bowler et al. 2010</Cite>; <Cite>Santamouris 2015</Cite>).
           </Prose>
 
           {/* 06 Historical Backtests */}
           <SectionHead id="backtests" num="06" title="Historical Backtests" />
           <Prose>
-            Model calibration is audited continuously against five landmark empirical heatwave events across South Asia, Europe, and North America. All five historical validation checks pass within 2× observed mortality, with known conservative undershooting documented for brief acute urban shocks (&le;9 days).
+            The event-level benchmark uses an unsaturated Gasparrini β + OP-CVI formula, distinct from the production seasonal mortality calculation. Three of five events meet the stated validation bands (all within ±30%); the other two are documented acute-shock undershoots below −50%, outside the 2× band.
           </Prose>
           <div className="overflow-x-auto border border-white/[0.08] rounded-xl bg-[#0D1117] my-5">
             <table className="w-full text-left border-collapse min-w-[540px]">
@@ -329,8 +339,14 @@ export default function MethodologyModule() {
                     <td className="py-3 px-4 font-sans text-[13.5px] font-medium text-[#F3F6FA]">{row.event}</td>
                     <td className="py-3 px-4 font-sans tabular-nums text-[13px] text-[#9AA5B4]">{row.year}</td>
                     <td className="py-3 px-4 font-sans tabular-nums text-[13px] text-[#9AA5B4]">{row.duration}</td>
-                    <td className="py-3 px-4 font-sans tabular-nums text-[13px] font-medium text-[#CBD5E1]">{row.error}</td>
-                    <td className="py-3 px-4 font-sans text-[13px] text-[#34B37E] font-medium">{row.status}</td>
+                    <td className="py-3 px-4 font-sans tabular-nums text-[13px] font-medium text-[#CBD5E1]">
+                      {row.residual < 0 ? '−' : '+'}{Math.abs(row.residual).toFixed(1)}%
+                    </td>
+                    <td className={`py-3 px-4 font-sans text-[13px] font-medium ${
+                      row.residual < -50 ? 'text-[#E89B3C]' : 'text-[#34B37E]'
+                    }`}>
+                      {backtestValidationStatus(row.residual)}
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -429,6 +445,35 @@ export default function MethodologyModule() {
               title="The ERA5 global reanalysis"
               journal="Quarterly Journal of the Royal Meteorological Society"
               doi="10.1002/qj.3803"
+            />
+            <Ref
+              id="9"
+              authors="Oke, T.R."
+              year={1982}
+              title="The energetic basis of the urban heat island"
+              journal="Quarterly Journal of the Royal Meteorological Society"
+            />
+            <Ref
+              id="10"
+              authors="Dunne, J.P. et al."
+              year={2013}
+              title="Reductions in labour capacity from heat stress under climate warming"
+              journal="Nature Climate Change"
+              doi="10.1038/nclimate1827"
+            />
+            <Ref
+              id="11"
+              authors="European Commission Joint Research Centre"
+              year={2024}
+              title="Global Human Settlement Layer Urban Centre Database (GHS-UCDB), R2024A"
+              journal="EC JRC"
+            />
+            <Ref
+              id="12"
+              authors="Kuzma, S. et al."
+              year={2023}
+              title="Aqueduct 4.0: Updated decision-relevant global water risk indicators"
+              journal="World Resources Institute"
             />
           </div>
         </div>

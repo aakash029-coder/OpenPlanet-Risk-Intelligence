@@ -81,11 +81,11 @@ def main() -> None:
 
     errors = [abs(r.error_pct) for r in results]
     mean_abs = sum(errors) / len(errors)
-    in_2x = sum(1 for r in results if abs(r.error_pct) <= 100)
+    in_2x = sum(1 for r in results if -50 <= r.error_pct <= 100)
     within_bounds = sum(1 for r in results if r.deaths_lo <= r.observed <= r.deaths_hi)
 
     print(f"  Mean absolute error       : {mean_abs:.0f}%")
-    print(f"  Events within 2× (±100%) : {in_2x}/{len(results)}")
+    print(f"  Events within 2× (-50% to +100%) : {in_2x}/{len(results)}")
     print(f"  Events within ±15% bounds : {within_bounds}/{len(results)}")
     print()
 
