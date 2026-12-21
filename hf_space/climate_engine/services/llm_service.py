@@ -368,18 +368,37 @@ def _extract_json_object(raw_text: str) -> str:
 
 
 def _allowed_analyst_numbers(payload: Dict[str, Any]) -> set[Decimal]:
+    deterministic_brief = build_deterministic_analyst_brief(payload)
+    rendered_sections = (
+        "executive_thesis",
+        "causal_chain",
+        "constrained_adaptation",
+        "scope_and_caveats",
+    )
     allowed = (
         _numeric_values(json.dumps(payload, ensure_ascii=False))
+        | _numeric_values("\n".join(deterministic_brief[key] for key in rendered_sections))
         | _numeric_values(_ANALYST_SYSTEM_PROMPT)
         | {
+            Decimal("0.25"),
+            Decimal("4.0"),
             Decimal("95"),
             Decimal("2050"),
             Decimal("2030"),
             Decimal("4.5"),
             Decimal("8.5"),
             Decimal("5"),
+            Decimal("6"),
             Decimal("100"),
             Decimal("30"),
+            Decimal("2024"),
+            Decimal("1995"),
+            Decimal("2017"),
+            Decimal("2018"),
+            Decimal("2019"),
+            Decimal("2013"),
+            Decimal("2011"),
+            Decimal("1982"),
         }
     )
     for value in tuple(allowed):
@@ -410,8 +429,23 @@ def _validated_analyst_brief(raw_text: str, payload: Dict[str, Any]) -> Dict[str
         raise ValueError("LLM response contained an internal snake_case identifier.")
 
     allowed_numbers = _allowed_analyst_numbers(payload)
-    if not set().union(*(_numeric_values(value) for value in values)).issubset(allowed_numbers):
-        raise ValueError("LLM response introduced a number absent from the verified payload.")
+    response_numbers = set().union(*(_numeric_values(value) for value in values))
+    unsupported = {
+        number
+        for number in response_numbers
+        if not any(
+            number == allowed
+            or (
+                allowed != allowed.to_integral_value()
+                and abs(number - allowed) <= Decimal("0.15")
+            )
+            for allowed in allowed_numbers
+        )
+    }
+    if unsupported:
+        raise ValueError(
+            f"LLM response introduced unsupported number(s): {sorted(unsupported)[:5]}"
+        )
 
     return _attach_legacy_aliases({
         key: _format_flood_mentions(parsed[key].strip())

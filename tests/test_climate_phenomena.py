@@ -272,17 +272,27 @@ def test_analyst_llm_validator_rejects_unprovided_numbers():
         "scope_and_caveats": "Results use the supplied scenario.",
     }
 
-    with pytest.raises(ValueError, match="introduced a number"):
+    with pytest.raises(ValueError, match=r"unsupported number\(s\)") as exc:
         llm_service._validated_analyst_brief(json.dumps(response), payload)
+    assert "99999" in str(exc.value)
 
 
 def test_analyst_llm_validator_extracts_fenced_json_and_accepts_benign_rounded_values():
     payload = _analyst_payload()
+    payload["built_pct"] = 20.45
+    payload["building_height_avg_m"] = 44.78
+    payload["total_loss_usd"] = 12_345_678
+    payload.pop("total_loss_formatted", None)
     response = {
-        "executive_thesis": "By 2050, heat reaches 39 C under SSP2-4.5.",
+        "executive_thesis": "By 2050, heat reaches 39 C under SSP2-4.5, with a $12.3M loss.",
         "causal_chain": "The local 95th-percentile threshold remains relevant.",
-        "constrained_adaptation": "Scenarios include 2030, 4.5, 8.5, 5, 100, and 30.",
-        "scope_and_caveats": "Results use the supplied scenario.",
+        "constrained_adaptation": (
+            "The built share is 20.5% and average height is 44.8 m; scenario values include "
+            "2030, 4.5, 8.5, 5, 6, 100, and 30."
+        ),
+        "scope_and_caveats": (
+            "Provenance includes 0.25, 4.0, 2024, 1995, 2017, 2018, 2019, 2013, 2011, and 1982."
+        ),
     }
     raw_text = f"Model response:\n```json\n{json.dumps(response)}\n```\n"
 
