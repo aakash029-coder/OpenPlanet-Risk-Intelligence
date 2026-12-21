@@ -165,7 +165,8 @@ STRICT RULES:
 3. USE ONLY the exact numbers, metrics, city attributes, constraints, and data sources present in the supplied JSON payload.
 4. NEVER invent numbers, percentages, citations, or cooling rates not in the payload. If a metric is null, omit it cleanly rather than guessing.
 5. Never print raw snake_case internal identifiers. Render economic_branch using clean prose labels: "science_v2_hybrid" as "hybrid chronic–acute" and "temperate_acute_shock" as "temperate acute-shock".
-6. Output strict JSON only—no markdown fences or extra commentary."""
+6. Format multi-flood lists with an Oxford comma, such as "pluvial, riverine, and coastal"; never join flood types with ampersands.
+7. Output strict JSON only—no markdown fences or extra commentary."""
 
 
 _BRANCH_LABELS: Dict[str, str] = {
@@ -192,6 +193,17 @@ def _format_flood_types(raw: str) -> str:
         if part.strip()
     ]
     return _join_prose(parts) or raw.lower()
+
+
+_FLOOD_LIST_PATTERN = re.compile(
+    r"\b(?:pluvial|riverine|coastal)(?:(?:\s*(?:&|/|,)\s*|\s+and\s+)"
+    r"(?:pluvial|riverine|coastal))+\b",
+    re.IGNORECASE,
+)
+
+
+def _format_flood_mentions(text: str) -> str:
+    return _FLOOD_LIST_PATTERN.sub(lambda match: _format_flood_types(match.group()), text)
 
 
 def build_analyst_brief_payload(
@@ -366,9 +378,10 @@ def build_deterministic_analyst_brief(payload: Dict[str, Any]) -> Dict[str, str]
 
     primary_act = payload.get("mitigation_primary_action") or "High-Albedo Cool Roofs & Targeted Shade"
     secondary_act = payload.get("mitigation_secondary_action") or "Heat-Health Early Warning Systems"
-    reason = payload.get("mitigation_reason") or (
+    reason = str(payload.get("mitigation_reason") or (
         "reflective surfaces and targeted vegetative shade reduce peak radiative load where urban geometry permits"
-    )
+    ))
+    reason = _format_flood_mentions(reason)
     cap_parts = []
     if payload.get("max_feasible_canopy_increase_pct") is not None:
         cap_parts.append(f"a feasible canopy expansion cap of +{payload['max_feasible_canopy_increase_pct']:.0f}%")
@@ -489,7 +502,10 @@ async def generate_strategic_analysis(
         parsed = json.loads(raw_text)
         req_keys = ("executive_thesis", "causal_chain", "constrained_adaptation", "scope_and_caveats")
         if all(isinstance(parsed.get(k), str) and parsed[k].strip() for k in req_keys):
-            result = _attach_legacy_aliases({k: parsed[k].strip() for k in req_keys})
+            result = _attach_legacy_aliases({
+                k: _format_flood_mentions(parsed[k].strip())
+                for k in req_keys
+            })
             if len(_ANALYST_BRIEF_CACHE) >= _MAX_BRIEF_CACHE:
                 _ANALYST_BRIEF_CACHE.pop(next(iter(_ANALYST_BRIEF_CACHE)))
             _ANALYST_BRIEF_CACHE[cache_key] = result

@@ -73,6 +73,7 @@ def test_ucdb_urban_profile_labels_ranks_and_null_guards():
     mum_profile = UcdbStore.build_urban_profile(mum)
     assert mum_profile["utci_hot_days_2020"] == 255
     assert mum_profile["utci_hot_days_delta_50yr"] == 26
+    assert "pluvial, riverine, and coastal" in mum_profile["mitigation_reason"]
 
     lon = store.lookup_by_name("London", "United Kingdom")
     assert lon is not None

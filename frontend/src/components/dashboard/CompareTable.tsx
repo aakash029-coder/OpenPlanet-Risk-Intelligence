@@ -52,6 +52,33 @@ function shortCityName(query: string): string {
   return query.split(',')[0]?.trim() || query;
 }
 
+function formatDetailDelta(
+  valueA: number | null | undefined,
+  valueB: number | null | undefined,
+  nameA: string,
+  nameB: string,
+  unit: string,
+  decimals = 1,
+  prefix = '',
+): string {
+  if (valueA == null || valueB == null) return `${prefix}not comparable`;
+  const roundedA = Number(valueA.toFixed(decimals));
+  const roundedB = Number(valueB.toFixed(decimals));
+  const delta = Math.abs(roundedA - roundedB);
+  if (delta === 0) return `${prefix}Even`;
+  return `${prefix}${roundedA > roundedB ? nameA : nameB} +${formatNumber(delta, decimals)}${unit}`;
+}
+
+function perCapitaDeathRate(deaths: number | null, city: CityResult): string | null {
+  if (deaths == null || city.population == null || city.population <= 0) return null;
+  return `${formatNumber(Math.round(deaths) / city.population * 100_000, 1)} / 100k`;
+}
+
+function gdpLossPercent(economicLoss: number | null, city: CityResult): string | null {
+  if (economicLoss == null || city.gdp_usd == null || city.gdp_usd <= 0) return null;
+  return `${formatNumber(economicLoss / city.gdp_usd * 100, 2)}% GDP`;
+}
+
 export function getBoundedUhiFallback(population: number | null | undefined): number {
   const pop = Math.max(100_000, population ?? 1_500_000);
   const scale = 0.72 + 0.14 * Math.log10(pop / 100_000);
@@ -188,6 +215,10 @@ function extractBaseMetric(proj: Projection, city: CityResult, metricKey: string
 }
 
 function getKoppenBadge(city: CityResult, proj: Projection | null): string {
+  const ucdbCode = city.urban_profile?.koppen_code;
+  if (typeof ucdbCode === 'string' && ucdbCode.trim()) {
+    return ucdbCode.trim();
+  }
   const ci = city.climateIntelligence as { koppen_class?: unknown; zone_label?: unknown } | undefined;
   if (typeof ci?.koppen_class === 'string' && ci.koppen_class.trim()) {
     return ci.koppen_class.trim();
@@ -326,6 +357,13 @@ export function CompareTable({
         const scoreText = score == null ? null : `${fmt(score, 1)}/5`;
         return [scoreText, label].filter(Boolean).join(' · ');
       }),
+      delta: formatDetailDelta(
+        cityA.urban_profile?.water_stress_score,
+        cityB.urban_profile?.water_stress_score,
+        nameA,
+        nameB,
+        '/5',
+      ),
     },
     {
       key: 'dominant-flood-risk',
@@ -340,6 +378,13 @@ export function CompareTable({
           rx1day == null ? null : `Rx1day ${fmt(rx1day, 1)} mm`,
         ].filter(Boolean).join(' · ') || 'Not reported';
       }),
+      delta: formatDetailDelta(
+        cityA.urban_profile?.rx1day_mm,
+        cityB.urban_profile?.rx1day_mm,
+        nameA,
+        nameB,
+        ' mm',
+      ),
     },
     {
       key: 'adaptation-caps',
@@ -356,12 +401,41 @@ export function CompareTable({
           : `Roof albedo cap +${caps.roof}%`;
         return `${canopy} · ${roof}`;
       }),
+      delta: [
+        formatDetailDelta(
+          cityA.urban_profile?.max_feasible_canopy_increase_pct == null
+            ? null
+            : getPhysicalCaps(cityA).canopy,
+          cityB.urban_profile?.max_feasible_canopy_increase_pct == null
+            ? null
+            : getPhysicalCaps(cityB).canopy,
+          nameA,
+          nameB,
+          '%',
+          0,
+          'Canopy cap ',
+        ),
+        formatDetailDelta(
+          cityA.urban_profile?.paintable_roof_fraction_cap == null
+            ? null
+            : getPhysicalCaps(cityA).roof,
+          cityB.urban_profile?.paintable_roof_fraction_cap == null
+            ? null
+            : getPhysicalCaps(cityB).roof,
+          nameA,
+          nameB,
+          '%',
+          0,
+          'Roof albedo cap ',
+        ),
+      ].join(' · '),
     },
     {
       key: 'primary-mitigation',
       label: 'Primary Mitigation Action',
       subLabel: 'UCDB-recommended primary action',
       values: [cityA, cityB].map((city) => city.urban_profile?.mitigation_primary_action?.trim() || 'Not reported'),
+      delta: '—',
     },
   ];
 
@@ -485,11 +559,17 @@ export function CompareTable({
                   <p className="font-sans tabular-nums text-[16px] sm:text-[17px] font-semibold text-[#E05252] mt-0.5">
                     {deaths != null ? formatNumber(Math.round(deaths), 0) : '—'}
                   </p>
+                  <p className="font-sans tabular-nums text-[12px] text-[#8B95A5] mt-0.5">
+                    {perCapitaDeathRate(deaths, city) ?? 'Per-capita rate unavailable'}
+                  </p>
                 </div>
                 <div className="bg-[#131922] border border-white/[0.06] rounded-lg px-3 py-2.5">
                   <p className="font-sans text-[11px] text-[#8B95A5]">Economic</p>
                   <p className="font-sans tabular-nums text-[16px] sm:text-[17px] font-semibold text-[#F3F6FA] mt-0.5">
                     {econ != null ? fmtUSD(econ) : '—'}
+                  </p>
+                  <p className="font-sans tabular-nums text-[12px] text-[#8B95A5] mt-0.5">
+                    {gdpLossPercent(econ, city) ?? '% of GDP unavailable'}
                   </p>
                 </div>
               </div>
@@ -589,9 +669,19 @@ export function CompareTable({
                           CI: {formatDeathsRange(dispV)}
                         </p>
                       )}
+                      {m.key === 'attributable_deaths' && (
+                        <p className="text-xs font-sans tabular-nums text-slate-400 mt-1">
+                          {perCapitaDeathRate(dispV, r) ?? 'Per-capita rate unavailable'}
+                        </p>
+                      )}
                       {dispV != null && m.key === 'economic_decay_usd' && (
                         <p className="text-xs font-sans tabular-nums text-slate-400 mt-1">
                           {formatEconomicRange(dispV)}
+                        </p>
+                      )}
+                      {m.key === 'economic_decay_usd' && (
+                        <p className="text-xs font-sans tabular-nums text-slate-400 mt-1">
+                          {gdpLossPercent(dispV, r) ?? '% of GDP unavailable'}
                         </p>
                       )}
                       {hasMitigation && baseV != null && mitV != null && baseV - mitV > 0.05 && (
@@ -638,7 +728,9 @@ export function CompareTable({
                   </td>
                 ))}
                 <td className="py-3.5 px-4 text-right align-top">
-                  <span className="font-sans text-[12px] text-[#6B7686]">—</span>
+                  <span className="font-sans tabular-nums text-[12px] font-medium px-2 py-0.5 rounded-md border border-white/[0.08] bg-[#131922] text-[#CBD5E1]">
+                    {row.delta}
+                  </span>
                 </td>
               </tr>
             ))}
@@ -680,6 +772,7 @@ export function CompareTable({
             <div className="grid grid-cols-2 gap-3 pt-2 border-t border-white/[0.06]">
               {[nameA, nameB].map((shortName, i) => {
                 const v = displayVals[i];
+                const city = okResults[i];
                 const isMax = v != null && v === maxVal && maxVal > 0 && diff != null && diff >= 0.05;
                 return (
                   <div key={shortName} className="bg-[#131922] rounded-lg px-3 py-2.5">
@@ -691,6 +784,16 @@ export function CompareTable({
                     >
                       {v != null ? m.fmt(v) : '—'}
                     </p>
+                    {m.key === 'attributable_deaths' && (
+                      <p className="font-sans tabular-nums text-[12px] text-[#8B95A5] mt-1">
+                        {perCapitaDeathRate(v, city) ?? 'Per-capita rate unavailable'}
+                      </p>
+                    )}
+                    {m.key === 'economic_decay_usd' && (
+                      <p className="font-sans tabular-nums text-[12px] text-[#8B95A5] mt-1">
+                        {gdpLossPercent(v, city) ?? '% of GDP unavailable'}
+                      </p>
+                    )}
                   </div>
                 );
               })}
@@ -720,6 +823,9 @@ export function CompareTable({
                 </div>
               ))}
             </div>
+            <p className="font-sans tabular-nums text-[12px] text-[#9AA5B4]">
+              Delta: <span className="text-[#CBD5E1] font-medium">{row.delta}</span>
+            </p>
           </div>
         ))}
       </div>

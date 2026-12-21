@@ -142,6 +142,8 @@ export const AdaptationROI = ({
   koppen,
   canopyMax = 1.2,
   albedoMax = 0.8,
+  maxCanopyCap = 50,
+  maxRoofCap = 100,
 }: {
   selectedProj: Projection;
   gdp_usd: number | null;
@@ -154,13 +156,17 @@ export const AdaptationROI = ({
   koppen?: string;
   canopyMax?: number;
   albedoMax?: number;
+  maxCanopyCap?: number;
+  maxRoofCap?: number;
 }) => {
+  const modeledCanopy = Math.min(canopy, maxCanopyCap);
+  const modeledAlbedo = Math.min(albedo, maxRoofCap);
   const canopyCost = (population ?? 5e6) * 2.5;
   const albedoCost = (gdp_usd ?? 50e9) * 0.0008;
-  const totalInvest = (canopy / 100) * canopyCost * 50 + (albedo / 100) * albedoCost * 30;
+  const totalInvest = (modeledCanopy / 100) * canopyCost * 50 + (modeledAlbedo / 100) * albedoCost * 30;
   const { totalCooling: cooling } = computeAdaptationCooling({
-    canopy,
-    albedo,
+    canopy: modeledCanopy,
+    albedo: modeledAlbedo,
     canopyMax,
     albedoMax,
     lat,
@@ -186,10 +192,10 @@ export const AdaptationROI = ({
       : 'text-[#E05252]';
 
   const presets = [
-    { label: 'Minimal', canopy: 5, albedo: 10, desc: 'Low-cost pilots' },
-    { label: 'Moderate', canopy: 15, albedo: 30, desc: 'City program' },
-    { label: 'Aggressive', canopy: 30, albedo: 60, desc: 'Full deployment' },
-    { label: 'Maximum', canopy: 50, albedo: 100, desc: 'Theoretical max' },
+    { label: 'Minimal', canopy: Math.min(5, maxCanopyCap), albedo: Math.min(10, maxRoofCap), desc: 'Low-cost pilots' },
+    { label: 'Moderate', canopy: Math.min(15, maxCanopyCap), albedo: Math.min(30, maxRoofCap), desc: 'City program' },
+    { label: 'Aggressive', canopy: Math.min(30, maxCanopyCap), albedo: Math.min(60, maxRoofCap), desc: 'Full deployment' },
+    { label: 'Maximum', canopy: Math.min(50, maxCanopyCap), albedo: Math.min(100, maxRoofCap), desc: 'Theoretical max' },
   ];
 
   return (
@@ -205,7 +211,7 @@ export const AdaptationROI = ({
         </div>
         <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2">
           {presets.map((p) => {
-            const active = canopy === p.canopy && albedo === p.albedo;
+            const active = modeledCanopy === p.canopy && modeledAlbedo === p.albedo;
             return (
               <button
                 key={p.label}
@@ -214,7 +220,7 @@ export const AdaptationROI = ({
                   setCanopy(p.canopy);
                   setAlbedo(p.albedo);
                 }}
-                className={`px-3.5 py-2 min-h-[44px] rounded-lg text-left font-sans border transition-colors ${
+                className={`px-3.5 py-2 min-h-[44px] rounded-lg text-left font-sans border transition-colors focus-visible:ring-2 focus-visible:ring-[#4B9CD3] focus-visible:ring-offset-2 focus-visible:ring-offset-[#0D1117] ${
                   active
                     ? 'border-[#34B37E]/50 bg-[#34B37E]/12 text-[#F3F6FA]'
                     : 'border-white/[0.08] bg-[#131922] text-[#CBD5E1] hover:border-white/[0.20] hover:text-white'
@@ -264,15 +270,15 @@ export const AdaptationROI = ({
           <div className="space-y-4">
             {[
               {
-                label: `Canopy Expansion (+${canopy}%)`,
-                cost: (canopy / 100) * canopyCost * 50,
+                label: `Canopy Expansion (+${modeledCanopy}%)`,
+                cost: (modeledCanopy / 100) * canopyCost * 50,
                 dotColor: '#34B37E',
                 barColor: '#34B37E',
                 note: '~$2.50/person per 1% · C40 Cities (2021)',
               },
               {
-                label: `Albedo Roofs (+${albedo}%)`,
-                cost: (albedo / 100) * albedoCost * 30,
+                label: `Albedo Roofs (+${modeledAlbedo}%)`,
+                cost: (modeledAlbedo / 100) * albedoCost * 30,
                 dotColor: '#4B9CD3',
                 barColor: '#4B9CD3',
                 note: '~0.08% GDP per 1% · Levinson LBNL (2018)',
@@ -712,7 +718,7 @@ export const MortalityDecomposition = ({
       <p className="mt-3 text-[12.5px] font-sans text-[#8B95A5] leading-relaxed bg-[#131922] border border-white/[0.06] rounded-xl px-4 py-3">
         <span className="text-[#CBD5E1] font-semibold">Methodology:</span> Total deaths ({totalDeaths.toLocaleString()}) match the Gasparrini (2017) empirical model. Cohort distribution weights UN WPP demographic shares by WHO age-specific all-cause baseline mortality rates (M₀,a per 1,000/yr) and physiological heat vulnerability multipliers (RR), normalized to the city total.
       </p>
-      <EstimateDisclaimer text="Cohort breakdowns weight UN WPP demographic shares by WHO age-specific baseline mortality rates (M₀) and heat vulnerability (RR). Actual age-specific mortality varies by demographics, indoor cooling, and healthcare access." />
+      <EstimateDisclaimer text="Actual age-specific mortality varies by demographics, indoor cooling, and healthcare access." />
     </div>
   );
 };

@@ -179,6 +179,21 @@ export default function ResearchModule({ baseTarget }: { baseTarget: string }) {
 
   // ─── Derived values ────────────────────────────────────────────
   const result      = primaryData;   // alias for readability
+  const maxCanopyCap = result?.urban_profile?.max_feasible_canopy_increase_pct != null
+    ? Math.min(50, Math.max(5, Math.round(result.urban_profile.max_feasible_canopy_increase_pct)))
+    : 50;
+  const maxRoofCap = result?.urban_profile?.paintable_roof_fraction_cap != null
+    ? Math.min(100, Math.max(
+        5,
+        Math.round(
+          result.urban_profile.paintable_roof_fraction_cap <= 1
+            ? result.urban_profile.paintable_roof_fraction_cap * 100
+            : result.urban_profile.paintable_roof_fraction_cap,
+        ),
+      ))
+    : 100;
+  const effectiveCanopy = Math.min(canopy, maxCanopyCap);
+  const effectiveAlbedo = Math.min(albedo, maxRoofCap);
   const selectedProj = result?.projections?.find(p => p.year === selectedYear) ?? null;
 
   const ci = result?.climateIntelligence as { koppen_class?: string; adaptation_params?: { canopy_max_c?: number; albedo_max_c?: number } } | null | undefined;
@@ -189,8 +204,8 @@ export default function ResearchModule({ baseTarget }: { baseTarget: string }) {
   const getMitigatedData = () => {
     if (!result || !selectedProj) return null;
     const { totalCooling: cooling } = computeAdaptationCooling({
-      canopy,
-      albedo,
+      canopy: effectiveCanopy,
+      albedo: effectiveAlbedo,
       canopyMax,
       albedoMax,
       lat: result.lat ?? 0,
@@ -223,7 +238,34 @@ export default function ResearchModule({ baseTarget }: { baseTarget: string }) {
 
   const dynamicData    = getMitigatedData();
   const wbtStatus      = dynamicData ? getWBTStatus(dynamicData.wbt) : getWBTStatus(0);
-  const hasMitigation  = canopy > 0 || albedo > 0;
+  const hasMitigation  = effectiveCanopy > 0 || effectiveAlbedo > 0;
+  const trajectoryPoints: Array<{ year: number; economic_decay_usd: number; isMidpoint: boolean }> =
+    (result?.projections ?? []).map(({ year, economic_decay_usd }) => ({
+      year,
+      economic_decay_usd,
+      isMidpoint: false,
+    }));
+  const projection2030 = trajectoryPoints.find((point) => point.year === 2030);
+  const projection2050 = trajectoryPoints.find((point) => point.year === 2050);
+  if (
+    !trajectoryPoints.some((point) => point.year === 2040) &&
+    projection2030 &&
+    projection2050
+  ) {
+    trajectoryPoints.push({
+      year: 2040,
+      economic_decay_usd: (projection2030.economic_decay_usd + projection2050.economic_decay_usd) / 2,
+      isMidpoint: true,
+    });
+    trajectoryPoints.sort((a, b) => a.year - b.year);
+  }
+  const trajectoryLosses = trajectoryPoints.map((point) => ({
+    ...point,
+    loss: point.economic_decay_usd * (
+      hasMitigation ? (dynamicData?.combinedRatio ?? 1) : 1
+    ),
+  }));
+  const trajectoryMaxLoss = Math.max(...trajectoryLosses.map((point) => point.loss), 1);
   const mortalityAudit = selectedProj?.audit_trail?.mortality ?? null;
   const economicsAudit = selectedProj?.audit_trail?.economics ?? null;
   const cleanedAi      = aiAnalysis ? cleanResearchText(aiAnalysis) : null;
@@ -246,8 +288,8 @@ export default function ResearchModule({ baseTarget }: { baseTarget: string }) {
         gdp_usd:             result.gdp_usd ?? 0,
         death_rate:          selectedProj?.audit_trail?.mortality?.variables?.DR != null ? Number(selectedProj.audit_trail.mortality.variables.DR) : null,
         vulnerability:       Number(selectedProj?.audit_trail?.mortality?.variables?.V ?? 1.0),
-        canopy_pct:          canopy,
-        albedo_pct:          albedo,
+        canopy_pct:          effectiveCanopy,
+        albedo_pct:          effectiveAlbedo,
         attributable_deaths: selectedProj.attributable_deaths,
         economic_decay_usd:  selectedProj.economic_decay_usd,
         wbt_c:               selectedProj.wbt_max_c ?? 0,
@@ -323,10 +365,10 @@ export default function ResearchModule({ baseTarget }: { baseTarget: string }) {
           <div className="space-y-2">
             <div className="flex justify-between">
               <label className="text-[12.5px] font-sans font-medium text-[#CBD5E1]">Urban Canopy</label>
-              <span className="text-[12.5px] font-sans font-semibold tabular-nums text-[#34B37E]">+{canopy}%</span>
+              <span className="text-[12.5px] font-sans font-semibold tabular-nums text-[#34B37E]">+{effectiveCanopy}%</span>
             </div>
             <input
-              type="range" min={0} max={50} value={canopy}
+              type="range" min={0} max={maxCanopyCap} value={effectiveCanopy}
               onChange={e => setCanopy(Number(e.target.value))}
               className="op-slider"
               style={{ touchAction: "manipulation" }}
@@ -335,10 +377,10 @@ export default function ResearchModule({ baseTarget }: { baseTarget: string }) {
           <div className="space-y-2">
             <div className="flex justify-between">
               <label className="text-[12.5px] font-sans font-medium text-[#CBD5E1]">Albedo Roofs</label>
-              <span className="text-[12.5px] font-sans font-semibold tabular-nums text-[#4B9CD3]">+{albedo}%</span>
+              <span className="text-[12.5px] font-sans font-semibold tabular-nums text-[#4B9CD3]">+{effectiveAlbedo}%</span>
             </div>
             <input
-              type="range" min={0} max={100} value={albedo}
+              type="range" min={0} max={maxRoofCap} value={effectiveAlbedo}
               onChange={e => setAlbedo(Number(e.target.value))}
               className="op-slider"
               style={{ touchAction: "manipulation" }}
@@ -420,7 +462,7 @@ export default function ResearchModule({ baseTarget }: { baseTarget: string }) {
           {hasMitigation && (
             <div className="border border-white/[0.10] rounded-xl p-5 bg-[#0D1117]">
               <p className="font-sans text-[13px] font-semibold text-[#F3F6FA] mb-4">
-                Baseline vs Mitigation · <span className="tabular-nums text-[#9AA5B4] font-normal">{selectedYear} · +{canopy}% canopy · +{albedo}% albedo</span>
+                Baseline vs Mitigation · <span className="tabular-nums text-[#9AA5B4] font-normal">{selectedYear} · +{effectiveCanopy}% canopy · +{effectiveAlbedo}% albedo</span>
               </p>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
                 {[
@@ -485,7 +527,7 @@ export default function ResearchModule({ baseTarget }: { baseTarget: string }) {
                 {[
                   { label: "ERA5 Historical Mean",  val: `${fmt(result.baseline?.baseline_mean_c)}°C`, color: "text-[#CBD5E1]", barColor: "#4B9CD3", w: "60%", source: "ERA5 1991–2020" },
                   { label: "Urban Heat Island",     val: `+${fmt(dynamicData.uhi)}°C`, color: "text-[#E89B3C]", barColor: "#E89B3C", w: `${Math.min(100, Math.max(10, (dynamicData.uhi / 8) * 100))}%`, source: "Oke (1982) · cap 8°C" },
-                  { label: "Albedo / Canopy Offset", val: `−${fmt(dynamicData.cooling ?? 0, 1)}°C`, color: "text-[#34B37E]", barColor: "#34B37E", w: `${Math.min(100, (canopy + albedo) / 2)}%`, source: "Bowler (2010) · Santamouris (2015)" },
+                  { label: "Albedo / Canopy Offset", val: `−${fmt(dynamicData.cooling ?? 0, 1)}°C`, color: "text-[#34B37E]", barColor: "#34B37E", w: `${Math.min(100, (effectiveCanopy + effectiveAlbedo) / 2)}%`, source: "Bowler (2010) · Santamouris (2015)" },
                 ].map((item, i) => (
                   <div key={i}>
                     <div className="flex justify-between text-[12.5px] font-sans mb-1.5">
@@ -557,7 +599,7 @@ export default function ResearchModule({ baseTarget }: { baseTarget: string }) {
                 {hasMitigation && (
                   <div className="pt-3.5 mt-3.5 border-t border-white/[0.08]">
                     <p className="text-[12px] font-sans font-medium text-[#34B37E] mb-1">
-                      With +{canopy}% canopy · +{albedo}% albedo
+                      With +{effectiveCanopy}% canopy · +{effectiveAlbedo}% albedo
                     </p>
                     <div className="flex items-baseline justify-between gap-3">
                       <p className="text-2xl font-sans text-[#34B37E] font-semibold tabular-nums">↓ {fmtUSD(dynamicData.loss)}</p>
@@ -585,29 +627,33 @@ export default function ResearchModule({ baseTarget }: { baseTarget: string }) {
               <div className="bg-[#131922] border border-white/[0.08] rounded-xl p-4 sm:p-5">
                 <div className="flex items-center justify-between mb-4">
                   <p className="text-[13px] font-sans font-semibold text-[#F3F6FA]">Projected Loss Trajectory</p>
-                  <span className="text-[11.5px] font-sans text-[#8B95A5]">Click bar to inspect year</span>
+                  <span className="text-[11.5px] font-sans text-[#8B95A5]">
+                    {trajectoryLosses.some((point) => point.isMidpoint)
+                      ? '2040 is an interpolated midpoint'
+                      : 'Click bar to inspect year'}
+                  </span>
                 </div>
                 <div className="h-36 flex items-end gap-3 w-full pt-6">
-                  {result.projections.map((p) => {
-                    const loss = p.economic_decay_usd * (hasMitigation ? dynamicData.combinedRatio : 1);
-                    const maxLoss = Math.max(
-                      ...result.projections.map((pr) => pr.economic_decay_usd * (hasMitigation ? dynamicData.combinedRatio : 1)),
-                      1,
-                    );
-                    const heightPct = Math.max(14, Math.min(100, (loss / maxLoss) * 100));
+                  {trajectoryLosses.map((p) => {
+                    const heightPct = Math.max(14, Math.min(100, (p.loss / trajectoryMaxLoss) * 100));
                     const isSelected = p.year === selectedYear;
                     return (
                       <button
                         key={p.year}
                         type="button"
+                        disabled={p.isMidpoint}
+                        aria-label={p.isMidpoint ? `${p.year} interpolated midpoint of projected loss` : `Inspect ${p.year} projection`}
+                        title={p.isMidpoint ? 'Interpolated midpoint between modeled 2030 and 2050 losses' : undefined}
                         onClick={() => setSelectedYear(p.year)}
-                        className="flex-1 h-full flex flex-col justify-end items-center group cursor-pointer focus:outline-none"
+                        className={`flex-1 h-full flex flex-col justify-end items-center group ${
+                          p.isMidpoint ? 'cursor-default' : 'cursor-pointer focus-visible:ring-2 focus-visible:ring-[#4B9CD3] focus-visible:ring-offset-2 focus-visible:ring-offset-[#131922]'
+                        }`}
                         style={{ touchAction: 'manipulation' }}
                       >
                         <span className={`font-sans tabular-nums text-[11.5px] font-medium mb-1.5 whitespace-nowrap ${
                           isSelected ? 'text-[#F3F6FA]' : 'text-[#9AA5B4] group-hover:text-[#F3F6FA]'
                         }`}>
-                          {fmtUSD(loss)}
+                          {fmtUSD(p.loss)}
                         </span>
                         <div
                           className={`w-full rounded-t-md transition-all duration-500 ${
@@ -625,7 +671,7 @@ export default function ResearchModule({ baseTarget }: { baseTarget: string }) {
                   })}
                 </div>
                 <div className="flex gap-3 border-t border-white/[0.08] pt-2 mt-1">
-                  {result.projections.map((p) => (
+                  {trajectoryLosses.map((p) => (
                     <span
                       key={p.year}
                       className={`flex-1 text-center font-sans tabular-nums text-[12px] ${
@@ -648,12 +694,14 @@ export default function ResearchModule({ baseTarget }: { baseTarget: string }) {
           <AdaptationROI
             selectedProj={selectedProj}
             gdp_usd={result.gdp_usd} population={result.population}
-            canopy={canopy} albedo={albedo}
+            canopy={effectiveCanopy} albedo={effectiveAlbedo}
             setCanopy={setCanopy} setAlbedo={setAlbedo}
             lat={result.lat ?? 0}
             koppen={cityKoppen}
             canopyMax={canopyMax}
             albedoMax={albedoMax}
+            maxCanopyCap={maxCanopyCap}
+            maxRoofCap={maxRoofCap}
           />
 
           <MortalityDecomposition

@@ -645,6 +645,12 @@ export const LeftPanel = React.memo(({
               <div className="grid grid-cols-3 gap-1 pb-1">
                 {(() => {
                   const isConstrained = maxCanopyCap < 20 && maxRoofCap < 30;
+                  const moderateCanopy = maxCanopyCap <= 15
+                    ? Math.max(1, Math.round(maxCanopyCap * 0.5))
+                    : 15;
+                  const moderateRoof = maxRoofCap <= 25
+                    ? Math.max(1, Math.round(maxRoofCap * 0.5))
+                    : 25;
                   const presets = isConstrained
                     ? [
                         { label: 'Baseline', sub: '0/0%', c: 0, a: 0 },
@@ -665,9 +671,9 @@ export const LeftPanel = React.memo(({
                         { label: 'Baseline', sub: '0/0%', c: 0, a: 0 },
                         {
                           label: 'Moderate',
-                          sub: `+${Math.min(15, maxCanopyCap)}/+${Math.min(25, maxRoofCap)}%`,
-                          c: Math.min(15, maxCanopyCap),
-                          a: Math.min(25, maxRoofCap),
+                          sub: `+${moderateCanopy}/+${moderateRoof}%`,
+                          c: moderateCanopy,
+                          a: moderateRoof,
                         },
                         {
                           label: 'Aggressive',

@@ -34,12 +34,13 @@ def test_analyst_brief_uses_grammatical_morphology_and_flood_lists():
 
     assert ", and 0.200 surface albedo" in brief["causal_chain"]
     assert "pluvial, riverine, and coastal flood exposure" in brief["causal_chain"]
+    assert "never join flood types with ampersands" in _ANALYST_SYSTEM_PROMPT.lower()
 
 
 def test_analyst_brief_separates_mitigation_reason_sentence():
     brief = build_deterministic_analyst_brief({
         "city_name": "Test City",
-        "mitigation_reason": "Target shade reduces peak heat.",
+        "mitigation_reason": "Elevated pluvial & riverine & coastal flood risk limits shade.",
     })
 
-    assert ": Target shade reduces peak heat. Implementation is bounded by " in brief["constrained_adaptation"]
+    assert ": Elevated pluvial, riverine, and coastal flood risk limits shade. Implementation is bounded by " in brief["constrained_adaptation"]

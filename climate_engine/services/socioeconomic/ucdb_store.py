@@ -9,6 +9,7 @@ from __future__ import annotations
 import logging
 import math
 import os
+import re
 import threading
 import unicodedata
 from pathlib import Path
@@ -103,6 +104,36 @@ def _safe_float(val: Any) -> Optional[float]:
 def _safe_int(val: Any) -> Optional[int]:
     f = _safe_float(val)
     return int(round(f)) if f is not None else None
+
+
+_FLOOD_LIST_PATTERN = re.compile(
+    r"\b(?:pluvial|riverine|coastal)(?:(?:\s*(?:&|/|,)\s*|\s+and\s+)"
+    r"(?:pluvial|riverine|coastal))+\b",
+    re.IGNORECASE,
+)
+
+
+def _join_prose(items: List[str]) -> str:
+    if len(items) < 2:
+        return items[0] if items else ""
+    if len(items) == 2:
+        return f"{items[0]} and {items[1]}"
+    return f"{', '.join(items[:-1])}, and {items[-1]}"
+
+
+def _format_flood_types(raw: str) -> str:
+    parts = [
+        part.strip().lower()
+        for part in re.split(r"\s*(?:&|/|,|\band\b)\s*", raw, flags=re.IGNORECASE)
+        if part.strip()
+    ]
+    return _join_prose(parts) or raw.lower()
+
+
+def _format_flood_mentions(text: Optional[str]) -> Optional[str]:
+    if text is None:
+        return None
+    return _FLOOD_LIST_PATTERN.sub(lambda match: _format_flood_types(match.group()), text)
 
 
 def _koppen_label(code: Optional[str]) -> str:
@@ -460,7 +491,7 @@ class UcdbStore:
             "mitigation_primary_action": r.get("mitigation_primary_action"),
             "mitigation_secondary_action": r.get("mitigation_secondary_action"),
             "mitigation_priority": r.get("mitigation_priority"),
-            "mitigation_reason": r.get("mitigation_reason"),
+            "mitigation_reason": _format_flood_mentions(r.get("mitigation_reason")),
             "max_feasible_canopy_increase_pct": r.get("max_feasible_canopy_increase_pct"),
             "canopy_water_warning": r.get("canopy_water_warning"),
             "paintable_roof_fraction_cap": r.get("paintable_roof_fraction_cap"),
