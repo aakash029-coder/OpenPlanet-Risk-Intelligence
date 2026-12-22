@@ -146,6 +146,10 @@ export const AdaptationROI = ({
   albedoMax = 0.8,
   maxCanopyCap = 50,
   maxRoofCap = 100,
+  rhP95,
+  baseP95,
+  baseWbtEff,
+  builtUpPct = null,
 }: {
   selectedProj: Projection;
   gdp_usd: number | null;
@@ -160,6 +164,10 @@ export const AdaptationROI = ({
   albedoMax?: number;
   maxCanopyCap?: number;
   maxRoofCap?: number;
+  rhP95?: number;
+  baseP95?: number;
+  baseWbtEff?: number;
+  builtUpPct?: number | null;
 }) => {
   const modeledCanopy = Math.min(canopy, maxCanopyCap);
   const modeledAlbedo = Math.min(albedo, maxRoofCap);
@@ -173,9 +181,12 @@ export const AdaptationROI = ({
     albedoMax,
     lat,
     koppen,
+    rhP95,
+    baseWbtEff,
     baseTxx: selectedProj.peak_txx_c ?? selectedProj.peak_tx5d_c,
     baseTx5d: selectedProj.peak_tx5d_c,
     baseTmean: selectedProj.mean_temp_c ?? 20,
+    baseP95,
     baseHwDays: selectedProj.heatwave_days,
     baseWbt: selectedProj.wbt_max_c ?? 24,
     baseDeaths: selectedProj.attributable_deaths,
@@ -183,6 +194,7 @@ export const AdaptationROI = ({
     baseUhi: selectedProj.uhi_intensity_c,
     gdpUsd: gdp_usd,
     population,
+    builtUpPct,
   });
   const savedDeaths = imp.savedDeaths;
   const savedLoss = imp.savedLossUsd;

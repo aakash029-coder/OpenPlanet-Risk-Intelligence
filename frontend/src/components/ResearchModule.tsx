@@ -6,7 +6,7 @@ import {
   useClimateData,
 } from "@/context/ClimateDataContext";
 import { formatCoord, formatWetBulb } from "@/lib/format";
-import { computeMitigatedImpacts } from "@/lib/adaptationPhysics";
+import { computeMitigatedImpacts, resolveCityMitigationCaps } from "@/lib/adaptationPhysics";
 import { ExcelExportIconButton, type ExcelExportData } from "@/components/ExcelExport";
 import { AnalystSummaryCards } from "@/components/MapCharts";
 
@@ -101,19 +101,7 @@ export default function ResearchModule({ baseTarget }: { baseTarget: string }) {
 
   // ─── Derived values ────────────────────────────────────────────
   const result      = primaryData;   // alias for readability
-  const maxCanopyCap = result?.urban_profile?.max_feasible_canopy_increase_pct != null
-    ? Math.min(50, Math.max(5, Math.round(result.urban_profile.max_feasible_canopy_increase_pct)))
-    : 50;
-  const maxRoofCap = result?.urban_profile?.paintable_roof_fraction_cap != null
-    ? Math.min(100, Math.max(
-        5,
-        Math.round(
-          result.urban_profile.paintable_roof_fraction_cap <= 1
-            ? result.urban_profile.paintable_roof_fraction_cap * 100
-            : result.urban_profile.paintable_roof_fraction_cap,
-        ),
-      ))
-    : 100;
+  const { maxCanopyCap, maxRoofCap } = resolveCityMitigationCaps(result?.urban_profile);
   const effectiveCanopy = Math.min(canopy, maxCanopyCap);
   const effectiveAlbedo = Math.min(albedo, maxRoofCap);
   const selectedProj = result?.projections?.find(p => p.year === selectedYear) ?? null;
@@ -685,6 +673,10 @@ export default function ResearchModule({ baseTarget }: { baseTarget: string }) {
             albedoMax={albedoMax}
             maxCanopyCap={maxCanopyCap}
             maxRoofCap={maxRoofCap}
+            rhP95={result.era5_humidity_p95}
+            baseP95={result.threshold_c}
+            baseWbtEff={(result.climateIntelligence as { adaptation_params?: { wbt_efficiency?: number } } | null | undefined)?.adaptation_params?.wbt_efficiency}
+            builtUpPct={result.urban_profile?.built_pct ?? null}
           />
 
           <MortalityDecomposition

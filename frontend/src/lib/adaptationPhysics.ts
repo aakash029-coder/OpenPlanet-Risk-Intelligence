@@ -246,6 +246,40 @@ export interface PhysicsMitigationResult {
   econRatio: number;
 }
 
+export interface CityCapProfile {
+  max_feasible_canopy_increase_pct?: number | null;
+  paintable_roof_fraction_cap?: number | null;
+}
+
+/**
+ * Resolve city-specific feasible slider caps so Dashboard, Deep Dive, ROI Engine,
+ * and Compare clamp canopy and roof-albedo sliders identically.
+ */
+export function resolveCityMitigationCaps(profile?: CityCapProfile | null): {
+  maxCanopyCap: number;
+  maxRoofCap: number;
+} {
+  const maxCanopyCap =
+    profile?.max_feasible_canopy_increase_pct != null
+      ? Math.min(50, Math.max(5, Math.round(profile.max_feasible_canopy_increase_pct)))
+      : 50;
+  const maxRoofCap =
+    profile?.paintable_roof_fraction_cap != null
+      ? Math.min(
+          100,
+          Math.max(
+            5,
+            Math.round(
+              profile.paintable_roof_fraction_cap <= 1
+                ? profile.paintable_roof_fraction_cap * 100
+                : profile.paintable_roof_fraction_cap,
+            ),
+          ),
+        )
+      : 100;
+  return { maxCanopyCap, maxRoofCap };
+}
+
 /**
  * Apply dry-bulb cooling directly to temperature inputs (TXx, Tx5d, T_mean, HW_days)
  * and biome-attenuated cooling to wet-bulb, then re-evaluate Gasparrini mortality and

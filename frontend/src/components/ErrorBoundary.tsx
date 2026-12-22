@@ -12,6 +12,13 @@ interface State {
   message:  string;
 }
 
+const CHUNK_RELOAD_KEY = 'op_chunk_reload_attempted';
+
+function isChunkLoadError(error: Error | null | undefined): boolean {
+  const msg = `${error?.name ?? ''} ${error?.message ?? ''}`;
+  return /ChunkLoadError|Failed to load chunk|Loading chunk \d+ failed|Loading CSS chunk/i.test(msg);
+}
+
 export class ErrorBoundary extends React.Component<Props, State> {
   constructor(props: Props) {
     super(props);
@@ -24,9 +31,26 @@ export class ErrorBoundary extends React.Component<Props, State> {
 
   override componentDidCatch(error: Error, info: React.ErrorInfo) {
     console.error('[ErrorBoundary]', error, info.componentStack);
+    if (typeof window !== 'undefined' && isChunkLoadError(error)) {
+      try {
+        if (!sessionStorage.getItem(CHUNK_RELOAD_KEY)) {
+          sessionStorage.setItem(CHUNK_RELOAD_KEY, '1');
+          window.location.reload();
+        }
+      } catch {
+        // Ignore storage restrictions and fall through to UI fallback
+      }
+    }
   }
 
   handleRetry = () => {
+    if (typeof window !== 'undefined') {
+      try {
+        sessionStorage.removeItem(CHUNK_RELOAD_KEY);
+      } catch {
+        // Ignore storage restrictions
+      }
+    }
     this.setState({ hasError: false, message: '' });
   };
 

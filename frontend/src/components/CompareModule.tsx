@@ -298,6 +298,7 @@ export default function CompareModule({ baseTarget }: { baseTarget: string }) {
       elevation:        primaryData.elevation ?? 0,
       threshold_c:      primaryData.threshold_c,
       cooling_offset_c: primaryData.cooling_offset_c,
+      era5_humidity_p95: primaryData.era5_humidity_p95,
       gdp_usd:          primaryData.gdp_usd ?? null,
       population:       primaryData.population ?? null,
       climateIntelligence: primaryData.climateIntelligence ?? null,
@@ -305,6 +306,7 @@ export default function CompareModule({ baseTarget }: { baseTarget: string }) {
       projections:      primaryData.projections.map(p => ({
         year: p.year, source: p.source, heatwave_days: p.heatwave_days,
         peak_tx5d_c: p.peak_tx5d_c, peak_txx_c: p.peak_txx_c,
+        mean_temp_c: p.mean_temp_c,
         wbt_max_c: p.wbt_max_c, uhi_intensity_c: p.uhi_intensity_c,
         attributable_deaths: p.attributable_deaths, economic_decay_usd: p.economic_decay_usd,
         economic_branch: p.economic_branch,

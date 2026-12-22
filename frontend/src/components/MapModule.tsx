@@ -13,7 +13,7 @@ import type { UrbanProfileData } from '@/types/climate';
 import DerivationModal, { type DerivationSectionData } from './ui/DerivationModal';
 import { buildHexGeoJson, computeColorScaleDomain, type H3Datum } from './map/hexLayer';
 import type { ExportOpenDataPayload } from '@/lib/exportOpenData';
-import { computeAdaptationCooling, computeMitigatedImpacts } from '@/lib/adaptationPhysics';
+import { computeMitigatedImpacts, resolveCityMitigationCaps } from '@/lib/adaptationPhysics';
 import {
   searchLocalCities,
   fetchRemoteGeocodeCandidates,
@@ -212,10 +212,14 @@ const MapModule = React.memo(function MapModule({
     const baseW = currentProjection.wbt_max_c;
     const baseD = currentProjection.attributable_deaths;
     const baseL = currentProjection.economic_decay_usd;
+    const activeProfile = primaryData?.urban_profile ?? predictUrbanProfile;
+    const { maxCanopyCap, maxRoofCap } = resolveCityMitigationCaps(activeProfile);
+    const effCanopy = Math.min(canopy, maxCanopyCap);
+    const effAlbedo = Math.min(coolRoof, maxRoofCap);
 
     const imp = computeMitigatedImpacts({
-      canopy,
-      albedo: coolRoof,
+      canopy: effCanopy,
+      albedo: effAlbedo,
       canopyMax: biomeCoolingParams.canopyMax,
       albedoMax: biomeCoolingParams.albedoMax,
       lat: activeAdaptationLat,
@@ -233,7 +237,7 @@ const MapModule = React.memo(function MapModule({
       baseUhi: currentProjection.uhi_intensity_c,
       gdpUsd: primaryData?.gdp_usd,
       population: primaryData?.population,
-      builtUpPct: (primaryData?.urban_profile ?? predictUrbanProfile)?.built_pct ?? null,
+      builtUpPct: activeProfile?.built_pct ?? null,
     });
     const mitHW = Math.round(imp.mitHwDays);
     return {
@@ -543,14 +547,33 @@ const MapModule = React.memo(function MapModule({
 
   const h3Data = useMemo((): H3Datum[] => {
     if (!hexData || hexData.length === 0) return [];
-    const { totalCooling: cooling } = computeAdaptationCooling({
-      canopy,
-      albedo: coolRoof,
+    const activeProfile = primaryData?.urban_profile ?? predictUrbanProfile;
+    const { maxCanopyCap, maxRoofCap } = resolveCityMitigationCaps(activeProfile);
+    const effCanopy = Math.min(canopy, maxCanopyCap);
+    const effAlbedo = Math.min(coolRoof, maxRoofCap);
+    const imp = computeMitigatedImpacts({
+      canopy: effCanopy,
+      albedo: effAlbedo,
       canopyMax: biomeCoolingParams.canopyMax,
       albedoMax: biomeCoolingParams.albedoMax,
       lat: activeAdaptationLat,
       koppen: biomeCoolingParams.koppen,
+      rhP95: primaryData?.era5_humidity_p95,
+      baseWbtEff: biomeCoolingParams.wbtEff,
+      baseTxx: currentProjection?.peak_txx_c ?? currentProjection?.peak_tx5d_c ?? 25,
+      baseTx5d: currentProjection?.peak_tx5d_c ?? 25,
+      baseTmean: currentProjection?.mean_temp_c ?? 20,
+      baseP95: primaryData?.threshold_c,
+      baseHwDays: currentProjection?.heatwave_days ?? 0,
+      baseWbt: currentProjection?.wbt_max_c ?? 22,
+      baseDeaths: currentProjection?.attributable_deaths ?? 0,
+      baseLossUsd: currentProjection?.economic_decay_usd ?? 0,
+      baseUhi: currentProjection?.uhi_intensity_c,
+      gdpUsd: primaryData?.gdp_usd,
+      population: primaryData?.population,
+      builtUpPct: activeProfile?.built_pct ?? null,
     });
+    const cooling = imp.cooling;
     const riskReductionMultiplier = Math.max(0.1, 1 - cooling * 0.08);
     const fallbackTxx = currentProjection?.peak_txx_c ?? currentProjection?.peak_tx5d_c ?? 25.0;
     return hexData.map((d) => ({
@@ -558,17 +581,26 @@ const MapModule = React.memo(function MapModule({
       risk: (d.risk_weight || 0) * riskReductionMultiplier,
       temp_c: Math.max(-50, (typeof d.temp_c === 'number' ? d.temp_c : fallbackTxx) - cooling),
     }));
-  }, [hexData, canopy, coolRoof, biomeCoolingParams, activeAdaptationLat, currentProjection]);
+  }, [hexData, canopy, coolRoof, biomeCoolingParams, activeAdaptationLat, currentProjection, primaryData, predictUrbanProfile]);
 
   const colorScaleDomain = useMemo(() => {
-    const { totalCooling: cooling } = computeAdaptationCooling({
-      canopy,
-      albedo: coolRoof,
+    const activeProfile = primaryData?.urban_profile ?? predictUrbanProfile;
+    const { maxCanopyCap, maxRoofCap } = resolveCityMitigationCaps(activeProfile);
+    const cooling = computeMitigatedImpacts({
+      canopy: Math.min(canopy, maxCanopyCap),
+      albedo: Math.min(coolRoof, maxRoofCap),
       canopyMax: biomeCoolingParams.canopyMax,
       albedoMax: biomeCoolingParams.albedoMax,
       lat: activeAdaptationLat,
       koppen: biomeCoolingParams.koppen,
-    });
+      baseTxx: 30,
+      baseTx5d: 29,
+      baseTmean: 20,
+      baseHwDays: 10,
+      baseWbt: 22,
+      baseDeaths: 0,
+      baseLossUsd: 0,
+    }).cooling;
     const temps = h3Data.map((d) => d.temp_c);
     const shiftedBackend: [number, number] | null = backendDomain
       ? [Math.floor(backendDomain[0] - cooling), Math.ceil(backendDomain[1] - cooling)]
@@ -589,9 +621,11 @@ const MapModule = React.memo(function MapModule({
     }
     const lat = selectedCity.lat ?? selectedCity.latitude ?? 0;
     const lng = selectedCity.lng ?? selectedCity.longitude ?? 0;
+    const activeExportProfile = primaryData?.urban_profile ?? predictUrbanProfile;
+    const { maxCanopyCap, maxRoofCap } = resolveCityMitigationCaps(activeExportProfile);
     const imp = computeMitigatedImpacts({
-      canopy,
-      albedo: coolRoof,
+      canopy: Math.min(canopy, maxCanopyCap),
+      albedo: Math.min(coolRoof, maxRoofCap),
       canopyMax: biomeCoolingParams.canopyMax,
       albedoMax: biomeCoolingParams.albedoMax,
       lat,
@@ -609,7 +643,7 @@ const MapModule = React.memo(function MapModule({
       baseUhi: currentProjection.uhi_intensity_c,
       gdpUsd: primaryData?.gdp_usd,
       population: primaryData?.population,
-      builtUpPct: (primaryData?.urban_profile ?? predictUrbanProfile)?.built_pct ?? null,
+      builtUpPct: activeExportProfile?.built_pct ?? null,
     });
     const baseT = currentProjection.peak_txx_c ?? currentProjection.peak_tx5d_c;
     const baseH = currentProjection.heatwave_days;

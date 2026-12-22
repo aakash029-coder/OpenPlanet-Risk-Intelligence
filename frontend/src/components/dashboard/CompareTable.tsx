@@ -24,6 +24,7 @@ export interface CityResult {
   elevation: number;
   threshold_c: number;
   cooling_offset_c: number;
+  era5_humidity_p95?: number;
   gdp_usd: number | null;
   population: number | null;
   projections: Projection[];
@@ -114,10 +115,11 @@ export function getMitigatedValue(
     albedoMax,
     lat,
     koppen,
+    rhP95: city?.era5_humidity_p95,
     baseWbtEff,
     baseTxx: proj?.peak_txx_c ?? proj?.peak_tx5d_c ?? baseValue,
     baseTx5d: proj?.peak_tx5d_c ?? baseValue,
-    baseTmean: proj?.mean_temp_c ?? 20,
+    baseTmean: proj?.mean_temp_c ?? city?.baseline?.baseline_mean_c ?? 20,
     baseP95: city?.threshold_c,
     baseHwDays: baseHW,
     baseWbt: proj?.wbt_max_c ?? 24,
@@ -170,7 +172,7 @@ const METRICS: MetricConfig[] = [
   {
     key: 'heatwave_days',
     label: 'Heatwave Days',
-    subLabel: 'Days > P95 baseline · CMIP6 Ensemble',
+    subLabel: 'Days > P95 threshold · CMIP6 Ensemble',
     unit: 'days/yr',
     fmt: (v) => `${Math.round(v)} ${Math.abs(Math.round(v)) === 1 ? 'day' : 'days'}/yr`,
     fmtDelta: (d) => `${d > 0 ? '+' : ''}${Math.round(d)} ${Math.abs(d) === 1 ? 'day' : 'days'}/yr`,
@@ -188,7 +190,7 @@ const METRICS: MetricConfig[] = [
   {
     key: 'uhi_intensity_c',
     label: 'Urban Heat Island (ΔT)',
-    subLabel: 'Core-to-rural differential · Oke (1982)',
+    subLabel: 'Core-to-rural differential · Oke (1973)',
     unit: '°C',
     fmt: (v) => `+${fmt(v)}°C`,
     fmtDelta: (d) => `+${fmt(d)}°C`,
@@ -351,14 +353,14 @@ export function CompareTable({
     let deltaText: string | null = null;
 
     if (m.key === 'attributable_deaths' && vA != null && vB != null && cityA.population && cityB.population && cityA.population > 0 && cityB.population > 0) {
-      compA = (vA / cityA.population) * 100_000;
-      compB = (vB / cityB.population) * 100_000;
-      const rateDiff = Math.abs(compA - compB);
+      compA = Number(((vA / cityA.population) * 100_000).toFixed(1));
+      compB = Number(((vB / cityB.population) * 100_000).toFixed(1));
+      const rateDiff = Number(Math.abs(compA - compB).toFixed(1));
       deltaText = rateDiff < 0.05 ? 'Even' : `${compA > compB ? nameA : nameB} +${fmt(rateDiff, 1)}/100k`;
     } else if (m.key === 'economic_decay_usd' && vA != null && vB != null && cityA.gdp_usd && cityB.gdp_usd && cityA.gdp_usd > 0 && cityB.gdp_usd > 0) {
-      compA = (vA / cityA.gdp_usd) * 100;
-      compB = (vB / cityB.gdp_usd) * 100;
-      const pctDiff = Math.abs(compA - compB);
+      compA = Number(((vA / cityA.gdp_usd) * 100).toFixed(2));
+      compB = Number(((vB / cityB.gdp_usd) * 100).toFixed(2));
+      const pctDiff = Number(Math.abs(compA - compB).toFixed(2));
       deltaText = pctDiff < 0.01 ? 'Even' : `${compA > compB ? nameA : nameB} +${fmt(pctDiff, 2)}% GDP`;
     }
 
@@ -375,7 +377,9 @@ export function CompareTable({
           : nameB
         : null;
     const barRatio =
-      maxComp > 0 && diff != null ? Math.min(99.9, Math.max(8, Math.round((diff / maxComp) * 100))) : 0;
+      leaderName === 'Even' || diff == null || maxComp <= 0
+        ? 0
+        : Math.min(100, Math.round((diff / maxComp) * 100));
 
     return { m, baseVals, mitigatedVals, displayVals, maxVal, diff: rawDiff, compDiff: diff, deltaText, leaderName, barRatio };
   });
@@ -470,7 +474,13 @@ export function CompareTable({
       label: 'Primary Mitigation Action',
       subLabel: 'UCDB-recommended primary action',
       values: [cityA, cityB].map((city) => city.urban_profile?.mitigation_primary_action?.trim() || 'Not reported'),
-      delta: '—',
+      delta: (() => {
+        const actA = cityA.urban_profile?.mitigation_primary_action?.trim();
+        const actB = cityB.urban_profile?.mitigation_primary_action?.trim();
+        if (actA && actB && actA.toLowerCase() === actB.toLowerCase()) return 'Same';
+        return '—';
+      })(),
+      plainDelta: true,
     },
   ];
 
@@ -502,7 +512,7 @@ export function CompareTable({
       profile.current_surface_albedo == null ? 'baseline albedo not reported' : `${fmt(profile.current_surface_albedo, 3)} baseline albedo`,
       profile.water_stress_score == null
         ? 'water stress not reported'
-        : `water stress ${fmt(profile.water_stress_score, 1)}/5${profile.water_stress_label ? ` (${profile.water_stress_label})` : ''}`,
+        : `water stress ${fmt(profile.water_stress_score, 1)}/5${profile.water_stress_label ? ` (${profile.water_stress_label.replace(/[()]/g, '').trim()})` : ''}`,
       profile.dominant_flood_type
         ? `${formatFloodTypes(profile.dominant_flood_type)} flood driver${profile.rx1day_mm == null ? '' : ` (Rx1day ${fmt(profile.rx1day_mm, 1)} mm)`}`
         : 'dominant flood driver not reported',
@@ -572,6 +582,11 @@ export function CompareTable({
                     <span className="font-sans tabular-nums text-[11.5px] text-[#9AA5B4]">
                       {popLabel}
                     </span>
+                    {hasMitigation && (
+                      <span className="font-sans text-[10.5px] font-medium px-1.5 py-0.5 rounded border border-[#34B37E]/30 bg-[#34B37E]/10 text-[#34B37E]">
+                        Mitigated
+                      </span>
+                    )}
                   </div>
                   <h3 className="font-sans text-[17px] sm:text-[18px] font-semibold text-[#F3F6FA] mt-0.5 truncate">
                     {city.query}
@@ -685,7 +700,7 @@ export function CompareTable({
                     <td key={r.query} className="py-3.5 px-4 text-right align-top">
                       {hasMitigation && baseV != null && (
                         <div className="text-[11px] font-sans tabular-nums text-slate-300 mb-0.5">
-                          Base {m.fmt(baseV)}
+                          Unmitigated {m.fmt(baseV)}
                         </div>
                       )}
                       <span
@@ -701,7 +716,7 @@ export function CompareTable({
                       </span>
                       {dispV != null && m.key === 'attributable_deaths' && (
                         <p className="text-xs font-sans tabular-nums text-slate-400 mt-1">
-                          CI: {formatDeathsRange(dispV)}
+                          Band (±15%): {formatDeathsRange(dispV)}
                         </p>
                       )}
                       {m.key === 'attributable_deaths' && (
@@ -719,13 +734,15 @@ export function CompareTable({
                           {gdpLossPercent(dispV, r) ?? '% of GDP unavailable'}
                         </p>
                       )}
-                      {hasMitigation && baseV != null && mitV != null && Math.abs(baseV - mitV) >= 0.05 && baseV - mitV > 0 && (
+                      {hasMitigation && baseV != null && mitV != null && (m.key === 'heatwave_days' ? Math.round(baseV) - Math.round(mitV) > 0 : Math.abs(baseV - mitV) >= 0.05 && baseV - mitV > 0) && (
                         <p className="text-[11px] font-sans tabular-nums text-[#34B37E] mt-1">
                           {m.key === 'economic_decay_usd'
                             ? `Saved ${fmtUSD(baseV - mitV)}`
                             : m.key === 'attributable_deaths'
                             ? `Saved ${Math.round(baseV - mitV).toLocaleString('en-US')}`
-                            : `${fmt(baseV - mitV)} saved`}
+                            : m.key === 'heatwave_days'
+                            ? `Saved ${Math.round(baseV) - Math.round(mitV)}d`
+                            : `Saved ${fmt(baseV - mitV, 1)}°C`}
                         </p>
                       )}
                     </td>
@@ -763,9 +780,26 @@ export function CompareTable({
                   </td>
                 ))}
                 <td className="py-3.5 px-4 text-right align-top">
-                  <span className="font-sans tabular-nums text-[12px] font-medium px-2 py-0.5 rounded-md border border-white/[0.08] bg-[#131922] text-[#CBD5E1]">
-                    {row.delta}
-                  </span>
+                  {'plainDelta' in row && row.plainDelta ? (
+                    <span className="font-sans text-[12px] text-[#8B95A5]">
+                      {row.delta}
+                    </span>
+                  ) : row.key === 'adaptation-caps' ? (
+                    <div className="flex flex-wrap justify-end gap-1.5">
+                      {row.delta.split(' · ').map((part) => (
+                        <span
+                          key={part}
+                          className="font-sans tabular-nums text-[12px] font-medium px-2 py-0.5 rounded-md border border-white/[0.08] bg-[#131922] text-[#CBD5E1] whitespace-nowrap"
+                        >
+                          {part}
+                        </span>
+                      ))}
+                    </div>
+                  ) : (
+                    <span className="font-sans tabular-nums text-[12px] font-medium px-2 py-0.5 rounded-md border border-white/[0.08] bg-[#131922] text-[#CBD5E1] whitespace-nowrap">
+                      {row.delta}
+                    </span>
+                  )}
                 </td>
               </tr>
             ))}
