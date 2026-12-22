@@ -323,7 +323,7 @@ const MapCanvas = React.memo(function MapCanvas({
             Search a location to generate the risk exposure grid
           </p>
           <p className="font-sans tabular-nums text-[12px] text-[#8b95a5]">
-            H3 hexagonal grid · CMIP6 ensemble · ERA5 baseline
+            H3 hexagonal grid · CMIP6 2-model mean · ERA5 baseline
           </p>
         </div>
       )}

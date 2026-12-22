@@ -795,7 +795,7 @@ const MapModule = React.memo(function MapModule({
               <strong className="text-[#CBD5E1]">Decadal Masking Note:</strong> 10-year ERA5 daytime maxima can exhibit short-term regional variability (aerosols, irrigation, ENSO/NAO) before forced radiative warming accelerates post-2030.
             </p>
             <p>
-              <strong className="text-[#CBD5E1]">GHG Scenario Footnote:</strong> Active forcing at target horizon {year} — CMIP6 ensemble mean — {ssp === 'SSP5-8.5' ? 'SSP5-8.5 (High Emissions)' : 'SSP2-4.5 (Moderate Emissions)'}.
+              <strong className="text-[#CBD5E1]">GHG Scenario Footnote:</strong> Active forcing at target horizon {year} — CMIP6 2-model mean — {ssp === 'SSP5-8.5' ? 'SSP5-8.5 (High Emissions)' : 'SSP2-4.5 (Moderate Emissions)'}.
             </p>
           </div>
         </details>

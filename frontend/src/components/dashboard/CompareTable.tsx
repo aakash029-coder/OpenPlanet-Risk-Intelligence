@@ -172,7 +172,7 @@ const METRICS: MetricConfig[] = [
   {
     key: 'heatwave_days',
     label: 'Heatwave Days',
-    subLabel: 'Days > P95 threshold · CMIP6 Ensemble',
+    subLabel: 'Days > P95 threshold · CMIP6 2-model mean',
     unit: 'days/yr',
     fmt: (v) => `${Math.round(v)} ${Math.abs(Math.round(v)) === 1 ? 'day' : 'days'}/yr`,
     fmtDelta: (d) => `${d > 0 ? '+' : ''}${Math.round(d)} ${Math.abs(d) === 1 ? 'day' : 'days'}/yr`,
@@ -726,7 +726,7 @@ export function CompareTable({
                       )}
                       {dispV != null && m.key === 'economic_decay_usd' && (
                         <p className="text-xs font-sans tabular-nums text-slate-400 mt-1">
-                          {formatEconomicRange(dispV)}
+                          Assumed ±8% band · {formatEconomicRange(dispV)}
                         </p>
                       )}
                       {m.key === 'economic_decay_usd' && (
@@ -927,7 +927,7 @@ export function CompareTable({
           </section>
         </div>
         <p className="font-sans text-[11.5px] text-[#6B7686] mt-4 pt-3 border-t border-white/[0.06]">
-          All figures reflect CMIP6 ensemble projections calibrated against ERA5 historical baselines using reduced-form Gasparrini (2017) acute mortality and Burke (2018) / Dunne-Kjellstrom WBGT labor models.
+          All figures reflect CMIP6 2-model mean projections calibrated against ERA5 historical baselines using reduced-form Gasparrini (2017) acute mortality and Burke (2018) / Dunne-Kjellstrom WBGT labor models.
         </p>
       </div>
     </div>

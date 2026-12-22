@@ -66,6 +66,7 @@ function Ref({
   title,
   journal,
   doi,
+  url,
 }: {
   id: string;
   authors: string;
@@ -73,6 +74,7 @@ function Ref({
   title: string;
   journal: string;
   doi?: string;
+  url?: string;
 }) {
   return (
     <div className="flex gap-4 sm:gap-6 py-4 border-b border-white/[0.08] last:border-0">
@@ -96,6 +98,16 @@ function Ref({
             doi:{doi}
           </a>
         )}
+        {!doi && url && (
+          <a
+            href={url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="font-sans tabular-nums text-[12.5px] font-medium text-[#4B9CD3] hover:underline mt-1 inline-block break-all"
+          >
+            {url}
+          </a>
+        )}
       </div>
     </div>
   );
@@ -103,13 +115,29 @@ function Ref({
 
 const TOC_ITEMS = [
   { id: 'sources', num: '01', label: 'Climate Data Sources' },
-  { id: 'mortality', num: '02', label: 'Heat-Attributable Mortality' },
+  { id: 'mortality', num: '02', label: 'Heatwave Mortality (>P95)' },
   { id: 'economics', num: '03', label: 'Economic Loss Model' },
   { id: 'wetbulb', num: '04', label: 'Wet-Bulb Thermodynamics' },
   { id: 'uhi-h3', num: '05', label: 'Urban Heat Island & H3' },
   { id: 'backtests', num: '06', label: 'Historical Backtests' },
-  { id: 'standards', num: '07', label: 'Open Standards & Limitations' },
+  { id: 'standards', num: '07', label: 'Open Standards & Licensing' },
   { id: 'references', num: '08', label: 'References' },
+  { id: 'downstream', num: '09', label: 'Downstream Modules' },
+] as const;
+
+const MODEL_PARAMETERS = [
+  { param: 'Dose-response slope (β)', value: '0.0801', status: 'Peer-Reviewed (Gasparrini 2017)', scope: 'Mortality' },
+  { param: 'Excess-heat asymptote (S)', value: '6.0 °C', status: 'Calibrated Assumption', scope: 'Mortality' },
+  { param: 'AF safety cap', value: '0.35 (35%)', status: 'Calibrated Assumption', scope: 'Mortality (>13.6°C raw excess)' },
+  { param: 'Regime acclimatization', value: '0.85–1.15×', status: 'Calibrated Assumption', scope: 'Mortality (Arid 0.85, Trop 0.90, Subtrop 0.95, Cold 1.10, Temp 1.15)' },
+  { param: 'Healthcare capacity (HDI)', value: '0.80–1.25×', status: 'Calibrated Assumption', scope: 'Mortality (clamp(1.25 − 0.45·HDI))' },
+  { param: 'Macro/acute blend weight', value: '0.35', status: 'Calibrated Assumption', scope: 'Economics (anti-double-counting)' },
+  { param: 'AC shield ceiling by regime', value: '30%–72%', status: 'Calibrated Assumption', scope: 'Economics (Arid 72%, Subtrop 65%, Trop 58%, Temp 45%, Cold 30%)' },
+  { param: 'AC shield GDP midpoint', value: '$18k–$40k', status: 'Calibrated Assumption', scope: 'Economics (Arid $18k, Subtrop $20k, Trop $22k, Temp $35k, Cold $40k)' },
+  { param: 'Chronic / labor AC weights', value: '0.65× / 0.50×', status: 'Calibrated Assumption', scope: 'Economics (attenuation weights)' },
+  { param: 'Acute infra threshold (T_adapt)', value: 'min(34, max(26, T_mean + 8°C))', status: 'Calibrated Assumption', scope: 'Economics (acute infra shock)' },
+  { param: 'Mortality uncertainty band', value: '±15%', status: 'Calibrated Assumption', scope: 'UI Display Band' },
+  { param: 'Economic uncertainty band', value: '±8%', status: 'Calibrated Assumption', scope: 'UI Display Band' },
 ] as const;
 
 const BACKTESTS = [
@@ -232,79 +260,108 @@ export default function MethodologyModule() {
             Historical temperature baselines are derived from the Copernicus ERA5 reanalysis published by ECMWF (<Cite>Hersbach et al. 2020</Cite>), accessed via the Open-Meteo Historical Weather API. The 30-year Historical Climate Record tracks three non-overlapping observed decades (1995–2004, 2005–2014, and 2015–2024), while P95 heatwave exceedance thresholds anchor to the 1991–2020 WMO climatological reference period.
           </Prose>
           <Prose>
-            Future climate forcing for SSP2-4.5 (moderate) and SSP5-8.5 (high emissions) is derived from two Open-Meteo CMIP6/HighResMIP models (<Cite>MRI-AGCM3-2-S</Cite> and <Cite>MPI-ESM1-2-XR</Cite>), with hemisphere-aware warm-season windows locked to latitude through 2050. Because only two models are paired, inter-model spread represents a dual-model delta rather than a full multi-model CMIP6 ensemble distribution.
+            Future climate forcing for SSP2-4.5 (moderate) and SSP5-8.5 (high emissions) is derived from two Open-Meteo CMIP6/HighResMIP models (<Cite>MRI-AGCM3-2-S</Cite> and <Cite>MPI-ESM1-2-XR</Cite>). Because HighResMIP runs near SSP5-8.5 forcing, OpenPlanet computes the dual-model delta relative to 2011–2020 and scales it by the target SSP-to-SSP5-8.5 global 2050 warming ratio (<Eq math="\Delta T_{\text{SSP}} / \Delta T_{\text{SSP5-8.5}}" />). Outputs therefore represent a <Cite>CMIP6 2-model mean</Cite> rather than a full multi-model ensemble distribution.
           </Prose>
           <Prose>
             Urban footprints, morphology, built-area fractions, and population use the <Cite>EC JRC GHS-UCDB R2024A</Cite> dataset (11,117 urban centres). Baseline water stress and flood exposure are sourced from <Cite>WRI Aqueduct 4.0</Cite>.
           </Prose>
           <Prose>
-            The engine tracks both the <Cite>annual peak daily maximum temperature (Peak TXx)</Cite> for acute heat-extremes and the <Cite>5-day consecutive daily maximum temperature mean (Tx5d)</Cite> at 0.25° spatial resolution for sustained multi-day stress, alongside co-occurring relative humidity (<Cite>relative_humidity_2m_mean</Cite>).
+            The engine tracks both the <Cite>annual peak daily maximum temperature (Peak TXx)</Cite> for acute heat-extremes and the <Cite>5-day consecutive daily maximum temperature mean (Tx5d)</Cite> at 0.25° spatial resolution for sustained multi-day stress. Primary wet-bulb projections pair co-occurring ERA5 daily-max wet-bulb (P95) with CMIP6 ΔWBT; when unavailable, the Stull (2011) fallback uses ERA5 warm-season P95 daily mean relative humidity (<Cite>relative_humidity_2m_mean</Cite>).
           </Prose>
           <div className="bg-[#0D1117] border border-white/[0.08] rounded-xl p-4 sm:p-5 mt-5">
             <p className="font-sans text-[13px] font-semibold text-[#F3F6FA] mb-1.5">
-              Ensemble Scope &amp; Architecture
+              2-Model Mean Scope &amp; Architecture
             </p>
             <p className="font-sans text-[13.5px] leading-relaxed text-[#9AA5B4]">
-              OpenPlanet runs a paired high-resolution CMIP6 core optimized for low-latency city bias correction and quantile delta mapping against ERA5 reanalysis grids. All elevation metadata and coarse coastal grid biases are normalized prior to downstream health and economic computation.
+              OpenPlanet runs a paired high-resolution CMIP6 2-model mean optimized for low-latency city bias correction and quantile delta mapping against ERA5 reanalysis grids. All elevation metadata and coarse coastal grid biases are normalized prior to downstream health and economic computation.
             </p>
           </div>
 
-          {/* 02 Heat-Attributable Mortality */}
-          <SectionHead id="mortality" num="02" title="Heat-Attributable Mortality" />
+          {/* 02 Heatwave-Attributable Mortality (>P95 Days) */}
+          <SectionHead id="mortality" num="02" title="Heatwave-Attributable Mortality (>P95 days)" />
           <Prose>
-            Heat-attributable mortality follows the multi-country epidemiological dose-response framework of <Cite>Gasparrini et al. (2017, The Lancet Planetary Health)</Cite>, pooling 451 locations across 23 countries to quantify heat-related excess risk above the local Minimum Mortality Temperature and P95 threshold.
+            OpenPlanet reports <Cite>heatwave-attributable (&gt;P95 days)</Cite> mortality following the multi-country dose-response framework of <Cite>Gasparrini et al. (2017, The Lancet Planetary Health)</Cite>, which pools 451 locations across 23 countries. Because Gasparrini (2017) integrates excess risk across all days above the Minimum Mortality Temperature (MMT), restricting exposure strictly to &gt;P95 heatwave days yields a conservative acute-heatwave subset rather than all-summer heat mortality.
           </Prose>
           <Prose>
             Relative risk <Eq math="RR" /> scales exponentially across the saturating effective temperature excess <Eq math="\Delta T_{\text{eff}}" /> above the local historical P95 threshold:
           </Prose>
-          <Eq display math="RR = e^{\,\beta \cdot \Delta T_{\text{eff}}}, \qquad \beta = 0.0801" />
+          <Eq display math="RR = e^{\,\beta \cdot \Delta T_{\text{eff}}}, \qquad \beta = 0.0801, \qquad \Delta T_{\text{eff}} = 6\bigl(1 - e^{-\Delta T / 6}\bigr)" />
           <div className="my-4 bg-[#0D1117] border border-white/[0.08] rounded-xl px-4 py-2">
             <Def sym="\beta" desc="Pooled/calibrated effective heat dose-response slope parameterized from Gasparrini et al. (2017) (not a single universal constant)" />
             <Def sym="\Delta T_{\text{eff}}" desc="Saturating excess above local P95 threshold (6°C asymptote — calibrated model assumption, °C)" />
             <Def sym="RR" desc="Relative mortality risk per unit effective temperature excess" />
           </div>
           <Prose>
-            The attributable fraction (<Cite>AF</Cite>) during exposed heatwave days is bounded cleanly below a calibrated asymptotic cap (<Cite>AF_cap = 35%</Cite>, calibrated model assumption):
+            The attributable fraction (<Cite>AF</Cite>) during exposed heatwave days is bounded below a 35% safety guardrail. Under the 6°C asymptote, the theoretical ceiling is <Eq math="1 - e^{-0.0801 \times 6} \approx 38.2\%" />, so the <Cite>35%</Cite> cap only binds above <Cite>~13.6°C</Cite> raw temperature excess and does not actively bind for typical urban projections:
           </Prose>
           <Eq display math="AF = \min\!\left(\frac{RR - 1}{RR},\; 0.35\right)" />
           <Prose>
-            Total annual heat-attributable deaths combine urban exposed population, World Bank / UN WPP 2022 crude mortality rate, annual projected heatwave days, attributable fraction, and socioeconomic vulnerability:
+            Total annual heatwave-attributable deaths combine urban exposed population, World Bank / UN WPP 2022 crude mortality rate, annual projected heatwave days, attributable fraction, and socioeconomic vulnerability:
           </Prose>
           <Eq display math="D = P \cdot \frac{r}{1000} \cdot \frac{h}{365} \cdot AF \cdot V" />
           <div className="my-4 bg-[#0D1117] border border-white/[0.08] rounded-xl px-4 py-2">
             <Def sym="P" desc="Metropolitan urban agglomeration population (EC JRC GHS-UCDB R2024A)" />
             <Def sym="r" desc="Baseline crude death rate per 1,000 inhabitants (World Bank / UN WPP 2022)" />
-            <Def sym="h" desc="Projected annual days exceeding historical P95 (CMIP6)" />
+            <Def sym="h" desc="Projected annual days exceeding historical P95 (CMIP6 2-model mean)" />
             <Def sym="AF" desc="Saturating heat attributable fraction (Gasparrini 2017)" />
-            <Def sym="V" desc="Calibrated vulnerability multiplier: geometric mean (AC × Age × Health)^(1/3) × regime acclimatization × healthcare capacity (WHO / HDI)" />
+            <Def sym="V" desc="Geometric mean of AC/wealth, age structure, and baseline health exposure × climate-regime acclimatization × national HDI healthcare capacity (clamp(1.25 − 0.45·HDI, 0.80, 1.25); OSM hospital counts are intentionally excluded from V to avoid mapping caps, so healthcare is never double-counted)" />
           </div>
           <Prose>
-            Uncertainty: mortality estimates carry a <Cite>±15% assumed uncertainty band</Cite>. The seasonal exposure slope captures multi-week heatwaves (12–44 days) accurately and systematically undershoots unacclimatized urban acute heat shocks ≤9 days (such as Paris 2003 and Chicago 1995), though England 2022 (5d) fell within −16.7%.
+            Uncertainty: mortality estimates carry an <Cite>assumed ±15% band</Cite>. The seasonal exposure slope captures multi-week heatwaves (12–44 days) within ±30%; see §06 for acute-event benchmark caveats.
           </Prose>
 
           {/* 03 Economic Loss Model */}
           <SectionHead id="economics" num="03" title="Economic Loss Model" />
           <Prose>
-            The live hybrid engine pairs <Cite>Burke et al. (2018)</Cite> annual GDP growth-rate impacts—mapped here as a reduced-form single-year level loss proxy—with acute labor-productivity losses estimated from shaded WBGT (<Cite>Dunne et al. 2013</Cite>; <Cite>Kjellstrom et al. 2018</Cite>; <Cite>Parsons et al. 2021</Cite>). Potential overlap between macroeconomic drag and labor-productivity loss is mitigated via the anti-double-counting blend <Eq math="\max(L_{\text{macro}}, L_{\text{acute}}) + 0.35\min(L_{\text{macro}}, L_{\text{acute}})" />.
+            The live hybrid engine (<code>economics.py</code>) pairs <Cite>Burke et al. (2018)</Cite> annual GDP growth-rate impacts—mapped here as a reduced-form single-year level loss proxy—with acute labor-productivity losses estimated from shaded WBGT (<Cite>Dunne et al. 2013</Cite>; <Cite>Kjellstrom et al. 2018</Cite>; <Cite>Parsons et al. 2021</Cite>). Both production code and the in-app derivation modal combine the macroeconomic and acute branches via the anti-double-counting blend <Eq math="L = \max(L_{\text{macro}}, L_{\text{acute}}) + 0.35\min(L_{\text{macro}}, L_{\text{acute}})" /> (where <Cite>0.35</Cite> is a calibrated assumption).
           </Prose>
-          <Eq display math="\frac{\Delta y}{y} = \hat{\beta}_1\,(T - T^*) + \hat{\beta}_2\,(T - T^*)^2" />
+          <Eq display math="\frac{\Delta y}{y} = \hat{\beta}_1 T + \hat{\beta}_2 T^2, \qquad T^* = -\frac{\hat{\beta}_1}{2\hat{\beta}_2} \approx 13^\circ\text{C}" />
           <div className="my-4 bg-[#0D1117] border border-white/[0.08] rounded-xl px-4 py-2">
-            <Def sym="T^*" desc="Global macroeconomic optimum mean temperature ≈ 13°C (Burke et al. 2018)" />
+            <Def sym="T^*" desc="Global macroeconomic optimum annual mean temperature ≈ 13°C (Burke et al. 2018)" />
             <Def sym="\hat\beta_1,\;\hat\beta_2" desc="Panel regression temperature-productivity coefficients (Burke et al. 2018)" />
           </div>
           <Prose>
-            Income-linked air-conditioning shielding (<Cite>ac_max_shield</Cite>, <Cite>ac_midpoint_gdp</Cite>, and <Cite>0.65× / 0.50×</Cite> attenuation weights — calibrated model assumptions) attenuates both chronic macro and acute labor losses, while high-altitude cold hubs receive a bounded P95 heatwave disruption floor. Estimates carry a <Cite>±8% assumed uncertainty band</Cite>.
+            Income-linked air-conditioning shielding is applied explicitly to urban exposure (note that Burke&apos;s empirical regression already embeds historical average adaptation, so AC shielding represents marginal urban protection above the global panel baseline). High-altitude cold hubs receive a bounded P95 heatwave disruption floor. Estimates carry an <Cite>assumed ±8% band</Cite>.
           </Prose>
+
+          {/* Model Parameters & Assumptions Table */}
+          <div className="overflow-x-auto border border-white/[0.08] rounded-xl bg-[#0D1117] my-5">
+            <div className="px-4 py-3 border-b border-white/[0.08] bg-[#111620]">
+              <p className="font-sans text-[12.5px] font-semibold text-[#F3F6FA]">
+                Model Parameters &amp; Assumptions
+              </p>
+            </div>
+            <table className="w-full text-left border-collapse min-w-[600px]">
+              <thead>
+                <tr className="border-b border-white/[0.08] bg-[#0D1117]">
+                  <th className="py-2.5 px-4 font-sans text-[11.5px] font-semibold text-[#9AA5B4]">Parameter</th>
+                  <th className="py-2.5 px-4 font-sans text-[11.5px] font-semibold text-[#9AA5B4]">Value</th>
+                  <th className="py-2.5 px-4 font-sans text-[11.5px] font-semibold text-[#9AA5B4]">Status</th>
+                  <th className="py-2.5 px-4 font-sans text-[11.5px] font-semibold text-[#9AA5B4]">Applies To</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-white/[0.06]">
+                {MODEL_PARAMETERS.map((row) => (
+                  <tr key={row.param} className="hover:bg-white/[0.02]">
+                    <td className="py-2.5 px-4 font-sans text-[12.5px] font-medium text-[#F3F6FA]">{row.param}</td>
+                    <td className="py-2.5 px-4 font-sans tabular-nums text-[12.5px] text-[#CBD5E1]">{row.value}</td>
+                    <td className="py-2.5 px-4 font-sans text-[12px] text-[#9AA5B4]">{row.status}</td>
+                    <td className="py-2.5 px-4 font-sans text-[12px] text-[#9AA5B4]">{row.scope}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
 
           {/* 04 Wet-Bulb Thermodynamics */}
           <SectionHead id="wetbulb" num="04" title="Wet-Bulb Thermodynamics" />
           <Prose>
-            Wet-bulb temperature (<Cite>WBT</Cite>) measures combined dry-bulb heat and atmospheric humidity stress using the empirical formulation of <Cite>Stull (2011, Journal of Applied Meteorology and Climatology)</Cite>:
+            Primary wet-bulb projections derive from co-occurring ERA5 daily-max wet-bulb (P95) plus the CMIP6 2-model mean warming delta (ΔWBT). When co-occurring profiles are unavailable, OpenPlanet falls back to the empirical formulation of <Cite>Stull (2011, Journal of Applied Meteorology and Climatology)</Cite> using warm-season P95 daily mean relative humidity (<Cite>relative_humidity_2m_mean</Cite>):
           </Prose>
           <Eq display math="T_{WB} = T\arctan\!\bigl[0.151977\,(RH + 8.313659)^{1/2}\bigr] + \arctan(T + RH) - \arctan(RH - 1.676331) + 0.00391838\,RH^{\,3/2}\arctan(0.023101\,RH) - 4.686035" />
           <div className="my-4 bg-[#0D1117] border border-white/[0.08] rounded-xl px-4 py-2">
             <Def sym="T" desc="Projected daily peak dry-bulb temperature (°C)" />
-            <Def sym="RH" desc="Climate-zone calibrated relative humidity (%)" />
+            <Def sym="RH" desc="ERA5 warm-season P95 daily mean relative humidity (relative_humidity_2m_mean, %)" />
             <Def sym="T_{WB}" desc="Wet-bulb temperature capped at 35°C survivability threshold (Sherwood & Huber 2010)" />
           </div>
 
@@ -320,7 +377,7 @@ export default function MethodologyModule() {
           {/* 06 Historical Backtests */}
           <SectionHead id="backtests" num="06" title="Historical Backtests" />
           <Prose>
-            The event-level benchmark uses an unsaturated Gasparrini β + <Cite>OP-CVI</Cite> (OpenPlanet Climate Vulnerability Index, combining AC/wealth, age structure, and healthcare capacity factors) formula, distinct from the production seasonal mortality calculation. Three of five events meet the stated validation bands (all within ±30%, including England 2022 at −16.7%); the other two (Paris 2003 and Chicago 1995) are documented unacclimatized urban acute-shock undershoots (≤9 days) below −50%, outside the 2× band.
+            The 5-event benchmark uses an <Cite>unsaturated acute</Cite> Gasparrini β + <Cite>OP-CVI</Cite> (OpenPlanet Climate Vulnerability Index, combining AC/wealth, age structure, and healthcare capacity factors) formula, distinct from the production seasonal mortality calculation. Three of five events meet the stated validation bands (all within ±30%, including England 2022 at −16.7%); the remaining two (Paris 2003 and Chicago 1995) exceed −50% residual. That unacclimatized urban acute heat shocks ≤9 days systematically undershoot under the pooled β is treated as a <Cite>working hypothesis</Cite> (noting England 2022 lasted 5 days yet stayed within −16.7%).
           </Prose>
           <div className="overflow-x-auto border border-white/[0.08] rounded-xl bg-[#0D1117] my-5">
             <table className="w-full text-left border-collapse min-w-[540px]">
@@ -356,17 +413,17 @@ export default function MethodologyModule() {
             All outputs remain research-grade scenario projections under SSP2-4.5 or SSP5-8.5 forcing—intended for transparent urban risk assessment and comparative planning rather than site-specific engineering or actuarial underwriting.
           </Prose>
 
-          {/* 07 Open Standards & Responsible Use */}
-          <SectionHead id="standards" num="07" title="Open Standards &amp; Responsible Use" />
+          {/* 07 Open Standards & Licensing */}
+          <SectionHead id="standards" num="07" title="Open Standards &amp; Licensing" />
           <div className="bg-[#0D1117] border border-white/[0.08] rounded-xl p-5 mb-5 grid grid-cols-1 sm:grid-cols-2 gap-4 text-[13.5px] leading-relaxed text-[#CBD5E1]">
             <div>
               <h3 className="font-sans text-[13px] font-semibold text-white mb-1.5">
-                Interoperability &amp; Open Standards
+                Interoperability &amp; Data Licensing
               </h3>
               <ul className="space-y-1 text-[#9AA5B4] text-[13px]">
                 <li>• <strong className="text-slate-200">Geospatial:</strong> WGS84 (EPSG:4326), RFC 7946 GeoJSON, Uber H3 (r7/r8/r9 adaptive)</li>
-                <li>• <strong className="text-slate-200">Open Data Exports:</strong> CC-BY-4.0 JSON, RFC 4180 CSV, GeoJSON</li>
-                <li>• <strong className="text-slate-200">Climate &amp; API:</strong> IPCC AR6 SSPs, CMIP6, ERA5, OpenAPI 3.0</li>
+                <li>• <strong className="text-slate-200">Code &amp; Methodology:</strong> Open-source (MIT) / CC-BY-4.0 documentation &amp; exports</li>
+                <li>• <strong className="text-slate-200">Upstream Data Terms:</strong> OpenStreetMap-derived layers are <strong className="text-slate-200">ODbL</strong>; Open-Meteo&apos;s free tier is <strong className="text-slate-200">non-commercial</strong> (commercial deployment requires an Open-Meteo commercial license)</li>
                 <li>• <strong className="text-slate-200">Design &amp; Security:</strong> WCAG 2.1 AA contrast/keyboard, OWASP, Principles for Digital Development</li>
               </ul>
             </div>
@@ -404,7 +461,8 @@ export default function MethodologyModule() {
               authors="ILO"
               year={2019}
               title="Working on a Warmer Planet: The Impact of Heat Stress on Labour Productivity and Decent Work"
-              journal="International Labour Organization"
+              journal="International Labour Organization (Technical Report)"
+              url="https://www.ilo.org/publications/working-warmer-planet-impact-heat-stress-labour-productivity-and-decent"
             />
             <Ref
               id="4"
@@ -479,25 +537,27 @@ export default function MethodologyModule() {
             />
             <Ref
               id="13"
-              authors="Parsons, L.A. et al."
+              authors="Parsons, L. A. et al."
               year={2021}
-              title="Increased labor losses and economic adaptation constraints under future humid heat extremes"
-              journal="Earth's Future"
-              doi="10.1029/2020EF001872"
+              title="Increased labor losses and decreased adaptation potential in a warmer world"
+              journal="Nature Communications, 12(1), 7286"
+              doi="10.1038/s41467-021-27328-y"
             />
             <Ref
               id="14"
               authors="C40 Cities Climate Leadership Group"
               year={2021}
               title="Urban Cooling & Cool Roofs Implementation Guide"
-              journal="C40 Cities Technical Report"
+              journal="C40 Cities Technical Report (no DOI assigned)"
+              url="https://www.c40knowledgehub.org/"
             />
             <Ref
               id="15"
               authors="Levinson, R. (Lawrence Berkeley National Laboratory)"
               year={2018}
               title="Cool Roofs and Urban Heat Island Mitigation Potential"
-              journal="LBNL Heat Island Group"
+              journal="LBNL Heat Island Group Technical Report (no DOI assigned)"
+              url="https://heatisland.lbl.gov/coolscience/cool-roofs"
             />
             <Ref
               id="16"
@@ -538,9 +598,55 @@ export default function MethodologyModule() {
               id="21"
               authors="Zippenfenig, P."
               year={2023}
-              title="Open-Meteo.com Weather & Climate API (ERA5 Historical & CMIP6 HighResMIP Feeds)"
-              journal="Open-Meteo"
+              title="Open-Meteo.com Weather API"
+              journal="Zenodo (ERA5 Historical & CMIP6 HighResMIP Feeds)"
+              doi="10.5281/zenodo.7970649"
             />
+          </div>
+
+          {/* 09 Downstream Modules */}
+          <SectionHead id="downstream" num="09" title="Downstream Modules" />
+          <div className="bg-[#0D1117] border border-white/[0.08] rounded-xl p-5 grid grid-cols-1 md:grid-cols-2 gap-4 text-[13px] leading-relaxed text-[#9AA5B4]">
+            <div>
+              <h3 className="font-sans text-[13.5px] font-semibold text-[#F3F6FA] mb-1">
+                Adaptation ROI Engine
+              </h3>
+              <p>
+                Evaluates an undiscounted 30-year linear proxy comparing avoided annual damages (× 30) against order-of-magnitude deployment costs: canopy at <strong className="text-[#CBD5E1]">~$2.50/person × 0.50 scaling</strong> per 1% and reflective cool roofs at <strong className="text-[#CBD5E1]">~0.08% GDP × 0.30 scaling</strong> per 1% roof area (C40 Cities 2021; Levinson LBNL 2018).
+              </p>
+            </div>
+            <div>
+              <h3 className="font-sans text-[13.5px] font-semibold text-[#F3F6FA] mb-1">
+                Mortality Age Decomposition
+              </h3>
+              <p>
+                Splits total heatwave-attributable deaths across Elderly (65+), Working Age (15–64), and Children (0–14) by weighting UN WPP population shares with log-GDP-interpolated WHO baseline mortality schedules (<Eq math="M_{0,a}" />) and physiological relative risk multipliers (<Eq math="RR" />: 1.8×, 1.0×, 1.2×), normalized to exact integer city totals.
+              </p>
+            </div>
+            <div>
+              <h3 className="font-sans text-[13.5px] font-semibold text-[#F3F6FA] mb-1">
+                Grid Stress (ΔCDD)
+              </h3>
+              <p>
+                Reports incremental cooling degree load relative to an 18°C comfort threshold (<Eq math="\max(0, T_{\text{mean}} - 18^\circ\text{C}) \times HW_{\text{days}}" />), expressed in °C·days as a heatwave-period proxy rather than full-year utility CDD totals.
+              </p>
+            </div>
+            <div>
+              <h3 className="font-sans text-[13.5px] font-semibold text-[#F3F6FA] mb-1">
+                UTCI Heat-Stress Days (ERA5-HEAT)
+              </h3>
+              <p>
+                Displays historical annual strong heat-stress days (<Eq math="\text{UTCI} > 32^\circ\text{C}" />) across 1970–2020 from Copernicus ERA5-HEAT (Di Napoli et al. 2020, DOI 10.24381/cds.553b7518) as independent thermal-comfort context alongside projected Tx5d/TXx.
+              </p>
+            </div>
+            <div className="md:col-span-2 pt-2 border-t border-white/[0.06]">
+              <h3 className="font-sans text-[13.5px] font-semibold text-[#F3F6FA] mb-1">
+                Adaptation Caps (Physical Feasibility)
+              </h3>
+              <p>
+                Canopy expansion and paintable cool-roof slider maximums are constrained per city using LCZ/built-fraction morphology and WRI Aqueduct 4.0 water-stress classes (flagging high-irrigation canopy warnings where baseline water stress ≥ 3.0/5). Unconstrained cities fall back to default slider ranges (+50% canopy / +100% roof area).
+              </p>
+            </div>
           </div>
         </div>
       </div>

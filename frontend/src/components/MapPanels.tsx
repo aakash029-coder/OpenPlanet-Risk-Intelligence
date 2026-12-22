@@ -973,7 +973,7 @@ export const RightPanel = React.memo(({ isInitialized, isLoading = false, select
               )}
               {!showLoading && projection && (
                 <p className="mt-0.5 font-sans text-[11px] text-[#8b95a5] tabular-nums">
-                  {formatEconomicRange(effLossVal)}
+                  Assumed ±8% band · {formatEconomicRange(effLossVal)}
                 </p>
               )}
             </div>
@@ -1015,7 +1015,7 @@ export const RightPanel = React.memo(({ isInitialized, isLoading = false, select
               )}
             </div>
             <p className="mt-1 text-[10.5px] font-sans text-[#8b95a5] leading-tight">
-              Days &gt; P95 · CMIP6 ensemble
+              Days &gt; P95 · CMIP6 2-model mean
             </p>
             {hwChanged && mitigatedData ? (() => {
               const hwDeltaVal = Math.max(0, Math.round(Number(heatwave) - mitigatedData.heatwaveNum));
@@ -1058,7 +1058,7 @@ export const RightPanel = React.memo(({ isInitialized, isLoading = false, select
               )}
             </div>
             <p className="mt-1 text-[10.5px] font-sans text-[#8b95a5] leading-tight">
-              Annual max TXx · CMIP6 ensemble
+              Annual max TXx · CMIP6 2-model mean
             </p>
             {tempChanged && mitigatedData ? (() => {
               const txxDelta = Math.max(0, Number(temp) - Number(mitigatedData.temp));

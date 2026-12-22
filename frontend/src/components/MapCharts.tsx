@@ -774,7 +774,7 @@ export const AnalyticsSection = React.memo(({
               )}
             </div>
             <span className="font-sans tabular-nums text-[11.5px] px-2.5 py-1 rounded-md border border-white/[0.08] bg-[#131922] text-[#9AA5B4] w-fit">
-              CMIP6 ensemble · computed projection
+              CMIP6 2-model mean · computed projection
             </span>
           </div>
 

@@ -78,7 +78,8 @@ export function buildExportJson(payload: ExportOpenDataPayload): string {
   const doc = {
     schema: 'openplanet-climate-export/v1',
     license: 'CC-BY-4.0',
-    attribution: 'OpenPlanet Risk Intelligence (Copernicus ERA5, CMIP6 WCRP, OpenStreetMap ODbL, Uber H3)',
+    license_notes: 'OpenPlanet code/methodology: MIT/CC-BY-4.0. OpenStreetMap-derived boundaries: ODbL. Open-Meteo free tier: non-commercial (commercial use requires an Open-Meteo commercial license).',
+    attribution: 'OpenPlanet Risk Intelligence (Copernicus ERA5, CMIP6 2-model mean, OpenStreetMap ODbL, Uber H3)',
     coordinate_reference_system: 'WGS84 (EPSG:4326)',
     exported_at: new Date().toISOString(),
     location: {

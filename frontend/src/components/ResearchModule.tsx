@@ -259,7 +259,7 @@ export default function ResearchModule({ baseTarget }: { baseTarget: string }) {
         </div>
         <div className="text-left sm:text-right shrink-0">
           <p className="text-[11.5px] font-sans text-[#8B95A5]">Physics Engine</p>
-          <p className="text-[13px] font-sans font-medium tabular-nums text-[#CBD5E1]">ERA5 · CMIP6 Ensemble</p>
+          <p className="text-[13px] font-sans font-medium tabular-nums text-[#CBD5E1]">ERA5 · CMIP6 2-model mean</p>
         </div>
       </div>
 
@@ -320,7 +320,7 @@ export default function ResearchModule({ baseTarget }: { baseTarget: string }) {
           </div>
         </div>
         <div className="font-sans tabular-nums text-[12px] text-[#8B95A5] border border-white/[0.06] bg-[#07090D] rounded-lg px-3.5 py-2 mt-3">
-          CMIP6 Ensemble · MRI-AGCM3-2-S · MPI-ESM1-2-XR · Inter-model spread δT &lt; 1.4°C
+          CMIP6 2-model mean · MRI-AGCM3-2-S · MPI-ESM1-2-XR · Dual-model delta vs ERA5 1995–2024
         </div>
       </div>
 
@@ -513,7 +513,7 @@ export default function ResearchModule({ baseTarget }: { baseTarget: string }) {
                   <span>Survivability Margin: {dynamicData.wbt >= 31 ? "Critical" : dynamicData.wbt >= 28 ? "Elevated / Danger" : "Stable"}</span>
                 </div>
               </div>
-              <SourceLine source="CMIP6 Ensemble · ERA5 P95" />
+              <SourceLine source="CMIP6 2-model mean · ERA5 P95" />
             </div>
           </div>
           </MobileSection>
@@ -702,7 +702,7 @@ export default function ResearchModule({ baseTarget }: { baseTarget: string }) {
                     </p>
                   </div>
                   <span className="font-sans tabular-nums text-[11.5px] px-2.5 py-1 rounded-md border border-white/[0.08] bg-[#131922] text-[#9AA5B4] w-fit">
-                    CMIP6 ensemble · computed projection
+                    CMIP6 2-model mean · computed projection
                   </span>
                 </div>
                 <AnalystSummaryCards
