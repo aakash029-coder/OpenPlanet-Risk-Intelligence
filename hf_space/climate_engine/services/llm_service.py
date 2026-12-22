@@ -211,13 +211,23 @@ def _clean_prose_text(text: str) -> str:
 
 
 def _join_prose(items: list[str]) -> str:
-    if not items:
+    cleaned_items = [item.strip().rstrip(".") for item in items if item and item.strip()]
+    if not cleaned_items:
         return ""
-    if len(items) == 1:
-        return items[0]
-    if len(items) == 2:
-        return f"{items[0]} and {items[1]}"
-    return f"{', '.join(items[:-1])}, and {items[-1]}"
+    if len(cleaned_items) == 1:
+        return cleaned_items[0]
+    if len(cleaned_items) == 2:
+        return f"{cleaned_items[0]} and {cleaned_items[1]}"
+    return f"{', '.join(cleaned_items[:-1])}, and {cleaned_items[-1]}"
+
+
+def _fmt_compact_pop(pop: float | int) -> str:
+    val = float(pop)
+    if val >= 1_000_000:
+        return f"{val / 1_000_000:.2f}M"
+    if val >= 1_000:
+        return f"{round(val / 1_000):,}K"
+    return f"{int(round(val)):,}"
 
 
 def _format_flood_types(raw: str) -> str:
@@ -628,7 +638,7 @@ def build_deterministic_analyst_brief(payload: Dict[str, Any]) -> Dict[str, str]
         )
 
     pop_val = payload.get("pop_2025") or 0
-    pop_str = f"across {pop_val:,} residents " if pop_val > 0 else ""
+    pop_str = f"across {_fmt_compact_pop(pop_val)} residents " if pop_val > 0 else ""
     exec_thesis = (
         f"Under {ssp} at {year}, {place} faces a projected annual peak temperature (Peak TXx) of {txx}°C "
         f"and {hw} extreme-heat days/yr above the local 95th-percentile threshold. "
@@ -661,7 +671,9 @@ def build_deterministic_analyst_brief(payload: Dict[str, Any]) -> Dict[str, str]
         hydro_bits.append(f"baseline water stress of {payload['water_stress_score']:.1f}/5{ws_lbl}")
     if payload.get("dominant_flood_type") and payload.get("rx1day_mm") is not None:
         flood_prose = _format_flood_types(str(payload["dominant_flood_type"]))
-        hydro_bits.append(f"dominant {flood_prose} flood exposure (Rx1day {payload['rx1day_mm']:.0f} mm)")
+        hydro_bits.append(
+            f"dominant {flood_prose} flood exposure (Rx1day (annual max 1-day rainfall) {payload['rx1day_mm']:.0f} mm)"
+        )
     hydro_clause = " and ".join(hydro_bits) if hydro_bits else "regional hydro-climatic forcing"
 
     local_phenomena = payload.get("local_phenomena")
@@ -723,16 +735,27 @@ def build_deterministic_analyst_brief(payload: Dict[str, Any]) -> Dict[str, str]
         else ""
     )
 
+    canopy_max_c = payload.get("canopy_max_c")
+    albedo_max_c = payload.get("albedo_max_c")
     sens_bits = []
-    if payload.get("canopy_max_c") is not None:
-        sens_bits.append(f"biome canopy ceiling of {payload['canopy_max_c']:.2f}°C")
-    if payload.get("albedo_max_c") is not None:
-        sens_bits.append(f"albedo ceiling of {payload['albedo_max_c']:.2f}°C")
-    sens_clause = (
-        f" City-scale area-averaged cooling sensitivity scales against a {' and '.join(sens_bits)}."
-        if sens_bits
-        else ""
-    )
+    if canopy_max_c is not None:
+        sens_bits.append(f"biome canopy ceiling of {canopy_max_c:.2f}°C")
+    if albedo_max_c is not None:
+        sens_bits.append(f"albedo ceiling of {albedo_max_c:.2f}°C")
+    if (c_off > 0 or a_off > 0) and canopy_max_c is not None and albedo_max_c is not None:
+        c_est = (c_off / 100.0) * float(canopy_max_c)
+        a_est = (a_off / 100.0) * float(albedo_max_c)
+        sens_clause = (
+            f" City-scale cooling scales linearly with slider share of the biome ceiling: "
+            f"+{c_off}% of {canopy_max_c:.2f}°C ≈ {c_est:.2f}°C canopy + "
+            f"+{a_off}% of {albedo_max_c:.2f}°C ≈ {a_est:.2f}°C albedo."
+        )
+    elif sens_bits:
+        sens_clause = (
+            f" City-scale area-averaged cooling sensitivity scales linearly with slider share against a {' and '.join(sens_bits)}."
+        )
+    else:
+        sens_clause = ""
 
     sim_clause = ""
     if c_off > 0 or a_off > 0:
@@ -752,8 +775,14 @@ def build_deterministic_analyst_brief(payload: Dict[str, Any]) -> Dict[str, str]
         if (c_off > 0 or a_off > 0)
         else "unmitigated baseline (0% canopy, 0% roof albedo)"
     )
+    scope_prefix = (
+        f"Baseline figures above represent unmitigated {year} forcing; the active mitigated scenario "
+        f"(+{c_off}% canopy, +{a_off}% albedo) is reflected in the impact cards below."
+        if (c_off > 0 or a_off > 0)
+        else f"Figures represent the {state_label} under {ssp} at {year};"
+    )
     scope_caveats = (
-        f"Figures represent the {state_label} under {ssp} at {year}; economic totals capture direct labor productivity "
+        f"{scope_prefix} {'E' if (c_off > 0 or a_off > 0) else 'e'}conomic totals capture direct labor productivity "
         f"and reduced-form macroeconomic drag only (excluding insured infrastructure damage and public healthcare outlays). "
         f"Cooling offsets are city-scale area-averaged estimates rather than localized street-level shade or land-surface temperature (LST). "
         f"Data lineage: EC JRC GHS-UCDB R2024A, Copernicus ERA5 & ERA5-HEAT, CMIP6 multi-model ensemble via Open-Meteo, "

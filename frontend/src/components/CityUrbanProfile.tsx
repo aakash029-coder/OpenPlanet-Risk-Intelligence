@@ -150,23 +150,21 @@ export default function CityUrbanProfile({ profile }: { profile: UrbanProfileDat
         {/* 4. Healthcare Capacity */}
         <div
           className="bg-[#131922] border border-white/[0.08] rounded-xl p-3.5 flex flex-col justify-start gap-2"
-          title="Mapped hospital density indicates emergency triage capacity (mortality vulnerability uses national World Bank/HDI capacity to avoid OSM mapping caps)."
+          title="Normalized hospital density indicates emergency triage capacity (mortality vulnerability uses national World Bank/HDI capacity to avoid OSM mapping caps)."
         >
           <div>
             <p className="text-[11.5px] font-sans font-medium text-[#9AA5B4]">Healthcare Capacity</p>
             <p className="text-[22px] sm:text-[24px] font-sans font-semibold tabular-nums text-[#4B9CD3] mt-1 leading-tight">
-              {profile.hospitals_count != null
-                ? profile.hospitals_count === 200
-                  ? '200+ mapped (OSM)'
-                  : `${profile.hospitals_count.toLocaleString('en-US')} mapped`
-                : 'Not reported in JRC'}
+              {profile.hospitals_per_100k != null
+                ? `${profile.hospitals_per_100k.toFixed(2)}${profile.hospitals_count === 200 ? '+' : ''} / 100k`
+                : 'Not reported'}
             </p>
           </div>
           <p className="text-[12px] font-sans tabular-nums text-[#CBD5E1] leading-snug">
-            {profile.hospitals_per_100k != null
+            {profile.hospitals_count != null
               ? profile.hospitals_count === 200
-                ? `${profile.hospitals_per_100k.toFixed(2)}+ per 100k · lower bound (cap)`
-                : `${profile.hospitals_per_100k.toFixed(2)} hospitals per 100k people`
+                ? '200+ mapped (OSM) · lower bound (cap)'
+                : `${profile.hospitals_count.toLocaleString('en-US')} mapped (OSM)`
               : 'Hospital facility count unavailable for this urban boundary'}
           </p>
         </div>

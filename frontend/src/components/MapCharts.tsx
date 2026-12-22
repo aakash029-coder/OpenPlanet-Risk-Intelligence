@@ -16,7 +16,7 @@ import { fmtLoss } from './MapHelpers';
 import type { Projection } from '@/context/ClimateDataContext';
 import { computeAdaptationCooling, computeMitigatedImpacts } from '@/lib/adaptationPhysics';
 
-const HISTORICAL_P95_BASELINE_DAYS = 18;
+const HISTORICAL_P95_BASELINE_DAYS = 18.25; // Exact 5% of 365 days/yr
 
 export const LoadingSpinner = () => (
   <div className="flex flex-col items-center justify-center w-full py-24 bg-[#07090D]">
@@ -99,7 +99,7 @@ const HeatwaveTooltip = ({
         {Math.round(val)} days / yr
       </p>
       <p className="font-sans tabular-nums text-[11px] text-[#CBD5E1] mt-0.5">
-        {pctVsBase >= 0 ? `+${pctVsBase}%` : `${pctVsBase}%`} vs P95 baseline ({HISTORICAL_P95_BASELINE_DAYS}d)
+        {pctVsBase >= 0 ? `+${pctVsBase}%` : `${pctVsBase}%`} vs expected (P95) ({HISTORICAL_P95_BASELINE_DAYS.toFixed(2)}d)
       </p>
     </div>
   );
@@ -414,6 +414,14 @@ export const AnalyticsSection = React.memo(({
     normalizedHeatwave[normalizedHeatwave.length - 1]?.val ??
     0;
   const hwDeltaPct = Math.round(((hw2050 - HISTORICAL_P95_BASELINE_DAYS) / HISTORICAL_P95_BASELINE_DAYS) * 100);
+  const hwMaxVal = Math.max(
+    HISTORICAL_P95_BASELINE_DAYS,
+    ...normalizedHeatwave.map((d: any) => Number(d.val ?? 0)),
+  );
+  const hwTickStep = hwMaxVal <= 30 ? 10 : hwMaxVal <= 60 ? 20 : hwMaxVal <= 120 ? 25 : 50;
+  const hwTopTick = Math.max(30, Math.ceil((hwMaxVal + 4) / hwTickStep) * hwTickStep);
+  const hwTicks: number[] = [];
+  for (let t = 0; t <= hwTopTick; t += hwTickStep) hwTicks.push(t);
 
   const econ2050Millions =
     chartData.economic?.find((d: any) => String(d.year) === '2050')?.noAction ??
@@ -458,7 +466,7 @@ export const AnalyticsSection = React.memo(({
                       {hw2050}d
                     </p>
                     <p className="font-sans tabular-nums text-[11px] text-[#9AA5B4] mt-1">
-                      {hwDeltaPct >= 0 ? `+${hwDeltaPct}%` : `${hwDeltaPct}%`} vs baseline
+                      {hwDeltaPct >= 0 ? `+${hwDeltaPct}%` : `${hwDeltaPct}%`} vs expected (P95)
                     </p>
                   </div>
                 </div>
@@ -477,7 +485,8 @@ export const AnalyticsSection = React.memo(({
                       <YAxis
                         {...axisProps}
                         width={42}
-                        domain={[0, (dataMax: number) => Math.max(24, Math.ceil((dataMax + 6) / 5) * 5)]}
+                        domain={[0, hwTopTick]}
+                        ticks={hwTicks}
                         tickFormatter={(v) => `${v}d`}
                       />
                       <ReferenceLine
@@ -485,7 +494,7 @@ export const AnalyticsSection = React.memo(({
                         stroke="rgba(148,163,184,0.35)"
                         strokeDasharray="4 4"
                         label={{
-                          value: 'Expected (P95) · 18d',
+                          value: 'Expected (P95) · 18.3d',
                           position: 'insideTopRight',
                           fill: '#8B95A5',
                           fontSize: 10,
@@ -525,7 +534,7 @@ export const AnalyticsSection = React.memo(({
             {/* ECONOMIC RISK GRADIENT BAR CHART */}
             {chartData.economic.length > 0 && (
               <div className="p-5 rounded-xl border border-white/[0.08] bg-[#131922] flex flex-col">
-                <div className="flex items-start justify-between gap-3 mb-3">
+                <div className="flex items-start justify-between gap-3 mb-2">
                   <div>
                     <h3 className="font-sans text-[14px] font-semibold text-[#F3F6FA]">
                       Economic Risk
@@ -539,9 +548,21 @@ export const AnalyticsSection = React.memo(({
                       {fmtLoss(Number(econ2050Millions) * 1_000_000)}
                     </p>
                     <p className="font-sans tabular-nums text-[11px] text-[#9AA5B4] mt-1">
-                      2050 baseline
+                      2050 unmitigated
                     </p>
                   </div>
+                </div>
+                <div className="flex items-center gap-3 text-[11px] font-sans text-[#9AA5B4] mb-2">
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="w-2.5 h-2.5 rounded-sm bg-[#D95B43]" aria-hidden="true" />
+                    Unmitigated
+                  </span>
+                  {isAdapting && (
+                    <span className="inline-flex items-center gap-1.5">
+                      <span className="w-2.5 h-2.5 rounded-sm bg-[#34B37E]" aria-hidden="true" />
+                      Mitigated
+                    </span>
+                  )}
                 </div>
 
                 <div className="w-full relative pt-3 border-t border-white/[0.06]" style={{ height: 'clamp(190px, 28vw, 236px)' }}>
@@ -596,7 +617,19 @@ export const AnalyticsSection = React.memo(({
                           fill="#34B37E"
                           radius={[6, 6, 0, 0]}
                           maxBarSize={56}
-                        />
+                        >
+                          <LabelList
+                            dataKey="adapt"
+                            position="top"
+                            formatter={(v: any) => (v == null ? '' : fmtLoss(Number(v) * 1_000_000))}
+                            style={{
+                              fill: '#34B37E',
+                              fontSize: 10,
+                              fontWeight: 500,
+                              fontFamily: 'var(--font-sans), system-ui, sans-serif',
+                            }}
+                          />
+                        </Bar>
                       )}
                     </BarChart>
                   </ResponsiveContainer>
@@ -659,19 +692,50 @@ export const AnalyticsSection = React.memo(({
                 label: 'Constrained Adaptation',
                 tag: 'TRADE-OFFS',
                 tagColor: '#34B37E',
-                body:
-                  aiAnalysis.constrained_adaptation ||
-                  aiAnalysis.infrastructure ||
-                  'Adjust adaptation sliders to evaluate city-constrained mitigation impact.',
+                body: (() => {
+                  let text =
+                    aiAnalysis.constrained_adaptation ||
+                    aiAnalysis.infrastructure ||
+                    'Adjust adaptation sliders to evaluate city-constrained mitigation impact.';
+                  const cMax = biomeCoolingParams?.canopyMax ?? 1.2;
+                  const aMax = biomeCoolingParams?.albedoMax ?? 0.8;
+                  if (isAdapting) {
+                    text = text.replace(
+                      /\(active canopy slider \+\d+%(\s*;)/i,
+                      `(active canopy slider +${canopy}%$1`,
+                    );
+                    const cEst = (canopy / 100) * cMax;
+                    const aEst = (coolRoof / 100) * aMax;
+                    const linearNote = `City-scale cooling scales linearly with slider share of the biome ceiling: +${canopy}% of ${cMax.toFixed(2)}°C ≈ ${cEst.toFixed(2)}°C canopy + +${coolRoof}% of ${aMax.toFixed(2)}°C ≈ ${aEst.toFixed(2)}°C albedo.`;
+                    if (!text.includes('scales linearly with slider share')) {
+                      text = `${text.trim()} ${linearNote}`;
+                    }
+                  }
+                  return text;
+                })(),
               },
               {
                 label: 'Scope & Caveats',
                 tag: 'PROVENANCE',
                 tagColor: '#9AA5B4',
-                body:
-                  aiAnalysis.scope_and_caveats ||
-                  aiAnalysis.mitigation ||
-                  'CMIP6 multi-model ensemble projections calibrated against ERA5 historical baselines.',
+                body: (() => {
+                  let text =
+                    aiAnalysis.scope_and_caveats ||
+                    aiAnalysis.mitigation ||
+                    'CMIP6 multi-model ensemble projections calibrated against ERA5 historical baselines.';
+                  if (isAdapting) {
+                    const yr = projection?.year ?? 2050;
+                    const updatedLead = `Baseline figures above represent unmitigated ${yr} forcing; active mitigation sliders (+${canopy}% canopy, +${coolRoof}% roof albedo) are reflected in the impact cards below.`;
+                    text = text.replace(
+                      /Figures represent the unmitigated baseline \(0% canopy, 0% roof albedo\)[^;.]*[;.]/i,
+                      updatedLead,
+                    );
+                    if (!text.includes('active mitigation sliders')) {
+                      text = `${updatedLead} ${text.trim()}`;
+                    }
+                  }
+                  return text;
+                })(),
               },
             ].map((sec) => (
               <div

@@ -47,8 +47,8 @@ test('formatEconomicRange - values above $1M remain unchanged in millions ($M) a
   // $60M (Bogota) -> low: $55M, high: $65M
   assert.equal(formatEconomicRange(60000000), '$55M – $65M');
 
-  // $4.94B (Singapore) -> low: $4.5B, high: $5.3B
-  assert.equal(formatEconomicRange(4944243439), '$4.5B – $5.3B');
+  // $4.94B (Singapore) -> 2-decimal precision matching headline ($4.55B – $5.34B)
+  assert.equal(formatEconomicRange(4944243439), '$4.55B – $5.34B');
 });
 
 test('formatEconomicRange - handles zero gracefully', () => {

@@ -24,8 +24,9 @@ const PALETTE: Array<[number, number, number]> = [
 ];
 
 /**
- * Compute a clean rounded [minTemp, maxTemp] domain bracketing actual hex °C values.
- * Enforces a minimum 5°C span so intra-city UHI gradients remain visually distinct.
+ * Compute a clean integer [minTemp, maxTemp] domain bracketing actual hex °C values
+ * whose span is evenly divisible by 4 (step of 1°C, 2°C, etc.), so the 5-stop map
+ * legend never displays alternating uneven ticks (e.g. 37/39/40/42/43).
  */
 export function computeColorScaleDomain(
   temps: number[],
@@ -34,18 +35,18 @@ export function computeColorScaleDomain(
   const finite = temps.filter((t) => Number.isFinite(t));
   if (finite.length === 0) {
     if (fallbackDomain && fallbackDomain.length === 2 && Number.isFinite(fallbackDomain[0]) && Number.isFinite(fallbackDomain[1])) {
-      return [fallbackDomain[0], fallbackDomain[1]];
+      const fMin = Math.floor(fallbackDomain[0]);
+      const fSpan = Math.max(4, Math.ceil(fallbackDomain[1]) - fMin);
+      const step = Math.max(1, Math.ceil(fSpan / 4));
+      return [fMin, fMin + step * 4];
     }
-    return [18, 28];
+    return [18, 26];
   }
-  let tMin = Math.floor(Math.min(...finite));
-  let tMax = Math.ceil(Math.max(...finite));
-  const minSpan = 5;
-  if (tMax - tMin < minSpan) {
-    const mid = 0.5 * (tMin + tMax);
-    tMin = Math.floor(mid - minSpan / 2);
-    tMax = Math.ceil(mid + minSpan / 2);
-  }
+  const tMin = Math.floor(Math.min(...finite));
+  const rawMax = Math.ceil(Math.max(...finite));
+  const span = Math.max(4, rawMax - tMin);
+  const step = Math.max(1, Math.ceil(span / 4));
+  const tMax = tMin + step * 4;
   return [tMin, tMax];
 }
 
@@ -96,9 +97,11 @@ export function getLegendStops(
 ): Array<{ temp: number; label: string; color: string }> {
   const [dMin, dMax] = domain;
   const span = Math.max(4, dMax - dMin);
+  const step = Math.max(1, Math.ceil(span / 4));
+  const start = Math.floor(dMin);
   const stops: Array<{ temp: number; label: string; color: string }> = [];
   for (let i = 0; i < 5; i++) {
-    const val = Math.round(dMin + (span * i) / 4);
+    const val = start + step * i;
     stops.push({
       temp: val,
       label: `${val}°`,

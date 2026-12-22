@@ -44,32 +44,40 @@ const getBiomeAdaptationNote = new Function(`${biomeJs}; return getBiomeAdaptati
 
 test('computeColorScaleDomain brackets cool and hot cities without 34-46 clamp', () => {
   const dublinDomain = computeColorScaleDomain([23.8, 25.1, 27.6]);
-  assert.equal(dublinDomain[0], 23);
-  assert.equal(dublinDomain[1], 28);
+  assert.ok(dublinDomain[0] <= 23.8);
+  assert.ok(dublinDomain[1] >= 27.6);
+  assert.equal((dublinDomain[1] - dublinDomain[0]) % 4, 0);
 
   const reykjavikDomain = computeColorScaleDomain([18.4, 19.6, 20.8]);
   assert.ok(reykjavikDomain[0] <= 18);
   assert.ok(reykjavikDomain[1] >= 21);
   assert.ok(reykjavikDomain[1] < 34);
+  assert.equal((reykjavikDomain[1] - reykjavikDomain[0]) % 4, 0);
 
   const delhiDomain = computeColorScaleDomain([43.1, 45.4, 47.9]);
-  assert.equal(delhiDomain[0], 43);
-  assert.equal(delhiDomain[1], 48);
+  assert.ok(delhiDomain[0] <= 43.1);
+  assert.ok(delhiDomain[1] >= 47.9);
+  assert.equal((delhiDomain[1] - delhiDomain[0]) % 4, 0);
 });
 
 test('legend stop colors exactly match tempToCssColor & cool hexes stay cool-toned', () => {
   const dublinDomain = computeColorScaleDomain([23.0, 25.5, 28.0]);
   const stops = getLegendStops(dublinDomain);
   assert.equal(stops.length, 5);
-  assert.equal(stops[0].temp, 23);
-  assert.equal(stops[4].temp, 28);
+  assert.equal(stops[0].temp, dublinDomain[0]);
+  assert.equal(stops[4].temp, dublinDomain[1]);
+  const step = stops[1].temp - stops[0].temp;
+  assert.ok(step >= 1 && Number.isInteger(step));
+  for (let i = 1; i < stops.length; i++) {
+    assert.equal(stops[i].temp - stops[i - 1].temp, step, 'Legend ticks must be evenly spaced integers');
+  }
   for (const s of stops) {
     assert.equal(s.color, tempToCssColor(s.temp, dublinDomain));
   }
 
   // Cool Dublin hex (~27°C) must remain calmer/cooler than extreme Delhi heat (~47°C)
   const [dr, , db] = tempToRgba(27.0, dublinDomain);
-  const delhiDomain = [43, 48];
+  const delhiDomain = computeColorScaleDomain([43, 48]);
   const [hr, , hb] = tempToRgba(47.0, delhiDomain);
   assert.ok(db > hb, 'Cool city hex should retain higher blue channel than 47C extreme heat');
   assert.ok(dr >= 40 && hr >= 110);
