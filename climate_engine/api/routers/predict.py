@@ -581,6 +581,8 @@ async def predict(request: Request, req: PredictionRequest, response: Response):
         ),
         vuln_components=socio.get("vulnerability_components"),
         confidence_obj=confidence_obj,
+        koppen_code=effective_koppen,
+        built_up_pct=built_up_pct,
     )
 
     logger.info(

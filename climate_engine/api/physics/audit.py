@@ -35,6 +35,8 @@ def _build_audit_trail(
     wbt_warming_delta_c: Optional[float] = None,
     vuln_components: Optional[dict] = None,
     confidence_obj: Optional[dict] = None,
+    koppen_code: Optional[str] = None,
+    built_up_pct: Optional[float] = None,
 ) -> dict:
     """Build a transparent, human-readable audit trail for all scientific formulas."""
     if zone is None:
@@ -56,7 +58,14 @@ def _build_audit_trail(
 
     gdp_pc = gdp / max(1.0, pop)
     econ_bd = compute_hybrid_economic_breakdown(
-        gdp, mean_temp, tx5d, hw_days, gdp_per_capita=gdp_pc, wbt_max_c=wbt_display
+        gdp,
+        mean_temp,
+        tx5d,
+        hw_days,
+        gdp_per_capita=gdp_pc,
+        wbt_max_c=true_wbt if true_wbt is not None else wbt_display,
+        koppen_code=koppen_code,
+        built_up_pct=built_up_pct,
     )
     resolved_econ_loss = (
         float(econ_loss) if econ_loss is not None else float(econ_bd["total_loss_usd"])
@@ -75,6 +84,10 @@ def _build_audit_trail(
     raw_shock_pct = float(econ_bd["raw_shock_pct_gdp"])
     adapt_thresh = float(econ_bd["adaptation_threshold_c"])
 
+    raw_sum = base_loss + shock_loss
+    cal_factor = resolved_econ_loss / raw_sum if raw_sum > 0 else 1.0
+    has_cal_diff = abs(raw_sum - resolved_econ_loss) > max(1.0, resolved_econ_loss * 1e-4)
+
     if econ_branch == "cool_anomaly_floor":
         econ_formula = "Loss = max(Burke(T_mean), GDP × 0.00015 × (HW_days / 365))"
         econ_notes = [
@@ -85,27 +98,29 @@ def _build_audit_trail(
             f"{_format_usd_compact(resolved_econ_loss)} = P95 cool-climate anomaly disruption "
             f"({total_pct:.4f}% GDP over {hw_days:.1f} HW days; Tx5d {tx5d:.1f}°C < 26°C)"
         )
-    elif econ_branch == "tropical_ac_service":
-        econ_formula = "Loss = 0.38 × [Burke(T_mean, normal days) + WBGT_Labor(wbgt_shade_c, HW_days)]"
+    elif econ_branch == "temperate_acute_shock":
+        econ_formula = "Loss = max(L_macro, L_acute) + 0.35 × min(L_macro, L_acute)"
         econ_notes = [
-            f"Reduced-form Burke (2018) macro proxy (T_mean {mean_temp:.1f}°C > 13°C) + Dunne/Kjellstrom WBGT labor curve ({econ_bd['wbgt_shade_c']:.2f}°C)",
-            f"Acclimatized high-income service dampener (0.38×) applied (GDP/cap ${gdp_pc:,.0f} > $40k, T_mean > 24°C, Tx5d < 36.5°C)",
+            f"Acute infrastructure exceedance active: Tx5d ({tx5d:.1f}°C) > T_adapt ({adapt_thresh:.1f}°C = min(34, max(26, T_mean + 8°C)))",
+            f"Combined with reduced-form Burke (2018) macro proxy ({_format_usd_compact(base_loss)}) and anti-double-counting blend",
         ]
+        cal_suffix = f" × {cal_factor:.3f} (calibration)" if has_cal_diff else ""
         econ_computation = (
-            f"{_format_usd_compact(resolved_econ_loss)} = 0.38 × ["
-            f"{_format_usd_compact(raw_base_loss)} (Burke proxy, {raw_base_pct:.2f}% GDP) + "
-            f"{_format_usd_compact(raw_shock_loss)} (WBGT labor shock, {raw_shock_pct:.2f}% GDP)]"
+            f"{_format_usd_compact(resolved_econ_loss)} = ("
+            f"{_format_usd_compact(base_loss)} Burke proxy + "
+            f"{_format_usd_compact(shock_loss)} acute shock){cal_suffix}"
         )
     else:
-        econ_formula = "Loss = Burke(T_mean, normal days) + WBGT_Labor(wbgt_shade_c, HW_days)"
+        econ_formula = "Loss = max(L_macro, L_acute) + 0.35 × min(L_macro, L_acute)"
         econ_notes = [
             f"Reduced-form Burke (2018) macro proxy applied on {max(0.0, 365.0 - min(365.0, hw_days)):.1f} non-heatwave days (T_mean={mean_temp:.1f}°C)",
             f"Dunne (2013) shaded WBGT ({econ_bd['wbgt_shade_c']:.2f}°C) + Kjellstrom (2018) erf labor loss over {hw_days:.1f} HW days/yr",
         ]
+        cal_suffix = f" × {cal_factor:.3f} (calibration)" if has_cal_diff else ""
         econ_computation = (
-            f"{_format_usd_compact(resolved_econ_loss)} = "
-            f"{_format_usd_compact(base_loss)} (Burke proxy, {base_pct:.2f}% GDP) + "
-            f"{_format_usd_compact(shock_loss)} (WBGT labor shock, {shock_pct:.2f}% GDP)"
+            f"{_format_usd_compact(resolved_econ_loss)} = ("
+            f"{_format_usd_compact(base_loss)} Burke proxy, {base_pct:.2f}% GDP + "
+            f"{_format_usd_compact(shock_loss)} WBGT labor shock, {shock_pct:.2f}% GDP){cal_suffix}"
         )
 
     if true_wbt is not None and wbt_baseline_p95_c is not None:
@@ -151,6 +166,7 @@ def _build_audit_trail(
                 "HW": round(hw_days, 1),
                 "AF": af,
                 "V": round(vuln, 3),
+                "V_formula": "V = (AC × Age × Health)^(1/3) × Regime_Acclim × HC_Mult",
                 "V_components": vuln_components or {
                     "gdp_ac_factor": None,
                     "demographic_elderly_factor": None,
@@ -183,7 +199,8 @@ def _build_audit_trail(
                 "Tx5d": round(tx5d, 2),
                 "TXx": round(txx if txx is not None else tx5d, 2),
                 "HW_days": round(hw_days, 1),
-                "T_adapt": round(adapt_thresh, 2),
+                **({"T_adapt": round(adapt_thresh, 2)} if econ_branch == "temperate_acute_shock" else {}),
+                **({"calibration_factor": round(cal_factor, 4)} if has_cal_diff else {}),
                 "wbgt_shade_c": econ_bd["wbgt_shade_c"],
                 "heavy_loss_pct": econ_bd["heavy_loss_pct"],
                 "moderate_loss_pct": econ_bd["moderate_loss_pct"],

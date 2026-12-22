@@ -194,7 +194,7 @@ export default function MethodologyModule() {
           Scientific Methodology and Model Documentation
         </h1>
         <p className="font-sans text-[15px] sm:text-[16px] leading-relaxed text-slate-300 max-w-3xl mt-3">
-          This document details the epidemiological, macroeconomic, and thermodynamic equations behind OpenPlanet city-level heat projections. Every constant is sourced from peer-reviewed literature and exposed transparently across the platform.
+          This document details the epidemiological, macroeconomic, and thermodynamic equations behind OpenPlanet city-level heat projections. Core dose-response and thermodynamic equations are grounded in peer-reviewed literature, with calibrated model assumptions explicitly documented below.
         </p>
         <div className="mt-6">
           <ExcelExportFullButton data={excelData} />
@@ -229,10 +229,10 @@ export default function MethodologyModule() {
           {/* 01 Climate Data Sources */}
           <SectionHead id="sources" num="01" title="Climate Data Sources" />
           <Prose>
-            Historical temperature baselines are derived from the Copernicus ERA5 reanalysis published by ECMWF (<Cite>Hersbach et al. 2020</Cite>). Reference climatologies are computed over the 1995–2024 observed 30-year baseline window (and segmented into non-overlapping 1995–2004, 2005–2014, and 2015–2024 observed decades), accessed via the Open-Meteo Historical Weather API.
+            Historical temperature baselines are derived from the Copernicus ERA5 reanalysis published by ECMWF (<Cite>Hersbach et al. 2020</Cite>), accessed via the Open-Meteo Historical Weather API. The 30-year Historical Climate Record tracks three non-overlapping observed decades (1995–2004, 2005–2014, and 2015–2024), while P95 heatwave exceedance thresholds anchor to the 1991–2020 WMO climatological reference period.
           </Prose>
           <Prose>
-            Future climate forcing is generated from a two-model CMIP6 ensemble (<Cite>MRI-AGCM3-2-S</Cite> and <Cite>MPI-ESM1-2-XR</Cite>) for SSP2-4.5 and SSP5-8.5, with hemisphere-aware warm-season windows locked to latitude and calibrated across the validated horizon through 2050.
+            Future climate forcing for SSP2-4.5 (moderate) and SSP5-8.5 (high emissions) is derived from two Open-Meteo CMIP6/HighResMIP models (<Cite>MRI-AGCM3-2-S</Cite> and <Cite>MPI-ESM1-2-XR</Cite>), with hemisphere-aware warm-season windows locked to latitude through 2050. Because only two models are paired, inter-model spread represents a dual-model delta rather than a full multi-model CMIP6 ensemble distribution.
           </Prose>
           <Prose>
             Urban footprints, morphology, built-area fractions, and population use the <Cite>EC JRC GHS-UCDB R2024A</Cite> dataset (11,117 urban centres). Baseline water stress and flood exposure are sourced from <Cite>WRI Aqueduct 4.0</Cite>.
@@ -252,40 +252,40 @@ export default function MethodologyModule() {
           {/* 02 Heat-Attributable Mortality */}
           <SectionHead id="mortality" num="02" title="Heat-Attributable Mortality" />
           <Prose>
-            Heat-attributable mortality follows the multi-country epidemiological dose-response framework of <Cite>Gasparrini et al. (2017, The Lancet Planetary Health)</Cite>, pooling 395 city time-series across 197 nations to quantify heat-related excess risk above the local Minimum Mortality Temperature and P95 threshold.
+            Heat-attributable mortality follows the multi-country epidemiological dose-response framework of <Cite>Gasparrini et al. (2017, The Lancet Planetary Health)</Cite>, pooling 451 locations across 23 countries to quantify heat-related excess risk above the local Minimum Mortality Temperature and P95 threshold.
           </Prose>
           <Prose>
             Relative risk <Eq math="RR" /> scales exponentially across the saturating effective temperature excess <Eq math="\Delta T_{\text{eff}}" /> above the local historical P95 threshold:
           </Prose>
           <Eq display math="RR = e^{\,\beta \cdot \Delta T_{\text{eff}}}, \qquad \beta = 0.0801" />
           <div className="my-4 bg-[#0D1117] border border-white/[0.08] rounded-xl px-4 py-2">
-            <Def sym="\beta" desc="Pooled heat dose-response slope (Gasparrini et al. 2017, Lancet Planetary Health)" />
-            <Def sym="\Delta T_{\text{eff}}" desc="Saturating excess above local P95 threshold (6°C asymptote, °C)" />
+            <Def sym="\beta" desc="Pooled/calibrated effective heat dose-response slope parameterized from Gasparrini et al. (2017) (not a single universal constant)" />
+            <Def sym="\Delta T_{\text{eff}}" desc="Saturating excess above local P95 threshold (6°C asymptote — calibrated model assumption, °C)" />
             <Def sym="RR" desc="Relative mortality risk per unit effective temperature excess" />
           </div>
           <Prose>
-            The attributable fraction (<Cite>AF</Cite>) during exposed heatwave days is bounded cleanly below a physiological asymptotic cap (<Cite>AF_cap = 35%</Cite>):
+            The attributable fraction (<Cite>AF</Cite>) during exposed heatwave days is bounded cleanly below a calibrated asymptotic cap (<Cite>AF_cap = 35%</Cite>, calibrated model assumption):
           </Prose>
           <Eq display math="AF = \min\!\left(\frac{RR - 1}{RR},\; 0.35\right)" />
           <Prose>
-            Total annual heat-attributable deaths combine urban exposed population, World Bank crude mortality rate, annual projected heatwave days, attributable fraction, and socioeconomic vulnerability:
+            Total annual heat-attributable deaths combine urban exposed population, World Bank / UN WPP 2022 crude mortality rate, annual projected heatwave days, attributable fraction, and socioeconomic vulnerability:
           </Prose>
           <Eq display math="D = P \cdot \frac{r}{1000} \cdot \frac{h}{365} \cdot AF \cdot V" />
           <div className="my-4 bg-[#0D1117] border border-white/[0.08] rounded-xl px-4 py-2">
             <Def sym="P" desc="Metropolitan urban agglomeration population (EC JRC GHS-UCDB R2024A)" />
-            <Def sym="r" desc="Baseline crude death rate per 1,000 inhabitants (World Bank)" />
+            <Def sym="r" desc="Baseline crude death rate per 1,000 inhabitants (World Bank / UN WPP 2022)" />
             <Def sym="h" desc="Projected annual days exceeding historical P95 (CMIP6)" />
             <Def sym="AF" desc="Saturating heat attributable fraction (Gasparrini 2017)" />
-            <Def sym="V" desc="City vulnerability multiplier reflecting AC penetration, age & healthcare" />
+            <Def sym="V" desc="Calibrated vulnerability multiplier: geometric mean (AC × Age × Health)^(1/3) × regime acclimatization × healthcare capacity (WHO / HDI)" />
           </div>
           <Prose>
-            Uncertainty: mortality estimates carry a <Cite>±15% confidence interval</Cite>. The seasonal exposure slope captures multi-week heatwaves (12–44 days) with high accuracy and systematically undershoots brief acute heat shocks shorter than 9 days.
+            Uncertainty: mortality estimates carry a <Cite>±15% assumed uncertainty band</Cite>. The seasonal exposure slope captures multi-week heatwaves (12–44 days) accurately and systematically undershoots unacclimatized urban acute heat shocks ≤9 days (such as Paris 2003 and Chicago 1995), though England 2022 (5d) fell within −16.7%.
           </Prose>
 
           {/* 03 Economic Loss Model */}
           <SectionHead id="economics" num="03" title="Economic Loss Model" />
           <Prose>
-            The live hybrid engine pairs <Cite>Burke et al. (2018)</Cite> chronic macroeconomic drag with acute labor-productivity losses estimated from shaded WBGT (<Cite>Dunne et al. 2013</Cite>, Kjellstrom, and ILO guidance). Income-linked air-conditioning shielding attenuates both components; a temperate acute-shock pathway captures unadapted-city infrastructure disruption when it dominates WBGT labor loss.
+            The live hybrid engine pairs <Cite>Burke et al. (2018)</Cite> annual GDP growth-rate impacts—mapped here as a reduced-form single-year level loss proxy—with acute labor-productivity losses estimated from shaded WBGT (<Cite>Dunne et al. 2013</Cite>; <Cite>Kjellstrom et al. 2018</Cite>; <Cite>Parsons et al. 2021</Cite>). Potential overlap between macroeconomic drag and labor-productivity loss is mitigated via the anti-double-counting blend <Eq math="\max(L_{\text{macro}}, L_{\text{acute}}) + 0.35\min(L_{\text{macro}}, L_{\text{acute}})" />.
           </Prose>
           <Eq display math="\frac{\Delta y}{y} = \hat{\beta}_1\,(T - T^*) + \hat{\beta}_2\,(T - T^*)^2" />
           <div className="my-4 bg-[#0D1117] border border-white/[0.08] rounded-xl px-4 py-2">
@@ -293,7 +293,7 @@ export default function MethodologyModule() {
             <Def sym="\hat\beta_1,\;\hat\beta_2" desc="Panel regression temperature-productivity coefficients (Burke et al. 2018)" />
           </div>
           <Prose>
-            On days exceeding local heat-stress work thresholds (26°C–34°C), ILO labor-loss fractions scale output disruption across exposed sectors. High-income equatorial service economies (<Cite>GDP/capita &gt; $40,000</Cite>, <Cite>T_mean &gt; 24°C</Cite>, <Cite>Tx5d &lt; 36.5°C</Cite>) apply an empirical indoor air-conditioning adaptation factor (<Cite>0.38×</Cite>), while high-altitude cold hubs receive a bounded P95 heatwave disruption floor. Confidence range is <Cite>±8% standard error</Cite>.
+            Income-linked air-conditioning shielding (<Cite>ac_max_shield</Cite>, <Cite>ac_midpoint_gdp</Cite>, and <Cite>0.65× / 0.50×</Cite> attenuation weights — calibrated model assumptions) attenuates both chronic macro and acute labor losses, while high-altitude cold hubs receive a bounded P95 heatwave disruption floor. Estimates carry a <Cite>±8% assumed uncertainty band</Cite>.
           </Prose>
 
           {/* 04 Wet-Bulb Thermodynamics */}
@@ -311,16 +311,16 @@ export default function MethodologyModule() {
           {/* 05 Urban Heat Island & H3 */}
           <SectionHead id="uhi-h3" num="05" title="Urban Heat Island &amp; H3 Spatial Grid" />
           <Prose>
-            Intra-city temperature heterogeneity is mapped across an adaptive <Cite>Uber H3</Cite> hexagonal lattice (dynamically scaled across r7/r8/r9 by city footprint) clipped directly to genuine OpenStreetMap administrative boundaries (with land-mask protection for coastal and island municipalities). Each hexagon anchors to the city&apos;s projected <Cite>Peak TXx</Cite> and applies an urban heat island decay gradient (<Cite>Oke 1982</Cite>) away from dense impervious cores.
+            Intra-city temperature heterogeneity is mapped across an adaptive <Cite>Uber H3</Cite> hexagonal lattice (dynamically scaled across r7/r8/r9 by city footprint) clipped directly to genuine OpenStreetMap (OSM) administrative boundaries (with land-mask protection for coastal and island municipalities). Each hexagon anchors to the city&apos;s projected <Cite>Peak TXx</Cite> and applies an urban heat island decay gradient following <Cite>Oke (1973)</Cite> for population-based UHI scaling and <Cite>Oke (1982)</Cite> for canyon geometry and energetic basis away from dense impervious cores.
           </Prose>
           <Prose>
-            Canopy and cool-roof sliders are dynamically constrained by local <Cite>WRI Aqueduct 4.0</Cite> water-stress signals and <Cite>GHS-UCDB R2024A</Cite> built-area and paintable-roof fractions. Simulated cooling is biome-adjusted, city-scale area-averaged cooling—not street-level shade or land-surface temperature (LST); the response is calibrated by <Cite>Köppen-Geiger climate classification</Cite> (<Cite>Bowler et al. 2010</Cite>; <Cite>Santamouris 2015</Cite>).
+            Canopy and cool-roof sliders are dynamically constrained by local <Cite>WRI Aqueduct 4.0</Cite> water-stress signals and <Cite>GHS-UCDB R2024A</Cite> built-area and paintable-roof fractions (<Cite>C40 Cities 2021</Cite>; <Cite>Levinson LBNL 2018</Cite>). Simulated cooling is biome-adjusted, city-scale area-averaged cooling—not street-level shade or land-surface temperature (LST); the response is calibrated by <Cite>Köppen-Geiger climate classification</Cite> (<Cite>Bowler et al. 2010</Cite>; <Cite>Santamouris 2015</Cite>).
           </Prose>
 
           {/* 06 Historical Backtests */}
           <SectionHead id="backtests" num="06" title="Historical Backtests" />
           <Prose>
-            The event-level benchmark uses an unsaturated Gasparrini β + OP-CVI formula, distinct from the production seasonal mortality calculation. Three of five events meet the stated validation bands (all within ±30%); the other two are documented acute-shock undershoots below −50%, outside the 2× band.
+            The event-level benchmark uses an unsaturated Gasparrini β + <Cite>OP-CVI</Cite> (OpenPlanet Climate Vulnerability Index, combining AC/wealth, age structure, and healthcare capacity factors) formula, distinct from the production seasonal mortality calculation. Three of five events meet the stated validation bands (all within ±30%, including England 2022 at −16.7%); the other two (Paris 2003 and Chicago 1995) are documented unacclimatized urban acute-shock undershoots (≤9 days) below −50%, outside the 2× band.
           </Prose>
           <div className="overflow-x-auto border border-white/[0.08] rounded-xl bg-[#0D1117] my-5">
             <table className="w-full text-left border-collapse min-w-[540px]">
@@ -449,12 +449,20 @@ export default function MethodologyModule() {
             <Ref
               id="9"
               authors="Oke, T.R."
-              year={1982}
-              title="The energetic basis of the urban heat island"
-              journal="Quarterly Journal of the Royal Meteorological Society"
+              year={1973}
+              title="City size and the urban heat island"
+              journal="Atmospheric Environment"
+              doi="10.1016/0004-6981(73)90140-6"
             />
             <Ref
               id="10"
+              authors="Oke, T.R."
+              year={1982}
+              title="The energetic basis of the urban heat island (canyon geometry & surface energy balance)"
+              journal="Quarterly Journal of the Royal Meteorological Society"
+            />
+            <Ref
+              id="11"
               authors="Dunne, J.P. et al."
               year={2013}
               title="Reductions in labour capacity from heat stress under climate warming"
@@ -462,18 +470,76 @@ export default function MethodologyModule() {
               doi="10.1038/nclimate1827"
             />
             <Ref
-              id="11"
+              id="12"
+              authors="Kjellstrom, T. et al."
+              year={2018}
+              title="Estimating population heat exposure and impacts on working people in conjunction with climate change"
+              journal="International Journal of Biometeorology"
+              doi="10.1007/s00484-017-1407-0"
+            />
+            <Ref
+              id="13"
+              authors="Parsons, L.A. et al."
+              year={2021}
+              title="Increased labor losses and economic adaptation constraints under future humid heat extremes"
+              journal="Earth's Future"
+              doi="10.1029/2020EF001872"
+            />
+            <Ref
+              id="14"
+              authors="C40 Cities Climate Leadership Group"
+              year={2021}
+              title="Urban Cooling & Cool Roofs Implementation Guide"
+              journal="C40 Cities Technical Report"
+            />
+            <Ref
+              id="15"
+              authors="Levinson, R. (Lawrence Berkeley National Laboratory)"
+              year={2018}
+              title="Cool Roofs and Urban Heat Island Mitigation Potential"
+              journal="LBNL Heat Island Group"
+            />
+            <Ref
+              id="16"
               authors="European Commission Joint Research Centre"
               year={2024}
               title="Global Human Settlement Layer Urban Centre Database (GHS-UCDB), R2024A"
               journal="EC JRC"
             />
             <Ref
-              id="12"
+              id="17"
               authors="Kuzma, S. et al."
               year={2023}
               title="Aqueduct 4.0: Updated decision-relevant global water risk indicators"
               journal="World Resources Institute"
+            />
+            <Ref
+              id="18"
+              authors="World Bank"
+              year={2024}
+              title="World Development Indicators (Nominal GDP, Crude Death Rate, Physicians per 1,000)"
+              journal="World Bank Open Data"
+            />
+            <Ref
+              id="19"
+              authors="United Nations Department of Economic and Social Affairs"
+              year={2022}
+              title="World Population Prospects (UN WPP 2022)"
+              journal="United Nations Population Division"
+            />
+            <Ref
+              id="20"
+              authors="World Health Organization"
+              year={2023}
+              title="Global Health Observatory: Healthcare Capacity & Baseline Mortality Schedules"
+              journal="WHO"
+            />
+            <Ref
+              id="21"
+              authors="Zippenfenig, P."
+              year={2023}
+              title="Open-Meteo.com Weather & Climate API (ERA5 Historical & CMIP6 HighResMIP Feeds)"
+              journal="Open-Meteo"
             />
           </div>
         </div>

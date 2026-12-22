@@ -277,6 +277,8 @@ async def climate_risk(request: Request, req: ClimateRiskRequest, response: Resp
                     else None
                 ),
                 vuln_components=socio.get("vulnerability_components"),
+                koppen_code=effective_koppen,
+                built_up_pct=built_up_pct,
             )
 
             if wbt >= 31:

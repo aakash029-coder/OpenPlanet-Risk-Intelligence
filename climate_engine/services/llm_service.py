@@ -182,10 +182,12 @@ STRICT RULES:
 2. Each section must be 2–3 dense, concrete, publication-grade sentences in crisp authoritative prose (no fluff, no filler, no bullet lists).
 3. USE ONLY the exact numbers, metrics, city attributes, constraints, and data sources present in the supplied JSON payload.
 4. NEVER invent numbers, percentages, citations, or cooling rates not in the payload. If a metric is null, omit it cleanly rather than guessing.
-5. Never print raw snake_case internal identifiers. Render economic_branch using clean prose labels: "science_v2_hybrid" as "hybrid chronic–acute" and "temperate_acute_shock" as "temperate acute-shock".
+5. Never print raw snake_case internal identifiers. Render economic_branch using clean prose labels: "science_v2_hybrid" as "hybrid chronic–acute", and "temperate_acute_shock" as "acute-shock" for tropical/arid (A*/B* Köppen) cities or "temperate acute-shock" only for temperate/continental (C*/D* Köppen) cities. Never call arid or tropical cities "temperate" or claim they have modest annual mean temperatures.
 6. Format multi-flood lists with an Oxford comma, such as "pluvial, riverine, and coastal"; never join flood types with ampersands.
 7. In causal_chain, weave the local_phenomena names and physical mechanisms naturally into the prose.
-8. Output strict JSON only—no markdown fences or extra commentary."""
+8. When canopy_offset == 0 and albedo_offset == 0, state "under the unmitigated baseline (0% canopy, 0% roof albedo)"—NEVER say "under current intervention caps".
+9. Never say water stress "limits canopy-driven cooling to 0°C"; frame water stress as "limiting traditional high-irrigation canopy offsets" and keep active slider offset separate from the feasible xeriscape cap.
+10. Output strict JSON only—no markdown fences or extra commentary."""
 
 
 _BRANCH_LABELS: Dict[str, str] = {
@@ -193,6 +195,19 @@ _BRANCH_LABELS: Dict[str, str] = {
     "temperate_acute_shock": "temperate acute-shock",
     "cool_anomaly_floor": "cool-anomaly disruption floor",
 }
+
+
+def _resolve_branch_label(branch: str, koppen_code: Optional[str]) -> str:
+    if branch == "temperate_acute_shock":
+        grp = str(koppen_code or "").strip().upper()[:1]
+        return "acute-shock" if grp in ("A", "B") else "temperate acute-shock"
+    return _BRANCH_LABELS.get(branch, branch.replace("_", " "))
+
+
+def _clean_prose_text(text: str) -> str:
+    cleaned = re.sub(r"\.\.+", ".", text)
+    cleaned = re.sub(r"\(([^()]*)\(([^()]*)\)([^()]*)\)", r"(\1\2\3)", cleaned)
+    return cleaned.strip()
 
 
 def _join_prose(items: list[str]) -> str:
@@ -392,7 +407,9 @@ def _allowed_analyst_numbers(payload: Dict[str, Any]) -> set[Decimal]:
             Decimal("100"),
             Decimal("30"),
             Decimal("2024"),
+            Decimal("2022"),
             Decimal("1995"),
+            Decimal("1973"),
             Decimal("2017"),
             Decimal("2018"),
             Decimal("2019"),
@@ -448,7 +465,7 @@ def _validated_analyst_brief(raw_text: str, payload: Dict[str, Any]) -> Dict[str
         )
 
     return _attach_legacy_aliases({
-        key: _format_flood_mentions(parsed[key].strip())
+        key: _clean_prose_text(_format_flood_mentions(parsed[key].strip()))
         for key in required_keys
     })
 
@@ -584,13 +601,21 @@ def build_deterministic_analyst_brief(payload: Dict[str, Any]) -> Dict[str, str]
     loss_str = payload.get("total_loss_formatted") or _fmt_loss(float(payload.get("total_loss_usd", 0.0)))
     pct_gdp = payload.get("total_pct_gdp", 0.0)
     branch = str(payload.get("economic_branch") or "science_v2_hybrid")
-    branch_label = _BRANCH_LABELS.get(branch, branch.replace("_", " "))
+    kop_code = payload.get("koppen_code")
+    kop_grp = str(kop_code or "").strip().upper()[:1]
+    branch_label = _resolve_branch_label(branch, kop_code)
 
     if branch == "temperate_acute_shock":
-        mech_phrase = (
-            f"under the {branch_label} pathway, where acute heat-dome spikes disrupt grid load, "
-            "hospital capacity, and unacclimatized indoor environments despite modest annual mean temperatures"
-        )
+        if kop_grp in ("A", "B"):
+            mech_phrase = (
+                f"under the {branch_label} pathway, where acute extreme-heat spikes disrupt grid load, "
+                "hospital capacity, and unadapted urban infrastructure"
+            )
+        else:
+            mech_phrase = (
+                f"under the {branch_label} pathway, where acute heat-dome spikes disrupt grid load, "
+                "hospital capacity, and unacclimatized indoor environments despite modest annual mean temperatures"
+            )
     elif branch == "cool_anomaly_floor":
         mech_phrase = (
             f"under the {branch_label} pathway, capturing localized P95 heatwave disruption "
@@ -630,7 +655,9 @@ def build_deterministic_analyst_brief(payload: Dict[str, Any]) -> Dict[str, str]
     elif payload.get("koppen_code"):
         hydro_bits.append(f"{payload['koppen_code']} climate regime")
     if payload.get("water_stress_score") is not None:
-        ws_lbl = f" ({payload['water_stress_label']})" if payload.get("water_stress_label") else ""
+        raw_ws_lbl = str(payload.get("water_stress_label") or "").strip()
+        clean_ws_lbl = raw_ws_lbl.replace("(", "").replace(")", "").strip()
+        ws_lbl = f" ({clean_ws_lbl})" if clean_ws_lbl else ""
         hydro_bits.append(f"baseline water stress of {payload['water_stress_score']:.1f}/5{ws_lbl}")
     if payload.get("dominant_flood_type") and payload.get("rx1day_mm") is not None:
         flood_prose = _format_flood_types(str(payload["dominant_flood_type"]))
@@ -642,14 +669,20 @@ def build_deterministic_analyst_brief(payload: Dict[str, Any]) -> Dict[str, str]
         local_phenomena = get_local_climate_phenomena(
             None, None, None, payload.get("koppen_code")
         )
+    def _lc_mech(m: str) -> str:
+        s = m.strip()
+        if len(s) >= 2 and s[0].isupper() and s[1].islower():
+            return s[0].lower() + s[1:]
+        return s
+
     phenomena_bits = [
-        f"{item['name']}—{item['mechanism']}"
+        f"{item['name']}—{_lc_mech(item['mechanism'])}"
         for item in local_phenomena
         if isinstance(item, dict) and item.get("name") and item.get("mechanism")
     ]
     if not phenomena_bits:
         phenomena_bits = [
-            f"{item['name']}—{item['mechanism']}"
+            f"{item['name']}—{_lc_mech(item['mechanism'])}"
             for item in get_local_climate_phenomena(
                 None, None, None, payload.get("koppen_code")
             )
@@ -677,9 +710,15 @@ def build_deterministic_analyst_brief(payload: Dict[str, Any]) -> Dict[str, str]
         cap_parts.append(f"a paintable roof albedo cap of +{roof_pct}%")
     caps_clause = " and ".join(cap_parts) if cap_parts else "city-specific land-cover limits"
 
+    c_off = payload.get("canopy_offset", 0)
+    a_off = payload.get("albedo_offset", 0)
+    canopy_cap_val = payload.get("max_feasible_canopy_increase_pct")
+    cap_str = f"+{canopy_cap_val:.0f}%" if canopy_cap_val is not None else "city-feasible"
+
     water_clause = (
-        " Because water stress reaches >=3.0/5, mass irrigation-dependent tree planting faces acute hydrological "
-        "trade-offs, prioritizing drought-tolerant species and cool roofs."
+        f" Because water stress reaches >=3.0/5, mass irrigation-dependent tree planting faces acute hydrological "
+        f"trade-offs, limiting traditional high-irrigation canopy offsets and prioritizing drought-tolerant species "
+        f"and cool roofs (active canopy slider +{c_off}%; feasible xeriscape cap {cap_str})."
         if payload.get("canopy_water_warning")
         else ""
     )
@@ -695,8 +734,6 @@ def build_deterministic_analyst_brief(payload: Dict[str, Any]) -> Dict[str, str]
         else ""
     )
 
-    c_off = payload.get("canopy_offset", 0)
-    a_off = payload.get("albedo_offset", 0)
     sim_clause = ""
     if c_off > 0 or a_off > 0:
         sim_clause = (
@@ -711,22 +748,23 @@ def build_deterministic_analyst_brief(payload: Dict[str, Any]) -> Dict[str, str]
     )
 
     state_label = (
-        f"active adaptation simulation (+{c_off}% canopy, +{a_off}% albedo)"
+        f"mitigated scenario (+{c_off}% canopy, +{a_off}% albedo)"
         if (c_off > 0 or a_off > 0)
-        else "unmitigated baseline forcing"
+        else "unmitigated baseline (0% canopy, 0% roof albedo)"
     )
     scope_caveats = (
-        f"Figures represent {state_label} under {ssp} at {year}; economic totals capture direct labor productivity "
+        f"Figures represent the {state_label} under {ssp} at {year}; economic totals capture direct labor productivity "
         f"and reduced-form macroeconomic drag only (excluding insured infrastructure damage and public healthcare outlays). "
         f"Cooling offsets are city-scale area-averaged estimates rather than localized street-level shade or land-surface temperature (LST). "
-        f"Data lineage: EC JRC GHS-UCDB R2024A, Copernicus ERA5 (0.25°), CMIP6 multi-model ensemble, and WRI Aqueduct 4.0."
+        f"Data lineage: EC JRC GHS-UCDB R2024A, Copernicus ERA5 & ERA5-HEAT, CMIP6 multi-model ensemble via Open-Meteo, "
+        f"WRI Aqueduct 4.0, OpenStreetMap (OSM), UN WPP 2022, WHO, and World Bank."
     )
 
     return _attach_legacy_aliases({
-        "executive_thesis": exec_thesis,
-        "causal_chain": causal_chain,
-        "constrained_adaptation": constrained_adapt,
-        "scope_and_caveats": scope_caveats,
+        "executive_thesis": _clean_prose_text(exec_thesis),
+        "causal_chain": _clean_prose_text(causal_chain),
+        "constrained_adaptation": _clean_prose_text(constrained_adapt),
+        "scope_and_caveats": _clean_prose_text(scope_caveats),
     })
 
 

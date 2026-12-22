@@ -103,11 +103,23 @@ export function formatVariableEntry(key: string, value: unknown): { label: strin
       const ac = vc.gdp_ac_factor != null ? `${Number(vc.gdp_ac_factor).toFixed(2)}×` : '—';
       const age = vc.demographic_elderly_factor != null ? `${Number(vc.demographic_elderly_factor).toFixed(2)}×` : '—';
       const hlth = vc.healthcare_capacity_factor != null ? `${Number(vc.healthcare_capacity_factor).toFixed(2)}×` : '—';
+      const baseV =
+        vc.gdp_ac_factor != null && vc.demographic_elderly_factor != null && vc.healthcare_capacity_factor != null
+          ? ` → (AC × Age × Health)^(1/3) = ${Math.pow(
+              Number(vc.gdp_ac_factor) * Number(vc.demographic_elderly_factor) * Number(vc.healthcare_capacity_factor),
+              1 / 3,
+            ).toFixed(3)}×`
+          : '';
       return {
         label: 'V Sub-Factors (AC · Age · Health)',
-        formatted: `AC ${ac} · Age ${age} · Health ${hlth}`,
+        formatted: `AC ${ac} · Age ${age} · Health ${hlth}${baseV}`,
       };
     }
+    case 'V_formula':
+      return {
+        label: 'Vulnerability Multiplier Formula',
+        formatted: String(value ?? 'V = (AC × Age × Health)^(1/3)'),
+      };
     case 'beta':
       return {
         label: 'Exposure Slope (β)',
@@ -195,9 +207,11 @@ export function formatVariableEntry(key: string, value: unknown): { label: strin
       };
     case 'branch': {
       const branchLabels: Record<string, string> = {
+        science_v2_hybrid: 'Hybrid Chronic–Acute (Science v2)',
+        temperate_acute_shock: 'Acute Shock (Infrastructure Exceedance)',
         burke_ilo_hybrid: 'Burke + ILO Hybrid',
         cool_anomaly_floor: 'Cool-Climate P95 Floor',
-        tropical_ac_service: 'AC-Damped Tropical Service (0.38×)',
+        tropical_ac_service: 'AC-Damped Tropical Service',
       };
       const raw = String(value ?? '');
       return {
