@@ -13,7 +13,7 @@ import type { UrbanProfileData } from '@/types/climate';
 import DerivationModal, { type DerivationSectionData } from './ui/DerivationModal';
 import { buildHexGeoJson, computeColorScaleDomain, type H3Datum } from './map/hexLayer';
 import type { ExportOpenDataPayload } from '@/lib/exportOpenData';
-import { computeAdaptationCooling } from '@/lib/adaptationPhysics';
+import { computeAdaptationCooling, computeMitigatedImpacts } from '@/lib/adaptationPhysics';
 import {
   searchLocalCities,
   fetchRemoteGeocodeCandidates,
@@ -205,31 +205,56 @@ const MapModule = React.memo(function MapModule({
 
   const mitigatedData = useMemo((): MitigatedData | null => {
     if (!isInitialized || !currentProjection) return null;
-    const { totalCooling: cooling } = computeAdaptationCooling({
+    const baseT = currentProjection.peak_txx_c ?? currentProjection.peak_tx5d_c;
+    const baseTx5d = currentProjection.peak_tx5d_c;
+    const baseTmean = currentProjection.mean_temp_c;
+    const baseH = currentProjection.heatwave_days;
+    const baseW = currentProjection.wbt_max_c;
+    const baseD = currentProjection.attributable_deaths;
+    const baseL = currentProjection.economic_decay_usd;
+
+    const imp = computeMitigatedImpacts({
       canopy,
       albedo: coolRoof,
       canopyMax: biomeCoolingParams.canopyMax,
       albedoMax: biomeCoolingParams.albedoMax,
       lat: activeAdaptationLat,
       koppen: biomeCoolingParams.koppen,
+      rhP95: primaryData?.era5_humidity_p95,
+      baseWbtEff: biomeCoolingParams.wbtEff,
+      baseTxx: baseT,
+      baseTx5d,
+      baseTmean,
+      baseP95: primaryData?.threshold_c,
+      baseHwDays: baseH,
+      baseWbt: baseW,
+      baseDeaths: baseD,
+      baseLossUsd: baseL,
+      baseUhi: currentProjection.uhi_intensity_c,
+      gdpUsd: primaryData?.gdp_usd,
+      population: primaryData?.population,
+      builtUpPct: (primaryData?.urban_profile ?? predictUrbanProfile)?.built_pct ?? null,
     });
-    const baseT = currentProjection.peak_txx_c ?? currentProjection.peak_tx5d_c, baseH = currentProjection.heatwave_days;
-    const baseW = currentProjection.wbt_max_c, baseD = currentProjection.attributable_deaths;
-    const baseL = currentProjection.economic_decay_usd;
-    const mitTemp = Math.max(0, baseT - cooling), mitWbt = Math.max(0, baseW - cooling * biomeCoolingParams.wbtEff);
-    const mitHW = Math.max(0, Math.round(baseH - cooling * 3.5));
-    const effHW = Math.max(0, baseH - cooling * 3.5), hwR = baseH > 0 ? effHW / baseH : 1;
-    const combined = hwR * Math.max(0, 1 - cooling * 0.08);
-    const mitD = Math.round(baseD * combined), savedD = Math.max(0, Math.round(baseD - mitD));
-    const mitL = baseL * combined;
+    const mitHW = Math.round(imp.mitHwDays);
     return {
-      temp: mitTemp.toFixed(1), tempDelta: Math.max(0, baseT - mitTemp).toFixed(1), tempNum: mitTemp,
-      wbt: mitWbt.toFixed(1), wbtDelta: Math.max(0, baseW - mitWbt).toFixed(1),
-      heatwave: mitHW.toString(), hwDelta: Math.max(0, baseH - mitHW).toString(), heatwaveNum: mitHW,
-      deaths: mitD.toLocaleString(), savedDeaths: savedD.toLocaleString(), savedDeathsNum: savedD, deathsNum: mitD,
-      loss: fmtLoss(mitL), savedLoss: fmtLoss(Math.max(0, baseL - mitL)), savedLossNum: Math.max(0, baseL - mitL), lossNum: mitL,
+      temp: imp.mitTxx.toFixed(1),
+      tempDelta: Math.max(0, baseT - imp.mitTxx).toFixed(1),
+      tempNum: imp.mitTxx,
+      wbt: imp.mitWbt.toFixed(1),
+      wbtDelta: Math.max(0, baseW - imp.mitWbt).toFixed(1),
+      heatwave: mitHW.toString(),
+      hwDelta: Math.max(0, Math.round(baseH) - mitHW).toString(),
+      heatwaveNum: mitHW,
+      deaths: imp.mitDeaths.toLocaleString(),
+      savedDeaths: imp.savedDeaths.toLocaleString(),
+      savedDeathsNum: imp.savedDeaths,
+      deathsNum: imp.mitDeaths,
+      loss: fmtLoss(imp.mitLossUsd),
+      savedLoss: fmtLoss(imp.savedLossUsd),
+      savedLossNum: imp.savedLossUsd,
+      lossNum: imp.mitLossUsd,
     };
-  }, [isInitialized, currentProjection, canopy, coolRoof, biomeCoolingParams, activeAdaptationLat]);
+  }, [isInitialized, currentProjection, canopy, coolRoof, biomeCoolingParams, activeAdaptationLat, primaryData, predictUrbanProfile]);
 
   const baseDeathsNum = currentProjection?.attributable_deaths ?? 0;
 
@@ -319,11 +344,24 @@ const MapModule = React.memo(function MapModule({
       let minLng = Infinity, maxLng = -Infinity, minLat = Infinity, maxLat = -Infinity;
       for (const h of hexData) {
         const lng = h.position[0], lat = h.position[1];
+        if (!Number.isFinite(lng) || !Number.isFinite(lat)) continue;
         if (lng < minLng) minLng = lng; if (lng > maxLng) maxLng = lng;
         if (lat < minLat) minLat = lat; if (lat > maxLat) maxLat = lat;
       }
-      try { mapRef.current?.fitBounds([[minLng, minLat], [maxLng, maxLat]], { padding: 40, maxZoom: 11.5, duration: 2000 }); }
-      catch { /* fitBounds failed */ }
+      if (!Number.isFinite(minLng) || !Number.isFinite(minLat)) return;
+      const raf = requestAnimationFrame(() => {
+        try {
+          mapRef.current?.fitBounds(
+            [[minLng, minLat], [maxLng, maxLat]],
+            {
+              padding: { top: 88, right: 64, bottom: 112, left: 48 },
+              maxZoom: 12,
+              duration: 900,
+            },
+          );
+        } catch { /* fitBounds failed */ }
+      });
+      return () => cancelAnimationFrame(raf);
     }
   }, [hexData]);
 
@@ -418,8 +456,10 @@ const MapModule = React.memo(function MapModule({
       const resolvedLng = typeof (resolved?.lng ?? resolved?.longitude) === 'number' ? (resolved?.lng ?? resolved?.longitude)! : requestLng;
       const lockedCity: SelectedCity = { ...cityToLoad, locationQuery: cleanName, lat: resolvedLat, lng: resolvedLng, name: cityToLoad.name || cleanName.split(',')[0]?.trim() || cleanName };
       setSelectedCity(lockedCity); setSearchQuery(cleanName); writeShareUrl(cleanName, resolvedLat, resolvedLng);
-      if (resolvedLat !== 0 && resolvedLng !== 0) mapRef.current?.flyTo({ center: [resolvedLng, resolvedLat], zoom: 10, duration: 1500 });
       const hexList = (data.hexGrid as Array<{ hex_id: string; position: [number, number]; risk_weight?: number; temp_c?: number }>) || [];
+      if (hexList.length === 0 && resolvedLat !== 0 && resolvedLng !== 0) {
+        mapRef.current?.flyTo({ center: [resolvedLng, resolvedLat], zoom: 10, duration: 1200 });
+      }
       setHexData(hexList); setAuditTrail((data.auditTrail as Record<string, unknown>) ?? null); setAiAnalysis((data.aiAnalysis as Record<string, string>) ?? null);
       setHistoricalEras((data.historicalEras as Record<string, { label: string; peak_temp: string; avg_mean_temp: string }>) ?? null);
       const ciIntel = (data.climateIntelligence as Record<string, unknown>) ?? null;
@@ -548,22 +588,33 @@ const MapModule = React.memo(function MapModule({
     }
     const lat = selectedCity.lat ?? selectedCity.latitude ?? 0;
     const lng = selectedCity.lng ?? selectedCity.longitude ?? 0;
-    const { totalCooling: cooling } = computeAdaptationCooling({
+    const imp = computeMitigatedImpacts({
       canopy,
       albedo: coolRoof,
       canopyMax: biomeCoolingParams.canopyMax,
       albedoMax: biomeCoolingParams.albedoMax,
       lat,
       koppen: biomeCoolingParams.koppen,
+      rhP95: primaryData?.era5_humidity_p95,
+      baseWbtEff: biomeCoolingParams.wbtEff,
+      baseTxx: currentProjection.peak_txx_c ?? currentProjection.peak_tx5d_c,
+      baseTx5d: currentProjection.peak_tx5d_c,
+      baseTmean: currentProjection.mean_temp_c,
+      baseP95: primaryData?.threshold_c,
+      baseHwDays: currentProjection.heatwave_days,
+      baseWbt: currentProjection.wbt_max_c,
+      baseDeaths: currentProjection.attributable_deaths,
+      baseLossUsd: currentProjection.economic_decay_usd,
+      baseUhi: currentProjection.uhi_intensity_c,
+      gdpUsd: primaryData?.gdp_usd,
+      population: primaryData?.population,
+      builtUpPct: (primaryData?.urban_profile ?? predictUrbanProfile)?.built_pct ?? null,
     });
     const baseT = currentProjection.peak_txx_c ?? currentProjection.peak_tx5d_c;
     const baseH = currentProjection.heatwave_days;
     const baseW = currentProjection.wbt_max_c;
     const baseD = currentProjection.attributable_deaths;
     const baseL = currentProjection.economic_decay_usd;
-    const effHW = Math.max(0, baseH - cooling * 3.5);
-    const hwR = baseH > 0 ? effHW / baseH : 1;
-    const combined = isSimulating ? hwR * Math.max(0, 1 - cooling * 0.08) : 1;
 
     onExportDataReady({
       city: selectedCity.locationQuery || selectedCity.name || 'Location',
@@ -573,11 +624,11 @@ const MapModule = React.memo(function MapModule({
       ssp,
       adaptation: { canopy_pct: canopy, cool_roof_pct: coolRoof },
       metrics: {
-        peak_txx_c: Number(Math.max(0, baseT - cooling).toFixed(2)),
-        heatwave_days: isSimulating ? Math.max(0, Math.round(baseH - cooling * 3.5)) : baseH,
-        wbt_max_c: Number(Math.max(0, baseW - cooling * biomeCoolingParams.wbtEff).toFixed(2)),
-        attributable_deaths: isSimulating ? Math.round(baseD * combined) : baseD,
-        economic_decay_usd: Math.round(baseL * combined),
+        peak_txx_c: Number(imp.mitTxx.toFixed(2)),
+        heatwave_days: isSimulating ? Math.round(imp.mitHwDays) : baseH,
+        wbt_max_c: Number(imp.mitWbt.toFixed(2)),
+        attributable_deaths: isSimulating ? imp.mitDeaths : baseD,
+        economic_decay_usd: Math.round(isSimulating ? imp.mitLossUsd : baseL),
         loss_label: currentProjection.loss_label ?? predictLossMeta?.label ?? null,
         loss_scope: currentProjection.loss_scope ?? predictLossMeta?.scope ?? null,
         baseline: {
@@ -607,7 +658,8 @@ const MapModule = React.memo(function MapModule({
     isSimulating,
     h3Data,
     historicalEras,
-    primaryData?.climateIntelligence,
+    primaryData,
+    predictUrbanProfile,
     predictClimateIntel,
     predictConfidence,
     predictLossMeta,

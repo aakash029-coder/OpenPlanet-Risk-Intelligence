@@ -64,7 +64,10 @@ export function tempToRgba(
   const span = Math.max(1, dMax - dMin);
   const rel = Math.max(0, Math.min(1, (tempC - dMin) / span));
   const absNorm = Math.max(0, Math.min(1, (tempC - 12.0) / (46.0 - 12.0)));
-  const pos = Math.max(0, Math.min(1, 0.68 * absNorm + 0.32 * rel));
+  // Anchor tightly (65%) to the city's actual [min_hex_temp, max_hex_temp] range so
+  // intra-city UHI gradients are unmistakably crisp, while 35% absolute tint keeps cool
+  // cities calmer/bluer than extreme >40°C heat.
+  const pos = Math.max(0, Math.min(1, 0.35 * absNorm + 0.65 * rel));
 
   const scaled = pos * (PALETTE.length - 1);
   const idx = Math.min(PALETTE.length - 2, Math.floor(scaled));

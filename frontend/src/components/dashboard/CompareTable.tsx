@@ -12,7 +12,7 @@ import {
 } from '@/lib/format';
 import type { UrbanProfileData } from '@/types/climate';
 import type { Projection } from './SideBySideMathModal';
-import { computeAdaptationCooling } from '@/lib/adaptationPhysics';
+import { computeMitigatedImpacts } from '@/lib/adaptationPhysics';
 
 // ── Types ──────────────────────────────────────────────────────────────────────
 
@@ -95,31 +95,46 @@ export function getMitigatedValue(
   koppen?: string,
   canopyMax = 1.2,
   albedoMax = 0.8,
+  ctx?: {
+    proj?: Projection | null;
+    city?: CityResult | null;
+  },
 ): number | null {
   if (baseValue == null) return null;
-  const { totalCooling: cooling } = computeAdaptationCooling({
+  const proj = ctx?.proj ?? null;
+  const city = ctx?.city ?? null;
+  const baseWbtEff = (
+    (city?.climateIntelligence as { adaptation_params?: { wbt_efficiency?: number } } | undefined)
+      ?.adaptation_params?.wbt_efficiency
+  );
+  const imp = computeMitigatedImpacts({
     canopy,
     albedo,
     canopyMax,
     albedoMax,
     lat,
     koppen,
+    baseWbtEff,
+    baseTxx: proj?.peak_txx_c ?? proj?.peak_tx5d_c ?? baseValue,
+    baseTx5d: proj?.peak_tx5d_c ?? baseValue,
+    baseTmean: proj?.mean_temp_c ?? 20,
+    baseP95: city?.threshold_c,
+    baseHwDays: baseHW,
+    baseWbt: proj?.wbt_max_c ?? 24,
+    baseDeaths: proj?.attributable_deaths ?? baseValue,
+    baseLossUsd: proj?.economic_decay_usd ?? baseValue,
+    baseUhi: proj?.uhi_intensity_c ?? 2.1,
+    gdpUsd: city?.gdp_usd,
+    population: city?.population,
+    builtUpPct: city?.urban_profile?.built_pct ?? null,
   });
   if (['peak_txx_c', 'peak_tx5d_c', 'uhi_intensity_c'].includes(metricKey)) {
-    return Math.max(0, baseValue - cooling);
+    return Math.max(0, baseValue - imp.cooling);
   }
-  if (metricKey === 'wbt_max_c') return Math.min(35.0, Math.max(0, baseValue - cooling));
-  if (metricKey === 'heatwave_days') return Math.max(0, Math.round(baseValue - cooling * 3.5));
-  if (metricKey === 'attributable_deaths') {
-    const effHW = Math.max(0, baseHW - cooling * 3.5);
-    const hwR = baseHW > 0 ? effHW / baseHW : 1;
-    return Math.round(baseValue * hwR * Math.max(0, 1 - cooling * 0.08));
-  }
-  if (metricKey === 'economic_decay_usd') {
-    const effHW = Math.max(0, baseHW - cooling * 3.5);
-    const hwR = baseHW > 0 ? effHW / baseHW : 1;
-    return baseValue * hwR * Math.max(0, 1 - cooling * 0.08);
-  }
+  if (metricKey === 'wbt_max_c') return imp.mitWbt;
+  if (metricKey === 'heatwave_days') return Math.max(0, Math.round(imp.mitHwDays));
+  if (metricKey === 'attributable_deaths') return Math.round(baseValue * imp.deathRatio);
+  if (metricKey === 'economic_decay_usd') return baseValue * imp.econRatio;
   return baseValue;
 }
 
@@ -269,6 +284,7 @@ export function CompareTable({
   const getMit = (v: number | null | undefined, k: string, hw = 0, city?: CityResult) => {
     const ci = city?.climateIntelligence as { koppen_class?: string; adaptation_params?: { canopy_max_c?: number; albedo_max_c?: number } } | undefined;
     const caps = city ? getPhysicalCaps(city) : { canopy: 50, roof: 100 };
+    const proj = city === cityA ? projA : city === cityB ? projB : null;
     return getMitigatedValue(
       v,
       k,
@@ -279,6 +295,7 @@ export function CompareTable({
       typeof ci?.koppen_class === 'string' ? ci.koppen_class : undefined,
       ci?.adaptation_params?.canopy_max_c ?? 1.2,
       ci?.adaptation_params?.albedo_max_c ?? 0.8,
+      { proj, city },
     );
   };
 

@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import type { AuditTrail, AuditTrailMortality, AuditTrailEconomics } from '@/types/climate';
 import { formatNumber, formatCurrency } from '@/lib/format';
-import { computeAdaptationCooling } from '@/lib/adaptationPhysics';
+import { computeMitigatedImpacts } from '@/lib/adaptationPhysics';
 import DerivationModal, { type DerivationKind, type DerivationSectionData } from '@/components/ui/DerivationModal';
 
 export type CalcAuditSection = AuditTrailMortality | AuditTrailEconomics;
@@ -13,6 +13,8 @@ export interface Projection {
   source: string;
   heatwave_days: number;
   peak_tx5d_c: number;
+  peak_txx_c?: number;
+  mean_temp_c?: number;
   attributable_deaths: number;
   economic_decay_usd: number;
   wbt_max_c?: number;
@@ -164,21 +166,26 @@ export const AdaptationROI = ({
   const canopyCost = (population ?? 5e6) * 2.5;
   const albedoCost = (gdp_usd ?? 50e9) * 0.0008;
   const totalInvest = (modeledCanopy / 100) * canopyCost * 50 + (modeledAlbedo / 100) * albedoCost * 30;
-  const { totalCooling: cooling } = computeAdaptationCooling({
+  const imp = computeMitigatedImpacts({
     canopy: modeledCanopy,
     albedo: modeledAlbedo,
     canopyMax,
     albedoMax,
     lat,
     koppen,
+    baseTxx: selectedProj.peak_txx_c ?? selectedProj.peak_tx5d_c,
+    baseTx5d: selectedProj.peak_tx5d_c,
+    baseTmean: selectedProj.mean_temp_c ?? 20,
+    baseHwDays: selectedProj.heatwave_days,
+    baseWbt: selectedProj.wbt_max_c ?? 24,
+    baseDeaths: selectedProj.attributable_deaths,
+    baseLossUsd: selectedProj.economic_decay_usd,
+    baseUhi: selectedProj.uhi_intensity_c,
+    gdpUsd: gdp_usd,
+    population,
   });
-  const hwR =
-    selectedProj.heatwave_days > 0
-      ? Math.max(0, selectedProj.heatwave_days - cooling * 3.5) / selectedProj.heatwave_days
-      : 1;
-  const combined = hwR * Math.max(0, 1 - cooling * 0.08);
-  const savedDeaths = Math.round(selectedProj.attributable_deaths * (1 - combined));
-  const savedLoss = selectedProj.economic_decay_usd * (1 - combined);
+  const savedDeaths = imp.savedDeaths;
+  const savedLoss = imp.savedLossUsd;
   const roi = totalInvest > 0 ? ((savedLoss * 30 - totalInvest) / totalInvest) * 100 : 0;
   const costPerLife = savedDeaths > 0 ? totalInvest / (savedDeaths * 30) : 0;
   const payback = totalInvest > 0 && savedLoss > 0 ? totalInvest / savedLoss : Infinity;

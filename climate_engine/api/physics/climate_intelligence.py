@@ -578,12 +578,13 @@ def compute_biome_cooling(
     max_feasible_canopy_increase_pct: Optional[float] = None,
     paintable_roof_fraction_cap: Optional[float] = None,
     water_stress_score: Optional[float] = None,
+    precise_koppen_code: Optional[str] = None,
 ) -> dict:
     """
     Compute biome-gated dry-bulb and wet-bulb cooling offsets from adaptation sliders.
-    Humid basins (high RH + humid Koppen class) dampen net wet-bulb reduction while
-    clear-sky arid zones amplify albedo effectiveness.
-    Enforces city-specific feasible canopy & paintable roof caps when provided.
+    Humid basins (high RH + humid Koppen class such as Af/Am/Cfa) dampen net wet-bulb
+    reduction via canopy evapotranspiration, while clear-sky arid zones amplify albedo
+    effectiveness. Enforces city-specific feasible canopy & paintable roof caps when provided.
     """
     eff_canopy_pct = max(0.0, float(canopy_pct))
     if max_feasible_canopy_increase_pct is not None:
@@ -602,9 +603,33 @@ def compute_biome_cooling(
     albedo_delta = albedo_frac * ci.albedo_cooling_max_c
     dry_cooling = round(canopy_delta + albedo_delta, 3)
 
-    humidity_dampener = 0.85 if (rh_p95 >= 78.0 and ci.koppen_class in (KoppenMacro.TROPICAL_HUMID, KoppenMacro.TROPICAL_SAVANNA)) else 1.0
-    wbt_eff = ci.wbt_cooling_efficiency * humidity_dampener
-    wbt_cooling = round(dry_cooling * wbt_eff, 3)
+    code = (precise_koppen_code or ci.koppen_class.value or "").strip()
+    is_humid_evap_biome = (
+        code in ("Af", "Am", "Cfa", "Cwa")
+        or (
+            rh_p95 >= 78.0
+            and ci.koppen_class in (KoppenMacro.TROPICAL_HUMID, KoppenMacro.TROPICAL_SAVANNA)
+        )
+    )
+    if code in ("Af", "Am") and rh_p95 >= 75.0:
+        humidity_dampener = 0.72
+    elif code == "Cfa" and rh_p95 >= 70.0:
+        humidity_dampener = 0.75
+    elif is_humid_evap_biome:
+        humidity_dampener = 0.85
+    else:
+        humidity_dampener = 1.0
+
+    # Canopy evapotranspiration dampens wet-bulb cooling more than reflective albedo
+    base_wbt_eff = ci.wbt_cooling_efficiency * humidity_dampener
+    if dry_cooling > 0:
+        canopy_wbt_eff = base_wbt_eff * (0.75 if is_humid_evap_biome else 0.90)
+        albedo_wbt_eff = min(1.0, base_wbt_eff * 1.05)
+        wbt_cooling = round(canopy_delta * canopy_wbt_eff + albedo_delta * albedo_wbt_eff, 3)
+        wbt_eff = wbt_cooling / dry_cooling
+    else:
+        wbt_eff = base_wbt_eff
+        wbt_cooling = 0.0
     canopy_water_warning = bool(water_stress_score is not None and float(water_stress_score) >= 3.0)
 
     return {

@@ -164,14 +164,16 @@ export default function HistoricalErasPanel({
   const d3 = computeDelta(era3Tx5d, baseTx5d);
 
   const projTx5d = projectedTx5d ?? projectedPeakTemp ?? null;
-  const referenceMax = Math.max(
-    projTx5d && Number.isFinite(projTx5d) ? projTx5d : 0,
-    baseTx5d ?? 0,
-    era2Tx5d ?? 0,
-    era3Tx5d ?? 0,
-    1,
-  );
   const hasProjectedRef = Boolean(projTx5d !== null && Number.isFinite(projTx5d));
+  const totalWarmingDelta =
+    baseTx5d !== null
+      ? Math.max(
+          0.1,
+          hasProjectedRef ? projTx5d! - baseTx5d : 0,
+          era2Tx5d !== null ? era2Tx5d - baseTx5d : 0,
+          era3Tx5d !== null ? era3Tx5d - baseTx5d : 0,
+        )
+      : 0.1;
 
   const m1Val = parseNullableNum(historicalEras.era1?.avg_mean_temp);
   const m3Val = parseNullableNum(historicalEras.era3?.avg_mean_temp);
@@ -234,8 +236,24 @@ export default function HistoricalErasPanel({
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        {cards.map((c) => {
-          const fillPct = c.peakNum !== null ? Math.max(8, Math.min(100, (c.peakNum / referenceMax) * 100)) : 0;
+        {cards.map((c, idx) => {
+          const isReference = idx === 0;
+          const deltaFromBase =
+            baseTx5d !== null && c.peakNum !== null ? c.peakNum - baseTx5d : null;
+          const positiveWarming = deltaFromBase !== null && deltaFromBase > 0 ? deltaFromBase : 0;
+          const sharePct =
+            !isReference && deltaFromBase !== null && totalWarmingDelta > 0
+              ? Math.max(0, Math.min(100, (positiveWarming / totalWarmingDelta) * 100))
+              : 0;
+          const deltaText = isReference
+            ? 'Reference · 0.0°C Δ'
+            : deltaFromBase === null
+            ? '—'
+            : deltaFromBase > 0.05
+            ? `+${deltaFromBase.toFixed(1)}°C / +${totalWarmingDelta.toFixed(1)}°C (${Math.round(sharePct)}%)`
+            : deltaFromBase < -0.05
+            ? `${deltaFromBase.toFixed(1)}°C vs ref`
+            : '0.0°C vs ref';
           return (
             <div
               key={c.title}
@@ -288,18 +306,18 @@ export default function HistoricalErasPanel({
                   <span>
                     {hasProjectedRef
                       ? isSimulating
-                        ? `vs Unmitigated ${targetYear} Baseline`
-                        : `vs ${targetYear} Projected Tx5d`
-                      : 'Observed Tx5d'}
+                        ? `Share of warming (unmitigated ${targetYear})`
+                        : `Share of warming to ${targetYear}`
+                      : 'Delta vs 1995–2004 ref'}
                   </span>
-                  <span>
-                    {c.peakNum !== null ? `${c.peakNum.toFixed(1)}°C` : '—'}{hasProjectedRef ? ` vs ${projTx5d!.toFixed(1)}°C` : ''}
-                  </span>
+                  <span>{deltaText}</span>
                 </div>
                 <div className="w-full h-1.5 rounded-full bg-white/[0.06] overflow-hidden">
                   <div
-                    className="h-full rounded-full transition-all duration-500 bg-[#64748B]"
-                    style={{ width: `${fillPct.toFixed(1)}%` }}
+                    className={`h-full rounded-full transition-all duration-500 ${
+                      positiveWarming > 0.05 ? 'bg-[#E89B3C]' : 'bg-[#64748B]'
+                    }`}
+                    style={{ width: `${sharePct.toFixed(1)}%` }}
                   />
                 </div>
               </div>

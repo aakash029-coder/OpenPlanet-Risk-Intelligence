@@ -39,9 +39,9 @@ export default function CityUrbanProfile({ profile }: { profile: UrbanProfileDat
   return (
     <section
       aria-label="City Urban Profile"
-      className="bg-[#0D1117] border border-white/[0.08] rounded-xl p-5 sm:p-6"
+      className="bg-[#0D1117] border border-white/[0.08] rounded-xl p-4 sm:p-5"
     >
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-4 mb-4 border-b border-white/[0.08]">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-3 mb-3 border-b border-white/[0.08]">
         <div>
           <h3 className="text-[15px] sm:text-[16px] font-sans font-semibold text-[#F3F6FA]">
             Urban Profile · #{profile.country_pop_rank.toLocaleString('en-US')} of{' '}
@@ -56,10 +56,10 @@ export default function CityUrbanProfile({ profile }: { profile: UrbanProfileDat
         </span>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
         {/* 1. People & Density */}
         <div
-          className="bg-[#131922] border border-white/[0.08] rounded-xl p-4 flex flex-col justify-between"
+          className="bg-[#131922] border border-white/[0.08] rounded-xl p-3.5 flex flex-col justify-start gap-2"
           title="Higher population density concentrates heat-exposed residents and raises nighttime indoor heat retention."
         >
           <div>
@@ -68,14 +68,14 @@ export default function CityUrbanProfile({ profile }: { profile: UrbanProfileDat
               {fmtCompactPop(profile.pop_2025)}
             </p>
           </div>
-          <p className="text-[12px] font-sans tabular-nums text-[#CBD5E1] mt-2 leading-snug">
+          <p className="text-[12px] font-sans tabular-nums text-[#CBD5E1] leading-snug">
             {fmtDensity(profile.pop_density_per_km2)} · Denser than {densityBetterThan} of global cities
           </p>
         </div>
 
         {/* 2. Urban Heat Form */}
         <div
-          className="bg-[#131922] border border-white/[0.08] rounded-xl p-4 flex flex-col justify-between"
+          className="bg-[#131922] border border-white/[0.08] rounded-xl p-3.5 flex flex-col justify-start gap-1.5"
           title="Impervious concrete and building morphology amplify daytime sensible heat and nocturnal urban heat island intensity."
         >
           <div>
@@ -87,7 +87,7 @@ export default function CityUrbanProfile({ profile }: { profile: UrbanProfileDat
               </span>
             </p>
           </div>
-          <div className="flex flex-wrap gap-1.5 mt-2">
+          <div className="flex flex-wrap gap-1.5">
             <span className="text-[11px] font-sans font-medium px-2 py-0.5 rounded bg-[#0D1117] border border-white/[0.08] text-[#CBD5E1]">
               {profile.lcz_label}
             </span>
@@ -95,11 +95,11 @@ export default function CityUrbanProfile({ profile }: { profile: UrbanProfileDat
               {profile.koppen_label}
             </span>
           </div>
-          <p className="text-[11px] font-sans text-[#8B95A5] mt-1.5">
+          <p className="text-[11px] font-sans text-[#8B95A5]">
             More built-up than {builtBetterThan} of global cities
           </p>
           {profile.utci_hot_days_2020 != null && (
-            <div className="mt-2 pt-2 border-t border-white/[0.06] text-[11.5px] font-sans tabular-nums">
+            <div className="mt-1 pt-1.5 border-t border-white/[0.06] text-[11.5px] font-sans tabular-nums">
               <p className="text-[#CBD5E1] font-medium">
                 Strong Heat-Stress (UTCI &gt; 32°C): {profile.utci_hot_days_2020} days/yr
               </p>
@@ -115,7 +115,7 @@ export default function CityUrbanProfile({ profile }: { profile: UrbanProfileDat
             </div>
           )}
           {profile.koppen_ssp585_2070 && (
-            <p className="mt-1.5 text-[11px] font-sans text-[#9AA5B4]">
+            <p className="text-[11px] font-sans text-[#9AA5B4]">
               {profile.koppen_ssp585_2070 !== profile.koppen_code
                 ? `→ 2070: ${profile.koppen_ssp585_2070_label ?? profile.koppen_ssp585_2070} (${profile.koppen_ssp585_2070})`
                 : 'Stable climate zone through 2070'}
@@ -125,7 +125,7 @@ export default function CityUrbanProfile({ profile }: { profile: UrbanProfileDat
 
         {/* 3. Economy & Development */}
         <div
-          className="bg-[#131922] border border-white/[0.08] rounded-xl p-4 flex flex-col justify-between"
+          className="bg-[#131922] border border-white/[0.08] rounded-xl p-3.5 flex flex-col justify-start gap-2"
           title="Nominal GDP per capita and Human Development Index gauge household cooling affordability and adaptive capacity."
         >
           <div>
@@ -134,7 +134,7 @@ export default function CityUrbanProfile({ profile }: { profile: UrbanProfileDat
               {fmtCompactUsd(profile.gdp_nominal_usd)}
             </p>
           </div>
-          <div className="text-[12px] font-sans tabular-nums text-[#CBD5E1] mt-2 space-y-0.5 leading-snug">
+          <div className="text-[12px] font-sans tabular-nums text-[#CBD5E1] space-y-0.5 leading-snug">
             <p>
               {profile.gdp_per_capita_usd != null
                 ? `$${profile.gdp_per_capita_usd.toLocaleString('en-US')}/person`
@@ -149,20 +149,24 @@ export default function CityUrbanProfile({ profile }: { profile: UrbanProfileDat
 
         {/* 4. Healthcare Capacity */}
         <div
-          className="bg-[#131922] border border-white/[0.08] rounded-xl p-4 flex flex-col justify-between"
-          title="Mapped hospital density indicates emergency triage capacity during acute heatwave surges."
+          className="bg-[#131922] border border-white/[0.08] rounded-xl p-3.5 flex flex-col justify-start gap-2"
+          title="Mapped hospital density indicates emergency triage capacity (mortality vulnerability uses national World Bank/HDI capacity to avoid OSM mapping caps)."
         >
           <div>
             <p className="text-[11.5px] font-sans font-medium text-[#9AA5B4]">Healthcare Capacity</p>
             <p className="text-[22px] sm:text-[24px] font-sans font-semibold tabular-nums text-[#4B9CD3] mt-1 leading-tight">
               {profile.hospitals_count != null
-                ? `${profile.hospitals_count.toLocaleString('en-US')} mapped`
+                ? profile.hospitals_count === 200
+                  ? '200+ mapped (OSM)'
+                  : `${profile.hospitals_count.toLocaleString('en-US')} mapped`
                 : 'Not reported in JRC'}
             </p>
           </div>
-          <p className="text-[12px] font-sans tabular-nums text-[#CBD5E1] mt-2 leading-snug">
+          <p className="text-[12px] font-sans tabular-nums text-[#CBD5E1] leading-snug">
             {profile.hospitals_per_100k != null
-              ? `${profile.hospitals_per_100k.toFixed(2)} hospitals per 100k people`
+              ? profile.hospitals_count === 200
+                ? `${profile.hospitals_per_100k.toFixed(2)}+ per 100k · lower bound (cap)`
+                : `${profile.hospitals_per_100k.toFixed(2)} hospitals per 100k people`
               : 'Hospital facility count unavailable for this urban boundary'}
           </p>
         </div>

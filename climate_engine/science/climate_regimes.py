@@ -163,15 +163,15 @@ def compute_healthcare_vuln_mult(
     hospitals_per_100k: Optional[float],
     hdi: Optional[float],
 ) -> float:
-    """Bounded [0.75, 1.35] healthcare capacity vulnerability multiplier."""
-    terms = []
-    if hospitals_per_100k is not None and hospitals_per_100k > 0.0:
-        hosp_term = _clamp(1.15 - 0.08 * min(float(hospitals_per_100k), 5.0), 0.75, 1.15)
-        terms.append(hosp_term)
+    """
+    Bounded [0.75, 1.35] healthcare capacity vulnerability multiplier.
+
+    Uses World Bank / UNDP national HDI healthcare & development capacity rather
+    than raw OSM/JRC mapped hospital counts, which can be incomplete or capped
+    (e.g., 200+ mapped facilities in large megacities such as Cairo).
+    """
+    del hospitals_per_100k  # Intentionally excluded: OSM/JRC mapped counts may be incomplete/capped
     if hdi is not None and hdi > 0.0:
         hdi_term = _clamp(1.25 - 0.45 * float(hdi), 0.80, 1.25)
-        terms.append(hdi_term)
-    if not terms:
-        return 1.0
-    blended = sum(terms) / len(terms)
-    return _clamp(blended, 0.75, 1.35)
+        return _clamp(hdi_term, 0.75, 1.35)
+    return 1.0

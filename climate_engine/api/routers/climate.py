@@ -135,6 +135,7 @@ async def climate_risk(request: Request, req: ClimateRiskRequest, response: Resp
     koppen_source = koppen["source"]
     city_climate_intelligence = koppen["macro"]
     _up_constraints = socio.get("urban_profile") or {}
+    effective_koppen_pre = _up_constraints.get("koppen_code") or koppen_code
     biome_cooling = compute_biome_cooling(
         city_climate_intelligence,
         req.canopy_offset_pct,
@@ -143,6 +144,7 @@ async def climate_risk(request: Request, req: ClimateRiskRequest, response: Resp
         max_feasible_canopy_increase_pct=_up_constraints.get("max_feasible_canopy_increase_pct"),
         paintable_roof_fraction_cap=_up_constraints.get("paintable_roof_fraction_cap"),
         water_stress_score=_up_constraints.get("water_stress_score"),
+        precise_koppen_code=effective_koppen_pre,
     )
     total_cooling = biome_cooling["dry_cooling_c"]
 
@@ -200,7 +202,15 @@ async def climate_risk(request: Request, req: ClimateRiskRequest, response: Resp
                 wb_profile_yr = await fetch_wetbulb_profile(req.lat, req.lng, ssp_code, year)
             except Exception as exc:
                 logger.warning("[climate-risk] Physical wet-bulb unavailable for %d (%s)", year, exc)
-            true_wbt_yr = wb_profile_yr["projected_wb_c"] if wb_profile_yr else None
+
+            # Apply biome-aware wet-bulb cooling BEFORE zone detection & WBGT economics
+            true_wbt_yr: Optional[float] = None
+            if wb_profile_yr:
+                raw_wbt_yr = wb_profile_yr["projected_wb_c"]
+                if total_cooling > 0:
+                    true_wbt_yr = round(max(0.0, min(raw_wbt_yr - biome_cooling["wbt_cooling_c"], txx)), 2)
+                else:
+                    true_wbt_yr = min(raw_wbt_yr, txx)
 
             zone_obj: ZoneClassification = detect_climate_archetype(
                 mean_temp=mean_temp,
@@ -251,9 +261,12 @@ async def climate_risk(request: Request, req: ClimateRiskRequest, response: Resp
                 rh_pct=rh_p95,
                 zone=zone_obj.zone,
             )
-            wbt = true_wbt_yr if true_wbt_yr is not None else wbt_result.wbt_celsius
-            if total_cooling > 0:
-                wbt = round(max(0.0, wbt - biome_cooling["wbt_cooling_c"]), 2)
+            if true_wbt_yr is not None:
+                wbt = true_wbt_yr
+            else:
+                wbt = wbt_result.wbt_celsius
+                if total_cooling > 0:
+                    wbt = round(max(0.0, wbt - biome_cooling["wbt_cooling_c"]), 2)
 
             audit = _build_audit_trail(
                 pop=pop,

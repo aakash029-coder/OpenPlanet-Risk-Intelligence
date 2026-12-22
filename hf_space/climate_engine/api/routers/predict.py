@@ -241,6 +241,7 @@ async def predict(request: Request, req: PredictionRequest, response: Response):
     koppen_source = koppen["source"]
     city_climate_intelligence = koppen["macro"]
     _up_constraints = socio.get("urban_profile") or {}
+    effective_koppen_pre = _up_constraints.get("koppen_code") or koppen_code
     biome_cooling = compute_biome_cooling(
         city_climate_intelligence,
         req.canopy,
@@ -249,6 +250,7 @@ async def predict(request: Request, req: PredictionRequest, response: Response):
         max_feasible_canopy_increase_pct=_up_constraints.get("max_feasible_canopy_increase_pct"),
         paintable_roof_fraction_cap=_up_constraints.get("paintable_roof_fraction_cap"),
         water_stress_score=_up_constraints.get("water_stress_score"),
+        precise_koppen_code=effective_koppen_pre,
     )
     total_cooling = biome_cooling["dry_cooling_c"]
     logger.info(
@@ -301,24 +303,35 @@ async def predict(request: Request, req: PredictionRequest, response: Response):
             chart_years.append(2050)
             chart_years.sort()
 
-    # ── Enforce cross-horizon monotonicity under warming scenarios ────────────
-    _prev_tx5d = tx5d_baseline
-    _prev_txx = txx_baseline
-    _prev_hw = baseline["hw_days_baseline"]
+    # ── Enforce cross-horizon monotonicity on unmitigated projections ─────────
+    # Clamp monotonically on raw CMIP6 outputs, then apply dry-bulb cooling
+    # directly to model inputs (TXx, Tx5d, T_mean, HW_days) so mitigation is
+    # never silently erased by the unmitigated baseline floor.
+    _prev_tx5d_raw = tx5d_baseline
+    _prev_txx_raw = txx_baseline
     _prev_hw_raw = baseline["hw_days_baseline"]
     for yr in chart_years:
         if yr not in projections:
             continue
         proj = projections[yr]
-        mono_tx5d = max(proj["tx5d_c"], _prev_tx5d)
-        mono_txx = max(proj.get("txx_c", mono_tx5d), _prev_txx, mono_tx5d)
-        mono_hw = max(proj["hw_days"], _prev_hw)
-        mono_hw_raw = max(proj.get("hw_days_raw", proj["hw_days"]), _prev_hw_raw)
-        proj["tx5d_c"] = round(mono_tx5d, 2)
-        proj["txx_c"] = round(mono_txx, 2)
-        proj["hw_days"] = round(mono_hw, 1)
+        raw_tx5d = proj.get("tx5d_raw_c", proj["tx5d_c"] + total_cooling)
+        raw_txx = proj.get("txx_raw_c", proj.get("txx_c", raw_tx5d) + total_cooling)
+        raw_hw = proj.get("hw_days_raw", proj["hw_days"] + total_cooling * 3.5)
+        raw_mean = proj.get("mean_temp_raw_c", proj["mean_temp_c"] + total_cooling)
+
+        mono_tx5d_raw = max(raw_tx5d, _prev_tx5d_raw)
+        mono_txx_raw = max(raw_txx, _prev_txx_raw, mono_tx5d_raw)
+        mono_hw_raw = max(raw_hw, _prev_hw_raw)
+
+        proj["tx5d_raw_c"] = round(mono_tx5d_raw, 2)
+        proj["txx_raw_c"] = round(mono_txx_raw, 2)
         proj["hw_days_raw"] = round(mono_hw_raw, 1)
-        _prev_tx5d, _prev_txx, _prev_hw, _prev_hw_raw = mono_tx5d, mono_txx, mono_hw, mono_hw_raw
+        proj["mean_temp_raw_c"] = round(raw_mean, 2)
+        proj["tx5d_c"] = round(mono_tx5d_raw - total_cooling, 2)
+        proj["txx_c"] = round(mono_txx_raw - total_cooling, 2)
+        proj["mean_temp_c"] = round(raw_mean - total_cooling, 2)
+        proj["hw_days"] = round(max(0.0, mono_hw_raw - total_cooling * 3.5), 1)
+        _prev_tx5d_raw, _prev_txx_raw, _prev_hw_raw = mono_tx5d_raw, mono_txx_raw, mono_hw_raw
 
     # ── 6. Zone-aware chart series & wet-bulb profiles ────────────────────────
     wb_results = await asyncio.gather(
@@ -357,21 +370,43 @@ async def predict(request: Request, req: PredictionRequest, response: Response):
         proj = projections[yr]
         hw_days_raw = proj.get("hw_days_raw", proj["hw_days"])
         hw_days_chart = proj["hw_days"]
-        mean_temp = proj["mean_temp_c"]
-        tx5d = proj["tx5d_c"]
+        mean_temp_raw = proj.get("mean_temp_raw_c", proj["mean_temp_c"])
+        mean_temp_mit = proj["mean_temp_c"]
+        tx5d_raw = proj.get("tx5d_raw_c", proj["tx5d_c"])
+        tx5d_mit = proj["tx5d_c"]
         wb_yr = wb_profiles.get(yr)
+        wbt_raw_yr = wb_yr["projected_wb_c"] if wb_yr else None
+        wbt_mit_yr = (
+            max(0.0, wbt_raw_yr - biome_cooling["wbt_cooling_c"])
+            if wbt_raw_yr is not None
+            else None
+        )
 
+        # Re-run Burke/WBGT economics on unmitigated AND cooled physics inputs
         loss = compute_hybrid_economic_loss(
             city_gdp=gdp,
-            t_mean=mean_temp,
-            tx5d=tx5d,
-            hw_days=hw_days_chart,
+            t_mean=mean_temp_raw,
+            tx5d=tx5d_raw,
+            hw_days=hw_days_raw,
             gdp_per_capita=gdp_pc,
-            wbt_max_c=wb_yr["projected_wb_c"] if wb_yr else None,
+            wbt_max_c=wbt_raw_yr,
             koppen_code=effective_koppen,
             built_up_pct=built_up_pct,
         )
-        loss_mit = loss * (1.0 - total_cooling * 0.05)
+        loss_mit = (
+            compute_hybrid_economic_loss(
+                city_gdp=gdp,
+                t_mean=mean_temp_mit,
+                tx5d=tx5d_mit,
+                hw_days=hw_days_chart,
+                gdp_per_capita=gdp_pc,
+                wbt_max_c=wbt_mit_yr,
+                koppen_code=effective_koppen,
+                built_up_pct=built_up_pct,
+            )
+            if total_cooling > 0
+            else loss
+        )
 
         heatwave_chart.append({"year": str(yr), "val": int(hw_days_raw)})
         economic_chart.append({
@@ -380,7 +415,7 @@ async def predict(request: Request, req: PredictionRequest, response: Response):
             "adapt": round(loss_mit / 1_000_000, 1),
         })
 
-    # ── 7. Target-year outputs (zone-aware) ───────────────────────────────────
+    # ── 7. Target-year outputs (zone-aware, physics-input mitigation) ─────────
     if target_year not in projections:
         raise _data_unavailable(
             f"CMIP6 projection for target year {target_year} is unavailable."
@@ -395,13 +430,20 @@ async def predict(request: Request, req: PredictionRequest, response: Response):
 
     wb_profile: Optional[dict] = wb_profiles.get(target_year)
 
-    true_wbt_proj = wb_profile["projected_wb_c"] if wb_profile else None
+    # Apply biome-aware wet-bulb attenuation BEFORE zone detection and WBGT economics
+    wbt_eff_input: Optional[float] = None
+    if wb_profile:
+        raw_wbt_tgt = wb_profile["projected_wb_c"]
+        if total_cooling > 0:
+            wbt_eff_input = round(max(0.0, min(raw_wbt_tgt - biome_cooling["wbt_cooling_c"], txx)), 2)
+        else:
+            wbt_eff_input = min(raw_wbt_tgt, txx)
 
     zone_obj_target: ZoneClassification = detect_climate_archetype(
         mean_temp=mean_temp_tgt,
         p95_rh=rh_p95,
         tx5d=tx5d,
-        true_wbt=true_wbt_proj,
+        true_wbt=wbt_eff_input,
     )
 
     logger.info(
@@ -425,7 +467,7 @@ async def predict(request: Request, req: PredictionRequest, response: Response):
         tx5d=tx5d,
         hw_days=hw_days_tgt,
         gdp_per_capita=gdp_pc,
-        wbt_max_c=wb_profile["projected_wb_c"] if wb_profile else None,
+        wbt_max_c=wbt_eff_input,
         koppen_code=effective_koppen,
         built_up_pct=built_up_pct,
     )
@@ -441,13 +483,15 @@ async def predict(request: Request, req: PredictionRequest, response: Response):
         zone=zone_obj_target.zone,
     )
 
-    if wb_profile:
+    if wb_profile and wbt_eff_input is not None:
         # Physical constraint: wet-bulb can never exceed dry-bulb (Twb ≤ Tdry).
-        wbt_proj = min(wb_profile["projected_wb_c"], txx)
+        wbt_proj = wbt_eff_input
         wbt_live = min(wb_profile["baseline_wb_c"], txx_baseline)
         wbt_capped = wb_profile["capped"]
     else:
         wbt_proj = wbt_result_proj.wbt_celsius
+        if total_cooling > 0:
+            wbt_proj = round(max(0.0, wbt_proj - biome_cooling["wbt_cooling_c"]), 2)
         wbt_result_live: WetBulbResult = _stull_wetbulb(
             temp_c=tx5d_baseline,
             rh_pct=rh_live,
@@ -455,9 +499,6 @@ async def predict(request: Request, req: PredictionRequest, response: Response):
         )
         wbt_live = wbt_result_live.wbt_celsius
         wbt_capped = wbt_result_proj.capped_at_survivability_limit
-
-    if total_cooling > 0:
-        wbt_proj = round(max(0.0, wbt_proj - biome_cooling["wbt_cooling_c"]), 2)
 
     guard_metrics = {
         "lat": lat, "lng": lng, "elevation_m": elevation_m,
@@ -619,7 +660,7 @@ async def predict(request: Request, req: PredictionRequest, response: Response):
             tx5d=tx5d,
             hw_days=hw_days_tgt,
             gdp_per_capita=gdp_pc,
-            wbt_max_c=wb_profile["projected_wb_c"] if wb_profile else None,
+            wbt_max_c=wbt_eff_input,
             koppen_code=effective_koppen,
             built_up_pct=built_up_pct,
         )

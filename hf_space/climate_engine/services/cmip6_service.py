@@ -951,6 +951,7 @@ def _ipcc_deterministic_projection(
     raw_tx5d = round(era5_tx5d + delta, 2)
     raw_txx = round(era5_txx + delta, 2)
     raw_hw = round(era5_hw + delta * 4.0, 1)
+    raw_mean = round(era5_mean + delta, 2)
     return {
         "year": target_year,
         "tx5d_c": round(raw_tx5d - total_cooling, 2),
@@ -961,7 +962,8 @@ def _ipcc_deterministic_projection(
         "delta_txx_c": round(delta, 2),
         "hw_days": round(max(0.0, raw_hw - total_cooling * 3.5), 1),
         "hw_days_raw": raw_hw,
-        "mean_temp_c": round(era5_mean + delta, 2),
+        "mean_temp_c": round(raw_mean - total_cooling, 2),
+        "mean_temp_raw_c": raw_mean,
         "delta_mean_c": round(delta, 2),
         "baseline_tx5d_c": era5_tx5d,
         "baseline_txx_c": era5_txx,
@@ -1085,7 +1087,8 @@ async def fetch_cmip6_projection(
             "delta_txx_c": round(delta, 2),
             "hw_days": round(max(0.0, raw_hw_days - total_cooling * 3.5), 1),
             "hw_days_raw": raw_hw_days,
-            "mean_temp_c": raw_mean,
+            "mean_temp_c": round(raw_mean - total_cooling, 2),
+            "mean_temp_raw_c": raw_mean,
             "delta_mean_c": round(delta, 2),
             "baseline_tx5d_c": era5_tx5d,
             "baseline_txx_c": era5_txx,
@@ -1113,6 +1116,7 @@ async def fetch_cmip6_projection(
 
     mitigated_tx5d = round(raw_tx5d - total_cooling, 2)
     mitigated_txx = round(raw_txx - total_cooling, 2)
+    mitigated_mean = round(raw_mean - total_cooling, 2)
     mitigated_hw_days = round(max(0.0, raw_hw_days - (total_cooling * 3.5)), 1)
 
     result = {
@@ -1125,7 +1129,8 @@ async def fetch_cmip6_projection(
         "delta_txx_c": round(delta_txx, 2),
         "hw_days": mitigated_hw_days,
         "hw_days_raw": raw_hw_days,
-        "mean_temp_c": raw_mean,
+        "mean_temp_c": mitigated_mean,
+        "mean_temp_raw_c": raw_mean,
         "delta_mean_c": round(delta_mean, 2),
         "baseline_tx5d_c": era5_tx5d,
         "baseline_txx_c": era5_txx,

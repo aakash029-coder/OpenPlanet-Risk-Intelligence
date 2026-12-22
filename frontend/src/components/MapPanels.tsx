@@ -945,7 +945,9 @@ export const RightPanel = React.memo(({ isInitialized, isLoading = false, select
             {deathsChanged && mitigatedData ? (
               <SavedBadge value={mitigatedData.savedDeaths} />
             ) : isSimulating && !showLoading ? (
-              <span className="mt-0.5 text-[10px] font-sans text-[#6B7686]">No shift</span>
+              <div className="inline-flex items-center self-start px-2 py-0.5 mt-0.5 rounded-[4px] bg-[var(--raised)]" style={{ border: '1px solid var(--hairline)' }}>
+                <span className="text-[11px] font-sans font-medium text-[#8B95A5]">No shift</span>
+              </div>
             ) : null}
             <AuditButton label="Show derivation" onClick={() => openAudit('mortality')} />
           </div>
@@ -981,7 +983,9 @@ export const RightPanel = React.memo(({ isInitialized, isLoading = false, select
             {lossChanged && mitigatedData ? (
               <SavedBadge value={`${mitigatedData.savedLoss}/yr`} />
             ) : isSimulating && !showLoading ? (
-              <span className="mt-0.5 text-[10px] font-sans text-[#6B7686]">No shift</span>
+              <div className="inline-flex items-center self-start px-2 py-0.5 mt-0.5 rounded-[4px] bg-[var(--raised)]" style={{ border: '1px solid var(--hairline)' }}>
+                <span className="text-[11px] font-sans font-medium text-[#8B95A5]">No shift</span>
+              </div>
             ) : null}
             <AuditButton label="Show derivation" onClick={() => openAudit('economics')} />
           </div>
@@ -1023,7 +1027,9 @@ export const RightPanel = React.memo(({ isInitialized, isLoading = false, select
                 </div>
               );
             })() : isSimulating && !showLoading ? (
-              <span className="mt-0.5 text-[10px] font-sans text-[#6B7686]">No shift</span>
+              <div className="inline-flex items-center self-start px-2 py-0.5 mt-0.5 rounded-[4px] bg-[var(--raised)]" style={{ border: '1px solid var(--hairline)' }}>
+                <span className="text-[11px] font-sans font-medium text-[#8B95A5]">No shift</span>
+              </div>
             ) : null}
           </div>
 
@@ -1064,7 +1070,9 @@ export const RightPanel = React.memo(({ isInitialized, isLoading = false, select
                 </div>
               );
             })() : isSimulating && !showLoading ? (
-              <span className="mt-0.5 text-[10px] font-sans text-[#6B7686]">No shift</span>
+              <div className="inline-flex items-center self-start px-2 py-0.5 mt-0.5 rounded-[4px] bg-[var(--raised)]" style={{ border: '1px solid var(--hairline)' }}>
+                <span className="text-[11px] font-sans font-medium text-[#8B95A5]">No shift</span>
+              </div>
             ) : null}
           </div>
         </div>

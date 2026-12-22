@@ -11,6 +11,7 @@ export interface Projection {
   heatwave_days: number;
   peak_tx5d_c: number;
   peak_txx_c?: number;
+  mean_temp_c?: number;
   wbt_max_c?: number;
   uhi_intensity_c?: number;
   attributable_deaths: number;

@@ -14,7 +14,7 @@ import {
 } from 'recharts';
 import { fmtLoss } from './MapHelpers';
 import type { Projection } from '@/context/ClimateDataContext';
-import { computeAdaptationCooling } from '@/lib/adaptationPhysics';
+import { computeAdaptationCooling, computeMitigatedImpacts } from '@/lib/adaptationPhysics';
 
 const HISTORICAL_P95_BASELINE_DAYS = 18;
 
@@ -370,17 +370,36 @@ export const AnalyticsSection = React.memo(({
 
   const economicChartData = React.useMemo(() => {
     if (!chartData?.economic) return [];
+    const econRatio =
+      isAdapting && projection && projection.economic_decay_usd > 0 && mitigatedData?.lossNum != null
+        ? Math.max(0, Math.min(1, mitigatedData.lossNum / projection.economic_decay_usd))
+        : null;
     return chartData.economic.map((d: any) => {
       const noAction = Number(d.noAction ?? 0);
       if (!isAdapting) return { ...d, adapt: null };
+      if (econRatio != null) {
+        return { ...d, adapt: Number((noAction * econRatio).toFixed(1)) };
+      }
       const hwMatch = normalizedHeatwave.find((h: any) => String(h.year) === String(d.year));
       const baseHw = Number(hwMatch?.val ?? projection?.heatwave_days ?? 30);
-      const effHw = Math.max(0, baseHw - chartCooling * 3.5);
-      const hwR = baseHw > 0 ? effHw / baseHw : 1;
-      const combined = hwR * Math.max(0, 1 - chartCooling * 0.08);
-      return { ...d, adapt: Number((noAction * combined).toFixed(1)) };
+      const imp = computeMitigatedImpacts({
+        canopy,
+        albedo: coolRoof,
+        canopyMax: biomeCoolingParams?.canopyMax ?? 1.2,
+        albedoMax: biomeCoolingParams?.albedoMax ?? 0.8,
+        lat: selectedCity?.lat ?? selectedCity?.latitude ?? 0,
+        koppen: biomeCoolingParams?.koppen,
+        baseTxx: projection?.peak_txx_c ?? projection?.peak_tx5d_c ?? 35,
+        baseTx5d: projection?.peak_tx5d_c ?? 34,
+        baseTmean: projection?.mean_temp_c ?? 20,
+        baseHwDays: baseHw,
+        baseWbt: projection?.wbt_max_c ?? 24,
+        baseDeaths: baseDeathsNum,
+        baseLossUsd: noAction * 1_000_000,
+      });
+      return { ...d, adapt: Number((imp.mitLossUsd / 1_000_000).toFixed(1)) };
     });
-  }, [chartData?.economic, normalizedHeatwave, projection?.heatwave_days, isAdapting, chartCooling]);
+  }, [chartData?.economic, normalizedHeatwave, projection, mitigatedData?.lossNum, isAdapting, canopy, coolRoof, biomeCoolingParams, selectedCity, baseDeathsNum]);
 
   if (isLoading) return <LoadingSpinner />;
   if (!isInitialized) return null;

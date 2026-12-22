@@ -6,7 +6,7 @@ import {
   useClimateData, CityClimateData,
 } from "@/context/ClimateDataContext";
 import { formatCoord, formatWetBulb } from "@/lib/format";
-import { computeAdaptationCooling } from "@/lib/adaptationPhysics";
+import { computeMitigatedImpacts } from "@/lib/adaptationPhysics";
 import { ExcelExportIconButton, type ExcelExportData } from "@/components/ExcelExport";
 
 import {
@@ -203,36 +203,43 @@ export default function ResearchModule({ baseTarget }: { baseTarget: string }) {
 
   const getMitigatedData = () => {
     if (!result || !selectedProj) return null;
-    const { totalCooling: cooling } = computeAdaptationCooling({
+    const ap = (result.climateIntelligence as { adaptation_params?: { wbt_efficiency?: number } } | null | undefined)?.adaptation_params;
+    const imp = computeMitigatedImpacts({
       canopy: effectiveCanopy,
       albedo: effectiveAlbedo,
       canopyMax,
       albedoMax,
       lat: result.lat ?? 0,
       koppen: cityKoppen,
+      rhP95: result.era5_humidity_p95,
+      baseWbtEff: ap?.wbt_efficiency,
+      baseTxx: selectedProj.peak_txx_c ?? selectedProj.peak_tx5d_c,
+      baseTx5d: selectedProj.peak_tx5d_c,
+      baseTmean: selectedProj.mean_temp_c,
+      baseP95: result.threshold_c,
+      baseHwDays: selectedProj.heatwave_days,
+      baseWbt: selectedProj.wbt_max_c,
+      baseDeaths: selectedProj.attributable_deaths,
+      baseLossUsd: selectedProj.economic_decay_usd,
+      baseUhi: selectedProj.uhi_intensity_c ?? 2.1,
+      gdpUsd: result.gdp_usd,
+      population: result.population,
+      builtUpPct: result.urban_profile?.built_pct ?? null,
     });
-    const effHW      = Math.max(0, selectedProj.heatwave_days - cooling * 3.5);
-    const hwR        = selectedProj.heatwave_days > 0 ? effHW / selectedProj.heatwave_days : 1;
-    const combined   = hwR * Math.max(0, 1 - cooling * 0.08);
-    // wbt_max_c is always set by the backend Stull formula — use directly
-    const rawWBT     = selectedProj.wbt_max_c;
-    const baseUHI    = selectedProj.uhi_intensity_c ?? 2.1;
-    const baseCdd    = selectedProj.grid_stress_factor ?? ((selectedProj.peak_tx5d_c - 18) * selectedProj.heatwave_days);
-    const mitDeaths  = Math.round(selectedProj.attributable_deaths * combined);
-    const savedDeaths = Math.round(selectedProj.attributable_deaths - mitDeaths);
-    const mitLoss    = selectedProj.economic_decay_usd * combined;
+    const baseCdd = selectedProj.grid_stress_factor ?? ((selectedProj.peak_tx5d_c - 18) * selectedProj.heatwave_days);
+    const hwR = selectedProj.heatwave_days > 0 ? imp.mitHwDays / selectedProj.heatwave_days : 1;
     return {
-      wbt:           Math.min(35, Math.max(0, rawWBT - cooling * 0.85)),
-      uhi:           Math.max(0, Math.min(8, baseUHI - cooling)),
+      wbt:           imp.mitWbt,
+      uhi:           imp.mitUhi,
       cdd:           Math.max(0, baseCdd * hwR),
-      peakTemp:      Math.max(0, selectedProj.peak_tx5d_c - cooling),
-      loss:          mitLoss,
-      deaths:        mitDeaths,
-      savedDeaths,
-      savedLoss:     selectedProj.economic_decay_usd - mitLoss,
-      combinedRatio: combined,
-      hwDays:        Math.round(effHW),
-      cooling,
+      peakTemp:      imp.mitTx5d,
+      loss:          imp.mitLossUsd,
+      deaths:        imp.mitDeaths,
+      savedDeaths:   imp.savedDeaths,
+      savedLoss:     imp.savedLossUsd,
+      combinedRatio: imp.econRatio,
+      hwDays:        Math.round(imp.mitHwDays),
+      cooling:       imp.cooling,
     };
   };
 
@@ -550,23 +557,23 @@ export default function ResearchModule({ baseTarget }: { baseTarget: string }) {
             </div>
 
             {/* Infrastructure */}
-            <div className="border border-white/[0.08] bg-[#0D1117] rounded-xl p-5 flex flex-col">
-              <h3 className="font-sans text-[14px] font-semibold text-[#F3F6FA] mb-4">Infrastructure Fragility</h3>
-              <div className="grid grid-cols-2 gap-3 flex-grow content-start">
-                <div className="p-4 rounded-xl bg-[#131922] border border-white/[0.08] flex flex-col justify-center">
-                  <span className="text-[11.5px] font-sans text-[#9AA5B4] block mb-1.5">Grid Stress</span>
+            <div className="border border-white/[0.08] bg-[#0D1117] rounded-xl p-4 sm:p-5 flex flex-col justify-start gap-3">
+              <h3 className="font-sans text-[14px] font-semibold text-[#F3F6FA]">Infrastructure Fragility</h3>
+              <div className="grid grid-cols-2 gap-3 content-start">
+                <div className="p-3.5 rounded-xl bg-[#131922] border border-white/[0.08] flex flex-col justify-center">
+                  <span className="text-[11.5px] font-sans text-[#9AA5B4] block mb-1">Grid Stress</span>
                   <span className="text-2xl font-sans text-[#4B9CD3] font-semibold tabular-nums">+{fmt(dynamicData.cdd, 0)} <span className="text-[12px] font-normal text-[#8B95A5]">°C·days</span></span>
-                  <span className="text-[11px] font-sans text-[#8B95A5] block mt-1">Cooling degree load (base 18°C)</span>
+                  <span className="text-[11px] font-sans text-[#8B95A5] block mt-0.5">Cooling degree load (base 18°C)</span>
                 </div>
-                <div className="p-4 rounded-xl bg-[#131922] border border-white/[0.08] flex flex-col justify-center">
-                  <span className="text-[11.5px] font-sans text-[#9AA5B4] block mb-1.5">Surface Stress</span>
+                <div className="p-3.5 rounded-xl bg-[#131922] border border-white/[0.08] flex flex-col justify-center">
+                  <span className="text-[11.5px] font-sans text-[#9AA5B4] block mb-1">Surface Stress</span>
                   <span className={`text-2xl font-sans font-semibold ${dynamicData.peakTemp > 38 ? "text-[#E89B3C]" : "text-[#34B37E]"}`}>
                     {dynamicData.peakTemp > 38 ? "High" : "Low"}
                   </span>
-                  <span className="text-[11px] font-sans text-[#8B95A5] block mt-1">Dry-bulb &gt;38°C (vs WBT limit)</span>
+                  <span className="text-[11px] font-sans text-[#8B95A5] block mt-0.5">Dry-bulb &gt;38°C (vs WBT limit)</span>
                 </div>
               </div>
-              <div className="mt-5 space-y-2.5">
+              <div className="space-y-2">
                 <div className="flex items-center gap-2.5 text-[12.5px] font-sans text-[#CBD5E1]">
                   <span className={`w-2 h-2 rounded-full shrink-0 ${dynamicData.cdd > 500 ? "bg-[#E05252]" : "bg-[#34B37E]"}`} />
                   <span>Thermal Overload: {dynamicData.cdd > 500 ? "Exceeded" : "Within Bounds"}</span>
@@ -583,8 +590,8 @@ export default function ResearchModule({ baseTarget }: { baseTarget: string }) {
 
           {/* ── ECONOMIC CARD ── */}
           <MobileSection title="Economic Value At Risk">
-          <div className="bg-[#0D1117] border border-white/[0.08] rounded-xl p-5 sm:p-6">
-            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-5">
+          <div className="bg-[#0D1117] border border-white/[0.08] rounded-xl p-4 sm:p-5">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 mb-3.5">
               <h3 className="font-sans text-[15px] sm:text-[16px] font-semibold text-[#F3F6FA]">
                 Economic Value At Risk <span className="font-normal text-[#9AA5B4] tabular-nums">({selectedYear})</span>
               </h3>
@@ -593,7 +600,7 @@ export default function ResearchModule({ baseTarget }: { baseTarget: string }) {
                 <ExcelExportIconButton data={excelData} />
               </div>
             </div>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-end">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5 items-start">
               <div>
                 <p className="text-[12px] font-sans font-medium text-[#9AA5B4] mb-1">Unmitigated (no adaptation)</p>
                 <p className="text-3xl sm:text-4xl font-sans text-[#F3F6FA] font-semibold tabular-nums leading-tight">
@@ -603,7 +610,7 @@ export default function ResearchModule({ baseTarget }: { baseTarget: string }) {
                   Range · {formatEconomicRange(selectedProj.economic_decay_usd)}
                 </p>
                 {hasMitigation && (
-                  <div className="pt-3.5 mt-3.5 border-t border-white/[0.08]">
+                  <div className="pt-3 mt-3 border-t border-white/[0.08]">
                     <p className="text-[12px] font-sans font-medium text-[#34B37E] mb-1">
                       With +{effectiveCanopy}% canopy · +{effectiveAlbedo}% albedo
                     </p>
@@ -613,7 +620,7 @@ export default function ResearchModule({ baseTarget }: { baseTarget: string }) {
                     </div>
                   </div>
                 )}
-                <div className="mt-5 grid grid-cols-2 gap-3">
+                <div className="mt-3.5 grid grid-cols-2 gap-3">
                   <div className="bg-[#131922] border border-white/[0.08] rounded-xl px-3.5 py-2.5">
                     <span className="text-[11.5px] font-sans text-[#8B95A5] block">City GDP</span>
                     <span className="text-[16px] font-sans font-semibold tabular-nums text-[#F3F6FA] mt-0.5 block">

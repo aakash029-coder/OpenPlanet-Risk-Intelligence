@@ -402,7 +402,7 @@ const MapCanvas = React.memo(function MapCanvas({
       )}
 
       {/* Zoom controls */}
-      <div className="absolute top-4 right-3 z-20 flex flex-col bg-[#0e1116]/95 border border-[#1f2630] rounded-[4px] overflow-hidden backdrop-blur-md">
+      <div className="absolute top-6 right-3 z-[45] flex flex-col bg-slate-950/95 border border-white/[0.14] rounded-[4px] overflow-hidden backdrop-blur-md shadow-lg">
         <button
           onClick={onZoomIn}
           className="w-9 h-9 flex items-center justify-center text-base font-sans tabular-nums text-slate-200 hover:text-white hover:bg-[#1a212c] transition-colors duration-150 border-b border-[#1f2630]"
@@ -419,7 +419,7 @@ const MapCanvas = React.memo(function MapCanvas({
 
       {/* Risk legend */}
       {isInitialized && (
-        <div className="absolute bottom-4 left-3 z-40 bg-[#0e1116]/95 px-2.5 py-2 md:px-3 md:py-2.5 rounded-[4px] origin-bottom-left scale-90 md:scale-100 border border-[#1f2630]">
+        <div className="absolute bottom-4 left-3 z-[45] bg-slate-950/95 backdrop-blur-md px-2.5 py-2 md:px-3 md:py-2.5 rounded-[4px] origin-bottom-left scale-90 md:scale-100 border border-white/[0.12] shadow-xl">
           <p className="font-sans font-medium tabular-nums mb-1 text-[11px] text-slate-200">
             Peak TXx (°C) · {year} · {ssp}
           </p>
