@@ -93,6 +93,10 @@ interface ClimateDataContextType {
   coolRoof:    number;
   setCoolRoof: React.Dispatch<React.SetStateAction<number>>;
 
+  // Shared 4-section Analyst Summary from /api/predict (reused by Dashboard & Deep Dive)
+  primaryAiAnalysis:    Record<string, string> | null;
+  setPrimaryAiAnalysis: React.Dispatch<React.SetStateAction<Record<string, string> | null>>;
+
   // Actions
   fetchPrimaryCity: (params: FetchParams) => Promise<void>;
   fetchCompareCity: (slot: "A" | "B", params: FetchParams) => Promise<void>;
@@ -121,6 +125,7 @@ export function ClimateDataProvider({ children }: { children: React.ReactNode })
 
   const [canopy, setCanopy] = useState(0);
   const [coolRoof, setCoolRoof] = useState(0);
+  const [primaryAiAnalysis, setPrimaryAiAnalysis] = useState<Record<string, string> | null>(null);
 
   // In-flight request guards & cancellation controllers
   const inFlight = useRef(new Set<string>());
@@ -265,6 +270,7 @@ export function ClimateDataProvider({ children }: { children: React.ReactNode })
       compareA,       compareALoading, compareAError,
       compareB,       compareBLoading, compareBError,
       canopy, setCanopy, coolRoof, setCoolRoof,
+      primaryAiAnalysis, setPrimaryAiAnalysis,
       fetchPrimaryCity,
       fetchCompareCity,
       clearCompare,

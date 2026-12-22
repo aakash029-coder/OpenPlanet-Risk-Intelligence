@@ -105,6 +105,110 @@ const HeatwaveTooltip = ({
   );
 };
 
+export function AnalystSummaryCards({
+  aiAnalysis,
+  canopy = 0,
+  coolRoof = 0,
+  canopyMax = 1.2,
+  albedoMax = 0.8,
+  targetYear = 2050,
+  className = 'mb-6',
+}: {
+  aiAnalysis: Record<string, string>;
+  canopy?: number;
+  coolRoof?: number;
+  canopyMax?: number;
+  albedoMax?: number;
+  targetYear?: number | string;
+  className?: string;
+}) {
+  const isAdapting = canopy > 0 || coolRoof > 0;
+  return (
+    <div className={`grid grid-cols-1 md:grid-cols-2 gap-3.5 ${className}`}>
+      {[
+        {
+          label: 'Executive Thesis',
+          tag: 'RISK PROFILE',
+          tagColor: '#E89B3C',
+          body: aiAnalysis.executive_thesis || aiAnalysis.mortality,
+        },
+        {
+          label: 'Causal Chain',
+          tag: 'MECHANISM',
+          tagColor: '#4B9CD3',
+          body: aiAnalysis.causal_chain || aiAnalysis.economic,
+        },
+        {
+          label: 'Constrained Adaptation',
+          tag: 'TRADE-OFFS',
+          tagColor: '#34B37E',
+          body: (() => {
+            let text =
+              aiAnalysis.constrained_adaptation ||
+              aiAnalysis.infrastructure ||
+              'Adjust adaptation sliders to evaluate city-constrained mitigation impact.';
+            if (isAdapting) {
+              text = text.replace(
+                /\(active canopy slider \+\d+%(\s*;)/i,
+                `(active canopy slider +${canopy}%$1`,
+              );
+              const cEst = (canopy / 100) * canopyMax;
+              const aEst = (coolRoof / 100) * albedoMax;
+              const linearNote = `City-scale cooling scales linearly with slider share of the biome ceiling: +${canopy}% of ${canopyMax.toFixed(2)}°C ≈ ${cEst.toFixed(2)}°C canopy + +${coolRoof}% of ${albedoMax.toFixed(2)}°C ≈ ${aEst.toFixed(2)}°C albedo.`;
+              if (!text.includes('scales linearly with slider share')) {
+                text = `${text.trim()} ${linearNote}`;
+              }
+            }
+            return text;
+          })(),
+        },
+        {
+          label: 'Scope & Caveats',
+          tag: 'PROVENANCE',
+          tagColor: '#9AA5B4',
+          body: (() => {
+            let text =
+              aiAnalysis.scope_and_caveats ||
+              aiAnalysis.mitigation ||
+              'CMIP6 multi-model ensemble projections calibrated against ERA5 historical baselines.';
+            if (isAdapting) {
+              const updatedLead = `Baseline figures above represent unmitigated ${targetYear} forcing; active mitigation sliders (+${canopy}% canopy, +${coolRoof}% roof albedo) are reflected in the impact cards below.`;
+              text = text.replace(
+                /Figures represent the unmitigated baseline \(0% canopy, 0% roof albedo\)[^;.]*[;.]/i,
+                updatedLead,
+              );
+              if (!text.includes('active mitigation sliders')) {
+                text = `${updatedLead} ${text.trim()}`;
+              }
+            }
+            return text;
+          })(),
+        },
+      ].map((sec) => (
+        <div
+          key={sec.label}
+          className="border border-white/[0.08] bg-[#131922] p-4 rounded-xl h-full flex flex-col gap-2.5"
+        >
+          <div className="flex items-start justify-between gap-2 pb-2 border-b border-white/[0.06]">
+            <p className="font-sans text-[13px] font-semibold text-[#F3F6FA]">
+              {sec.label}
+            </p>
+            <span
+              className="font-sans text-[10px] font-semibold uppercase tracking-[0.06em]"
+              style={{ color: sec.tagColor }}
+            >
+              {sec.tag}
+            </span>
+          </div>
+          <p className="font-sans text-[12.5px] leading-relaxed text-[#CBD5E1] flex-grow">
+            {sec.body}
+          </p>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 const EconomicTooltip = ({
   active,
   payload,
@@ -674,91 +778,14 @@ export const AnalyticsSection = React.memo(({
             </span>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 mb-6">
-            {[
-              {
-                label: 'Executive Thesis',
-                tag: 'RISK PROFILE',
-                tagColor: '#E89B3C',
-                body: aiAnalysis.executive_thesis || aiAnalysis.mortality,
-              },
-              {
-                label: 'Causal Chain',
-                tag: 'MECHANISM',
-                tagColor: '#4B9CD3',
-                body: aiAnalysis.causal_chain || aiAnalysis.economic,
-              },
-              {
-                label: 'Constrained Adaptation',
-                tag: 'TRADE-OFFS',
-                tagColor: '#34B37E',
-                body: (() => {
-                  let text =
-                    aiAnalysis.constrained_adaptation ||
-                    aiAnalysis.infrastructure ||
-                    'Adjust adaptation sliders to evaluate city-constrained mitigation impact.';
-                  const cMax = biomeCoolingParams?.canopyMax ?? 1.2;
-                  const aMax = biomeCoolingParams?.albedoMax ?? 0.8;
-                  if (isAdapting) {
-                    text = text.replace(
-                      /\(active canopy slider \+\d+%(\s*;)/i,
-                      `(active canopy slider +${canopy}%$1`,
-                    );
-                    const cEst = (canopy / 100) * cMax;
-                    const aEst = (coolRoof / 100) * aMax;
-                    const linearNote = `City-scale cooling scales linearly with slider share of the biome ceiling: +${canopy}% of ${cMax.toFixed(2)}°C ≈ ${cEst.toFixed(2)}°C canopy + +${coolRoof}% of ${aMax.toFixed(2)}°C ≈ ${aEst.toFixed(2)}°C albedo.`;
-                    if (!text.includes('scales linearly with slider share')) {
-                      text = `${text.trim()} ${linearNote}`;
-                    }
-                  }
-                  return text;
-                })(),
-              },
-              {
-                label: 'Scope & Caveats',
-                tag: 'PROVENANCE',
-                tagColor: '#9AA5B4',
-                body: (() => {
-                  let text =
-                    aiAnalysis.scope_and_caveats ||
-                    aiAnalysis.mitigation ||
-                    'CMIP6 multi-model ensemble projections calibrated against ERA5 historical baselines.';
-                  if (isAdapting) {
-                    const yr = projection?.year ?? 2050;
-                    const updatedLead = `Baseline figures above represent unmitigated ${yr} forcing; active mitigation sliders (+${canopy}% canopy, +${coolRoof}% roof albedo) are reflected in the impact cards below.`;
-                    text = text.replace(
-                      /Figures represent the unmitigated baseline \(0% canopy, 0% roof albedo\)[^;.]*[;.]/i,
-                      updatedLead,
-                    );
-                    if (!text.includes('active mitigation sliders')) {
-                      text = `${updatedLead} ${text.trim()}`;
-                    }
-                  }
-                  return text;
-                })(),
-              },
-            ].map((sec) => (
-              <div
-                key={sec.label}
-                className="border border-white/[0.08] bg-[#131922] p-4 rounded-xl h-full flex flex-col gap-2.5"
-              >
-                <div className="flex items-start justify-between gap-2 pb-2 border-b border-white/[0.06]">
-                  <p className="font-sans text-[13px] font-semibold text-[#F3F6FA]">
-                    {sec.label}
-                  </p>
-                  <span
-                    className="font-sans text-[10px] font-semibold uppercase tracking-[0.06em]"
-                    style={{ color: sec.tagColor }}
-                  >
-                    {sec.tag}
-                  </span>
-                </div>
-                <p className="font-sans text-[12.5px] leading-relaxed text-[#CBD5E1] flex-grow">
-                  {sec.body}
-                </p>
-              </div>
-            ))}
-          </div>
+          <AnalystSummaryCards
+            aiAnalysis={aiAnalysis}
+            canopy={canopy}
+            coolRoof={coolRoof}
+            canopyMax={biomeCoolingParams?.canopyMax ?? 1.2}
+            albedoMax={biomeCoolingParams?.albedoMax ?? 0.8}
+            targetYear={projection?.year ?? 2050}
+          />
 
           {mitigatedData && (
             <div className="border border-white/[0.08] bg-[#131922] rounded-xl overflow-hidden">
@@ -788,7 +815,7 @@ export const AnalyticsSection = React.memo(({
                     baseColor: '#E89B3C',
                   },
                   {
-                    label: 'Peak Temperature',
+                    label: 'Peak daily max (TXx)',
                     baseline: `${renderTemp}°C`,
                     mitigated: `${mitigatedData.temp || renderTemp}°C`,
                     saved: `${mitigatedData.tempDelta || '0.0'}°C`,

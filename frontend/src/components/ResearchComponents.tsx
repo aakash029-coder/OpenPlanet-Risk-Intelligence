@@ -198,12 +198,33 @@ export const AdaptationROI = ({
       ? 'text-[#E89B3C]'
       : 'text-[#E05252]';
 
-  const presets = [
-    { label: 'Minimal', canopy: Math.min(5, maxCanopyCap), albedo: Math.min(10, maxRoofCap), desc: 'Low-cost pilots' },
-    { label: 'Moderate', canopy: Math.min(15, maxCanopyCap), albedo: Math.min(30, maxRoofCap), desc: 'City program' },
-    { label: 'Aggressive', canopy: Math.min(30, maxCanopyCap), albedo: Math.min(60, maxRoofCap), desc: 'Full deployment' },
-    { label: 'Maximum', canopy: Math.min(50, maxCanopyCap), albedo: Math.min(100, maxRoofCap), desc: 'Theoretical max' },
-  ];
+  const isConstrained = maxCanopyCap < 20 && maxRoofCap < 30;
+  const presets = isConstrained
+    ? [
+        { label: 'Baseline', canopy: 0, albedo: 0, desc: 'Unmitigated (0 / 0%)' },
+        {
+          label: 'Partial',
+          canopy: Math.max(1, Math.round(maxCanopyCap * 0.5)),
+          albedo: Math.max(1, Math.round(maxRoofCap * 0.5)),
+          desc: 'Half feasible cap',
+        },
+        { label: 'Max Feasible', canopy: maxCanopyCap, albedo: maxRoofCap, desc: 'City physical cap' },
+      ]
+    : [
+        { label: 'Baseline', canopy: 0, albedo: 0, desc: 'Unmitigated (0 / 0%)' },
+        {
+          label: 'Moderate',
+          canopy: Math.min(15, maxCanopyCap),
+          albedo: Math.min(25, maxRoofCap),
+          desc: 'City program',
+        },
+        {
+          label: 'Aggressive',
+          canopy: Math.min(30, maxCanopyCap),
+          albedo: Math.min(50, maxRoofCap),
+          desc: 'Full deployment',
+        },
+      ];
 
   return (
     <div className="bg-[#0D1117] border border-white/[0.08] rounded-xl p-5 sm:p-6">
@@ -245,9 +266,9 @@ export const AdaptationROI = ({
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-6">
         {[
           { label: 'Investment (est.)', val: fmtUSD(totalInvest), sub: '30-year deployment', color: 'text-[#E89B3C]' },
-          { label: '30-Year ROI', val: totalInvest > 0 ? `${fmt(roi, 0)}%` : '—', sub: 'vs baseline losses', color: roiColor },
+          { label: '30-Year ROI', val: totalInvest > 0 ? `${Math.round(roi)}%` : '—', sub: 'vs unmitigated losses', color: roiColor },
           { label: 'Cost per Life Saved', val: costPerLife > 0 ? fmtUSD(costPerLife) : '—', sub: 'USD estimate', color: 'text-[#4B9CD3]' },
-          { label: 'Payback Period', val: isFinite(payback) ? `${fmt(payback, 1)}y` : '—', sub: 'Years to break even', color: 'text-[#F3F6FA]' },
+          { label: 'Payback Period', val: isFinite(payback) ? `${payback.toFixed(1)}y` : '—', sub: 'Years to break even', color: 'text-[#F3F6FA]' },
         ].map((m) => (
           <div key={m.label} className="bg-[#131922] border border-white/[0.08] rounded-xl p-4">
             <p className="text-[12px] font-sans font-medium text-[#9AA5B4] mb-1.5 leading-snug">
@@ -284,7 +305,7 @@ export const AdaptationROI = ({
                 note: '~$2.50/person × 0.50 scaling per 1% · C40 Cities (2021)',
               },
               {
-                label: `Albedo Roofs (+${modeledAlbedo}%)`,
+                label: `Albedo Roofs (+${modeledAlbedo}% roof area)`,
                 cost: (modeledAlbedo / 100) * albedoCost * 30,
                 dotColor: '#4B9CD3',
                 barColor: '#4B9CD3',
@@ -318,7 +339,7 @@ export const AdaptationROI = ({
 
         <div className="bg-[#131922] border border-white/[0.08] rounded-xl p-4 sm:p-5">
           <p className="text-[13px] font-sans font-semibold text-[#F3F6FA] mb-3.5">
-            30-Year Benefit <span className="text-[12px] font-normal text-[#8B95A5]">(annual × 30 yr)</span>
+            30-Year Benefit <span className="text-[11.5px] font-normal text-[#8B95A5]">(Undiscounted 30-yr linear proxy · annual × 30)</span>
           </p>
           <div className="space-y-3">
             {[
@@ -358,7 +379,7 @@ export const AdaptationROI = ({
             ROI Gauge (30-year horizon)
           </span>
           <span className={`text-[13px] font-sans tabular-nums font-semibold ${roiColor}`}>
-            {totalInvest > 0 ? `${fmt(roi, 0)}% return` : 'Set sliders above to calculate'}
+            {totalInvest > 0 ? `${Math.round(roi)}% return` : 'Set sliders above to calculate'}
           </span>
         </div>
         <div className="h-2.5 bg-[#07090D] border border-white/[0.06] rounded-full overflow-hidden">
@@ -484,7 +505,7 @@ export const MortalityDecomposition = ({
       hexColor: '#E89B3C',
       textColor: 'text-[#E89B3C]',
       badgeStyle: 'border-[#E89B3C]/30 bg-[#E89B3C]/10 text-[#E89B3C]',
-      risk: 'High',
+      risk: 'High (Outdoor Exposure)',
       factors: [
         'Outdoor labor during peak heat',
         'Economic pressure to maintain shifts',
@@ -492,7 +513,7 @@ export const MortalityDecomposition = ({
         'Heat exposure during daily transit',
       ],
       interventions: [
-        'Mandatory work-rest schedules above 35°C',
+        'Mandatory work-rest schedules above 35°C dry-bulb (or 28°C WBT)',
         'Employer wet-bulb stress monitoring',
         'Shaded rest stations at outdoor sites',
         'Shifted work hours away from solar noon',
@@ -669,7 +690,7 @@ export const MortalityDecomposition = ({
                 <div className="space-y-3 mt-auto">
                   <div>
                     <div className="flex justify-between text-[11.5px] font-sans tabular-nums text-[#9AA5B4] mb-1">
-                      <span>Heat vulnerability (M₀ × RR)</span>
+                      <span>Relative Heat Risk (RR)</span>
                       <span className="text-[#CBD5E1]">{c.vuln}×</span>
                     </div>
                     <div className="h-2 bg-[#07090D] rounded-full overflow-hidden border border-white/[0.06]">

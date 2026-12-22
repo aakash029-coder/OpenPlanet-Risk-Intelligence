@@ -1,20 +1,19 @@
 'use client';
 
-import React, { useState, useEffect, useRef, useCallback } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import {
   formatEconomicRange,
-  useClimateData, CityClimateData,
+  useClimateData,
 } from "@/context/ClimateDataContext";
 import { formatCoord, formatWetBulb } from "@/lib/format";
 import { computeMitigatedImpacts } from "@/lib/adaptationPhysics";
 import { ExcelExportIconButton, type ExcelExportData } from "@/components/ExcelExport";
+import { AnalystSummaryCards } from "@/components/MapCharts";
 
 import {
-  Projection, RiskResult, fmt, fmtUSD, getWBTStatus, cleanResearchText,
+  fmt, fmtUSD, getWBTStatus,
   CalcModal, AdaptationROI, MortalityDecomposition, SourceLine, CalcBtn
 } from "./ResearchComponents";
-import { useProgressiveText } from "@/hooks/useProgressiveText";
-import { SkeletonText } from "@/components/ui/primitives";
 import CityUrbanProfile from "@/components/CityUrbanProfile";
 
 // ─────────────────────────────────────────────────────────────────
@@ -44,7 +43,7 @@ function MobileSection({ title, defaultOpen = true, children }: {
 // MAIN COMPONENT
 // ─────────────────────────────────────────────────────────────────
 export default function ResearchModule({ baseTarget }: { baseTarget: string }) {
-  const { primaryData, primaryLoading, primaryError, fetchPrimaryCity, canopy, setCanopy, coolRoof: albedo, setCoolRoof: setAlbedo } = useClimateData();
+  const { primaryData, primaryLoading, primaryError, fetchPrimaryCity, canopy, setCanopy, coolRoof: albedo, setCoolRoof: setAlbedo, primaryAiAnalysis } = useClimateData();
 
   // SSP / mitigation state — initialize from primaryData if already loaded, else localStorage
   const savedState = typeof window !== 'undefined'
@@ -58,12 +57,6 @@ export default function ResearchModule({ baseTarget }: { baseTarget: string }) {
   const [calcModal, setCalcModal] = useState<{ open: boolean; key: "mortality" | "economics" }>({
     open: false, key: "mortality",
   });
-
-  // AI analysis state — fetched independently; not a core risk metric
-  const [aiAnalysis, setAiAnalysis] = useState<string | null>(null);
-  const [aiLoading,  setAiLoading]  = useState(false);
-  const lastAiKeyRef   = useRef('');
-  const aiControllerRef = useRef<AbortController | null>(null);
 
   // Keep a ref to primaryData to avoid stale closures in effects
   const primaryDataRef = useRef(primaryData);
@@ -105,77 +98,6 @@ export default function ResearchModule({ baseTarget }: { baseTarget: string }) {
       elevation:         pd.elevation,
     });
   }, [ssp]); // intentionally omit primaryData/fetchPrimaryCity
-
-  // Trigger AI analysis whenever the city or SSP changes
-  const runAiAnalysis = useCallback(async (data: CityClimateData, targetYear: number) => {
-    const pData = data.projections.find(p => p.year === targetYear) ?? data.projections[0];
-    if (!pData) return;
-
-    setAiLoading(true);
-    setAiAnalysis(null);
-
-    // Cancel any previous in-flight request
-    aiControllerRef.current?.abort();
-    const ctrl = new AbortController();
-    aiControllerRef.current = ctrl;
-
-    let retries = 3;
-    while (retries > 0) {
-      try {
-        const timer = setTimeout(() => ctrl.abort(), 30000);
-        const aiResp = await fetch("/api/engine", {
-          method:  "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            endpoint: "/api/research-analysis",
-            payload: {
-              city_name: data.city_name,
-              context:   "Deep Dive Research Analysis",
-              metrics: {
-                temp:      `${fmt(pData.peak_tx5d_c)}°C`,
-                elevation: `${data.elevation ?? 0}m`,
-                heatwave:  `${fmt(pData.heatwave_days, 0)} days`,
-                loss:      fmtUSD(pData.economic_decay_usd),
-                lat:       data.lat,
-                lng:       data.lng,
-              },
-            },
-          }),
-          signal: ctrl.signal,
-        });
-        clearTimeout(timer);
-        if (!aiResp.ok) throw new Error(`AI ${aiResp.status}`);
-        const aiData = await aiResp.json();
-        const rawReasoning = typeof aiData.reasoning === 'string' ? aiData.reasoning.trim() : '';
-        const isValid = rawReasoning && !rawReasoning.toLowerCase().includes("api key missing") && !rawReasoning.toLowerCase().includes("unavailable");
-        if (isValid) {
-          if (!ctrl.signal.aborted) setAiAnalysis(rawReasoning);
-        } else {
-          const fallback = `Under projected ${data.ssp || 'climate'} forcing, ${data.city_name} exhibits acute thermal exposure with peak 5-day maximum temperatures reaching ${fmt(pData.peak_tx5d_c)}°C across ${fmt(pData.heatwave_days, 0)} days of annual heat-stress conditions. Situated at an elevation of ${data.elevation ?? 0}m, the local geological and topographical profile compounds urban heat accumulation, driving estimated economic disruption of ${fmtUSD(pData.economic_decay_usd)} via labor productivity suppression and infrastructure stress. Coordinated urban canopy expansion and surface albedo mitigation remain critical interventions to attenuate localized microclimate amplification.`;
-          if (!ctrl.signal.aborted) setAiAnalysis(fallback);
-        }
-        break;
-      } catch (e: any) {
-        if (e?.name === 'AbortError') break;
-        retries--;
-        if (retries > 0) await new Promise(r => setTimeout(r, 2000));
-        else {
-          const fallback = `Under projected ${data.ssp || 'climate'} forcing, ${data.city_name} exhibits acute thermal exposure with peak 5-day maximum temperatures reaching ${fmt(pData.peak_tx5d_c)}°C across ${fmt(pData.heatwave_days, 0)} days of annual heat-stress conditions. Situated at an elevation of ${data.elevation ?? 0}m, the local geological and topographical profile compounds urban heat accumulation, driving estimated economic disruption of ${fmtUSD(pData.economic_decay_usd)} via labor productivity suppression and infrastructure stress. Coordinated urban canopy expansion and surface albedo mitigation remain critical interventions to attenuate localized microclimate amplification.`;
-          if (!ctrl.signal.aborted) setAiAnalysis(fallback);
-        }
-      }
-    }
-    setAiLoading(false);
-  }, []);
-
-  useEffect(() => {
-    if (!primaryData || primaryLoading) return;
-    const aiKey = `${primaryData.city_name}__${primaryData.ssp}`;
-    if (aiKey === lastAiKeyRef.current) return;
-    lastAiKeyRef.current = aiKey;
-    const yr = selectedYear ?? primaryData.projections[0]?.year ?? 2050;
-    runAiAnalysis(primaryData, yr);
-  }, [primaryData, primaryLoading]); // intentionally omit selectedYear to avoid re-triggering on year change
 
   // ─── Derived values ────────────────────────────────────────────
   const result      = primaryData;   // alias for readability
@@ -268,15 +190,14 @@ export default function ResearchModule({ baseTarget }: { baseTarget: string }) {
   }
   const trajectoryLosses = trajectoryPoints.map((point) => ({
     ...point,
-    loss: point.economic_decay_usd * (
+    baseLoss: point.economic_decay_usd,
+    mitLoss: point.economic_decay_usd * (
       hasMitigation ? (dynamicData?.combinedRatio ?? 1) : 1
     ),
   }));
-  const trajectoryMaxLoss = Math.max(...trajectoryLosses.map((point) => point.loss), 1);
+  const trajectoryMaxLoss = Math.max(...trajectoryLosses.map((point) => point.baseLoss), 1);
   const mortalityAudit = selectedProj?.audit_trail?.mortality ?? null;
   const economicsAudit = selectedProj?.audit_trail?.economics ?? null;
-  const cleanedAi      = aiAnalysis ? cleanResearchText(aiAnalysis) : null;
-  const progressiveAi  = useProgressiveText(cleanedAi);
 
   const excelData: ExcelExportData | null = (result && selectedProj)
     ? {
@@ -383,8 +304,8 @@ export default function ResearchModule({ baseTarget }: { baseTarget: string }) {
           </div>
           <div className="space-y-2">
             <div className="flex justify-between">
-              <label className="text-[12.5px] font-sans font-medium text-[#CBD5E1]">Albedo Roofs</label>
-              <span className="text-[12.5px] font-sans font-semibold tabular-nums text-[#4B9CD3]">+{effectiveAlbedo}%</span>
+              <label className="text-[12.5px] font-sans font-medium text-[#CBD5E1]">Albedo Roofs (% roof area)</label>
+              <span className="text-[12.5px] font-sans font-semibold tabular-nums text-[#4B9CD3]">+{effectiveAlbedo}% roof area</span>
             </div>
             <input
               type="range" min={0} max={maxRoofCap} value={effectiveAlbedo}
@@ -476,7 +397,7 @@ export default function ResearchModule({ baseTarget }: { baseTarget: string }) {
                   { label: "Attributable Deaths", baseline: selectedProj.attributable_deaths.toLocaleString(), mitigated: dynamicData.deaths.toLocaleString(), saved: `${dynamicData.savedDeaths.toLocaleString()} lives`, baseColor: "text-[#E05252]" },
                   { label: "Economic Loss", baseline: fmtUSD(selectedProj.economic_decay_usd), mitigated: fmtUSD(dynamicData.loss), saved: `${fmtUSD(dynamicData.savedLoss)}`, baseColor: "text-[#E89B3C]" },
                   {
-                    label: "Peak Temperature",
+                    label: "5-day peak (Tx5d)",
                     baseline: `${fmt(selectedProj.peak_tx5d_c)}°C`,
                     mitigated: `${fmt(dynamicData.peakTemp)}°C`,
                     saved: `${Math.abs(selectedProj.peak_tx5d_c - dynamicData.peakTemp) < 0.05 ? '0.0' : fmt(selectedProj.peak_tx5d_c - dynamicData.peakTemp)}°C`,
@@ -523,11 +444,11 @@ export default function ResearchModule({ baseTarget }: { baseTarget: string }) {
                 )}
               </div>
               <p className="text-[12px] font-sans text-[#9AA5B4] leading-relaxed mt-3">
-                Values ≥ 31°C are critical. Physiological survivability caps at 35°C (Sherwood &amp; Huber 2010).
+                ≥28°C Danger · ≥31°C Critical · 35°C Survivability Cap (Sherwood &amp; Huber 2010).
               </p>
               {result.baseline?.baseline_mean_c && (
                 <p className="text-[12px] font-sans tabular-nums text-[#8B95A5] mt-2">
-                  ERA5 historical mean: {fmt(result.baseline.baseline_mean_c)}°C (1991–2020)
+                  ERA5 historical mean: {fmt(result.baseline.baseline_mean_c)}°C (1995–2024)
                 </p>
               )}
               <SourceLine source="Stull (2011) · ERA5 P95 Humidity" />
@@ -538,9 +459,30 @@ export default function ResearchModule({ baseTarget }: { baseTarget: string }) {
               <h3 className="font-sans text-[14px] font-semibold text-[#F3F6FA] mb-4">Heat Attribution (UHI)</h3>
               <div className="space-y-5 flex-grow">
                 {[
-                  { label: "ERA5 Historical Mean",  val: `${fmt(result.baseline?.baseline_mean_c)}°C`, color: "text-[#CBD5E1]", barColor: "#4B9CD3", w: "60%", source: "ERA5 1991–2020" },
-                  { label: "Urban Heat Island",     val: `+${fmt(dynamicData.uhi)}°C`, color: "text-[#E89B3C]", barColor: "#E89B3C", w: `${Math.min(100, Math.max(10, (dynamicData.uhi / 8) * 100))}%`, source: "Oke (1982) · cap 8°C" },
-                  { label: "Albedo / Canopy Offset", val: `−${fmt(dynamicData.cooling ?? 0, 1)}°C`, color: "text-[#34B37E]", barColor: "#34B37E", w: `${Math.min(100, (effectiveCanopy + effectiveAlbedo) / 2)}%`, source: "Bowler (2010) · Santamouris (2015)" },
+                  {
+                    label: "ERA5 Historical Mean",
+                    val: `${fmt(result.baseline?.baseline_mean_c)}°C`,
+                    color: "text-[#CBD5E1]",
+                    barColor: "#4B9CD3",
+                    w: `${Math.min(100, Math.max(0, ((result.baseline?.baseline_mean_c ?? 0) / 40) * 100))}%`,
+                    source: "ERA5 1995–2024 · scale 0–40°C",
+                  },
+                  {
+                    label: "Urban Heat Island",
+                    val: `+${fmt(dynamicData.uhi)}°C`,
+                    color: "text-[#E89B3C]",
+                    barColor: "#E89B3C",
+                    w: `${Math.min(100, Math.max(0, (dynamicData.uhi / 8) * 100))}%`,
+                    source: "Oke (1973) · scale 0–8°C ΔT",
+                  },
+                  {
+                    label: "Albedo / Canopy Offset",
+                    val: `−${fmt(dynamicData.cooling ?? 0, 1)}°C`,
+                    color: "text-[#34B37E]",
+                    barColor: "#34B37E",
+                    w: `${Math.min(100, Math.max(0, ((dynamicData.cooling ?? 0) / 8) * 100))}%`,
+                    source: "Bowler (2010) · Santamouris (2015) · scale 0–8°C ΔT",
+                  },
                 ].map((item, i) => (
                   <div key={i}>
                     <div className="flex justify-between text-[12.5px] font-sans mb-1.5">
@@ -563,7 +505,7 @@ export default function ResearchModule({ baseTarget }: { baseTarget: string }) {
                 <div className="p-3.5 rounded-xl bg-[#131922] border border-white/[0.08] flex flex-col justify-center">
                   <span className="text-[11.5px] font-sans text-[#9AA5B4] block mb-1">Grid Stress</span>
                   <span className="text-2xl font-sans text-[#4B9CD3] font-semibold tabular-nums">+{fmt(dynamicData.cdd, 0)} <span className="text-[12px] font-normal text-[#8B95A5]">°C·days</span></span>
-                  <span className="text-[11px] font-sans text-[#8B95A5] block mt-0.5">Cooling degree load (base 18°C)</span>
+                  <span className="text-[11px] font-sans text-[#8B95A5] block mt-0.5">Δ cooling degree load vs reference (base 18°C)</span>
                 </div>
                 <div className="p-3.5 rounded-xl bg-[#131922] border border-white/[0.08] flex flex-col justify-center">
                   <span className="text-[11.5px] font-sans text-[#9AA5B4] block mb-1">Surface Stress</span>
@@ -575,12 +517,12 @@ export default function ResearchModule({ baseTarget }: { baseTarget: string }) {
               </div>
               <div className="space-y-2">
                 <div className="flex items-center gap-2.5 text-[12.5px] font-sans text-[#CBD5E1]">
-                  <span className={`w-2 h-2 rounded-full shrink-0 ${dynamicData.cdd > 500 ? "bg-[#E05252]" : "bg-[#34B37E]"}`} />
-                  <span>Thermal Overload: {dynamicData.cdd > 500 ? "Exceeded" : "Within Bounds"}</span>
+                  <span className={`w-2 h-2 rounded-full shrink-0 ${dynamicData.cdd > 500 ? "bg-[#E05252]" : dynamicData.cdd > 200 ? "bg-[#E89B3C]" : "bg-[#34B37E]"}`} />
+                  <span>Thermal Overload: {dynamicData.cdd > 500 ? "Exceeded" : dynamicData.cdd > 200 ? "Elevated" : "Within Bounds"}</span>
                 </div>
                 <div className="flex items-center gap-2.5 text-[12.5px] font-sans text-[#CBD5E1]">
-                  <span className={`w-2 h-2 rounded-full shrink-0 ${selectedProj.wbt_max_c && selectedProj.wbt_max_c >= 31 ? "bg-[#E05252]" : "bg-[#34B37E]"}`} />
-                  <span>Survivability Margin: {selectedProj.wbt_max_c && selectedProj.wbt_max_c >= 31 ? "Critical" : "Stable"}</span>
+                  <span className={`w-2 h-2 rounded-full shrink-0 ${dynamicData.wbt >= 31 ? "bg-[#E05252]" : dynamicData.wbt >= 28 ? "bg-[#E89B3C]" : "bg-[#34B37E]"}`} />
+                  <span>Survivability Margin: {dynamicData.wbt >= 31 ? "Critical" : dynamicData.wbt >= 28 ? "Elevated / Danger" : "Stable"}</span>
                 </div>
               </div>
               <SourceLine source="CMIP6 Ensemble · ERA5 P95" />
@@ -607,7 +549,7 @@ export default function ResearchModule({ baseTarget }: { baseTarget: string }) {
                   {fmtUSD(selectedProj.economic_decay_usd)}
                 </p>
                 <p className="text-[12.5px] font-sans tabular-nums text-[#8B95A5] mt-1">
-                  Range · {formatEconomicRange(selectedProj.economic_decay_usd)}
+                  Assumed ±8% band · {formatEconomicRange(selectedProj.economic_decay_usd)}
                 </p>
                 {hasMitigation && (
                   <div className="pt-3 mt-3 border-t border-white/[0.08]">
@@ -634,21 +576,34 @@ export default function ResearchModule({ baseTarget }: { baseTarget: string }) {
                     </span>
                   </div>
                 </div>
-                <SourceLine source="Burke et al. (2018) Nature · ILO (2019) · World Bank" />
+                <SourceLine source="Burke et al. (2018) · Dunne (2013) · Kjellstrom (2018) · ILO (2019) · World Bank" />
               </div>
 
               <div className="bg-[#131922] border border-white/[0.08] rounded-xl p-4 sm:p-5">
-                <div className="flex items-center justify-between mb-4">
+                <div className="flex items-center justify-between gap-2 mb-2">
                   <p className="text-[13px] font-sans font-semibold text-[#F3F6FA]">Projected Loss Trajectory</p>
-                  <span className="text-[11.5px] font-sans text-[#8B95A5]">
+                  <span className="text-[11px] font-sans text-[#8B95A5]">
                     {trajectoryLosses.some((point) => point.isMidpoint)
                       ? '2040 is an interpolated midpoint'
-                      : 'Click bar to inspect year'}
+                      : 'Zero-based linear scale'}
                   </span>
                 </div>
-                <div className="h-36 flex items-end gap-3 w-full pt-6">
+                <div className="flex items-center gap-3 text-[11px] font-sans text-[#9AA5B4] mb-3">
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="w-2.5 h-2.5 rounded-sm bg-[#D95B43]" aria-hidden="true" />
+                    Unmitigated
+                  </span>
+                  {hasMitigation && (
+                    <span className="inline-flex items-center gap-1.5">
+                      <span className="w-2.5 h-2.5 rounded-sm bg-[#34B37E]" aria-hidden="true" />
+                      Mitigated
+                    </span>
+                  )}
+                </div>
+                <div className="flex items-end gap-4 w-full" style={{ height: '148px' }}>
                   {trajectoryLosses.map((p) => {
-                    const heightPct = p.loss > 0 ? Math.min(100, (p.loss / trajectoryMaxLoss) * 100) : 0;
+                    const basePx = p.baseLoss > 0 ? Math.max(2, Math.round((p.baseLoss / trajectoryMaxLoss) * 116)) : 0;
+                    const mitPx = p.mitLoss > 0 ? Math.max(2, Math.round((p.mitLoss / trajectoryMaxLoss) * 116)) : 0;
                     const isSelected = p.year === selectedYear;
                     return (
                       <button
@@ -663,22 +618,37 @@ export default function ResearchModule({ baseTarget }: { baseTarget: string }) {
                         }`}
                         style={{ touchAction: 'manipulation' }}
                       >
-                        <span className={`font-sans tabular-nums text-[11.5px] font-medium mb-1.5 whitespace-nowrap ${
-                          isSelected ? 'text-[#F3F6FA]' : 'text-[#9AA5B4] group-hover:text-[#F3F6FA]'
-                        }`}>
-                          {fmtUSD(p.loss)}
-                        </span>
-                        <div
-                          className={`w-full rounded-t-md transition-all duration-500 ${
-                            isSelected ? 'ring-1 ring-white/40' : 'opacity-80 group-hover:opacity-100'
-                          }`}
-                          style={{
-                            height: `${heightPct}%`,
-                            background: isSelected
-                              ? 'linear-gradient(180deg, #E86D52 0%, #9E2A2B 100%)'
-                              : 'linear-gradient(180deg, rgba(217,91,67,0.75) 0%, rgba(140,45,35,0.65) 100%)',
-                          }}
-                        />
+                        <div className="w-full flex items-end justify-center gap-1.5">
+                          <div className="flex-1 flex flex-col items-center justify-end">
+                            <span className={`font-sans tabular-nums text-[10.5px] font-medium mb-1 whitespace-nowrap ${
+                              isSelected ? 'text-[#F3F6FA]' : 'text-[#9AA5B4] group-hover:text-[#F3F6FA]'
+                            }`}>
+                              {fmtUSD(p.baseLoss)}
+                            </span>
+                            <div
+                              className={`w-full rounded-t-md transition-all duration-500 ${
+                                isSelected ? 'ring-1 ring-white/40' : 'opacity-85 group-hover:opacity-100'
+                              }`}
+                              style={{
+                                height: `${basePx}px`,
+                                background: isSelected
+                                  ? 'linear-gradient(180deg, #E86D52 0%, #9E2A2B 100%)'
+                                  : 'linear-gradient(180deg, rgba(217,91,67,0.80) 0%, rgba(140,45,35,0.70) 100%)',
+                              }}
+                            />
+                          </div>
+                          {hasMitigation && (
+                            <div className="flex-1 flex flex-col items-center justify-end">
+                              <span className="font-sans tabular-nums text-[10px] font-medium text-[#34B37E] mb-1 whitespace-nowrap">
+                                {fmtUSD(p.mitLoss)}
+                              </span>
+                              <div
+                                className="w-full rounded-t-md transition-all duration-500 bg-[#34B37E]"
+                                style={{ height: `${mitPx}px` }}
+                              />
+                            </div>
+                          )}
+                        </div>
                       </button>
                     );
                   })}
@@ -726,31 +696,35 @@ export default function ResearchModule({ baseTarget }: { baseTarget: string }) {
             onCalcClick={() => setCalcModal({ open: true, key: "mortality" })}
           />
 
-          {/* ── AI REASONING ── */}
-          <MobileSection title="Analyst Summary">
-          <div className="border border-white/[0.08] bg-[#0D1117] rounded-md p-6">
-            <h4 className="font-sans text-[13px] font-semibold text-[#F3F6FA] mb-3">
-              Analyst summary — Geological &amp; Thermal Context
-            </h4>
-            {aiLoading ? (
-              <div className="py-2">
-                <SkeletonText lines={5} label="Generating scientific summary" />
+          {/* ── UNIFIED ANALYST SUMMARY (matches main Dashboard) ── */}
+          {primaryAiAnalysis && (
+            <MobileSection title="Analyst Summary">
+              <div className="border border-white/[0.08] bg-[#0D1117] rounded-xl p-5 sm:p-6">
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4">
+                  <div>
+                    <h4 className="font-sans text-[15px] font-semibold text-[#F3F6FA]">
+                      Analyst Summary
+                    </h4>
+                    <p className="font-sans text-[12.5px] text-[#9AA5B4] mt-0.5">
+                      Climate risk profile · {baseTarget.split(',')[0]}
+                    </p>
+                  </div>
+                  <span className="font-sans tabular-nums text-[11.5px] px-2.5 py-1 rounded-md border border-white/[0.08] bg-[#131922] text-[#9AA5B4] w-fit">
+                    CMIP6 ensemble · computed projection
+                  </span>
+                </div>
+                <AnalystSummaryCards
+                  aiAnalysis={primaryAiAnalysis}
+                  canopy={effectiveCanopy}
+                  coolRoof={effectiveAlbedo}
+                  canopyMax={canopyMax}
+                  albedoMax={albedoMax}
+                  targetYear={selectedYear ?? 2050}
+                  className="mb-0"
+                />
               </div>
-            ) : cleanedAi ? (
-              <p className="font-sans text-[14px] leading-relaxed text-[#CBD5E1]">
-                {progressiveAi}
-                {progressiveAi !== cleanedAi && <span className="animate-pulse font-sans">▋</span>}
-              </p>
-            ) : (
-              <p className="text-[12.5px] font-sans text-[#9AA5B4]">
-                Narrative summary unavailable. Refer to the quantitative metrics tabulated above.
-              </p>
-            )}
-            <div className="font-sans text-[11px] text-[#6B7686] block mt-4 pt-3 border-t border-white/[0.06]">
-              AI summary note: Verify all figures against the empirical metrics tabulated above.
-            </div>
-          </div>
-          </MobileSection>
+            </MobileSection>
+          )}
         </>
       )}
     </div>

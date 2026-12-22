@@ -39,7 +39,7 @@ const MapModule = React.memo(function MapModule({
   onExportDataReady?: (payload: ExportOpenDataPayload | null) => void;
   isVisible?: boolean;
 }) {
-  const { fetchPrimaryCity, primaryData, canopy, setCanopy, coolRoof, setCoolRoof } = useClimateData();
+  const { fetchPrimaryCity, primaryData, canopy, setCanopy, coolRoof, setCoolRoof, setPrimaryAiAnalysis } = useClimateData();
 
   const [isInitialized, setIsInitialized] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
@@ -460,7 +460,8 @@ const MapModule = React.memo(function MapModule({
       if (hexList.length === 0 && resolvedLat !== 0 && resolvedLng !== 0) {
         mapRef.current?.flyTo({ center: [resolvedLng, resolvedLat], zoom: 10, duration: 1200 });
       }
-      setHexData(hexList); setAuditTrail((data.auditTrail as Record<string, unknown>) ?? null); setAiAnalysis((data.aiAnalysis as Record<string, string>) ?? null);
+      const aiPayload = (data.aiAnalysis as Record<string, string>) ?? null;
+      setHexData(hexList); setAuditTrail((data.auditTrail as Record<string, unknown>) ?? null); setAiAnalysis(aiPayload); setPrimaryAiAnalysis(aiPayload);
       setHistoricalEras((data.historicalEras as Record<string, { label: string; peak_temp: string; avg_mean_temp: string }>) ?? null);
       const ciIntel = (data.climateIntelligence as Record<string, unknown>) ?? null;
       setPredictClimateIntel(ciIntel);
