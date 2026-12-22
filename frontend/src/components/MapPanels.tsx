@@ -799,7 +799,7 @@ const LineageBadge = ({ metadata }: { metadata: { data_lineage: 'empirical_api' 
   return (
     <div className={`px-4 py-2 border-t flex items-center justify-between ${isEmpirical ? 'bg-[#0e1116] border-[#1f2630]' : 'bg-amber-950/20 border-amber-900/35'}`}>
       <span className={`text-[11px] font-sans font-medium truncate ${isEmpirical ? 'text-[#5E8C6A]' : 'text-amber-300'}`}>
-        {isEmpirical ? 'Empirical API · Calibrated' : 'Statistical fallback active'}
+        {isEmpirical ? 'ERA5 + CMIP6 · Calibrated' : 'Statistical fallback active'}
       </span>
     </div>
   );
@@ -927,7 +927,7 @@ export const RightPanel = React.memo(({ isInitialized, isLoading = false, select
                 </div>
               ) : deathsChanged && mitigatedData ? (
                 <div>
-                  <p className="text-[11px] font-sans tabular-nums text-[#8b95a5]">{deaths} <span className="text-[10px]">baseline</span></p>
+                  <p className="text-[11px] font-sans tabular-nums text-[#8b95a5]">{deaths} <span className="text-[10px]">unmitigated</span></p>
                   <p className="text-2xl leading-tight font-sans font-semibold tabular-nums" style={{ color: 'var(--positive)' }}>↓ {mitigatedData.deaths}</p>
                 </div>
               ) : (
@@ -963,7 +963,7 @@ export const RightPanel = React.memo(({ isInitialized, isLoading = false, select
                 </div>
               ) : lossChanged && mitigatedData ? (
                 <div>
-                  <p className="text-[11px] font-sans tabular-nums text-[#8b95a5]">{loss}/yr <span className="text-[10px]">baseline</span></p>
+                  <p className="text-[11px] font-sans tabular-nums text-[#8b95a5]">{loss}/yr <span className="text-[10px]">unmitigated</span></p>
                   <p className="text-2xl leading-tight font-sans font-semibold tabular-nums" style={{ color: 'var(--positive)' }}>↓ {mitigatedData.loss}/yr</p>
                 </div>
               ) : (
@@ -998,7 +998,7 @@ export const RightPanel = React.memo(({ isInitialized, isLoading = false, select
                 </div>
               ) : hwChanged && mitigatedData ? (
                 <div>
-                  <p className="text-[11px] font-sans tabular-nums text-[#8b95a5]">{heatwave}d <span className="text-[10px]">baseline</span></p>
+                  <p className="text-[11px] font-sans tabular-nums text-[#8b95a5]">{heatwave}d <span className="text-[10px]">unmitigated</span></p>
                   <p className="text-2xl leading-tight font-sans font-semibold tabular-nums" style={{ color: 'var(--positive)' }}>↓ {mitigatedData.heatwave}d</p>
                 </div>
               ) : (
@@ -1039,7 +1039,7 @@ export const RightPanel = React.memo(({ isInitialized, isLoading = false, select
                 </div>
               ) : tempChanged && mitigatedData ? (
                 <div>
-                  <p className="text-[11px] font-sans tabular-nums text-[#8b95a5]">{temp}°C <span className="text-[10px]">baseline</span></p>
+                  <p className="text-[11px] font-sans tabular-nums text-[#8b95a5]">{temp}°C <span className="text-[10px]">unmitigated</span></p>
                   <p className="text-2xl leading-tight font-sans font-semibold tabular-nums" style={{ color: 'var(--positive)' }}>↓ {mitigatedData.temp}°C</p>
                 </div>
               ) : (
@@ -1054,13 +1054,16 @@ export const RightPanel = React.memo(({ isInitialized, isLoading = false, select
             <p className="mt-1 text-[10.5px] font-sans text-[#8b95a5] leading-tight">
               Annual max TXx · CMIP6 ensemble
             </p>
-            {tempChanged && mitigatedData ? (
-              <div className="inline-flex items-center px-2 py-0.5 mt-0.5 rounded-[4px] bg-[var(--raised)]" style={{ border: '1px solid var(--hairline)' }}>
-                <span className="text-[11px] font-sans font-medium tabular-nums" style={{ color: 'var(--positive)' }}>
-                  −{Math.max(0, Number(temp) - Number(mitigatedData.temp)).toFixed(1)}°C
-                </span>
-              </div>
-            ) : isSimulating && !showLoading ? (
+            {tempChanged && mitigatedData ? (() => {
+              const txxDelta = Math.max(0, Number(temp) - Number(mitigatedData.temp));
+              return (
+                <div className="inline-flex items-center px-2 py-0.5 mt-0.5 rounded-[4px] bg-[var(--raised)]" style={{ border: '1px solid var(--hairline)' }}>
+                  <span className="text-[11px] font-sans font-medium tabular-nums" style={{ color: 'var(--positive)' }}>
+                    {txxDelta < 0.05 ? '0.0°C' : `−${txxDelta.toFixed(1)}°C`}
+                  </span>
+                </div>
+              );
+            })() : isSimulating && !showLoading ? (
               <span className="mt-0.5 text-[10px] font-sans text-[#6B7686]">No shift</span>
             ) : null}
           </div>

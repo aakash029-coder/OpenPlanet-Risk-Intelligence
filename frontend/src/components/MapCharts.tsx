@@ -120,7 +120,7 @@ const EconomicTooltip = ({
   return (
     <div className="px-3.5 py-2.5 rounded-lg border border-white/[0.14] bg-[#0B0F17]/95 backdrop-blur-md shadow-xl">
       <p className="font-sans tabular-nums text-[11px] font-medium text-[#8B95A5] mb-1">
-        {label} · Baseline Loss
+        {label} · Unmitigated Loss
       </p>
       <p className="font-sans tabular-nums text-[15px] font-semibold text-[#E86D52]">
         {fmtLoss(usd)} / yr
@@ -466,7 +466,7 @@ export const AnalyticsSection = React.memo(({
                         stroke="rgba(148,163,184,0.35)"
                         strokeDasharray="4 4"
                         label={{
-                          value: 'Baseline 18d',
+                          value: 'Expected (P95) · 18d',
                           position: 'insideTopRight',
                           fill: '#8B95A5',
                           fontSize: 10,
@@ -553,7 +553,7 @@ export const AnalyticsSection = React.memo(({
                       <RechartsTooltip content={<EconomicTooltip />} cursor={{ fill: 'rgba(255,255,255,0.03)' }} />
                       <Bar
                         dataKey="noAction"
-                        name="Baseline (No Action)"
+                        name="Unmitigated (No Action)"
                         fill="url(#econBarGrad)"
                         radius={[6, 6, 0, 0]}
                         maxBarSize={56}
@@ -681,7 +681,7 @@ export const AnalyticsSection = React.memo(({
             <div className="border border-white/[0.08] bg-[#131922] rounded-xl overflow-hidden">
               <div className="flex items-center justify-between px-5 py-3.5 border-b border-white/[0.08]">
                 <h3 className="font-sans text-[13px] font-semibold text-[#F3F6FA]">
-                  Baseline vs Mitigation Impact
+                  Unmitigated vs Mitigation Impact
                 </h3>
                 <span className="font-sans text-[11.5px] font-medium text-[#34B37E]">
                   Live physics calculation

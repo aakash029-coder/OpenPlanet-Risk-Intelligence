@@ -180,7 +180,7 @@ export const AdaptationROI = ({
   const savedDeaths = Math.round(selectedProj.attributable_deaths * (1 - combined));
   const savedLoss = selectedProj.economic_decay_usd * (1 - combined);
   const roi = totalInvest > 0 ? ((savedLoss * 30 - totalInvest) / totalInvest) * 100 : 0;
-  const costPerLife = savedDeaths > 0 ? totalInvest / savedDeaths : 0;
+  const costPerLife = savedDeaths > 0 ? totalInvest / (savedDeaths * 30) : 0;
   const payback = totalInvest > 0 && savedLoss > 0 ? totalInvest / savedLoss : Infinity;
   const roiColor =
     roi > 200
@@ -274,14 +274,14 @@ export const AdaptationROI = ({
                 cost: (modeledCanopy / 100) * canopyCost * 50,
                 dotColor: '#34B37E',
                 barColor: '#34B37E',
-                note: '~$2.50/person per 1% · C40 Cities (2021)',
+                note: '~$2.50/person × 0.50 scaling per 1% · C40 Cities (2021)',
               },
               {
                 label: `Albedo Roofs (+${modeledAlbedo}%)`,
                 cost: (modeledAlbedo / 100) * albedoCost * 30,
                 dotColor: '#4B9CD3',
                 barColor: '#4B9CD3',
-                note: '~0.08% GDP per 1% · Levinson LBNL (2018)',
+                note: '~0.08% GDP × 0.30 scaling per 1% · Levinson LBNL (2018)',
               },
             ].map((item) => (
               <div key={item.label}>
@@ -311,7 +311,7 @@ export const AdaptationROI = ({
 
         <div className="bg-[#131922] border border-white/[0.08] rounded-xl p-4 sm:p-5">
           <p className="text-[13px] font-sans font-semibold text-[#F3F6FA] mb-3.5">
-            30-Year Benefit <span className="text-[12px] font-normal text-[#8B95A5]">(annual API × 30 yr)</span>
+            30-Year Benefit <span className="text-[12px] font-normal text-[#8B95A5]">(annual × 30 yr)</span>
           </p>
           <div className="space-y-3">
             {[
@@ -363,17 +363,17 @@ export const AdaptationROI = ({
             }}
           />
         </div>
-        <div className="flex justify-between text-[11px] font-sans tabular-nums text-[#8B95A5] mt-1.5">
-          <span>0%</span>
-          <span>100%</span>
-          <span>200%</span>
-          <span>300%</span>
-          <span>500%+</span>
+        <div className="relative h-4 text-[11px] font-sans tabular-nums text-[#8B95A5] mt-1.5">
+          <span className="absolute left-0">0%</span>
+          <span className="absolute left-[20%] -translate-x-1/2">100%</span>
+          <span className="absolute left-[40%] -translate-x-1/2">200%</span>
+          <span className="absolute left-[60%] -translate-x-1/2">300%</span>
+          <span className="absolute right-0">500%+</span>
         </div>
       </div>
 
       <SourceLine source="C40 Cities (2021) · Levinson LBNL (2018) · Burke et al. (2018)" />
-      <EstimateDisclaimer text="Investment costs are order-of-magnitude estimates from published literature. Economic benefits use real CMIP6 API projections. For research scenario planning only — not investment advice." />
+      <EstimateDisclaimer text="Investment costs are order-of-magnitude estimates from published literature. Economic benefits use CMIP6 ensemble projections. For research scenario planning only — not investment advice." />
     </div>
   );
 };
@@ -386,17 +386,23 @@ export const MortalityDecomposition = ({
   population,
   gdpUsd = null,
   onCalcClick,
+  mitigatedDeaths,
+  mitigatedWbt,
 }: {
   selectedProj: Projection;
   population: number | null;
   gdpUsd?: number | null;
   onCalcClick: () => void;
+  mitigatedDeaths?: number;
+  mitigatedWbt?: number;
 }) => {
-  const rawTotalDeaths = Number.isFinite(selectedProj.attributable_deaths)
-    ? Math.round(selectedProj.attributable_deaths)
+  const isMitigatedView = mitigatedDeaths != null;
+  const sourceDeaths = mitigatedDeaths != null ? mitigatedDeaths : selectedProj.attributable_deaths;
+  const rawTotalDeaths = Number.isFinite(sourceDeaths)
+    ? Math.round(sourceDeaths)
     : 0;
   const totalDeaths = rawTotalDeaths > 0 ? rawTotalDeaths : 0;
-  const wbt = selectedProj.wbt_max_c ?? 28;
+  const wbt = mitigatedWbt != null ? mitigatedWbt : (selectedProj.wbt_max_c ?? 28);
   const rawGdpPc =
     gdpUsd !== null &&
     gdpUsd !== undefined &&
@@ -582,7 +588,9 @@ export const MortalityDecomposition = ({
 
       <div className="flex flex-wrap items-center gap-5 mb-6 p-4 bg-[#131922] border border-white/[0.08] rounded-xl">
         <div>
-          <p className="text-[11.5px] font-sans text-[#9AA5B4]">Total Deaths (API)</p>
+          <p className="text-[11.5px] font-sans text-[#9AA5B4]">
+            {isMitigatedView ? 'Total Deaths (Mitigated)' : `Total Deaths (Unmitigated ${selectedProj.year})`}
+          </p>
           <p className="text-[28px] sm:text-[32px] font-sans font-semibold tabular-nums text-[#E05252] leading-tight">
             {totalDeaths.toLocaleString()}
           </p>

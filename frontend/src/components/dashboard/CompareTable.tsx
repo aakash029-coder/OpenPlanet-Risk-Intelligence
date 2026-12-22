@@ -329,20 +329,38 @@ export function CompareTable({
     const displayVals = hasMitigation ? mitigatedVals : baseVals;
     const vA = displayVals[0];
     const vB = displayVals[1];
+    let compA = vA;
+    let compB = vB;
+    let deltaText: string | null = null;
+
+    if (m.key === 'attributable_deaths' && vA != null && vB != null && cityA.population && cityB.population && cityA.population > 0 && cityB.population > 0) {
+      compA = (vA / cityA.population) * 100_000;
+      compB = (vB / cityB.population) * 100_000;
+      const rateDiff = Math.abs(compA - compB);
+      deltaText = rateDiff < 0.05 ? 'Even' : `${compA > compB ? nameA : nameB} +${fmt(rateDiff, 1)}/100k`;
+    } else if (m.key === 'economic_decay_usd' && vA != null && vB != null && cityA.gdp_usd && cityB.gdp_usd && cityA.gdp_usd > 0 && cityB.gdp_usd > 0) {
+      compA = (vA / cityA.gdp_usd) * 100;
+      compB = (vB / cityB.gdp_usd) * 100;
+      const pctDiff = Math.abs(compA - compB);
+      deltaText = pctDiff < 0.01 ? 'Even' : `${compA > compB ? nameA : nameB} +${fmt(pctDiff, 2)}% GDP`;
+    }
+
     const maxVal = Math.max(vA ?? 0, vB ?? 0);
-    const diff = vA != null && vB != null ? Math.abs(vA - vB) : null;
+    const maxComp = Math.max(compA ?? 0, compB ?? 0);
+    const diff = compA != null && compB != null ? Math.abs(compA - compB) : null;
+    const rawDiff = vA != null && vB != null ? Math.abs(vA - vB) : null;
     const leaderName =
-      vA != null && vB != null
-        ? Math.abs(vA - vB) < 0.05
+      compA != null && compB != null
+        ? Math.abs(compA - compB) < (m.key === 'economic_decay_usd' ? 0.01 : 0.05)
           ? 'Even'
-          : vA > vB
+          : compA > compB
           ? nameA
           : nameB
         : null;
     const barRatio =
-      maxVal > 0 && diff != null ? Math.min(99.9, Math.max(8, Math.round((diff / maxVal) * 100))) : 0;
+      maxComp > 0 && diff != null ? Math.min(99.9, Math.max(8, Math.round((diff / maxComp) * 100))) : 0;
 
-    return { m, baseVals, mitigatedVals, displayVals, maxVal, diff, leaderName, barRatio };
+    return { m, baseVals, mitigatedVals, displayVals, maxVal, diff: rawDiff, compDiff: diff, deltaText, leaderName, barRatio };
   });
 
   const detailRows = [
@@ -394,11 +412,11 @@ export function CompareTable({
         const profile = city.urban_profile;
         const caps = getPhysicalCaps(city);
         const canopy = profile?.max_feasible_canopy_increase_pct == null
-          ? 'Canopy cap not reported'
-          : `Canopy cap +${caps.canopy}%`;
+          ? 'Canopy\u00A0cap not reported'
+          : `Canopy\u00A0cap\u00A0+${caps.canopy}%`;
         const roof = profile?.paintable_roof_fraction_cap == null
-          ? 'Roof albedo cap not reported'
-          : `Roof albedo cap +${caps.roof}%`;
+          ? 'Roof\u00A0albedo\u00A0cap not reported'
+          : `Roof\u00A0albedo\u00A0cap\u00A0+${caps.roof}%`;
         return `${canopy} · ${roof}`;
       }),
       delta: [
@@ -413,7 +431,7 @@ export function CompareTable({
           nameB,
           '%',
           0,
-          'Canopy cap ',
+          'Canopy\u00A0cap\u00A0',
         ),
         formatDetailDelta(
           cityA.urban_profile?.paintable_roof_fraction_cap == null
@@ -426,7 +444,7 @@ export function CompareTable({
           nameB,
           '%',
           0,
-          'Roof albedo cap ',
+          'Roof\u00A0albedo\u00A0cap\u00A0',
         ),
       ].join(' · '),
     },
@@ -598,7 +616,7 @@ export function CompareTable({
             </tr>
           </thead>
           <tbody className="divide-y divide-white/[0.06]">
-            {rows.map(({ m, baseVals, mitigatedVals, displayVals, maxVal, diff, leaderName, barRatio }) => (
+            {rows.map(({ m, baseVals, mitigatedVals, displayVals, maxVal, diff, deltaText, leaderName, barRatio }) => (
               <tr
                 key={m.key}
                 className={`hover:bg-white/[0.025] transition-colors ${m.hasCalc ? 'cursor-pointer' : ''}`}
@@ -684,13 +702,13 @@ export function CompareTable({
                           {gdpLossPercent(dispV, r) ?? '% of GDP unavailable'}
                         </p>
                       )}
-                      {hasMitigation && baseV != null && mitV != null && baseV - mitV > 0.05 && (
+                      {hasMitigation && baseV != null && mitV != null && Math.abs(baseV - mitV) >= 0.05 && baseV - mitV > 0 && (
                         <p className="text-[11px] font-sans tabular-nums text-[#34B37E] mt-1">
                           {m.key === 'economic_decay_usd'
                             ? `Saved ${fmtUSD(baseV - mitV)}`
                             : m.key === 'attributable_deaths'
                             ? `Saved ${Math.round(baseV - mitV).toLocaleString('en-US')}`
-                            : `−${fmt(baseV - mitV)}`}
+                            : `${fmt(baseV - mitV)} saved`}
                         </p>
                       )}
                     </td>
@@ -700,8 +718,8 @@ export function CompareTable({
                 <td className="py-3.5 px-4 text-right align-top">
                   {diff != null && leaderName ? (
                     <div className="flex flex-col items-end gap-1.5">
-                      <span className="font-sans tabular-nums text-[12px] font-medium px-2 py-0.5 rounded-md border border-white/[0.08] bg-[#131922] text-[#CBD5E1]">
-                        {leaderName === 'Even' ? 'Even' : `${leaderName} ${m.fmtDelta(diff)}`}
+                      <span className="font-sans tabular-nums text-[12px] font-medium px-2 py-0.5 rounded-md border border-white/[0.08] bg-[#131922] text-[#CBD5E1] whitespace-nowrap">
+                        {deltaText ?? (leaderName === 'Even' ? 'Even' : `${leaderName} ${m.fmtDelta(diff)}`)}
                       </span>
                       <div className="w-full max-w-[140px] h-1.5 rounded-full bg-white/[0.06] overflow-hidden">
                         <div

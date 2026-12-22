@@ -221,10 +221,19 @@ function ExportDataMenu({
 
 function DashboardPageInner() {
   const { data: session }         = useSession();
-  const [activeTab, setActiveTab]     = useState<Tab>('Dashboard');
+  const [activeTab, setActiveTab]     = useState<Tab>(() => {
+    if (typeof window === 'undefined') return 'Dashboard';
+    const raw = new URLSearchParams(window.location.search).get('tab');
+    return TABS.includes(raw as Tab) ? (raw as Tab) : 'Dashboard';
+  });
   const [targetCity, setTargetCity]   = useState<string | null>(null);
   const [exportPayload, setExportPayload] = useState<ExportOpenDataPayload | null>(null);
-  const [visitedTabs, setVisitedTabs] = useState<Set<Tab>>(new Set(['Dashboard']));
+  const [visitedTabs, setVisitedTabs] = useState<Set<Tab>>(() => {
+    if (typeof window === 'undefined') return new Set(['Dashboard']);
+    const raw = new URLSearchParams(window.location.search).get('tab');
+    const initial: Tab = TABS.includes(raw as Tab) ? (raw as Tab) : 'Dashboard';
+    return new Set(['Dashboard', initial]);
+  });
   const [showWarningModal, setShowWarningModal] = useState(false);
   const [linkCopied, setLinkCopied] = useState(false);
   const resizeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -267,6 +276,11 @@ function DashboardPageInner() {
       next.add(tab);
       return next;
     });
+    if (typeof window !== 'undefined') {
+      const p = new URLSearchParams(window.location.search);
+      p.set('tab', tab);
+      window.history.replaceState(null, '', `${window.location.pathname}?${p.toString()}`);
+    }
   }, []);
 
   // Snap viewport to top on every tab transition

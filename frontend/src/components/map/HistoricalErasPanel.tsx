@@ -194,7 +194,7 @@ export default function HistoricalErasPanel({
 
   const cards = [
     {
-      title: 'Baseline Era',
+      title: 'Reference era',
       period: historicalEras.era1?.label || '1995–2004',
       peak: historicalEras.era1?.peak_temp,
       peakNum: baseTx5d,

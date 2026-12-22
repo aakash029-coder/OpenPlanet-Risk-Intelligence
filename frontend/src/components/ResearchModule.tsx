@@ -462,19 +462,25 @@ export default function ResearchModule({ baseTarget }: { baseTarget: string }) {
           {hasMitigation && (
             <div className="border border-white/[0.10] rounded-xl p-5 bg-[#0D1117]">
               <p className="font-sans text-[13px] font-semibold text-[#F3F6FA] mb-4">
-                Baseline vs Mitigation · <span className="tabular-nums text-[#9AA5B4] font-normal">{selectedYear} · +{effectiveCanopy}% canopy · +{effectiveAlbedo}% albedo</span>
+                Unmitigated vs Mitigated · <span className="tabular-nums text-[#9AA5B4] font-normal">{selectedYear} · +{effectiveCanopy}% canopy · +{effectiveAlbedo}% albedo</span>
               </p>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
                 {[
-                  { label: "Attributable Deaths", baseline: selectedProj.attributable_deaths.toLocaleString(), mitigated: dynamicData.deaths.toLocaleString(), saved: `−${dynamicData.savedDeaths.toLocaleString()} lives`, baseColor: "text-[#E05252]" },
-                  { label: "Economic Loss", baseline: fmtUSD(selectedProj.economic_decay_usd), mitigated: fmtUSD(dynamicData.loss), saved: `−${fmtUSD(dynamicData.savedLoss)}`, baseColor: "text-[#E89B3C]" },
-                  { label: "Peak Temperature", baseline: `${fmt(selectedProj.peak_tx5d_c)}°C`, mitigated: `${fmt(dynamicData.peakTemp)}°C`, saved: `−${fmt(selectedProj.peak_tx5d_c - dynamicData.peakTemp)}°C`, baseColor: "text-[#E89B3C]" },
-                  { label: "Heatwave Days", baseline: `${selectedProj.heatwave_days}d`, mitigated: `${dynamicData.hwDays}d`, saved: `−${Math.max(0, selectedProj.heatwave_days - dynamicData.hwDays)}d`, baseColor: "text-[#CBD5E1]" },
+                  { label: "Attributable Deaths", baseline: selectedProj.attributable_deaths.toLocaleString(), mitigated: dynamicData.deaths.toLocaleString(), saved: `${dynamicData.savedDeaths.toLocaleString()} lives`, baseColor: "text-[#E05252]" },
+                  { label: "Economic Loss", baseline: fmtUSD(selectedProj.economic_decay_usd), mitigated: fmtUSD(dynamicData.loss), saved: `${fmtUSD(dynamicData.savedLoss)}`, baseColor: "text-[#E89B3C]" },
+                  {
+                    label: "Peak Temperature",
+                    baseline: `${fmt(selectedProj.peak_tx5d_c)}°C`,
+                    mitigated: `${fmt(dynamicData.peakTemp)}°C`,
+                    saved: `${Math.abs(selectedProj.peak_tx5d_c - dynamicData.peakTemp) < 0.05 ? '0.0' : fmt(selectedProj.peak_tx5d_c - dynamicData.peakTemp)}°C`,
+                    baseColor: "text-[#E89B3C]",
+                  },
+                  { label: "Heatwave Days", baseline: `${selectedProj.heatwave_days}d`, mitigated: `${dynamicData.hwDays}d`, saved: `${Math.max(0, Math.round(selectedProj.heatwave_days - dynamicData.hwDays))}d`, baseColor: "text-[#CBD5E1]" },
                 ].map(item => (
                   <div key={item.label} className="bg-[#131922] border border-white/[0.08] rounded-xl p-4 space-y-2.5">
                     <p className="text-[12px] font-sans font-medium text-[#9AA5B4]">{item.label}</p>
                     <div className="flex items-baseline justify-between">
-                      <span className="text-[11.5px] font-sans text-[#8B95A5]">Baseline</span>
+                      <span className="text-[11.5px] font-sans text-[#8B95A5]">Unmitigated</span>
                       <span className={`text-[14px] font-sans font-semibold tabular-nums ${item.baseColor}`}>{item.baseline}</span>
                     </div>
                     <div className="flex items-baseline justify-between">
@@ -505,7 +511,7 @@ export default function ResearchModule({ baseTarget }: { baseTarget: string }) {
                 </div>
                 {hasMitigation && (
                   <p className="text-[12px] font-sans tabular-nums text-[#8B95A5] mt-3">
-                    Baseline: {selectedProj.wbt_max_c != null ? formatWetBulb(selectedProj.wbt_max_c) : '—'}
+                    Unmitigated: {selectedProj.wbt_max_c != null ? formatWetBulb(selectedProj.wbt_max_c) : '—'}
                   </p>
                 )}
               </div>
@@ -549,15 +555,15 @@ export default function ResearchModule({ baseTarget }: { baseTarget: string }) {
               <div className="grid grid-cols-2 gap-3 flex-grow content-start">
                 <div className="p-4 rounded-xl bg-[#131922] border border-white/[0.08] flex flex-col justify-center">
                   <span className="text-[11.5px] font-sans text-[#9AA5B4] block mb-1.5">Grid Stress</span>
-                  <span className="text-2xl font-sans text-[#4B9CD3] font-semibold tabular-nums">+{fmt(dynamicData.cdd, 0)}</span>
-                  <span className="text-[11px] font-sans text-[#8B95A5] block mt-1">Cooling degree load</span>
+                  <span className="text-2xl font-sans text-[#4B9CD3] font-semibold tabular-nums">+{fmt(dynamicData.cdd, 0)} <span className="text-[12px] font-normal text-[#8B95A5]">°C·days</span></span>
+                  <span className="text-[11px] font-sans text-[#8B95A5] block mt-1">Cooling degree load (base 18°C)</span>
                 </div>
                 <div className="p-4 rounded-xl bg-[#131922] border border-white/[0.08] flex flex-col justify-center">
                   <span className="text-[11.5px] font-sans text-[#9AA5B4] block mb-1.5">Surface Stress</span>
                   <span className={`text-2xl font-sans font-semibold ${dynamicData.peakTemp > 38 ? "text-[#E89B3C]" : "text-[#34B37E]"}`}>
                     {dynamicData.peakTemp > 38 ? "High" : "Low"}
                   </span>
-                  <span className="text-[11px] font-sans text-[#8B95A5] block mt-1">38°C+ threshold</span>
+                  <span className="text-[11px] font-sans text-[#8B95A5] block mt-1">Dry-bulb &gt;38°C (vs WBT limit)</span>
                 </div>
               </div>
               <div className="mt-5 space-y-2.5">
@@ -589,7 +595,7 @@ export default function ResearchModule({ baseTarget }: { baseTarget: string }) {
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-end">
               <div>
-                <p className="text-[12px] font-sans font-medium text-[#9AA5B4] mb-1">Baseline (no mitigation)</p>
+                <p className="text-[12px] font-sans font-medium text-[#9AA5B4] mb-1">Unmitigated (no adaptation)</p>
                 <p className="text-3xl sm:text-4xl font-sans text-[#F3F6FA] font-semibold tabular-nums leading-tight">
                   {fmtUSD(selectedProj.economic_decay_usd)}
                 </p>
@@ -635,7 +641,7 @@ export default function ResearchModule({ baseTarget }: { baseTarget: string }) {
                 </div>
                 <div className="h-36 flex items-end gap-3 w-full pt-6">
                   {trajectoryLosses.map((p) => {
-                    const heightPct = Math.max(14, Math.min(100, (p.loss / trajectoryMaxLoss) * 100));
+                    const heightPct = p.loss > 0 ? Math.min(100, (p.loss / trajectoryMaxLoss) * 100) : 0;
                     const isSelected = p.year === selectedYear;
                     return (
                       <button
@@ -708,6 +714,8 @@ export default function ResearchModule({ baseTarget }: { baseTarget: string }) {
             selectedProj={selectedProj}
             population={result.population}
             gdpUsd={result.gdp_usd}
+            mitigatedDeaths={hasMitigation ? dynamicData.deaths : undefined}
+            mitigatedWbt={hasMitigation ? dynamicData.wbt : undefined}
             onCalcClick={() => setCalcModal({ open: true, key: "mortality" })}
           />
 

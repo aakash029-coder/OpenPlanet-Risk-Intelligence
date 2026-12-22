@@ -82,14 +82,18 @@ const MapModule = React.memo(function MapModule({
 
   const writeShareUrl = useCallback((cityName: string, lat: number, lng: number) => {
     if (typeof window === 'undefined') return;
-    const p = new URLSearchParams();
+    const p = new URLSearchParams(window.location.search);
     p.set('city', cityName);
     if (Number.isFinite(lat) && lat !== 0) p.set('lat', lat.toFixed(4));
     if (Number.isFinite(lng) && lng !== 0) p.set('lng', lng.toFixed(4));
     p.set('year', year);
     p.set('ssp', ssp);
+    if (canopy > 0) p.set('canopy', String(canopy));
+    else p.delete('canopy');
+    if (coolRoof > 0) p.set('albedo', String(coolRoof));
+    else p.delete('albedo');
     window.history.replaceState(null, '', `${window.location.pathname}?${p.toString()}`);
-  }, [year, ssp]);
+  }, [year, ssp, canopy, coolRoof]);
 
   const unlockMap = useCallback(() => {
     setMapInteractive(true);
@@ -472,13 +476,17 @@ const MapModule = React.memo(function MapModule({
       const lng = selectedCity.lng ?? selectedCity.longitude ?? 0;
       writeShareUrl(selectedCity.locationQuery || selectedCity.name || '', lat, lng);
     }
-  }, [year, ssp, isInitialized, selectedCity, writeShareUrl]);
+  }, [year, ssp, canopy, coolRoof, isInitialized, selectedCity, writeShareUrl]);
 
   useEffect(() => {
     if (didAutoRun.current) return;
     const city = urlParams.get('city');
     if (!city) return;
     didAutoRun.current = true;
+    const urlCanopy = parseInt(urlParams.get('canopy') || '', 10);
+    const urlAlbedo = parseInt(urlParams.get('albedo') || '', 10);
+    if (Number.isFinite(urlCanopy) && urlCanopy > 0) setCanopy(Math.min(50, urlCanopy));
+    if (Number.isFinite(urlAlbedo) && urlAlbedo > 0) setCoolRoof(Math.min(100, urlAlbedo));
     let lat = parseFloat(urlParams.get('lat') || ''), lng = parseFloat(urlParams.get('lng') || '');
     if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
       const match = searchLocalCities(city, 1);

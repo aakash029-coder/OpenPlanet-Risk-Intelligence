@@ -190,6 +190,11 @@ export default function CompareModule({ baseTarget }: { baseTarget: string }) {
     const label = formatCityCountry(cleanName, city.country);
     setSearchQuery2(label);
     setCity2Geo({ display_name: label, lat: city.latitude, lng: city.longitude });
+    if (typeof window !== 'undefined') {
+      const p = new URLSearchParams(window.location.search);
+      p.set('compare', label);
+      window.history.replaceState(null, '', `${window.location.pathname}?${p.toString()}`);
+    }
     setSuggestions2([]);
     setHighlightedIndex2(-1);
   };
