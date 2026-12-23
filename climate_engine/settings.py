@@ -100,13 +100,17 @@ class Settings(BaseSettings):
             if self.LOG_LEVEL == LogLevel.DEBUG:
                 logger.warning("LOG_LEVEL=DEBUG is set in production — consider INFO or WARNING.")
             secret = self.SECRET_KEY.get_secret_value()
-            if secret == "dev-secret-change-in-production-min32chars":
-                logger.warning("SECRET_KEY is the dev default — set a strong secret in production.")
-            elif len(secret) < 32:
+            if not secret.strip() or secret == "dev-secret-change-in-production-min32chars":
+                raise RuntimeError(
+                    "Refusing to start in production mode: SECRET_KEY is still the default dev value. "
+                    "Set a strong SECRET_KEY environment variable (>= 32 characters)."
+                )
+            if len(secret) < 32:
                 logger.warning("SECRET_KEY is shorter than 32 chars — use a longer key in production.")
-            if self.CORS_ORIGINS == "*":
-                logger.warning(
-                    "CORS_ORIGINS='*' in production — consider restricting to explicit origins."
+            if self.CORS_ORIGINS.strip() == "*" or "*" in self.cors_origin_list:
+                raise RuntimeError(
+                    "Refusing to start in production mode: CORS_ORIGINS='*' is disallowed. "
+                    "Set explicit comma-separated origins in CORS_ORIGINS."
                 )
         return self
 

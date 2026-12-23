@@ -375,7 +375,7 @@ async def _fetch_nominatim_geocoding(
         try:
             nom_headers = {
                 **HEADERS,
-                "User-Agent": "ClimateRisk-Research/2.1 (https://github.com/aakash029-coder/openplanet-climate; officialaakash029@gmail.com)",
+                "User-Agent": "ClimateRisk-Research/2.1 (https://github.com/aakash029-coder/OpenPlanet-Risk-Intelligence; aakash@openplanetrisk.com)",
             }
             await asyncio.sleep(1.1)
             resp = await client.get(url, params=params, headers=nom_headers, timeout=15.0)
@@ -585,7 +585,7 @@ async def _search_nominatim_candidates(
     params = {"q": query, "format": "json", "limit": 10, "addressdetails": 1, "featuretype": "settlement"}
     nom_headers = {
         **HEADERS,
-        "User-Agent": "ClimateRisk-Research/2.1 (https://github.com/aakash029-coder/openplanet-climate; officialaakash029@gmail.com)",
+        "User-Agent": "ClimateRisk-Research/2.1 (https://github.com/aakash029-coder/OpenPlanet-Risk-Intelligence; aakash@openplanetrisk.com)",
     }
 
     async with NOMINATIM_SEMAPHORE:
