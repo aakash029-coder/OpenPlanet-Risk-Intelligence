@@ -12,7 +12,8 @@ export default function BrandLogo({ className = '', size = 'md' }: BrandLogoProp
     <div className={`inline-flex items-center gap-2.5 shrink-0 ${className}`}>
       <img
         src="/logo-mark.png"
-        alt="OpenPlanet"
+        alt=""
+        aria-hidden="true"
         width={isSmall ? 46 : 52}
         height={isSmall ? 32 : 36}
         className={`${isSmall ? 'h-8' : 'h-9'} w-auto object-contain shrink-0 drop-shadow-[0_0_8px_rgba(56,189,248,0.22)]`}

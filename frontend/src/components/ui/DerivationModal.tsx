@@ -389,14 +389,14 @@ export default function DerivationModal({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[120] bg-black/82 flex items-center justify-center p-4 sm:p-6"
+      className="fixed inset-0 z-[70] bg-black/82 flex items-center justify-center py-16 sm:py-20 px-4 sm:px-6 overflow-y-auto"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
       aria-labelledby="derivation-modal-title"
     >
       <div
-        className="w-full max-w-2xl max-h-[calc(100vh-3rem)] flex flex-col bg-[#0D1117] border border-white/[0.12] rounded-2xl shadow-2xl overflow-hidden"
+        className="w-full max-w-2xl max-h-[85vh] flex flex-col bg-[#0D1117] border border-white/[0.12] rounded-2xl shadow-2xl overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Sticky Header */}
@@ -450,7 +450,7 @@ export default function DerivationModal({
               <p className="font-sans text-[12px] font-medium text-[#9AA5B4] mb-2">
                 Governing Equation
               </p>
-              <div className="bg-[#07090D] border border-white/[0.08] rounded-xl px-4 py-3.5 text-[14px] sm:text-[15px] font-sans tabular-nums font-medium text-[#F3F6FA] leading-relaxed overflow-x-auto whitespace-nowrap">
+              <div className="bg-[#07090D] border border-white/[0.08] rounded-xl px-4 py-3.5 text-[14px] sm:text-[15px] font-sans tabular-nums font-medium text-[#F3F6FA] leading-relaxed break-words whitespace-normal overflow-x-auto">
                 {formatFormulaText(section.formula)}
               </div>
             </div>
@@ -468,12 +468,12 @@ export default function DerivationModal({
                   return (
                     <div
                       key={k}
-                      className="bg-[#07090D] border border-white/[0.08] rounded-lg px-3.5 py-2.5 flex items-center justify-between gap-3"
+                      className="bg-[#07090D] border border-white/[0.08] rounded-lg px-3.5 py-2.5 flex items-start justify-between gap-3"
                     >
-                      <span className="font-sans text-[12px] text-[#9AA5B4] truncate">
+                      <span className="font-sans text-[12px] text-[#9AA5B4] break-words whitespace-normal min-w-0 leading-snug">
                         {label}
                       </span>
-                      <span className="font-sans tabular-nums text-[13px] font-medium text-[#F3F6FA] shrink-0">
+                      <span className="font-sans tabular-nums text-[13px] font-medium text-[#F3F6FA] text-right break-words whitespace-normal max-w-[58%] leading-snug">
                         {formatted}
                       </span>
                     </div>

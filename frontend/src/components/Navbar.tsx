@@ -31,7 +31,7 @@ export default function Navbar() {
           href="/"
           className="flex items-center group shrink-0"
           onClick={() => setMobileOpen(false)}
-          aria-label="OpenPlanet Risk Intelligence Home"
+          aria-label="OpenPlanet Risk Intelligence"
         >
           <BrandLogo size="md" />
         </Link>

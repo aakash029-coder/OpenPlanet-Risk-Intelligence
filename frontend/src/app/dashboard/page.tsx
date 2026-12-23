@@ -195,7 +195,7 @@ function ExportDataMenu({
           if (!open) updateCoords();
           setOpen((v) => !v);
         }}
-        aria-label="Export open climate data"
+        aria-label={exportedFmt ? `Exported ${exportedFmt}` : 'Export data'}
         aria-haspopup="menu"
         aria-expanded={open}
         className={
@@ -325,12 +325,14 @@ function DashboardPageInner() {
 
       {/* Mobile warning modal */}
       {showWarningModal && (
-        <div className="fixed inset-0 z-[999] flex items-center justify-center bg-[#05070A]/92 p-4">
+        <div className="fixed inset-0 z-[9100] flex items-center justify-center bg-[#05070A]/92 p-4">
           <div className="relative w-full max-w-sm overflow-hidden animate-fadeSlideUp"
                style={{ background: 'var(--panel)', border: '1px solid var(--hairline)' }}>
             <div className="h-px w-full" style={{ background: 'linear-gradient(90deg, transparent, rgba(255,255,255,0.10), transparent)' }} />
             <div className="p-8">
               <button onClick={dismissWarning}
+                      type="button"
+                      aria-label="Close mobile notice"
                       className="absolute top-4 right-4 w-9 h-9 flex items-center justify-center transition-colors hover:text-white"
                       style={{ color: 'var(--muted)' }}>
                 <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -418,7 +420,7 @@ function DashboardPageInner() {
               </div>
               <button
                 onClick={handleCopyLink}
-                aria-label="Copy shareable link"
+                aria-label={linkCopied ? 'Copied' : 'Copy link'}
                 className="flex items-center gap-1.5 px-2.5 py-1 rounded-[4px] font-sans text-xs font-medium transition-colors duration-150 hover:text-white"
                 style={{ color: linkCopied ? 'var(--positive)' : 'var(--muted)', border: '1px solid var(--hairline)', background: 'var(--raised)' }}
               >
@@ -488,7 +490,7 @@ function DashboardPageInner() {
 
             <button
               onClick={handleCopyLink}
-              aria-label="Copy shareable link"
+              aria-label={linkCopied ? 'Copied' : 'Copy link'}
               className="w-full min-h-[44px] rounded-md text-[13px] font-sans font-medium transition-colors duration-150 hover:text-white hover:border-white/[0.20] flex md:hidden items-center justify-center gap-2"
               style={{
                 border: '1px solid var(--hairline)',

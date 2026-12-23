@@ -370,9 +370,9 @@ export const LeftPanel = React.memo(function LeftPanel({
         </div>
       )}
 
-      <div className="flex flex-col gap-4 flex-1 min-h-0 overflow-visible lg:overflow-hidden">
+      <div className="flex flex-col gap-2.5 flex-1 min-h-0 overflow-visible lg:overflow-y-auto custom-scrollbar pb-2">
         {/* Primary Control Form — tightly stacked in natural visual flow */}
-        <div className="px-4 pt-3.5">
+        <div className="px-3.5 pt-2.5">
           {/* LOCATION SEARCH */}
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
@@ -451,7 +451,7 @@ export const LeftPanel = React.memo(function LeftPanel({
                     setHighlightedIndex(-1);
                     inputRef.current?.focus();
                   }}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white transition-colors p-1"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 w-6 h-6 min-w-6 min-h-6 flex items-center justify-center rounded text-slate-400 hover:text-white transition-colors"
                   aria-label="Clear location search"
                 >
                   <X size={12} />
@@ -849,7 +849,7 @@ export const RightPanel = React.memo(function RightPanel({ isInitialized, isLoad
     confTier === 'HIGH'
       ? {
           text: 'Calibrated · ERA5 + CMIP6',
-          cls: 'text-[#5E8C6A] border-[#5E8C6A]/30 bg-[#5E8C6A]/10',
+          cls: 'text-[#82C093] border-[#82C093]/35 bg-[#82C093]/10',
         }
       : confTier === 'LOW_PROXY'
       ? {
