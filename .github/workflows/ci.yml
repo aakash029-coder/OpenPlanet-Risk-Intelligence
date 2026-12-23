@@ -28,7 +28,7 @@ jobs:
       - name: Run offline dataset & biome audit
         run: python scripts/audit_dataset.py
       - name: Run offline pytest suite
-        run: pytest tests/ -q
+        run: python -m pytest tests/ -q
 
   frontend:
     name: Frontend Typecheck, Lint, Tests & Build
@@ -67,7 +67,7 @@ jobs:
       - name: Check for tracked secrets and hardcoded local paths
         run: |
           ! git ls-files | grep -E '(^|/)\.env$|\.pem$|\.key$|gee-key\.json$'
-          ! git grep -n '/Users/' -- . ':!.github/workflows/ci.yml' ':!tests/*'
+          ! git grep -nE '/Users/[a-zA-Z0-9._-]+/' -- . ':!tests/*'
       - name: Validate YAML workflows, issue templates, and CITATION.cff
         run: |
           python - <<'PY'
