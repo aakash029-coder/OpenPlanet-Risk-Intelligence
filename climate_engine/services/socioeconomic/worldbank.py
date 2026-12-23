@@ -10,7 +10,7 @@ from typing import Any, Dict, Optional
 import httpx
 import pycountry
 
-from .fallback import _OFFLINE_VAULT, COUNTRY_TO_TIER, DEFAULT_TIER, get_tier_for_country
+from .fallback import _OFFLINE_VAULT, get_tier_for_country
 
 logger = logging.getLogger(__name__)
 

@@ -3,11 +3,10 @@ climate_engine/api/physics/mortality.py — Gasparrini et al. (2017) heat-attrib
 """
 from __future__ import annotations
 
+import json
 import logging
 import math
-import json
 import os
-from typing import Optional
 
 from climate_engine.api.errors import ScientificDataUnavailableError
 

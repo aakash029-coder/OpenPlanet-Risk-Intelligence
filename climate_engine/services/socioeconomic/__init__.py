@@ -19,24 +19,35 @@ from typing import Any, Dict, Optional
 
 import httpx
 
-from .fallback import _CITY_VAULT, _OFFLINE_VAULT, COUNTRY_TO_TIER, DEFAULT_TIER, get_tier_for_country
-from .worldbank import BoundedTTLCache, _country_cache, fetch_country_indicators, iso2_to_iso3
-from .population import _metro_pop_lookup, validate_census_data, compute_metro_population, _fetch_openmeteo_population
+from .fallback import (
+    _CITY_VAULT,
+    _OFFLINE_VAULT,
+    COUNTRY_TO_TIER,
+    DEFAULT_TIER,
+    get_tier_for_country,
+)
+from .geocoding import (
+    HEADERS,
+    GeocodingCandidate,
+    GeocodingResult,
+    geocode_city,
+    search_geocode_candidates,
+)
+from .population import (
+    _fetch_openmeteo_population,
+    _metro_pop_lookup,
+    compute_metro_population,
+    validate_census_data,
+)
+from .ucdb_store import UcdbStore, get_ucdb_store
 from .vulnerability import (
+    apply_metro_gdp_cap,
     compute_median_age,
     compute_urban_productivity_ratio,
     compute_vulnerability_breakdown,
     compute_vulnerability_multiplier,
-    apply_metro_gdp_cap,
 )
-from .ucdb_store import UcdbStore, get_ucdb_store
-from .geocoding import (
-    geocode_city,
-    search_geocode_candidates,
-    GeocodingResult,
-    GeocodingCandidate,
-    HEADERS,
-)
+from .worldbank import BoundedTTLCache, _country_cache, fetch_country_indicators, iso2_to_iso3
 
 logger = logging.getLogger(__name__)
 

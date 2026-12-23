@@ -15,7 +15,6 @@ import httpx
 from climate_engine.api._helpers import (
     _CITY_COORDS,
     _coords_vault_key,
-    _data_unavailable,
     _generate_hex_grid_data,
     _is_high_emission,
     _iso2_to_iso3,

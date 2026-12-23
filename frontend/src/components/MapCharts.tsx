@@ -408,7 +408,7 @@ function computeNiceEconAxis(maxVal: number): { topTick: number; ticks: number[]
   return { topTick, ticks };
 }
 
-export const AnalyticsSection = React.memo(({
+export const AnalyticsSection = React.memo(function AnalyticsSection({
   isLoading,
   isInitialized,
   chartData,
@@ -434,7 +434,7 @@ export const AnalyticsSection = React.memo(({
   coolRoof?: number;
   ssp?: string;
   biomeCoolingParams?: { canopyMax: number; albedoMax: number; koppen?: string };
-}) => {
+}) {
   const overallReduction = (() => {
     if (!mitigatedData || !baseDeathsNum || isNaN(baseDeathsNum) || baseDeathsNum === 0) return 0;
     const saved = parseFloat(mitigatedData.savedDeathsNum) || 0;
@@ -451,17 +451,20 @@ export const AnalyticsSection = React.memo(({
     koppen: biomeCoolingParams?.koppen,
   });
 
+  const rawHeatwave = chartData?.heatwave;
   const normalizedHeatwave = React.useMemo(() => {
-    if (!chartData?.heatwave || chartData.heatwave.length === 0) return [];
-    const list = chartData.heatwave.map((d: any) => {
-      const val = Math.round(Number(d.val ?? 0));
-      return {
-        ...d,
-        val,
-        ...(isAdapting ? { adaptVal: Math.max(0, Math.round(val - chartCooling * 3.5)) } : {}),
-      };
-    });
-    const has2050 = list.some((d: any) => String(d.year) === '2050');
+    if (!rawHeatwave || rawHeatwave.length === 0) return [];
+    const list: Array<{ year: string | number; val: number; adaptVal?: number; [k: string]: unknown }> =
+      rawHeatwave.map((d: { year?: string | number; val?: number; [k: string]: unknown }) => {
+        const val = Math.round(Number(d.val ?? 0));
+        return {
+          ...d,
+          year: d.year ?? '',
+          val,
+          ...(isAdapting ? { adaptVal: Math.max(0, Math.round(val - chartCooling * 3.5)) } : {}),
+        };
+      });
+    const has2050 = list.some((d) => String(d.year) === '2050');
     if (!has2050) {
       const p2050 = projection && projection.year === 2050 ? Math.round(projection.heatwave_days) : null;
       const last = list[list.length - 1];
@@ -476,15 +479,16 @@ export const AnalyticsSection = React.memo(({
       });
     }
     return list;
-  }, [chartData?.heatwave, projection, isAdapting, chartCooling]);
+  }, [rawHeatwave, projection, isAdapting, chartCooling]);
 
+  const rawEconomic = chartData?.economic;
   const economicChartData = React.useMemo(() => {
-    if (!chartData?.economic) return [];
+    if (!rawEconomic) return [];
     const econRatio =
       isAdapting && projection && projection.economic_decay_usd > 0 && mitigatedData?.lossNum != null
         ? Math.max(0, Math.min(1, mitigatedData.lossNum / projection.economic_decay_usd))
         : null;
-    return chartData.economic.map((d: any) => {
+    return rawEconomic.map((d: Record<string, unknown>) => {
       const noAction = Number(d.noAction ?? 0);
       if (!isAdapting) return { ...d, adapt: null };
       if (econRatio != null) {

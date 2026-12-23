@@ -1,13 +1,14 @@
 /**
  * lib/adaptationPhysics.ts — Climate-aware global adaptation cooling & physics-input mitigation.
  *
- * Applies canopy/albedo dry-bulb cooling directly to temperature model inputs (TXx, Tx5d, T_mean,
- * heatwave days) and applies biome-aware wet-bulb attenuation (humid Am/Af/Cfa biomes dampen
- * wet-bulb cooling via evapotranspiration), then re-evaluates Gasparrini (2017) mortality and
- * Burke (2018) + Dunne (2013)/Kjellstrom (2018) WBGT economics on the cooled inputs.
+ * Mirrors the canonical Python backend modules:
+ *   - `climate_engine/api/physics/climate_intelligence.py` (`compute_biome_cooling`, identity 1.0 multipliers)
+ *   - `climate_engine/api/physics/mortality.py` (`_gasparrini_mortality`, saturated β = 0.0801)
+ *   - `climate_engine/api/physics/economics.py` (`compute_hybrid_economic_breakdown`, Burke 2018 + Dunne 2013/Kjellstrom 2018)
  *
- * Shared by Dashboard, Deep Dive, ROI Engine, Charts, and Compare so every tab produces
- * identical, physically distinct % reductions for mortality, economic loss, and wet-bulb.
+ * Units: temperatures in °C, percentages in 0–100, economic losses in nominal USD/yr,
+ * mortality in attributable deaths/yr. Shared by Dashboard, Deep Dive, ROI Engine, Charts,
+ * and Compare so every tab outputs identical reductions.
  */
 
 export function getAdaptationMultipliers(

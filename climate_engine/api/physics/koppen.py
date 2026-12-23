@@ -26,18 +26,18 @@ import logging
 from typing import List, Optional, Tuple
 
 from climate_engine.api.errors import ScientificDataUnavailableError
+
 from .climate_intelligence import (
-    KoppenMacro,
-    ClimateIntelligence,
-    _TROPICAL_HUMID,
-    _TROPICAL_SAVANNA,
     _ARID_HOT_DESERT,
     _ARID_HOT_STEPPE,
-    _MEDITERRANEAN,
-    _TEMPERATE_OCEANIC,
-    _CONTINENTAL_HUMID,
     _BOREAL,
+    _CONTINENTAL_HUMID,
+    _MEDITERRANEAN,
     _POLAR,
+    _TEMPERATE_OCEANIC,
+    _TROPICAL_HUMID,
+    _TROPICAL_SAVANNA,
+    ClimateIntelligence,
 )
 
 logger = logging.getLogger(__name__)

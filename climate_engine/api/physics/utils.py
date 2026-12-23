@@ -3,9 +3,9 @@ climate_engine/api/physics/utils.py — Shared utilities for the physics layer.
 """
 from __future__ import annotations
 
+import asyncio
 import logging
 import time
-import asyncio
 
 logger = logging.getLogger(__name__)
 

@@ -22,6 +22,7 @@ data. See tests/test_science_formulas.py for assertions pinning both regimes.
 """
 
 from __future__ import annotations
+
 import math
 from dataclasses import dataclass
 

@@ -11,17 +11,17 @@ Tier 4 (Emergency): NASA POWER reanalysis monthly    (power.larc.nasa.gov)
 If all 4 tiers are exhausted, raises ValueError — no arithmetic fallbacks.
 """
 
-import logging
 import asyncio
+import logging
 import math
-import time
 import os
+import threading
+import time
 import urllib.parse
-from typing import Dict, Any, Optional
+from collections import OrderedDict
+from typing import Any, Dict, Optional
 
 import httpx
-from collections import OrderedDict
-import threading
 
 from climate_engine.services.disk_cache import disk_get, disk_set
 

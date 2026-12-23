@@ -1,8 +1,11 @@
 /**
  * lib/assumedBands.ts — Shared assumed screening bands & heuristic bounds.
  *
- * Parity-locked against climate_engine/science/assumed_bands.json.
- * Status: "assumed" — unchanged from Phase 1; pending Phase 3 scientific review.
+ * Parity-locked against `climate_engine/science/assumed_bands.json` and
+ * `climate_engine/science/assumed_bands.py` (enforced by `tests/ts_python_parity.test.mjs`).
+ *
+ * Units: `*_pct` in 0–100%, `*_c` in °C, `hw_days_per_cooling_c` in days/°C,
+ * `*_weight` / `*_cap` dimensionless fractions.
  */
 
 export const ASSUMED_BANDS = {

@@ -5,15 +5,16 @@ import json
 import os
 import tempfile
 import time
+from unittest.mock import MagicMock, PropertyMock, patch
+
 import pytest
-from unittest.mock import patch, MagicMock, PropertyMock
 from fastapi import Request
 from fastapi.testclient import TestClient
 
-from climate_engine.services.disk_cache import disk_get, disk_set, _path_for
+from climate_engine.api.main import create_app
+from climate_engine.services.disk_cache import _path_for, disk_get, disk_set
 from climate_engine.services.historical_service import _BoundedCache
 from climate_engine.services.socioeconomic.worldbank import BoundedTTLCache
-from climate_engine.api.main import create_app
 
 
 def test_disk_cache_roundtrip_and_ttl():

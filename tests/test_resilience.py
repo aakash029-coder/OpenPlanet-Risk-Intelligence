@@ -6,11 +6,13 @@ instead of silently substituting fallbacks).
 from __future__ import annotations
 
 import pytest
-
 from offline_fallbacks import (
     ipcc_deterministic_projection as _ipcc_deterministic_projection,
+)
+from offline_fallbacks import (
     latitude_only_macro as _latitude_only_macro,
 )
+
 from climate_engine.services.socioeconomic.population import validate_census_data
 
 

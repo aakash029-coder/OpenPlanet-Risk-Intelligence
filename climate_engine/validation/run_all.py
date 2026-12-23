@@ -14,14 +14,15 @@ Expected runtime: < 1 second (pure computation, no network calls).
 """
 
 from __future__ import annotations
-import sys
-from ._core import BacktestResult
 
-from .paris_2003_backtest  import run as run_paris
-from .india_2015_backtest  import run as run_india
+import sys
+
+from ._core import BacktestResult
 from .chicago_1995_backtest import run as run_chicago
-from .moscow_2010_backtest import run as run_moscow
 from .england_2022_backtest import run as run_england
+from .india_2015_backtest import run as run_india
+from .moscow_2010_backtest import run as run_moscow
+from .paris_2003_backtest import run as run_paris
 
 
 def _run_silent(fn) -> BacktestResult:
@@ -93,7 +94,6 @@ def main() -> None:
     print("  Duration vs accuracy pattern:")
     sorted_r = sorted(results, key=lambda r: r.duration_days)
     for r in sorted_r:
-        bar_len = max(1, 40 - int(abs(r.error_pct) / 4))
         direction = "↓" if r.error_pct < 0 else "↑"
         print(f"    {r.duration_days:>3}d  {r.error_pct:>+6.1f}%  {direction}  {r.event_name}")
 

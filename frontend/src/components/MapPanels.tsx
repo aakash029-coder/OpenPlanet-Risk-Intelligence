@@ -156,12 +156,12 @@ const REGION_CHIPS: ReadonlyArray<{ id: RegionFilter; label: string }> = [
 ];
 
 /* ─── LEFT PANEL ─── */
-export const LeftPanel = React.memo(({
+export const LeftPanel = React.memo(function LeftPanel({
   selectedCity, searchQuery, setSearchQuery, suggestions, setSuggestions, setSelectedCity,
   koppenFilter = 'ALL', setKoppenFilter, regionFilter = 'GLOBAL', setRegionFilter,
   year, setYear, ssp, setSsp, handleInitialize, isLoading, isInitialized, canGenerate,
   canopy, coolRoof, handleMitigationChange, isSimulating, isSearchingRemote, climateIntelligence, urbanProfile,
-}: LeftPanelProps) => {
+}: LeftPanelProps) {
   const maxCanopyCap =
     urbanProfile?.max_feasible_canopy_increase_pct != null
       ? Math.max(5, Math.round(urbanProfile.max_feasible_canopy_increase_pct))
@@ -792,7 +792,7 @@ const LineageBadge = ({ metadata }: { metadata: { data_lineage: 'empirical_api' 
 };
 
 /* ─── RIGHT PANEL ─── */
-export const RightPanel = React.memo(({ isInitialized, isLoading = false, selectedCity, year, isSimulating, mitigatedData, openAudit, lossLabel, confidence }: {
+export const RightPanel = React.memo(function RightPanel({ isInitialized, isLoading = false, selectedCity, year, isSimulating, mitigatedData, openAudit, lossLabel, confidence }: {
   isInitialized: boolean;
   isLoading?: boolean;
   selectedCity?: PanelSelectedCity | null;
@@ -802,7 +802,7 @@ export const RightPanel = React.memo(({ isInitialized, isLoading = false, select
   openAudit: (k: 'mortality' | 'economics' | 'wetbulb') => void;
   lossLabel?: string;
   confidence?: { tier?: string; label?: string; uncertainty_note?: string } | null;
-}) => {
+}) {
   const { primaryData, primaryLoading } = useClimateData();
 
   const isResolving = isLoading || primaryLoading;

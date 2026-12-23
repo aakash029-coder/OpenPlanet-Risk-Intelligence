@@ -24,7 +24,9 @@ Run
 """
 
 from __future__ import annotations
+
 import sys
+
 from ._core import run_backtest
 
 NOTES = [

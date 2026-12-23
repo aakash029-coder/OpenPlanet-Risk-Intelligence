@@ -19,12 +19,11 @@ from fastapi import HTTPException, status
 from global_land_mask import globe
 
 from climate_engine.api.physics import (
-    ClimateZone,
-    ZoneClassification,
-    detect_climate_archetype,
-    H3CoverageResult,
-    get_city_hexagons,
     ISO3_MAP,
+    ClimateZone,
+    H3CoverageResult,
+    detect_climate_archetype,
+    get_city_hexagons,
 )
 
 logger = logging.getLogger(__name__)

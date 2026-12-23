@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import Link from 'next/link';
 
 interface Props {
   children: React.ReactNode;
@@ -106,20 +107,20 @@ export class ErrorBoundary extends React.Component<Props, State> {
           >
             Retry
           </button>
-          <a
+          <Link
             href="/"
             className="font-sans text-[13px] font-medium px-5 py-2.5 rounded-lg transition-colors duration-150 hover:text-white"
             style={{ border: '1px solid var(--hairline)', color: 'var(--muted)', background: 'transparent' }}
           >
             Go Home
-          </a>
-          <a
+          </Link>
+          <Link
             href="/dashboard?tab=Methodology"
             className="font-sans text-[13px] font-medium px-5 py-2.5 rounded-lg transition-colors duration-150 hover:text-white"
             style={{ border: '1px solid var(--hairline)', color: 'var(--muted)', background: 'transparent' }}
           >
             Open Methodology
-          </a>
+          </Link>
         </div>
       </div>
     );

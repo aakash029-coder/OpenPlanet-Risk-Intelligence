@@ -9,21 +9,21 @@ Existing importers continue to work:
     etc.
 """
 from climate_engine.services.socioeconomic import (  # noqa: F401
-    fetch_live_socioeconomics,
-    get_socioeconomic_profile,
-    geocode_city,
-    search_geocode_candidates,
-    GeocodingResult,
     GeocodingCandidate,
-    get_cache_stats,
-    invalidate_city_cache,
+    GeocodingResult,
+    fetch_live_socioeconomics,
     flush_all_caches,
+    geocode_city,
+    get_cache_stats,
+    get_socioeconomic_profile,
+    invalidate_city_cache,
+    search_geocode_candidates,
 )
 from climate_engine.services.socioeconomic.geocoding import (  # noqa: F401
     _country_codes_from_hint,
     _prepare_geocoding_query,
-    _select_openmeteo_hit,
     _select_nominatim_hit,
+    _select_openmeteo_hit,
 )
 
 __all__ = [

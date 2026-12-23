@@ -5,9 +5,9 @@ feature ranking and null-island rejection (the Lisbon-339 m root cause).
 from __future__ import annotations
 
 from climate_engine.services.socioeconomic.geocoding import (
-    _rank_photon_features,
-    _photon_feature_rank,
     _is_null_island,
+    _photon_feature_rank,
+    _rank_photon_features,
 )
 
 # Real Photon response shape for "Lisbon" (county boundary first, city second).

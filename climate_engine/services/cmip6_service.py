@@ -13,19 +13,19 @@ Projection pipeline:
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import math
-import asyncio
+import threading
 import time
-from typing import List, Dict, Optional
+from collections import OrderedDict
+from typing import Dict, List, Optional
 
 import httpx
-from collections import OrderedDict
-import threading
 
 from climate_engine.api.errors import ScientificDataUnavailableError
-from climate_engine.settings import settings
 from climate_engine.services.disk_cache import disk_get, disk_set
+from climate_engine.settings import settings
 
 logger = logging.getLogger(__name__)
 

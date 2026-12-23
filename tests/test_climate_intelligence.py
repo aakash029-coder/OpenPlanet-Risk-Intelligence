@@ -43,15 +43,12 @@ Run: pytest tests/test_climate_intelligence.py -v
 """
 
 import json
-import pytest
 
 from climate_engine.api.physics.climate_intelligence import (
     KoppenMacro,
-    ClimateIntelligence,
     classify_climate_intelligence,
     climate_intelligence_to_dict,
 )
-
 
 # ── Tropical zone ──────────────────────────────────────────────────────────────
 

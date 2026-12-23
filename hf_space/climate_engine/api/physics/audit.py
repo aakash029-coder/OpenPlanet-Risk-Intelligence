@@ -7,12 +7,12 @@ import math
 from typing import Optional
 
 from .climate_zone import ZoneClassification, detect_climate_archetype
-from .mortality import _HEAT_BETA, _saturating_temp_excess, _AF_MAX, _gasparrini_mortality
 from .economics import (
     _format_usd_compact,
     compute_hybrid_economic_breakdown,
     describe_economic_scope,
 )
+from .mortality import _AF_MAX, _HEAT_BETA, _gasparrini_mortality, _saturating_temp_excess
 from .wetbulb import _stull_wetbulb
 
 
@@ -83,10 +83,6 @@ def _build_audit_trail(
     base_pct = float(econ_bd["baseline_pct_gdp"])
     shock_pct = float(econ_bd["shock_pct_gdp"])
     total_pct = float(econ_bd["total_pct_gdp"])
-    raw_base_loss = float(econ_bd["raw_baseline_loss_usd"])
-    raw_shock_loss = float(econ_bd["raw_shock_loss_usd"])
-    raw_base_pct = float(econ_bd["raw_baseline_pct_gdp"])
-    raw_shock_pct = float(econ_bd["raw_shock_pct_gdp"])
     adapt_thresh = float(econ_bd["adaptation_threshold_c"])
 
     raw_sum = base_loss + shock_loss

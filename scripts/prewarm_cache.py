@@ -21,14 +21,15 @@ import time
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
-from climate_engine.services.socioeconomic import geocode_city  # noqa: E402
+import httpx  # noqa: E402
+
 from climate_engine.services.cmip6_service import (  # noqa: E402
+    fetch_cmip6_projection,
     fetch_era5_bundle,
     fetch_historical_baseline_full,
-    fetch_cmip6_projection,
     fetch_wetbulb_profile,
 )
-import httpx  # noqa: E402
+from climate_engine.services.socioeconomic import geocode_city  # noqa: E402
 
 VAULT_PATH = os.path.join(
     os.path.dirname(__file__), "..", "climate_engine", "data", "city_vault.json"

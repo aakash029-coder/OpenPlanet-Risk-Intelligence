@@ -25,10 +25,10 @@ REPO_ID = "albus2903/openplanet-engine"
 
 # Dynamically enumerated runtime files inside climate_engine/ (synced with check_hf_sync.py)
 try:
-    from check_hf_sync import iter_canonical_files, main as _sync_check  # type: ignore
+    from check_hf_sync import iter_canonical_files  # type: ignore
 except ImportError:
     sys.path.insert(0, str(Path(__file__).resolve().parent))
-    from check_hf_sync import iter_canonical_files, main as _sync_check  # type: ignore
+    from check_hf_sync import iter_canonical_files  # type: ignore
 
 
 def get_files_to_sync() -> list[tuple[str, str]]:

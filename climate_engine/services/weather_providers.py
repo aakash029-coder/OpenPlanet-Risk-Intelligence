@@ -8,13 +8,9 @@ Providers can be replaced without breaking data validation or climate calculatio
 
 from __future__ import annotations
 
-import asyncio
 import logging
 import os
-import urllib.parse
 from typing import Any, Dict, Optional, Protocol
-
-import httpx
 
 logger = logging.getLogger(__name__)
 

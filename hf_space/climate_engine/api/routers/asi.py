@@ -13,25 +13,24 @@ import json
 import logging
 import re
 import uuid
-from typing import Optional
 
 import httpx
 from fastapi import Request
 from fastapi.routing import APIRouter
 from pydantic import BaseModel
 
+from climate_engine.api._helpers import _CITY_COORDS, _coords_vault_key
+from climate_engine.api.physics import (
+    _fetch_era5_humidity_p95,
+    _stull_wetbulb,
+    detect_climate_archetype,
+)
 from climate_engine.services.cmip6_service import (
-    fetch_historical_baseline_full,
     fetch_cmip6_projection,
+    fetch_historical_baseline_full,
     fetch_wetbulb_profile,
 )
 from climate_engine.services.socioeconomic_service import geocode_city
-from climate_engine.api.physics import (
-    detect_climate_archetype,
-    _fetch_era5_humidity_p95,
-    _stull_wetbulb,
-)
-from climate_engine.api._helpers import _coords_vault_key, _CITY_COORDS
 
 logger = logging.getLogger(__name__)
 

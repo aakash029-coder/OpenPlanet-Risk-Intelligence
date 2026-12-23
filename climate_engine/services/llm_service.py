@@ -20,7 +20,7 @@ import os
 import re
 import time
 from collections import OrderedDict
-from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from typing import Any, Callable, Dict, Optional
 
 import httpx

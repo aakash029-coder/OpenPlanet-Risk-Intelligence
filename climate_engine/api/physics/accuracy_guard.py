@@ -23,7 +23,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List
 
 # Physical / plausibility bounds (shared with the offline harness).
 ELEVATION_MIN_M = -450.0          # Dead Sea shore ≈ −430 m

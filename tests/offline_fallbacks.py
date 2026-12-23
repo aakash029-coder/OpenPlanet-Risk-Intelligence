@@ -7,12 +7,12 @@ unit tests in tests/.
 from __future__ import annotations
 
 from climate_engine.api.physics.climate_intelligence import (
-    ClimateIntelligence,
     _BOREAL,
     _CONTINENTAL_HUMID,
     _MEDITERRANEAN,
     _POLAR,
     _TROPICAL_SAVANNA,
+    ClimateIntelligence,
 )
 from climate_engine.services.cmip6_service import _SSP_GLOBAL_DELTA_2050_C
 

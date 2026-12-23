@@ -25,20 +25,20 @@ from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from slowapi.middleware import SlowAPIMiddleware
 
-from climate_engine.settings import settings
-from climate_engine.api.security import (
-    add_security_headers,
-    inject_request_id,
-    limiter,
-    get_rate_limit_string,
-)
-from climate_engine.services.socioeconomic_service import search_geocode_candidates
+from climate_engine.api.routers.analysis import router as analysis_router
+from climate_engine.api.routers.asi import router as asi_router
+from climate_engine.api.routers.climate import router as climate_router
 
 # Route sub-modules
 from climate_engine.api.routers.predict import router as predict_router
-from climate_engine.api.routers.climate import router as climate_router
-from climate_engine.api.routers.analysis import router as analysis_router
-from climate_engine.api.routers.asi import router as asi_router
+from climate_engine.api.security import (
+    add_security_headers,
+    get_rate_limit_string,
+    inject_request_id,
+    limiter,
+)
+from climate_engine.services.socioeconomic_service import search_geocode_candidates
+from climate_engine.settings import settings
 
 logger = logging.getLogger(__name__)
 
@@ -53,21 +53,22 @@ def create_app() -> FastAPI:
             "survivability for any coordinate on Earth.\n\n"
             "**All outputs are directional macro-scale proxies** derived from public "
             "datasets and peer-reviewed methods (Gasparrini 2017, Burke 2018, "
-            "Stull 2011, Sherwood & Huber 2010) — not certified forecasts or "
-            "financial instruments. Every response carries a `metadata.data_lineage` "
-            "field; `statistical_fallback` means an upstream API failed and a "
-            "latitude-model estimate was substituted (treat as order-of-magnitude).\n\n"
-            "Source & full methodology: https://github.com/aakash029-coder/openplanet-climate"
+            "Stull 2011, Sherwood & Huber 2010, Vecellio 2022, Raymond 2020) — not "
+            "certified forecasts or financial instruments. Missing upstream scientific "
+            "inputs raise HTTP 503 (`ScientificDataUnavailableError`) rather than "
+            "substituting silent fallbacks.\n\n"
+            "Source & full methodology: https://github.com/aakash029-coder/OpenPlanet-Risk-Intelligence"
         ),
         version="2.0.0",
         contact={
-            "name": "OpenPlanet",
-            "url": "https://github.com/aakash029-coder/openplanet-climate",
+            "name": "OpenPlanet Risk Intelligence",
+            "url": "https://github.com/aakash029-coder/OpenPlanet-Risk-Intelligence",
         },
         license_info={"name": "MIT", "url": "https://opensource.org/licenses/MIT"},
         openapi_tags=[
-            {"name": "climate", "description": "Climate-risk projection endpoints."},
-            {"name": "ops", "description": "Liveness and operational probes."},
+            {"name": "climate", "description": "Canonical city heat-risk projections, H3 grids, and socioeconomic profiles."},
+            {"name": "analysis", "description": "Asynchronous climate-economics narrative analyst summaries."},
+            {"name": "ops", "description": "Liveness, readiness, and geocoding utility probes."},
         ],
         docs_url="/docs",
         redoc_url="/redoc",

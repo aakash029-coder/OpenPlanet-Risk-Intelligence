@@ -8,8 +8,6 @@ network access.
 """
 from __future__ import annotations
 
-import math
-
 from climate_engine.api.physics.accuracy_guard import verify_prediction
 
 

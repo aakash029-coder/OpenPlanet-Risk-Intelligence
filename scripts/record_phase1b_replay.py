@@ -190,6 +190,7 @@ async def _replay_run(out_path: str, is_legacy: bool = False) -> None:
     try:
         if is_legacy:
             from fastapi.testclient import TestClient
+
             from climate_engine.api.main import app
             client = TestClient(app)
             for c in CITIES:
@@ -230,6 +231,7 @@ async def _replay_run(out_path: str, is_legacy: bool = False) -> None:
                     }
         else:
             from fastapi.testclient import TestClient
+
             from climate_engine.api.main import app
             client = TestClient(app)
             for c in CITIES:

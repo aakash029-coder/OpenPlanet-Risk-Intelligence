@@ -9,21 +9,20 @@ from __future__ import annotations
 
 import logging
 import re
-
 from typing import Any, Dict, Optional
 
 from fastapi import Request, Response
 from fastapi.routing import APIRouter
 from pydantic import BaseModel, Field
 
+from climate_engine.api.schemas import CompareAnalysisRequest, ResearchAIRequest
 from climate_engine.api.security import get_rate_limit_string, limiter
-from climate_engine.api.schemas import ResearchAIRequest, CompareAnalysisRequest
 from climate_engine.services.llm_service import (
-    generate_strategic_analysis,
-    generate_strategic_analysis_raw,
-    generate_deterministic_research_narrative,
     generate_compare_analysis,
     generate_deterministic_compare_narrative,
+    generate_deterministic_research_narrative,
+    generate_strategic_analysis,
+    generate_strategic_analysis_raw,
 )
 
 

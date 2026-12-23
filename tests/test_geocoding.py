@@ -74,6 +74,7 @@ def test_null_island_rejection():
 
 def test_hard_guardrail_rejects_null_island():
     from fastapi.testclient import TestClient
+
     from climate_engine.api.main import app
     client = TestClient(app)
     response = client.post("/api/climate-risk", json={

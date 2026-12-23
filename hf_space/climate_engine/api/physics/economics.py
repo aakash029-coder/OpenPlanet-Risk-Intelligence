@@ -5,13 +5,14 @@ from __future__ import annotations
 
 import math
 
-from .wetbulb import _stull_wetbulb
 from climate_engine.science import (
     compute_ac_shield,
     compute_outdoor_labor_share,
     compute_udi_wbt_offset,
     get_climate_regime,
 )
+
+from .wetbulb import _stull_wetbulb
 
 
 def apply_burke_formula(gdp_share: float, t_mean: float) -> float:

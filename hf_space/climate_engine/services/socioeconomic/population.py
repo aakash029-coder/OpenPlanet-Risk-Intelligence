@@ -9,7 +9,7 @@ from typing import Optional
 
 import httpx
 
-from .fallback import _METRO_KEYED, get_tier_for_country
+from .fallback import _METRO_KEYED
 
 logger = logging.getLogger(__name__)
 

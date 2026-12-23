@@ -7,18 +7,21 @@ Includes:
 """
 from __future__ import annotations
 
+import asyncio
 import logging
 import math
-import asyncio
-from typing import Optional
 from dataclasses import dataclass
+from typing import Optional
 
 import httpx
 
 from climate_engine.api.errors import ScientificDataUnavailableError
+
 from .climate_zone import ClimateZone
 from .utils import (
-    _ERA5_CACHE, _cache_get, _cache_set,
+    _ERA5_CACHE,
+    _cache_get,
+    _cache_set,
     rate_limit_lock,
 )
 
@@ -46,7 +49,7 @@ async def _fetch_era5_humidity_p95(lat: float, lng: float) -> float:
     # limit on Hugging Face's shared free-tier IP. Falls back to a latitude model
     # so a rate-limit or data gap never crashes the request.
     try:
-        from climate_engine.services.cmip6_service import fetch_era5_bundle, _warm_season_months
+        from climate_engine.services.cmip6_service import _warm_season_months, fetch_era5_bundle
 
         daily = await fetch_era5_bundle(lat, lng)
         times = daily.get("time", [])

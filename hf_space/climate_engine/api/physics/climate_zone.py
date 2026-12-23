@@ -3,9 +3,9 @@ climate_engine/api/physics/climate_zone.py — Köppen-Geiger inspired climate z
 """
 from __future__ import annotations
 
+from dataclasses import dataclass
 from enum import Enum
 from typing import Optional
-from dataclasses import dataclass
 
 # Forward-declared here so wetbulb.py can import without a circular dep.
 # stull_wetbulb_simple is injected at call site via a lazy import inside

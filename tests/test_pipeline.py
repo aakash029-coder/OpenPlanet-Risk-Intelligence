@@ -9,14 +9,13 @@ detection, H3 spatial helpers, and the country-code map.
 import h3
 
 from climate_engine.api.physics import (
-    ClimateZone,
-    ISO3_MAP,
     _H3_CELL_AREA_KM2,
+    ISO3_MAP,
+    ClimateZone,
     _cap_hexagons,
     _estimate_polygon_area_km2,
     detect_climate_archetype,
 )
-
 
 # ── Climate-zone archetype detection ──────────────────────────────────────────
 

@@ -3,17 +3,17 @@ climate_engine/api/physics/hex_grid.py — H3 hex grid generation and UHI decay.
 """
 from __future__ import annotations
 
-import logging
-import math
 import asyncio
 import json
+import logging
+import math
 import os
 import re
-from typing import Optional
 from dataclasses import dataclass
+from typing import Optional
 
-import httpx
 import h3
+import httpx
 
 from .utils import rate_limit_lock
 

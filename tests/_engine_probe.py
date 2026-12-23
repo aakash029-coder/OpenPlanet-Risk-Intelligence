@@ -15,13 +15,13 @@ from typing import Iterable
 
 import httpx
 
-from climate_engine.services.socioeconomic import geocode_city, fetch_live_socioeconomics
+from climate_engine.api.physics.koppen import classify_koppen_live
 from climate_engine.services.cmip6_service import (
-    fetch_historical_baseline_full,
     fetch_cmip6_projection,
+    fetch_historical_baseline_full,
     fetch_wetbulb_profile,
 )
-from climate_engine.api.physics.koppen import classify_koppen_live
+from climate_engine.services.socioeconomic import fetch_live_socioeconomics, geocode_city
 from climate_engine.services.socioeconomic.worldbank import iso2_to_iso3
 
 

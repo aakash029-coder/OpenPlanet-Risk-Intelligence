@@ -3,8 +3,8 @@ climate_engine/services/socioeconomic/fallback.py — Vault/fallback data loadin
 """
 from __future__ import annotations
 
-import logging
 import json
+import logging
 import os
 from dataclasses import dataclass
 from typing import Dict

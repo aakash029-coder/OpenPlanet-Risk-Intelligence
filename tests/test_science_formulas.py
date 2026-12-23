@@ -16,7 +16,6 @@ import pytest
 from climate_engine.api import physics
 from climate_engine.validation import _core as backtest
 
-
 # ── Constants pinned to the README citations ──────────────────────────────────
 
 def test_heat_beta_is_gasparrini_global_pooled():
@@ -211,11 +210,12 @@ def test_southern_hemisphere_climate_year_groups_djf_contiguously():
 
 
 def test_ssp_pathway_monotonic_warming():
+    from offline_fallbacks import ipcc_deterministic_projection as _ipcc_deterministic_projection
+
     from climate_engine.services.cmip6_service import (
         _ipcc_minimum_delta,
         _ssp_scale_factor,
     )
-    from offline_fallbacks import ipcc_deterministic_projection as _ipcc_deterministic_projection
 
     assert _ssp_scale_factor("ssp126") < _ssp_scale_factor("ssp245") < _ssp_scale_factor("ssp585")
     assert _ipcc_minimum_delta("ssp126", 2050, 1.2) < _ipcc_minimum_delta("ssp245", 2050, 1.2) < _ipcc_minimum_delta("ssp585", 2050, 1.2)
@@ -268,6 +268,7 @@ def test_biome_cooling_is_climate_gated():
 
 def test_hex_grid_domain_and_coastal_small_island_fallback():
     import asyncio
+
     from climate_engine.api._helpers import _compute_color_scale_domain, _generate_hex_grid_data
 
     # Dynamic domain never clamps Dublin (~21..26.5°C) to tropical 34–46°C

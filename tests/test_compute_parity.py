@@ -21,12 +21,12 @@ from fastapi.testclient import TestClient
 
 from climate_engine.api import compute as compute_mod
 from climate_engine.api.errors import ScientificDataUnavailableError
+from climate_engine.api.main import app
 from climate_engine.api.physics.climate_intelligence import (
     classify_climate_intelligence,
     compute_adaptation_multipliers,
 )
 from climate_engine.api.physics.mortality import _fetch_worldbank_death_rate, _gasparrini_mortality
-from climate_engine.api.main import app
 from climate_engine.services import llm_service
 from climate_engine.services.socioeconomic.geocoding import GeocodingResult
 
