@@ -286,7 +286,7 @@ def build_analyst_brief_payload(
     mitigation_reason: Optional[str] = None,
     max_feasible_canopy_increase_pct: Optional[float] = None,
     paintable_roof_fraction_cap: Optional[float] = None,
-    canopy_water_warning: bool = False,
+    canopy_water_warning: Optional[bool] = None,
     canopy_max_c: Optional[float] = None,
     albedo_max_c: Optional[float] = None,
     canopy_offset: int = 0,
@@ -329,7 +329,7 @@ def build_analyst_brief_payload(
         "mitigation_reason": mitigation_reason,
         "max_feasible_canopy_increase_pct": round(float(max_feasible_canopy_increase_pct), 1) if max_feasible_canopy_increase_pct is not None else None,
         "paintable_roof_fraction_cap": round(float(paintable_roof_fraction_cap), 2) if paintable_roof_fraction_cap is not None else None,
-        "canopy_water_warning": bool(canopy_water_warning),
+        "canopy_water_warning": (bool(canopy_water_warning) if canopy_water_warning is not None else None),
         "canopy_max_c": round(float(canopy_max_c), 2) if canopy_max_c is not None else None,
         "albedo_max_c": round(float(albedo_max_c), 2) if albedo_max_c is not None else None,
         "canopy_offset": int(canopy_offset),
@@ -670,6 +670,8 @@ def build_deterministic_analyst_brief(payload: Dict[str, Any]) -> Dict[str, str]
         clean_ws_lbl = raw_ws_lbl.replace("(", "").replace(")", "").strip()
         ws_lbl = f" ({clean_ws_lbl})" if clean_ws_lbl else ""
         hydro_bits.append(f"baseline water stress of {payload['water_stress_score']:.1f}/5{ws_lbl}")
+    elif payload.get("ucdb_id") is not None:
+        hydro_bits.append("baseline water stress unknown (no Aqueduct 4.0 coverage)")
     if payload.get("dominant_flood_type") and payload.get("rx1day_mm") is not None:
         flood_prose = _format_flood_types(str(payload["dominant_flood_type"]))
         unreg_note = (
@@ -737,8 +739,13 @@ def build_deterministic_analyst_brief(payload: Dict[str, Any]) -> Dict[str, str]
         f" Because water stress reaches >=3.0/5, mass irrigation-dependent tree planting faces acute hydrological "
         f"trade-offs, limiting traditional high-irrigation canopy offsets and prioritizing drought-tolerant species "
         f"and cool roofs (active canopy slider +{c_off}%; feasible xeriscape cap {cap_str})."
-        if payload.get("canopy_water_warning")
-        else ""
+        if payload.get("canopy_water_warning") is True
+        else (
+            f" Aqueduct 4.0 water-stress coverage is unavailable for this coordinate; local irrigation feasibility "
+            f"should be verified before mass tree planting (active canopy slider +{c_off}%; open-land cap {cap_str})."
+            if payload.get("water_stress_score") is None and payload.get("ucdb_id") is not None
+            else ""
+        )
     )
 
     canopy_max_c = payload.get("canopy_max_c")

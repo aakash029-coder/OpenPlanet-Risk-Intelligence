@@ -39,7 +39,8 @@ async def _fetch_era5_humidity_p95(lat: float, lng: float) -> float:
     for the temperature baseline so the wet-bulb pair (T, RH) is drawn from
     one consistent climatology.
     """
-    cache_key = f"era5_rh_{round(lat, 2)}_{round(lng, 2)}"
+    from climate_engine.services.cmip6_service import _cell_key
+    cache_key = f"era5_rh_{_cell_key(lat, lng)}"
     cached = _cache_get(_ERA5_CACHE, cache_key)
     if cached is not None:
         return cached

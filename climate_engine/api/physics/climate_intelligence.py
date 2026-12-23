@@ -642,7 +642,9 @@ def compute_biome_cooling(
     else:
         wbt_eff = base_wbt_eff
         wbt_cooling = 0.0
-    canopy_water_warning = bool(water_stress_score is not None and float(water_stress_score) >= 3.0)
+    canopy_water_warning: Optional[bool] = (
+        bool(float(water_stress_score) >= 3.0) if water_stress_score is not None else None
+    )
 
     return {
         "dry_cooling_c": dry_cooling,
