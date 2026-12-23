@@ -645,45 +645,23 @@ export const LeftPanel = React.memo(({
               {/* 1-Click Adaptation Presets */}
               <div className="grid grid-cols-3 gap-1 pb-1">
                 {(() => {
-                  const isConstrained = maxCanopyCap < 20 && maxRoofCap < 30;
-                  const moderateCanopy = maxCanopyCap <= 15
-                    ? Math.max(1, Math.round(maxCanopyCap * 0.5))
-                    : 15;
-                  const moderateRoof = maxRoofCap <= 25
-                    ? Math.max(1, Math.round(maxRoofCap * 0.5))
-                    : 25;
-                  const presets = isConstrained
-                    ? [
-                        { label: 'Baseline', sub: '0/0%', c: 0, a: 0 },
-                        {
-                          label: 'Partial',
-                          sub: `+${Math.max(1, Math.round(maxCanopyCap * 0.5))}/+${Math.max(1, Math.round(maxRoofCap * 0.5))}%`,
-                          c: Math.max(1, Math.round(maxCanopyCap * 0.5)),
-                          a: Math.max(1, Math.round(maxRoofCap * 0.5)),
-                        },
-                        {
-                          label: 'Max Feasible',
-                          sub: `+${maxCanopyCap}/+${maxRoofCap}%`,
-                          c: maxCanopyCap,
-                          a: maxRoofCap,
-                        },
-                      ]
-                    : [
-                        { label: 'Baseline', sub: '0/0%', c: 0, a: 0 },
-                        {
-                          label: 'Moderate',
-                          sub: `+${moderateCanopy}/+${moderateRoof}%`,
-                          c: moderateCanopy,
-                          a: moderateRoof,
-                        },
-                        {
-                          label: 'Aggressive',
-                          sub: `+${Math.min(30, maxCanopyCap)}/+${Math.min(50, maxRoofCap)}%`,
-                          c: Math.min(30, maxCanopyCap),
-                          a: Math.min(50, maxRoofCap),
-                        },
-                      ];
-                  return presets;
+                  const partialCanopy = Math.max(1, Math.round(maxCanopyCap * 0.5));
+                  const partialRoof = Math.max(1, Math.round(maxRoofCap * 0.5));
+                  return [
+                    { label: 'Baseline', sub: '0/0%', c: 0, a: 0 },
+                    {
+                      label: 'Partial',
+                      sub: `+${partialCanopy}/+${partialRoof}%`,
+                      c: partialCanopy,
+                      a: partialRoof,
+                    },
+                    {
+                      label: 'Max Feasible',
+                      sub: `+${maxCanopyCap}/+${maxRoofCap}%`,
+                      c: maxCanopyCap,
+                      a: maxRoofCap,
+                    },
+                  ];
                 })().map((preset) => {
                   const active = canopy === preset.c && coolRoof === preset.a;
                   return (

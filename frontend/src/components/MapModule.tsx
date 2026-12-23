@@ -832,7 +832,7 @@ const MapModule = React.memo(function MapModule({
           </summary>
           <div className="px-4 pb-4 space-y-2 border-t border-white/[0.06] pt-3 text-[11px] font-sans text-[#8B95A5] leading-relaxed">
             <p>
-              <strong className="text-[#CBD5E1]">H3 &amp; Coordinate Metadata:</strong> Coordinates {selectedCity?.lat?.toFixed(4) ?? '—'}, {selectedCity?.lng?.toFixed(4) ?? '—'} · Dynamic H3 lattice (r7/r8/r9 by city footprint) reflects city-scale modelled gradients calibrated to Copernicus ERA5 (0.25°) &amp; CMIP6 multi-model ensembles.
+              <strong className="text-[#CBD5E1]">H3 &amp; Coordinate Metadata:</strong> Coordinates {selectedCity?.lat?.toFixed(4) ?? '—'}, {selectedCity?.lng?.toFixed(4) ?? '—'} · Dynamic H3 lattice (r7/r8/r9 by city footprint) reflects city-scale modelled gradients calibrated to Copernicus ERA5 (0.25°) &amp; CMIP6 2-model mean.
             </p>
             <p>
               <strong className="text-[#CBD5E1]">Decadal Masking Note:</strong> 10-year ERA5 daytime maxima can exhibit short-term regional variability (aerosols, irrigation, ENSO/NAO) before forced radiative warming accelerates post-2030.

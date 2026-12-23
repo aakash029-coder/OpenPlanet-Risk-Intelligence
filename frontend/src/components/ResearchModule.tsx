@@ -7,6 +7,7 @@ import {
 } from "@/context/ClimateDataContext";
 import { formatCoord, formatWetBulb } from "@/lib/format";
 import { computeMitigatedImpacts, resolveCityMitigationCaps } from "@/lib/adaptationPhysics";
+import { getInfrastructureStatus } from "@/lib/statusThresholds";
 import { ExcelExportIconButton, type ExcelExportData } from "@/components/ExcelExport";
 import { AnalystSummaryCards } from "@/components/MapCharts";
 
@@ -432,7 +433,7 @@ export default function ResearchModule({ baseTarget }: { baseTarget: string }) {
                 )}
               </div>
               <p className="text-[12px] font-sans text-[#9AA5B4] leading-relaxed mt-3">
-                ≥28°C Danger · ≥31°C Critical · 35°C Survivability Cap (Sherwood &amp; Huber 2010).
+                ≥28°C Danger (assumed) · ≥31°C Critical · 35°C Survivability Cap (Sherwood &amp; Huber 2010).
               </p>
               {result.baseline?.baseline_mean_c && (
                 <p className="text-[12px] font-sans tabular-nums text-[#8B95A5] mt-2">
@@ -492,8 +493,8 @@ export default function ResearchModule({ baseTarget }: { baseTarget: string }) {
               <div className="grid grid-cols-2 gap-3 content-start">
                 <div className="p-3.5 rounded-xl bg-[#131922] border border-white/[0.08] flex flex-col justify-center">
                   <span className="text-[11.5px] font-sans text-[#9AA5B4] block mb-1">Grid Stress</span>
-                  <span className="text-2xl font-sans text-[#4B9CD3] font-semibold tabular-nums">+{fmt(dynamicData.cdd, 0)} <span className="text-[12px] font-normal text-[#8B95A5]">°C·days</span></span>
-                  <span className="text-[11px] font-sans text-[#8B95A5] block mt-0.5">Δ cooling degree load vs reference (base 18°C)</span>
+                  <span className="text-2xl font-sans text-[#4B9CD3] font-semibold tabular-nums">+{fmt(dynamicData.cdd, 0)} <span className="text-[12px] font-normal text-[#8B95A5]">Δ °C·days</span></span>
+                  <span className="text-[11px] font-sans text-[#8B95A5] block mt-0.5">Δ °C·days, base 18°C</span>
                 </div>
                 <div className="p-3.5 rounded-xl bg-[#131922] border border-white/[0.08] flex flex-col justify-center">
                   <span className="text-[11.5px] font-sans text-[#9AA5B4] block mb-1">Surface Stress</span>
@@ -503,16 +504,21 @@ export default function ResearchModule({ baseTarget }: { baseTarget: string }) {
                   <span className="text-[11px] font-sans text-[#8B95A5] block mt-0.5">Dry-bulb &gt;38°C (vs WBT limit)</span>
                 </div>
               </div>
-              <div className="space-y-2">
-                <div className="flex items-center gap-2.5 text-[12.5px] font-sans text-[#CBD5E1]">
-                  <span className={`w-2 h-2 rounded-full shrink-0 ${dynamicData.cdd > 500 ? "bg-[#E05252]" : dynamicData.cdd > 200 ? "bg-[#E89B3C]" : "bg-[#34B37E]"}`} />
-                  <span>Thermal Overload: {dynamicData.cdd > 500 ? "Exceeded" : dynamicData.cdd > 200 ? "Elevated" : "Within Bounds"}</span>
-                </div>
-                <div className="flex items-center gap-2.5 text-[12.5px] font-sans text-[#CBD5E1]">
-                  <span className={`w-2 h-2 rounded-full shrink-0 ${dynamicData.wbt >= 31 ? "bg-[#E05252]" : dynamicData.wbt >= 28 ? "bg-[#E89B3C]" : "bg-[#34B37E]"}`} />
-                  <span>Survivability Margin: {dynamicData.wbt >= 31 ? "Critical" : dynamicData.wbt >= 28 ? "Elevated / Danger" : "Stable"}</span>
-                </div>
-              </div>
+              {(() => {
+                const infra = getInfrastructureStatus(dynamicData.wbt, dynamicData.cdd);
+                return (
+                  <div className="space-y-2">
+                    <div className="flex items-center gap-2.5 text-[12.5px] font-sans text-[#CBD5E1]">
+                      <span className={`w-2 h-2 rounded-full shrink-0 ${infra.thermalOverloadDot}`} />
+                      <span>Thermal Overload: {infra.thermalOverloadLabel}</span>
+                    </div>
+                    <div className="flex items-center gap-2.5 text-[12.5px] font-sans text-[#CBD5E1]">
+                      <span className={`w-2 h-2 rounded-full shrink-0 ${infra.survivabilityMarginDot}`} />
+                      <span>Survivability Margin: {infra.survivabilityMarginLabel}</span>
+                    </div>
+                  </div>
+                );
+              })()}
               <SourceLine source="CMIP6 2-model mean · ERA5 P95" />
             </div>
           </div>

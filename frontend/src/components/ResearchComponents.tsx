@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import type { AuditTrail, AuditTrailMortality, AuditTrailEconomics } from '@/types/climate';
 import { formatNumber, formatCurrency } from '@/lib/format';
 import { computeMitigatedImpacts } from '@/lib/adaptationPhysics';
+import { getWetBulbStatus } from '@/lib/statusThresholds';
 import DerivationModal, { type DerivationKind, type DerivationSectionData } from '@/components/ui/DerivationModal';
 
 export type CalcAuditSection = AuditTrailMortality | AuditTrailEconomics;
@@ -39,10 +40,7 @@ export const fmt = (n: number | null | undefined, d = 1): string => formatNumber
 export const fmtUSD = (n: number | null | undefined): string => formatCurrency(n);
 
 export function getWBTStatus(wbt: number) {
-  if (wbt >= 35) return { label: '> 35°C · Critical Physiological Limit', color: 'text-[#E05252]', bg: 'bg-[#E05252]/10', border: 'border-[#E05252]/30' };
-  if (wbt >= 31) return { label: 'Critical', color: 'text-[#E05252]', bg: 'bg-[#E05252]/10', border: 'border-[#E05252]/30' };
-  if (wbt >= 28) return { label: 'Danger', color: 'text-[#E89B3C]', bg: 'bg-[#E89B3C]/10', border: 'border-[#E89B3C]/30' };
-  return { label: 'Stable', color: 'text-[#34B37E]', bg: 'bg-[#34B37E]/10', border: 'border-[#34B37E]/30' };
+  return getWetBulbStatus(wbt);
 }
 
 export function cleanResearchText(t: string | null): string {
@@ -171,6 +169,10 @@ export const AdaptationROI = ({
 }) => {
   const modeledCanopy = Math.min(canopy, maxCanopyCap);
   const modeledAlbedo = Math.min(albedo, maxRoofCap);
+  // TODO(science): add discount rate, canopy-maturation ramp, and annual maintenance costs.
+  // TODO(science): replace population/GDP proxy with area-based costs (km² canopy, m² roof × unit cost).
+  // TODO(science): propagate temperature bias into uncertainty (deaths move ~40%/°C; flat ±15% is an assumed band).
+  // Note: 0.50 (canopy) and 0.30 (albedo) deployment scaling factors are assumed screening constants.
   const canopyCost = (population ?? 5e6) * 2.5;
   const albedoCost = (gdp_usd ?? 50e9) * 0.0008;
   const totalInvest = (modeledCanopy / 100) * canopyCost * 50 + (modeledAlbedo / 100) * albedoCost * 30;
@@ -210,33 +212,23 @@ export const AdaptationROI = ({
       ? 'text-[#E89B3C]'
       : 'text-[#E05252]';
 
-  const isConstrained = maxCanopyCap < 20 && maxRoofCap < 30;
-  const presets = isConstrained
-    ? [
-        { label: 'Baseline', canopy: 0, albedo: 0, desc: 'Unmitigated (0 / 0%)' },
-        {
-          label: 'Partial',
-          canopy: Math.max(1, Math.round(maxCanopyCap * 0.5)),
-          albedo: Math.max(1, Math.round(maxRoofCap * 0.5)),
-          desc: 'Half feasible cap',
-        },
-        { label: 'Max Feasible', canopy: maxCanopyCap, albedo: maxRoofCap, desc: 'City physical cap' },
-      ]
-    : [
-        { label: 'Baseline', canopy: 0, albedo: 0, desc: 'Unmitigated (0 / 0%)' },
-        {
-          label: 'Moderate',
-          canopy: Math.min(15, maxCanopyCap),
-          albedo: Math.min(25, maxRoofCap),
-          desc: 'City program',
-        },
-        {
-          label: 'Aggressive',
-          canopy: Math.min(30, maxCanopyCap),
-          albedo: Math.min(50, maxRoofCap),
-          desc: 'Full deployment',
-        },
-      ];
+  const partialCanopy = Math.max(1, Math.round(maxCanopyCap * 0.5));
+  const partialAlbedo = Math.max(1, Math.round(maxRoofCap * 0.5));
+  const presets = [
+    { label: 'Baseline', canopy: 0, albedo: 0, desc: 'Unmitigated (0 / 0%)' },
+    {
+      label: 'Partial',
+      canopy: partialCanopy,
+      albedo: partialAlbedo,
+      desc: `+${partialCanopy} / +${partialAlbedo}%`,
+    },
+    {
+      label: 'Max Feasible',
+      canopy: maxCanopyCap,
+      albedo: maxRoofCap,
+      desc: `+${maxCanopyCap} / +${maxRoofCap}%`,
+    },
+  ];
 
   return (
     <div className="bg-[#0D1117] border border-white/[0.08] rounded-xl p-5 sm:p-6">
@@ -314,14 +306,14 @@ export const AdaptationROI = ({
                 cost: (modeledCanopy / 100) * canopyCost * 50,
                 dotColor: '#34B37E',
                 barColor: '#34B37E',
-                note: '~$2.50/person × 0.50 scaling per 1% · C40 Cities (2021)',
+                note: '~$2.50/person × 0.50 scaling (assumed) per 1% · C40 Cities (2021)',
               },
               {
                 label: `Albedo Roofs (+${modeledAlbedo}% roof area)`,
                 cost: (modeledAlbedo / 100) * albedoCost * 30,
                 dotColor: '#4B9CD3',
                 barColor: '#4B9CD3',
-                note: '~0.08% GDP × 0.30 scaling per 1% · Levinson LBNL (2018)',
+                note: '~0.08% GDP × 0.30 scaling (assumed) per 1% · Levinson LBNL (2018)',
               },
             ].map((item) => (
               <div key={item.label}>

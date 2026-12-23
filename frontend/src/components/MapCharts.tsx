@@ -167,10 +167,13 @@ export function AnalystSummaryCards({
           tag: 'PROVENANCE',
           tagColor: '#9AA5B4',
           body: (() => {
+            const lineageLine =
+              'Data lineage: ERA5, ERA5-HEAT, Open-Meteo, GHS-UCDB R2024A, WRI Aqueduct, OSM, UN WPP 2022, WHO, World Bank.';
             let text =
               aiAnalysis.scope_and_caveats ||
               aiAnalysis.mitigation ||
-              'CMIP6 multi-model ensemble projections calibrated against ERA5 historical baselines.';
+              'CMIP6 2-model mean projections calibrated against ERA5 historical baselines.';
+            text = text.replace(/multi-model ensemble/gi, 'CMIP6 2-model mean');
             if (isAdapting) {
               const updatedLead = `Baseline figures above represent unmitigated ${targetYear} forcing; active mitigation sliders (+${canopy}% canopy, +${coolRoof}% roof albedo) are reflected in the impact cards below.`;
               text = text.replace(
@@ -180,6 +183,9 @@ export function AnalystSummaryCards({
               if (!text.includes('active mitigation sliders')) {
                 text = `${updatedLead} ${text.trim()}`;
               }
+            }
+            if (!text.includes('ERA5-HEAT') || !text.includes('UN WPP 2022')) {
+              text = `${text.trim()} ${lineageLine}`;
             }
             return text;
           })(),

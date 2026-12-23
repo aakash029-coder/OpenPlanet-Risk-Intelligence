@@ -9,11 +9,11 @@ const FAQS = [
   },
   {
     q: 'Where does OpenPlanet get its climate data?',
-    a: 'The engine uses ERA5 reanalysis data via the Open-Meteo API for historical baselines (1991–2020), and a 2-model CMIP6 ensemble (MRI-AGCM3-2-S, MPI-ESM1-2-XR) for projections up to 2050. Socioeconomic attributes combine verified census/World Bank records with geocoding fallback.',
+    a: 'The engine uses ERA5 reanalysis data via Open-Meteo for historical baselines (1991–2020), and a CMIP6 2-model mean (MRI-AGCM3-2-S, MPI-ESM1-2-XR) for projections up to 2050. Socioeconomic attributes combine verified census/World Bank records with GHS-UCDB R2024A urban centres.',
   },
   {
     q: 'Are the projections deterministic predictions of the future?',
-    a: 'No. They are research-grade statistical estimates under SSP2-4.5 and SSP5-8.5 pathways. Mortality carries a ±15% interval and economic loss carries ±8% SE—directional guidance for urban planning, not deterministic forecasts or financial advice.',
+    a: 'No. They are research-grade statistical estimates under SSP2-4.5 and SSP5-8.5 pathways. Mortality carries an assumed ±15% screening band and direct labor & macro economic loss carries an assumed ±8% screening band—directional guidance for urban planning, not deterministic forecasts or financial advice.',
   },
   {
     q: 'Who is OpenPlanet designed for?',
@@ -21,7 +21,7 @@ const FAQS = [
   },
   {
     q: 'How accurate are the climate risk models?',
-    a: 'Mortality follows Gasparrini et al. (2017, Lancet Planetary Health, β = 0.0801). Economic loss follows Burke et al. (2018, Nature) combined with ILO (2019) outdoor labor shock. Wet-bulb temperature uses Stull (2011) capped at 35°C per Sherwood & Huber (2010). Historical validation stays within 2× across 5/5 benchmark heatwaves.',
+    a: 'Mortality follows Gasparrini et al. (2017, Lancet Planetary Health, β = 0.0801). Direct labor & macro economic loss follows Burke et al. (2018, Nature) combined with Dunne (2013)/Kjellstrom (2018) WBGT labor productivity loss. Wet-bulb temperature uses co-occurring ERA5 daily-max WBT + CMIP6 delta (Stull 2011) capped at 35°C per Sherwood & Huber (2010). Historical validation stays within 2× across 5/5 benchmark heatwaves.',
   },
   {
     q: 'Can I export or audit the calculations?',

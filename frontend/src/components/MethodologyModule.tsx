@@ -4,6 +4,7 @@ import React from 'react';
 import katex from 'katex';
 import { ExcelExportFullButton, type ExcelExportData } from '@/components/ExcelExport';
 import { useClimateData } from '@/context/ClimateDataContext';
+import { ASSUMED_BANDS } from '@/lib/assumedBands';
 
 // ── KaTeX renderers ──────────────────────────────────────────────────────────
 function Eq({ math, display = false }: { math: string; display?: boolean }) {
@@ -126,18 +127,23 @@ const TOC_ITEMS = [
 ] as const;
 
 const MODEL_PARAMETERS = [
-  { param: 'Dose-response slope (β)', value: '0.0801', status: 'Peer-Reviewed (Gasparrini 2017)', scope: 'Mortality' },
-  { param: 'Excess-heat asymptote (S)', value: '6.0 °C', status: 'Calibrated Assumption', scope: 'Mortality' },
-  { param: 'AF safety cap', value: '0.35 (35%)', status: 'Calibrated Assumption', scope: 'Mortality (>13.6°C raw excess)' },
-  { param: 'Regime acclimatization', value: '0.85–1.15×', status: 'Calibrated Assumption', scope: 'Mortality (Arid 0.85, Trop 0.90, Subtrop 0.95, Cold 1.10, Temp 1.15)' },
-  { param: 'Healthcare capacity (HDI)', value: '0.80–1.25×', status: 'Calibrated Assumption', scope: 'Mortality (clamp(1.25 − 0.45·HDI))' },
-  { param: 'Macro/acute blend weight', value: '0.35', status: 'Calibrated Assumption', scope: 'Economics (anti-double-counting)' },
-  { param: 'AC shield ceiling by regime', value: '30%–72%', status: 'Calibrated Assumption', scope: 'Economics (Arid 72%, Subtrop 65%, Trop 58%, Temp 45%, Cold 30%)' },
-  { param: 'AC shield GDP midpoint', value: '$18k–$40k', status: 'Calibrated Assumption', scope: 'Economics (Arid $18k, Subtrop $20k, Trop $22k, Temp $35k, Cold $40k)' },
-  { param: 'Chronic / labor AC weights', value: '0.65× / 0.50×', status: 'Calibrated Assumption', scope: 'Economics (attenuation weights)' },
-  { param: 'Acute infra threshold (T_adapt)', value: 'min(34, max(26, T_mean + 8°C))', status: 'Calibrated Assumption', scope: 'Economics (acute infra shock)' },
-  { param: 'Mortality uncertainty band', value: '±15%', status: 'Calibrated Assumption', scope: 'UI Display Band' },
-  { param: 'Economic uncertainty band', value: '±8%', status: 'Calibrated Assumption', scope: 'UI Display Band' },
+  { param: 'Dose-response slope (β)', value: '0.0801', status: 'Peer-Reviewed (Gasparrini 2017)', sensitivity: 'High (~40%/°C deaths)', scope: 'Mortality' },
+  { param: 'Excess-heat asymptote (S)', value: `${ASSUMED_BANDS.mortality_dt_saturation_c.toFixed(1)} °C`, status: 'assumed · TODO(science)', sensitivity: 'High at >6°C ΔT', scope: 'Mortality' },
+  { param: 'AF safety cap', value: `${ASSUMED_BANDS.mortality_af_cap.toFixed(2)} (${Math.round(ASSUMED_BANDS.mortality_af_cap * 100)}%)`, status: 'assumed · TODO(science)', sensitivity: 'Binds >13.6°C raw excess', scope: 'Mortality' },
+  { param: 'Regime acclimatization', value: '0.85–1.15×', status: 'assumed · TODO(science)', sensitivity: 'Linear (±15%)', scope: 'Mortality (Arid–Temp)' },
+  { param: 'Healthcare capacity (HDI)', value: '0.80–1.25×', status: 'assumed · TODO(science)', sensitivity: 'Linear (1.25−0.45·HDI)', scope: 'Mortality' },
+  { param: 'Macro/acute blend weight', value: `${ASSUMED_BANDS.economics_macro_acute_blend_weight.toFixed(2)}`, status: 'assumed · TODO(science)', sensitivity: 'Moderate (secondary term)', scope: 'Economics' },
+  { param: 'AC shield ceiling by regime', value: '30%–72%', status: 'assumed · TODO(science)', sensitivity: 'High in wealthy hot cities', scope: 'Economics' },
+  { param: 'AC shield GDP midpoint', value: '$18k–$40k', status: 'assumed · TODO(science)', sensitivity: 'Moderate (logistic inflection)', scope: 'Economics' },
+  { param: 'Chronic / labor AC weights', value: '0.65× / 0.50×', status: 'assumed · TODO(science)', sensitivity: 'Moderate', scope: 'Economics' },
+  { param: 'Acute infra threshold (T_adapt)', value: 'min(34, max(26, T_mean + 8°C))', status: 'assumed · TODO(science)', sensitivity: 'High near threshold', scope: 'Economics' },
+  { param: 'HW reduction per °C cooling', value: `${ASSUMED_BANDS.hw_days_per_cooling_c.toFixed(1)} d/°C`, status: 'assumed · TODO(science)', sensitivity: 'Linear', scope: 'Mitigation' },
+  { param: 'latFactor × skyFactor', value: `${ASSUMED_BANDS.lat_sky_multiplier_min.toFixed(2)}–${ASSUMED_BANDS.lat_sky_multiplier_max.toFixed(2)}×`, status: 'assumed · TODO(science)', sensitivity: 'Low (~0.015°C Cairo)', scope: 'Mitigation (Phase 3)' },
+  { param: 'ROI canopy / albedo scaling', value: '0.50× / 0.30×', status: 'assumed · TODO(science)', sensitivity: 'Linear on capex', scope: 'ROI Engine' },
+  { param: 'WBT Danger / Critical / Cap', value: `${ASSUMED_BANDS.wbt_danger_threshold_c.toFixed(0)} / ${ASSUMED_BANDS.wbt_critical_threshold_c.toFixed(0)} / ${ASSUMED_BANDS.wbt_survivability_cap_c.toFixed(0)} °C`, status: '28°C assumed · ≥31°C / 35°C documented', sensitivity: 'Badge classification', scope: 'Wet-Bulb' },
+  { param: 'Mortality display band', value: `±${ASSUMED_BANDS.mortality_display_band_pct}%`, status: 'assumed · TODO(science)', sensitivity: 'Flat band (~40%/°C unprop.)', scope: 'UI Display Band' },
+  { param: 'Economic display band', value: `±${ASSUMED_BANDS.economic_display_band_pct}%`, status: 'assumed · TODO(science)', sensitivity: 'Flat band', scope: 'UI Display Band' },
+  { param: 'Heatwave / TXx display bands', value: `±${ASSUMED_BANDS.heatwave_days_display_band_pct}% / ±${ASSUMED_BANDS.peak_txx_display_band_c.toFixed(1)}°C`, status: 'assumed · TODO(science)', sensitivity: 'Flat band', scope: 'UI Display Band' },
 ] as const;
 
 const BACKTESTS = [
@@ -340,12 +346,13 @@ export default function MethodologyModule() {
                 Model Parameters &amp; Assumptions
               </p>
             </div>
-            <table className="w-full text-left border-collapse min-w-[600px]">
+            <table className="w-full text-left border-collapse min-w-[700px]">
               <thead>
                 <tr className="border-b border-white/[0.08] bg-[#0D1117]">
                   <th className="py-2.5 px-4 font-sans text-[11.5px] font-semibold text-[#9AA5B4]">Parameter</th>
                   <th className="py-2.5 px-4 font-sans text-[11.5px] font-semibold text-[#9AA5B4]">Value</th>
-                  <th className="py-2.5 px-4 font-sans text-[11.5px] font-semibold text-[#9AA5B4]">Status</th>
+                  <th className="py-2.5 px-4 font-sans text-[11.5px] font-semibold text-[#9AA5B4]">Status / Source</th>
+                  <th className="py-2.5 px-4 font-sans text-[11.5px] font-semibold text-[#9AA5B4]">Sensitivity</th>
                   <th className="py-2.5 px-4 font-sans text-[11.5px] font-semibold text-[#9AA5B4]">Applies To</th>
                 </tr>
               </thead>
@@ -355,6 +362,7 @@ export default function MethodologyModule() {
                     <td className="py-2.5 px-4 font-sans text-[12.5px] font-medium text-[#F3F6FA]">{row.param}</td>
                     <td className="py-2.5 px-4 font-sans tabular-nums text-[12.5px] text-[#CBD5E1]">{row.value}</td>
                     <td className="py-2.5 px-4 font-sans text-[12px] text-[#9AA5B4]">{row.status}</td>
+                    <td className="py-2.5 px-4 font-sans text-[12px] text-[#9AA5B4]">{row.sensitivity}</td>
                     <td className="py-2.5 px-4 font-sans text-[12px] text-[#9AA5B4]">{row.scope}</td>
                   </tr>
                 ))}
@@ -621,7 +629,7 @@ export default function MethodologyModule() {
                 Adaptation ROI Engine
               </h3>
               <p>
-                Evaluates an undiscounted 30-year linear proxy comparing avoided annual damages (× 30) against order-of-magnitude deployment costs: canopy at <strong className="text-[#CBD5E1]">~$2.50/person × 0.50 scaling</strong> per 1% and reflective cool roofs at <strong className="text-[#CBD5E1]">~0.08% GDP × 0.30 scaling</strong> per 1% roof area (C40 Cities 2021; Levinson LBNL 2018).
+                Evaluates an undiscounted 30-year linear proxy comparing avoided annual damages (× 30) against order-of-magnitude deployment costs: canopy at <strong className="text-[#CBD5E1]">~$2.50/person × 0.50 scaling (assumed)</strong> per 1% and reflective cool roofs at <strong className="text-[#CBD5E1]">~0.08% GDP × 0.30 scaling (assumed)</strong> per 1% roof area (C40 Cities 2021; Levinson LBNL 2018). Excludes discount rate, canopy maturation ramp, maintenance costs, and area-based unit pricing (TODO(science)).
               </p>
             </div>
             <div>
@@ -653,7 +661,7 @@ export default function MethodologyModule() {
                 Adaptation Caps (Physical Feasibility)
               </h3>
               <p>
-                Canopy expansion and paintable cool-roof slider maximums are constrained per city using LCZ/built-fraction morphology and WRI Aqueduct 4.0 water-stress classes (flagging high-irrigation canopy warnings where baseline water stress ≥ 3.0/5). Unconstrained cities fall back to default slider ranges (+50% canopy / +100% roof area).
+                Canopy expansion and paintable cool-roof slider maximums are constrained per city using LCZ/built-fraction morphology and WRI Aqueduct 4.0 water-stress classes (canopy caps of <strong className="text-[#CBD5E1]">10% / 15% / 30%</strong> are UCDB class defaults, flagging high-irrigation canopy warnings where baseline water stress ≥ 3.0/5). Unconstrained cities fall back to default slider ranges (+50% canopy / +100% roof area).
               </p>
             </div>
           </div>
