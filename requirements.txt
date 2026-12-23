@@ -7,7 +7,14 @@ limits==5.8.0
 
 # ── Settings & validation ─────────────────────────────────────────────────────
 pydantic==2.12.5
-pydantic-settings==2.13.1
+pydantic-settings==2.16.4
+
+# ── Security floors for transitive HTTP/TLS/ASGI dependencies (P3 OSV audit) ──
+anyio>=4.14.2
+certifi>=2026.10.18
+python-dotenv>=1.2.2
+starlette>=1.3.1
+urllib3>=2.8.0
 
 # ── Science & Geospatial (Stateless) ──────────────────────────────────────────
 h3==4.4.2
