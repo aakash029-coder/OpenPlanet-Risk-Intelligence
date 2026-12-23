@@ -215,6 +215,7 @@ export default function ResearchModule({ baseTarget }: { baseTarget: string }) {
         peak_tx5d_c:         selectedProj.peak_tx5d_c,
         peak_txx_c:          selectedProj.peak_txx_c ?? selectedProj.peak_tx5d_c,
         heatwave_days:       selectedProj.heatwave_days,
+        heatwave_days_exact: selectedProj.heatwave_days_exact,
         mean_temp_c:         selectedProj.mean_temp_c,
         population:          result.population ?? 0,
         gdp_usd:             result.gdp_usd ?? 0,
@@ -505,7 +506,7 @@ export default function ResearchModule({ baseTarget }: { baseTarget: string }) {
                   },
                   {
                     label: "Albedo / Canopy Offset",
-                    val: `−${fmt(dynamicData.cooling ?? 0, 1)}°C`,
+                    val: Math.abs(dynamicData.cooling ?? 0) < 0.05 ? "0.0°C" : `−${fmt(dynamicData.cooling ?? 0, 1)}°C`,
                     color: "text-[#34B37E]",
                     barColor: "#34B37E",
                     w: `${Math.min(100, Math.max(0, ((dynamicData.cooling ?? 0) / 8) * 100))}%`,
@@ -532,8 +533,8 @@ export default function ResearchModule({ baseTarget }: { baseTarget: string }) {
               <div className="grid grid-cols-2 gap-3 content-start">
                 <div className="p-3.5 rounded-xl bg-[#131922] border border-white/[0.08] flex flex-col justify-center">
                   <span className="text-[11.5px] font-sans text-[#9AA5B4] block mb-1">Grid Stress</span>
-                  <span className="text-2xl font-sans text-[#4B9CD3] font-semibold tabular-nums">+{fmt(dynamicData.cdd, 0)} <span className="text-[12px] font-normal text-[#8B95A5]">Δ °C·days</span></span>
-                  <span className="text-[11px] font-sans text-[#8B95A5] block mt-0.5">Δ °C·days, base 18°C</span>
+                  <span className="text-2xl font-sans text-[#4B9CD3] font-semibold tabular-nums">{fmt(dynamicData.cdd, 0)} <span className="text-[12px] font-normal text-[#8B95A5]">°C·days</span></span>
+                  <span className="text-[11px] font-sans text-[#8B95A5] block mt-0.5">Annual CDD, base 18°C</span>
                 </div>
                 <div className="p-3.5 rounded-xl bg-[#131922] border border-white/[0.08] flex flex-col justify-center">
                   <span className="text-[11.5px] font-sans text-[#9AA5B4] block mb-1">Surface Stress</span>

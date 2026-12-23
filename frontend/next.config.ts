@@ -2,12 +2,9 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   reactStrictMode: false,
+  productionBrowserSourceMaps: false,
   poweredByHeader: false,
   transpilePackages: [
-    '@deck.gl/core',
-    '@deck.gl/layers',     // <--- Ye ab mandatory hai
-    '@deck.gl/geo-layers',
-    '@deck.gl/react',
     'h3-js',
     'recharts' 
   ],

@@ -11,13 +11,6 @@
     "test": "node --test tests/*.test.mjs"
   },
   "dependencies": {
-    "@deck.gl/aggregation-layers": "^9.2.10",
-    "@deck.gl/core": "^9.3.1",
-    "@deck.gl/geo-layers": "^9.3.1",
-    "@deck.gl/layers": "^9.3.0",
-    "@deck.gl/mapbox": "^9.3.2",
-    "@deck.gl/react": "^9.3.1",
-    "@loaders.gl/mvt": "^4.2.0",
     "@next/third-parties": "^16.1.6",
     "@react-pdf/renderer": "^4.5.1",
     "@types/katex": "^0.16.8",
@@ -26,10 +19,9 @@
     "h3-js": "^4.4.0",
     "katex": "^0.17.0",
     "lucide-react": "^1.8.0",
-    "maplibre-gl": "^5.23.0",
-    "next": "16.1.6",
-    "next-auth": "^4.24.13",
-    "pmtiles": "^3.2.0",
+    "maplibre-gl": "^5.24.2",
+    "next": "^16.5.3",
+    "next-auth": "^4.24.15",
     "postcss": "^8.5.10",
     "react": "19.2.3",
     "react-dom": "19.2.3",
@@ -44,7 +36,7 @@
     "@types/react-dom": "^19",
     "babel-plugin-react-compiler": "1.0.0",
     "eslint": "^9",
-    "eslint-config-next": "16.1.6",
+    "eslint-config-next": "^16.5.3",
     "typescript": "^5"
   }
 }

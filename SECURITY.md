@@ -2,7 +2,7 @@
 
 **Maintainer & Security Steward:** Aakash Goswami  
 **Security Contact:** [aakash@openplanetrisk.com](mailto:aakash@openplanetrisk.com)  
-**GitHub Security Advisories:** <https://github.com/aakash029-coder/openplanet-climate/security/advisories>
+**GitHub Security Advisories:** <https://github.com/aakash029-coder/OpenPlanet-Risk-Intelligence/security/advisories>
 
 ---
 
@@ -16,7 +16,7 @@ Security patches are applied continuously to the default `main` branch and relea
 
 If you discover a security vulnerability in the OpenPlanet Climate Risk Engine (`climate_engine/`), the Next.js web application (`frontend/`), or deployment configurations, **please report it privately** rather than opening a public GitHub issue:
 
-1. Use **GitHub Private Vulnerability Reporting** at <https://github.com/aakash029-coder/openplanet-climate/security/advisories/new>, **or**
+1. Use **GitHub Private Vulnerability Reporting** at <https://github.com/aakash029-coder/OpenPlanet-Risk-Intelligence/security/advisories/new>, **or**
 2. Email [aakash@openplanetrisk.com](mailto:aakash@openplanetrisk.com) with subject prefix `[SECURITY] OpenPlanet`.
 
 Please include:
@@ -33,7 +33,7 @@ Please include:
 
 ## Implemented Security Architecture
 
-- **Strict SSRF & Proxy Allowlisting:** `/api/engine` enforces an explicit endpoint allowlist (`/api/predict`, `/api/climate-risk`, `/api/research-analysis`, `/health`, `/api/geocode-search`); `/api/tunnel` restricts target hosts strictly to `climate-api.open-meteo.com`, `archive-api.open-meteo.com`, `geocoding-api.open-meteo.com`, `api.open-meteo.com`, and `nominatim.openstreetmap.org` over HTTPS only.
+- **Strict SSRF & Proxy Allowlisting:** `/api/engine` enforces explicit allowlists — POST: `/api/predict`, `/api/climate-risk`, `/api/compute`, `/api/analyst-summary`; GET: `/health`, `/api/geocode-search`, `/`. `/api/tunnel` restricts target hosts strictly to `climate-api.open-meteo.com`, `archive-api.open-meteo.com`, `geocoding-api.open-meteo.com`, `api.open-meteo.com`, and `nominatim.openstreetmap.org` over HTTPS only.
 - **Schema Validation & Bounds:** All API request bodies are validated with strict Pydantic v2 models (`latitude ∈ [-90, 90]`, `longitude ∈ [-180, 180]`, adaptation slider bounds `[0, 100]`).
 - **Rate Limiting:** SlowAPI per-IP limits protect engine endpoints; `/api/contact` enforces a 64 KB payload cap and 5 req / 10 min sliding-window throttle.
 - **Zero Secrets on Client:** `ENGINE_URL`, `LLM_API_KEY`, `SECRET_KEY`, and webhook credentials remain strictly server-side (`frontend/src/app/api/*` and `climate_engine/`).

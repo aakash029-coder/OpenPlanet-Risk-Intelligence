@@ -18,7 +18,7 @@ export function buildProvenance(_d: ExcelExportData): string[][] {
     ["AF Safety Cap", "0.35 (35%)", "Calibrated assumption", "Binds only above ~13.6°C raw excess."],
     ["T_optimal (Burke)", "13°C", "Peer-reviewed", "Burke M. et al. (2018). Nature."],
     ["Macro/Acute Blend", "0.35", "Calibrated assumption", "max(L_macro, L_acute) + 0.35·min(L_macro, L_acute)."],
-    ["WBGT Heavy / Moderate", "μ=32.47 / 34.48°C", "Peer-reviewed", "Kjellstrom et al. (2018) / Parsons et al. (2021) erf curve."],
+    ["WBGT Heavy / Moderate", "μ=32.47 / 33.49°C", "Peer-reviewed", "Kjellstrom et al. (2018) / Parsons et al. (2021) erf curve."],
     ["Canopy Coefficient", "1.2°C", "Calibrated / Literature", "Bowler D.E. et al. (2010). Landscape and Urban Planning."],
     ["Albedo Coefficient", "0.8°C", "Calibrated / Literature", "Santamouris M. (2015). Energy and Buildings 91:43–56. DOI: 10.1016/j.enbuild.2015.01.027"],
     ["WBT Empirical Uncompensable", "31.0°C", "Peer-reviewed", "Vecellio D.J. et al. (2022). J. Appl. Physiol. (PSU HEAT)."],

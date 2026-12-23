@@ -36,6 +36,7 @@ export interface ExcelExportData {
   peak_tx5d_c:         number;
   peak_txx_c?:         number;
   heatwave_days:       number;
+  heatwave_days_exact?: number;
   mean_temp_c:         number;
   population:          number;
   gdp_usd:             number;

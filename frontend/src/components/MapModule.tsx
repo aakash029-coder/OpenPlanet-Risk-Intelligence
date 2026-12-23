@@ -731,13 +731,15 @@ const MapModule = React.memo(function MapModule({
     const baseD = currentProjection.attributable_deaths;
     const baseL = currentProjection.economic_decay_usd;
 
+    const effCanopyExport = Math.min(canopy, maxCanopyCap);
+    const effAlbedoExport = Math.min(coolRoof, maxRoofCap);
     onExportDataReady({
       city: selectedCity.locationQuery || selectedCity.name || 'Location',
       lat,
       lng,
       year: Number(year),
       ssp,
-      adaptation: { canopy_pct: canopy, cool_roof_pct: coolRoof },
+      adaptation: { canopy_pct: effCanopyExport, cool_roof_pct: effAlbedoExport },
       metrics: {
         peak_txx_c: Number(imp.mitTxx.toFixed(2)),
         heatwave_days: isSimulating ? Math.round(imp.mitHwDays) : baseH,
@@ -752,6 +754,16 @@ const MapModule = React.memo(function MapModule({
           wbt_max_c: baseW,
           attributable_deaths: Math.round(baseD),
           economic_decay_usd: Math.round(baseL),
+        },
+        mitigated: {
+          cooling_c: Number(imp.cooling.toFixed(3)),
+          peak_txx_c: Number(imp.mitTxx.toFixed(2)),
+          heatwave_days: Math.round(imp.mitHwDays),
+          wbt_max_c: Number(imp.mitWbt.toFixed(2)),
+          attributable_deaths: imp.mitDeaths,
+          saved_deaths: imp.savedDeaths,
+          economic_decay_usd: Math.round(imp.mitLossUsd),
+          saved_loss_usd: Math.round(imp.savedLossUsd),
         },
       },
       historicalEras,

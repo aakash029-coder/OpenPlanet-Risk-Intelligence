@@ -3,6 +3,7 @@
 import React from 'react';
 import katex from 'katex';
 import { ExcelExportFullButton, type ExcelExportData } from '@/components/ExcelExport';
+import { resolveCityMitigationCaps } from '@/lib/adaptationPhysics';
 import { useClimateData } from '@/context/ClimateDataContext';
 import { ASSUMED_BANDS } from '@/lib/assumedBands';
 
@@ -184,12 +185,26 @@ const DEMO_EXCEL: ExcelExportData = {
 };
 
 export default function MethodologyModule() {
-  const { primaryData } = useClimateData();
+  const { primaryData, canopy, coolRoof } = useClimateData();
 
   const proj =
     primaryData?.projections?.find((p) => p.year === 2050) ??
     primaryData?.projections?.[primaryData.projections.length - 1] ??
     null;
+
+  const { maxCanopyCap, maxRoofCap } = resolveCityMitigationCaps(primaryData?.urban_profile);
+  const effCanopy = Math.min(canopy, maxCanopyCap);
+  const effAlbedo = Math.min(coolRoof, maxRoofCap);
+  const ap = (
+    primaryData?.climateIntelligence as
+      | { adaptation_params?: { canopy_max_c?: number; albedo_max_c?: number; wbt_efficiency?: number } }
+      | null
+      | undefined
+  )?.adaptation_params;
+  const koppenClass =
+    typeof (primaryData?.climateIntelligence as { koppen_class?: unknown } | null | undefined)?.koppen_class === 'string'
+      ? ((primaryData?.climateIntelligence as { koppen_class: string }).koppen_class)
+      : undefined;
 
   const excelData: ExcelExportData =
     proj && primaryData
@@ -205,6 +220,7 @@ export default function MethodologyModule() {
           peak_tx5d_c: proj.peak_tx5d_c,
           peak_txx_c: proj.peak_txx_c ?? proj.peak_tx5d_c,
           heatwave_days: proj.heatwave_days,
+          heatwave_days_exact: (proj as { heatwave_days_exact?: number }).heatwave_days_exact,
           mean_temp_c: proj.mean_temp_c ?? primaryData.baseline?.baseline_mean_c ?? 0,
           population: primaryData.population ?? 0,
           gdp_usd: primaryData.gdp_usd ?? 0,
@@ -214,14 +230,19 @@ export default function MethodologyModule() {
               ? Number(proj.audit_trail.mortality.variables.DR)
               : null),
           vulnerability: Number(proj.audit_trail?.mortality?.variables?.V ?? 1.0),
-          canopy_pct: primaryData.canopy_offset_pct,
-          albedo_pct: primaryData.albedo_offset_pct,
+          canopy_pct: effCanopy,
+          albedo_pct: effAlbedo,
           attributable_deaths: proj.attributable_deaths,
           economic_decay_usd: proj.economic_decay_usd,
           wbt_c: proj.wbt_max_c ?? 0,
           loss_label: proj.loss_label,
           loss_scope: proj.loss_scope,
           economic_branch: proj.economic_branch,
+          koppen_class: koppenClass,
+          canopy_max_c: ap?.canopy_max_c ?? 1.2,
+          albedo_max_c: ap?.albedo_max_c ?? 0.8,
+          wbt_efficiency: ap?.wbt_efficiency,
+          built_up_pct: primaryData.urban_profile?.built_pct ?? null,
           data_lineage: primaryData.metadata?.data_lineage,
           cmip6_source: proj.source,
         }
