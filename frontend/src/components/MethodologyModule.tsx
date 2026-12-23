@@ -355,7 +355,7 @@ export default function MethodologyModule() {
             <Def sym="\hat\beta_1,\;\hat\beta_2" desc="Panel regression temperature-productivity coefficients (Burke et al. 2018)" />
           </div>
           <Prose>
-            Income-linked air-conditioning shielding is applied explicitly to urban exposure (note that Burke&apos;s empirical regression already embeds historical average adaptation, so AC shielding represents marginal urban protection above the global panel baseline). High-altitude cold hubs receive a bounded P95 heatwave disruption floor. Estimates carry an <Cite>assumed ±8% band</Cite>.
+            Income-linked air-conditioning shielding is applied explicitly to urban exposure (note that Burke&apos;s empirical regression already embeds historical average adaptation, so AC shielding represents marginal urban protection above the global panel baseline). Urban GDP is derived from GHS-UCDB R2024A Kummu 2020 PPP scaled to latest World Bank WDI nominal USD ÷ <code className="text-[12.5px]">pop_2025</code>. Observed CMIP6 2-model climate spread (<Cite>MRI-AGCM3-2-S</Cite> vs <Cite>MPI-ESM1-2-XR</Cite>) is distinct from the <Cite>assumed ±8% economic screening band</Cite>. High-altitude cold hubs receive a bounded P95 heatwave disruption floor.
           </Prose>
 
           {/* Model Parameters & Assumptions Table */}
@@ -413,7 +413,7 @@ export default function MethodologyModule() {
           {/* 06 Historical Backtests */}
           <SectionHead id="backtests" num="06" title="Historical Backtests" />
           <Prose>
-            The table below reports <Cite>both</Cite> the unsaturated acute benchmark formula (Gasparrini β + OP-CVI without the 6°C saturation asymptote or 35% AF cap) and the <Cite>production saturated model</Cite> live in OpenPlanet. Under production saturation, <Cite>2 of 5</Cite> events stay within 2× (Andhra Pradesh 2015 and England 2022); Moscow 2010 (−54.8%), Paris 2003 (−84.9%), and Chicago 1995 (−82.9%) undershoot by more than 50%. The model should therefore be used strictly as a conservative relative screening tool, not a point predictor of acute heatwave mortality.
+            The table below reports <Cite>both</Cite> the unsaturated acute benchmark formula (Gasparrini β + OP-CVI without the 6°C saturation asymptote or 35% AF cap) and the <Cite>production saturated model</Cite> live in OpenPlanet (<code className="text-[12.5px]">scripts/backtest_production_model.py</code> → <code className="text-[12.5px]">docs/production_backtest_report.json</code>). Summary metrics across all 5 events: <Cite>Unsaturated acute</Cite> MAPE 40.7% / bias −36.7% / MAE 1,611.2 deaths (3/5 within 2×); <Cite>Production saturated</Cite> MAPE 58.3% / bias −58.3% / MAE 2,639.6 deaths (2/5 within 2×); <Cite>Science v2 (regime + HDI)</Cite> MAPE 60.6% / bias −60.6% / MAE 2,715.8 deaths (2/5 within 2×). The model should therefore be used strictly as a conservative relative screening tool, not a point predictor of acute heatwave mortality.
           </Prose>
           <div className="overflow-x-auto border border-white/[0.08] rounded-xl bg-[#0D1117] my-5">
             <table className="w-full text-left border-collapse min-w-[680px]">
@@ -684,7 +684,7 @@ export default function MethodologyModule() {
                 Adaptation ROI Engine
               </h3>
               <p>
-                Evaluates an undiscounted 30-year linear proxy comparing avoided annual damages (× 30) against order-of-magnitude deployment costs: canopy at <strong className="text-[#CBD5E1]">~$2.50/person × 0.50 scaling (assumed)</strong> per 1% and reflective cool roofs at <strong className="text-[#CBD5E1]">~0.08% GDP × 0.30 scaling (assumed)</strong> per 1% roof area (C40 Cities 2021; Levinson LBNL 2018). Excludes discount rate, canopy maturation ramp, maintenance costs, and area-based unit pricing (TODO(science)).
+                Evaluates a 30-year horizon defaulting to <strong className="text-[#CBD5E1]">0% discount rate (undiscounted nominal · annual × 30)</strong>, with optional <strong className="text-[#CBD5E1]">3% (PVF 19.60×)</strong> and <strong className="text-[#CBD5E1]">5% (PVF 15.37×)</strong> social discount rate toggles in the ROI Engine, against order-of-magnitude deployment costs: canopy at <strong className="text-[#CBD5E1]">~$2.50/person × 0.50 scaling (assumed)</strong> per 1% and reflective cool roofs at <strong className="text-[#CBD5E1]">~0.08% GDP × 0.30 scaling (assumed)</strong> per 1% roof area (C40 Cities 2021; Levinson LBNL 2018). Excludes canopy maturation ramp, maintenance costs, and area-based unit pricing (TODO(science)).
               </p>
             </div>
             <div>

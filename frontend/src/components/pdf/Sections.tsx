@@ -349,14 +349,12 @@ export function ClimateReport({
           {m.vulnerability !== null && <KV k="Composite vulnerability (OP-CVI)" v={m.vulnerability.toFixed(3)} mono />}
         </View>
         <Text style={s.caption}>
-          Mortality carries materially higher uncertainty for acute (&lt; 10-day) events — see methodology backtests (MAE ≈ 41 %). Use for comparative triage, not individual-event point prediction.
+          Acute (&lt;10-day) benchmark caveat: unsaturated β achieves MAPE ≈ 40.7% (bias −36.7%, 3/5 within 2×), while the production saturated model (6°C asymptote, 0.35 AF cap) gives MAPE ≈ 58.3% (bias −58.3%, 2/5 within 2×; Science v2 regime-adjusted MAPE ≈ 60.6%). Observed CMIP6 2-model climate spread (MRI-AGCM3-2-S vs MPI-ESM1-2-XR) is separate from the assumed ±15% mortality screening band.
         </Text>
 
         <Text style={s.sectionH}>7 · Economic Exposure</Text>
         <Text style={s.p}>
-          Damages combine a Burke et al. (2018) macro-growth penalty (optimum 13 °C) with an ILO
-          (2019) labour-productivity heat-stress loss applied during projected heatwave days — outdoor
-          and manual work slows or stops as wet-bulb conditions rise.
+          Direct damages use Science v2: reduced-form Burke et al. (2018) macro proxy (optimum 13 °C) blended with Dunne et al. (2013) shaded WBGT (0.7·Tw + 0.3·Ta) and Kjellstrom (2018) / Parsons (2021) erf labor-capacity loss curves (w = 0.35 anti-double-counting blend, 5-regime AC shield). Urban GDP reflects GHS-UCDB R2024A 2020 PPP scaled to World Bank WDI nominal USD ÷ pop_2025. Assumed ±8% economic screening band is distinct from CMIP6 2-model climate spread.
         </Text>
         <View style={{ borderWidth: 0.5, borderColor: RULE }}>
           {m.focus?.lossUsd !== null && m.focus !== null && (
