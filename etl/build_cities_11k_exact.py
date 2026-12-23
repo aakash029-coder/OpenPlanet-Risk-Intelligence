@@ -222,7 +222,7 @@ def main():
         "south sudan": "SSD", "micronesia": "FSM", "saint lucia": "LCA",
         "saint vincent and the grenadines": "VCT", "sao tome and principe": "STP",
         "são tomé and príncipe": "STP", "timor-leste": "TLS", "east timor": "TLS",
-        "kosovo": "XKX", "myanmar": "MMR", "burma": "MMR", "méxico": "MEX", "mexico": "MEX", "curaçao": "CUW", "réunion": "FRA", "martinique": "FRA", "french guiana": "FRA", "mayotte": "FRA", "guadeloupe": "FRA",
+        "kosovo": "XKX", "myanmar": "MMR", "burma": "MMR", "méxico": "MEX", "mexico": "MEX", "curaçao": "CUW", "réunion": "REU", "reunion": "REU", "martinique": "MTQ", "french guiana": "GUF", "mayotte": "MYT", "guadeloupe": "GLP",
     }
     name2iso.update(aliases)
     df["iso3"] = df["country_name"].str.lower().map(name2iso)
