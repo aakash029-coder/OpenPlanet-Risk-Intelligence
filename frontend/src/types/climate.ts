@@ -38,6 +38,7 @@ export interface AuditTrailWetbulb {
   capped:                  boolean;
   theoretical_uncapped:    number;
   lethal_risk_flag:        boolean;
+  theoretical_35c_flag?:   boolean;
   source:                  string;
 }
 
@@ -52,6 +53,7 @@ export interface Projection {
   year: number;
   source: string;
   heatwave_days: number;
+  heatwave_days_exact?: number;
   peak_tx5d_c: number;
   peak_txx_c?: number;
   mean_temp_c: number;

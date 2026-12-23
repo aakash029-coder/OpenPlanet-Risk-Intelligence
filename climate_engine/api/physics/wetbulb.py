@@ -124,6 +124,11 @@ async def _fetch_relative_humidity_live(lat: float, lng: float) -> float:
 
 # ── Stull (2011) Wet-Bulb Temperature ─────────────────────────────────────────
 
+# Unified survivability danger threshold (°C wet-bulb) used consistently across
+# metrics.lethal_risk_flag, projections[].lethal_risk_flag, and auditTrail.wetbulb.
+WBT_LETHAL_DANGER_THRESHOLD_C = 31.0
+
+
 @dataclass(frozen=True)
 class WetBulbResult:
     """Wet-bulb calculation result with zone-aware metadata."""
