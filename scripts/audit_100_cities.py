@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
 import argparse
-from concurrent.futures import ThreadPoolExecutor, as_completed
 import json
 import math
 import re
@@ -10,6 +9,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from collections import Counter, defaultdict
+from concurrent.futures import ThreadPoolExecutor, as_completed
 
 CITIES = [
     ("Singapore, Singapore", 1.3521, 103.8198, "A_TROPICAL"),
