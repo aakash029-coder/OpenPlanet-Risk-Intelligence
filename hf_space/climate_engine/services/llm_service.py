@@ -168,6 +168,7 @@ _ANALYST_BRIEF_CACHE: OrderedDict[
 _MAX_BRIEF_CACHE = 256
 _ANALYST_BRIEF_CACHE_TTL_SECONDS = 900
 _ANALYST_PROVIDER_TIMEOUT_SECONDS = 15.0
+PROMPT_VERSION = "v2.0"
 _DEFAULT_GEMINI_ANALYST_MODEL = "gemini-3.5-flash-lite"
 _DEFAULT_GROQ_ANALYST_MODEL = "openai/gpt-oss-120b"
 _NUMBER_PATTERN = re.compile(
@@ -833,6 +834,7 @@ async def generate_strategic_analysis(
         else ("city", str(payload.get("city_name", city)).casefold())
     )
     cache_key = (
+        PROMPT_VERSION,
         cache_location,
         str(payload.get("ssp", ssp)),
         str(payload.get("year", year)),

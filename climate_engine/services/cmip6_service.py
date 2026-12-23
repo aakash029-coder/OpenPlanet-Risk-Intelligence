@@ -342,11 +342,16 @@ async def _tunnel_get(
                 resp = await client.get(url, timeout=timeout)
 
             if resp.status_code == 429:
-                # Both tunnel and direct were rate-limited; fail fast once if already on last attempt
+                # Respect Retry-After header when provided, else exponential backoff with jitter
                 if attempt >= max_attempts:
+                    last_exc = ValueError("HTTP 429 Too Many Requests")
                     continue
-                wait = 1.0
-                logger.warning("API 429 (attempt %d), waiting %.1fs", attempt, wait)
+                retry_after_raw = resp.headers.get("Retry-After")
+                try:
+                    wait = min(10.0, float(retry_after_raw)) if retry_after_raw else min(8.0, 1.2 * (2 ** (attempt - 1)))
+                except ValueError:
+                    wait = min(8.0, 1.2 * (2 ** (attempt - 1)))
+                logger.warning("API 429 (attempt %d/%d), waiting %.1fs", attempt, max_attempts, wait)
                 await asyncio.sleep(wait)
                 continue
 
@@ -522,7 +527,7 @@ async def _fetch_cmip6_model_full(
             f"&timezone=auto"
         )
         try:
-            data = await _tunnel_get(url, client, timeout=18.0, max_attempts=2)
+            data = await _tunnel_get(url, client, timeout=18.0, max_attempts=4)
             daily = data.get("daily")
             if not daily or not daily.get("time"):
                 logger.warning("CMIP6 %s: no daily data in full series", model)

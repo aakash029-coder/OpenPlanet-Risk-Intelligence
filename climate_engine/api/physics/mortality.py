@@ -9,6 +9,8 @@ import json
 import os
 from typing import Optional
 
+from climate_engine.api.errors import ScientificDataUnavailableError
+
 logger = logging.getLogger(__name__)
 
 # ── Offline vault loader ──────────────────────────────────────────────────────
@@ -21,23 +23,24 @@ except Exception as e:
     logger.error("Failed to load offline vault in mortality.py: %s", e)
     _OFFLINE_VAULT = {}
 
-_FALLBACK_DEATH_RATE = 7.5  # WHO Global Median
-
 # ── Offline Vault API — Crude Death Rate ──────────────────────────────────────
 
 async def _fetch_worldbank_death_rate(iso3: str) -> float:
     """
-    Fetches death rate from the local JSON vault. No network calls.
+    Fetches country crude death rate (per 1,000/yr) from the local JSON vault.
+    Raises ScientificDataUnavailableError when unavailable (no silent substitutes).
     """
     country_data = _OFFLINE_VAULT.get(iso3)
 
     if country_data and country_data.get('death_rate') is not None:
         rate = float(country_data['death_rate'])
-        logger.info("Vault retrieved death rate for %s: %.2f", iso3, rate)
-        return rate
+        if rate > 0:
+            logger.info("Vault retrieved death rate for %s: %.2f", iso3, rate)
+            return rate
 
-    logger.warning("ISO3 '%s' not in Vault. Using fallback (7.5).", iso3)
-    return _FALLBACK_DEATH_RATE
+    raise ScientificDataUnavailableError(
+        f"Crude death rate unavailable for ISO3 '{iso3}' in socioeconomic vault."
+    )
 
 
 # ── Saturating exposure-response parameters ───────────────────────────────────
@@ -71,8 +74,14 @@ def _gasparrini_mortality(
         AF     = min((RR − 1) / RR, AF_max)    (AF_max = 0.35)
         D      = Pop × (DR / 1000) × (HW / 365) × AF × V
     """
-    if baseline_death_rate_per1000 <= 0:
-        baseline_death_rate_per1000 = _FALLBACK_DEATH_RATE
+    if (
+        baseline_death_rate_per1000 is None
+        or not math.isfinite(baseline_death_rate_per1000)
+        or baseline_death_rate_per1000 <= 0
+    ):
+        raise ScientificDataUnavailableError(
+            f"Invalid baseline crude death rate ({baseline_death_rate_per1000}); must be > 0."
+        )
 
     dt_eff = _saturating_temp_excess(temp_excess_c)
     rr = math.exp(_HEAT_BETA * dt_eff)

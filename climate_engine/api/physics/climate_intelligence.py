@@ -570,6 +570,50 @@ def classify_climate_intelligence(
     return _TEMPERATE_OCEANIC
 
 
+def compute_adaptation_multipliers(
+    lat: float,
+    koppen_code: Optional[str] = None,
+) -> tuple[float, float]:
+    """
+    Latitude and Köppen cloud/aridity cooling multipliers.
+
+    TODO(science): Verify and source latFactor * skyFactor urban cooling multipliers
+    against empirical canopy/albedo field studies (currently carried over as an
+    assumed heuristic to preserve identical outputs across backend and frontend).
+    """
+    import math
+
+    abs_lat = abs(float(lat or 0.0))
+    lat_factor = min(1.0, max(0.55, math.cos((max(0.0, abs_lat - 23.5) * math.pi) / 180.0)))
+    k = (koppen_code or "").strip()
+
+    sky_factor = 1.0
+    if k.startswith("BW"):
+        sky_factor = 1.45
+    elif k.startswith("BS"):
+        sky_factor = 1.30
+    elif k in ("Csa", "Csb"):
+        sky_factor = 1.20
+    elif k in ("Af", "Am"):
+        sky_factor = 0.85
+    elif k in ("Cfb", "Cfc", "Dfb", "Dfc", "ET", "EF"):
+        sky_factor = 0.75
+
+    albedo_mult = min(1.50, max(0.55, lat_factor * sky_factor))
+
+    canopy_mult = 1.05
+    if k.startswith("BW"):
+        canopy_mult = 0.80
+    elif k in ("Af", "Am"):
+        canopy_mult = 0.85
+    elif k in ("Cfc", "Dfc", "Dwc", "ET", "EF"):
+        canopy_mult = 0.70
+    elif k.startswith("BS") or k in ("Aw", "As"):
+        canopy_mult = 0.95
+
+    return canopy_mult, albedo_mult
+
+
 def compute_biome_cooling(
     ci: ClimateIntelligence,
     canopy_pct: float,
@@ -579,6 +623,7 @@ def compute_biome_cooling(
     paintable_roof_fraction_cap: Optional[float] = None,
     water_stress_score: Optional[float] = None,
     precise_koppen_code: Optional[str] = None,
+    lat: Optional[float] = None,
 ) -> dict:
     """
     Compute biome-gated dry-bulb and wet-bulb cooling offsets from adaptation sliders.
@@ -596,14 +641,19 @@ def compute_biome_cooling(
         roof_cap_pct = cap_val * 100.0 if cap_val <= 1.0 else cap_val
         eff_roof_pct = min(eff_roof_pct, max(0.0, roof_cap_pct))
 
+    code = (precise_koppen_code or ci.koppen_class.value or "").strip()
     canopy_frac = max(0.0, min(1.0, eff_canopy_pct / 100.0))
     albedo_frac = max(0.0, min(1.0, eff_roof_pct / 100.0))
     # Slider max for canopy is typically 50%; full 100% slider scales linearly.
-    canopy_delta = canopy_frac * ci.canopy_cooling_max_c
-    albedo_delta = albedo_frac * ci.albedo_cooling_max_c
-    dry_cooling = round(canopy_delta + albedo_delta, 3)
+    # Apply latFactor * skyFactor when lat is supplied to preserve exact parity with UI.
+    if lat is not None:
+        canopy_mult, albedo_mult = compute_adaptation_multipliers(lat, code)
+    else:
+        canopy_mult, albedo_mult = 1.0, 1.0
+    canopy_delta = canopy_frac * ci.canopy_cooling_max_c * canopy_mult
+    albedo_delta = albedo_frac * ci.albedo_cooling_max_c * albedo_mult
+    dry_cooling = round(min(3.5, canopy_delta + albedo_delta), 3)
 
-    code = (precise_koppen_code or ci.koppen_class.value or "").strip()
     is_humid_evap_biome = (
         code in ("Af", "Am", "Cfa", "Cwa")
         or (

@@ -145,9 +145,21 @@ class ResponseMetadata(BaseModel):
 class SimulationResponse(BaseModel):
     """Response schema for frontend simulation results."""
 
-    resolvedLocation:    Optional[Dict[str, Any]] = None
-    verification:        Optional[Dict[str, Any]] = None
-    confidence:          Optional[Dict[str, Any]] = None
+    # Canonical single-source-of-truth fields shared with /api/climate-risk & /api/compute
+    threshold_c:         Optional[float]                 = None
+    tx5d_baseline_c:     Optional[float]                 = None
+    txx_baseline_c:      Optional[float]                 = None
+    cooling_offset_c:    Optional[float]                 = None
+    gdp_usd:             Optional[float]                 = None
+    population:          Optional[float]                 = None
+    death_rate:          Optional[float]                 = None
+    projections:         Optional[List[Dict[str, Any]]]  = None
+    baseline:            Optional[Dict[str, Any]]        = None
+    era5_humidity_p95:   Optional[float]                 = None
+
+    resolvedLocation:    Optional[Dict[str, Any]]        = None
+    verification:        Optional[Dict[str, Any]]        = None
+    confidence:          Optional[Dict[str, Any]]        = None
     metrics:             Dict[str, Any]
     hexGrid:             List[Dict[str, Any]]
     aiAnalysis:          Optional[Dict[str, str]]        = None
