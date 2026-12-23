@@ -197,8 +197,9 @@ export function buildCityBriefing(input: CityBriefingInput): CityBriefingOutput 
     : `Currently displaying the unmitigated ${input.year} baseline (0% canopy, 0% roof albedo). Priority cooling levers for ${shortCity} focus on ${strategyHint}. ` +
       `Local feasibility constraints cap interventions at +${input.maxCanopyCap}% canopy and +${input.maxRoofCap}% reflective roof area (biome ceilings: ${canopyMax.toFixed(2)}°C canopy, ${albedoMax.toFixed(2)}°C albedo). Move either slider above to inspect live cooling, heatwave reduction, lives protected, and GDP preserved.`;
 
-  // Deep Dive ¶3 — Physical Mechanism, Constraints & Provenance
+  // Deep Dive ¶3 — Climate Physics & Data Lineage (single-pass, zero duplicate metrics)
   const morphBits: string[] = [];
+  if (profile?.lcz_label && profile.lcz_label !== 'Unclassified') morphBits.push(`${profile.lcz_label} morphology`);
   if (profile?.built_pct != null) morphBits.push(`${profile.built_pct.toFixed(1)}% built cover`);
   if (profile?.building_height_avg_m != null) morphBits.push(`${profile.building_height_avg_m.toFixed(1)} m mean building height`);
   if (profile?.current_tree_canopy_pct != null) morphBits.push(`${profile.current_tree_canopy_pct.toFixed(1)}% baseline canopy`);
@@ -208,13 +209,16 @@ export function buildCityBriefing(input: CityBriefingInput): CityBriefingOutput 
     morphBits.push(`water stress ${profile.water_stress_score.toFixed(1)}/5${wsLabel}`);
   }
   const koppenDisplay = [input.koppenLabel ?? profile?.koppen_label, input.koppen ?? profile?.koppen_code].filter(Boolean).join(' ');
-  const causalExtra = input.aiAnalysis?.causal_chain
-    ? ` ${input.aiAnalysis.causal_chain.replace(/\s+/g, ' ').trim().split(/(?<=[.!?])\s+/)[0]}`
-    : '';
+  // Keep only non-redundant qualitative forcing context from causal_chain (never repeat morphology numbers)
+  const rawCausal = input.aiAnalysis?.causal_chain?.replace(/\s+/g, ' ').trim() ?? '';
+  const nonDupSentences = rawCausal
+    .split(/(?<=[.!?])\s+/)
+    .filter((s) => s.length > 0 && !/built|albedo|canopy|height|water stress|urban thermal amplification/i.test(s));
+  const forcingExtra = nonDupSentences.length > 0 ? ` ${nonDupSentences[0]}` : '';
   const mechanismParagraph =
-    `${shortCity} sits in a ${koppenDisplay || 'regional'} regime characterized by ${morphBits.length ? morphBits.join(', ') : 'dense urban morphology'}, which governs daytime sensible heat storage and nocturnal urban heat island retention.` +
-    `${causalExtra} ` +
-    `Projections run on Copernicus ERA5 (2011–2020 baseline; 1995–2024 decadal trend cards), CMIP6 2-model mean (HighResMIP, SSP2-4.5 delta pattern-scaled from ~SSP5-8.5), GHS-UCDB R2024A, and WRI Aqueduct 4.0, evaluated through Gasparrini (2017, β = 0.0801, 6°C asymptote, 35% AF cap), Burke (2018) + Dunne (2013)/Kjellstrom (2018) WBGT labor blend (w = 0.35), and co-occurring Stull (2011) wet-bulb physics. Screening bands (±15% mortality, ±8% economic loss) represent directional planning assumptions, not certified actuarial forecasts.`;
+    `${shortCity} sits in a ${koppenDisplay || 'regional'} regime with ${morphBits.length ? morphBits.join(', ') : 'dense urban morphology'}, governing daytime sensible heat storage and nocturnal urban heat island retention.` +
+    `${forcingExtra} ` +
+    `Projections combine Copernicus ERA5 (2011–2020 baseline; 1995–2024 decadal trend cards), CMIP6 2-model mean (HighResMIP, SSP2-4.5 delta pattern-scaled from ~SSP5-8.5), GHS-UCDB R2024A, and WRI Aqueduct 4.0 through Gasparrini (2017, β = 0.0801, 6°C asymptote, 35% AF cap), Burke (2018) + Dunne (2013)/Kjellstrom (2018) WBGT labor blend (w = 0.35), and co-occurring Stull (2011) wet-bulb physics. Screening bands (±15% mortality, ±8% economic loss) are directional planning assumptions, not certified actuarial forecasts.`;
 
   return {
     isMitigating,

@@ -835,19 +835,19 @@ export const AnalyticsSection = React.memo(function AnalyticsSection({
               : null;
             if (!liveBrief) return null;
             return (
-              <div className="mb-5 rounded-xl border border-white/[0.08] bg-[#131922] px-4 py-3.5 sm:px-5 sm:py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <p className="font-sans text-[13.5px] leading-relaxed text-[#CBD5E1] max-w-[82ch]">
+              <div className="mb-5 w-full rounded-xl border border-white/[0.08] bg-[#131922] px-4 py-3.5 sm:px-5 sm:py-4">
+                <p className="w-full font-sans text-[13.5px] leading-relaxed text-[#CBD5E1]">
                   {liveBrief.executiveSummary}
+                  {onOpenDeepDive && (
+                    <button
+                      type="button"
+                      onClick={onOpenDeepDive}
+                      className="inline-flex items-center gap-1 ml-1.5 text-sky-400 hover:text-sky-300 font-medium underline-offset-4 hover:underline transition-colors cursor-pointer"
+                    >
+                      Read full briefing in Deep Dive →
+                    </button>
+                  )}
                 </p>
-                {onOpenDeepDive && (
-                  <button
-                    type="button"
-                    onClick={onOpenDeepDive}
-                    className="shrink-0 self-start sm:self-center px-3.5 py-2 rounded-lg border border-white/[0.12] bg-[#0D1117] hover:bg-white/[0.06] text-[12.5px] font-sans font-medium text-[#F3F6FA] whitespace-nowrap transition-colors"
-                  >
-                    Read full briefing in Deep Dive →
-                  </button>
-                )}
               </div>
             );
           })()}

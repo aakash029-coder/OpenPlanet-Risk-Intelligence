@@ -759,15 +759,15 @@ export default function ResearchModule({ baseTarget }: { baseTarget: string }) {
               aiAnalysis: primaryAiAnalysis,
             });
             return (
-              <MobileSection title="Editorial City Briefing">
-                <article className="border border-white/[0.08] bg-[#0D1117] rounded-xl p-5 sm:p-6">
+              <MobileSection title="City Risk Briefing">
+                <article className="w-full border border-white/[0.08] bg-[#0D1117] rounded-xl p-5 sm:p-6">
                   <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-4 mb-5 border-b border-white/[0.08]">
                     <div>
                       <h4 className="font-sans text-[15px] font-semibold text-[#F3F6FA]">
                         City Risk Briefing
                       </h4>
                       <p className="font-sans text-[12.5px] text-[#9AA5B4] mt-0.5">
-                        Dual-audience editorial summary · {baseTarget.split(',')[0]}
+                        Executive &amp; scientific risk synthesis · {baseTarget.split(',')[0]}
                       </p>
                     </div>
                     <span
@@ -781,19 +781,31 @@ export default function ResearchModule({ baseTarget }: { baseTarget: string }) {
                     </span>
                   </div>
 
-                  <div className="space-y-4 max-w-[78ch] font-sans text-[14px] leading-[1.72] text-[#CBD5E1]">
-                    <p>
-                      <span className="font-semibold text-[#F3F6FA]">Plain-Language Overview — </span>
-                      {brief.overviewParagraph}
-                    </p>
-                    <p>
-                      <span className="font-semibold text-[#F3F6FA]">Live Adaptation &amp; Mitigation Impact — </span>
-                      {brief.adaptationParagraph}
-                    </p>
-                    <p>
-                      <span className="font-semibold text-[#F3F6FA]">Physical Mechanism, Constraints &amp; Provenance — </span>
-                      {brief.mechanismParagraph}
-                    </p>
+                  <div className="w-full grid grid-cols-1 lg:grid-cols-3 gap-6 lg:gap-0 lg:divide-x lg:divide-white/10">
+                    <section className="lg:px-6 first:lg:pl-0 last:lg:pr-0 space-y-2">
+                      <p className="font-mono text-[11px] font-medium tracking-[0.06em] uppercase text-[#8B95A5]">
+                        01 · Human &amp; Economic Exposure
+                      </p>
+                      <p className="font-sans text-[13.5px] leading-[1.68] text-[#CBD5E1]">
+                        {brief.overviewParagraph}
+                      </p>
+                    </section>
+                    <section className="lg:px-6 first:lg:pl-0 last:lg:pr-0 space-y-2">
+                      <p className="font-mono text-[11px] font-medium tracking-[0.06em] uppercase text-[#8B95A5]">
+                        02 · Adaptation &amp; Cooling Potential
+                      </p>
+                      <p className="font-sans text-[13.5px] leading-[1.68] text-[#CBD5E1]">
+                        {brief.adaptationParagraph}
+                      </p>
+                    </section>
+                    <section className="lg:px-6 first:lg:pl-0 last:lg:pr-0 space-y-2">
+                      <p className="font-mono text-[11px] font-medium tracking-[0.06em] uppercase text-[#8B95A5]">
+                        03 · Climate Physics &amp; Data Lineage
+                      </p>
+                      <p className="font-sans text-[13.5px] leading-[1.68] text-[#CBD5E1]">
+                        {brief.mechanismParagraph}
+                      </p>
+                    </section>
                   </div>
                 </article>
               </MobileSection>
