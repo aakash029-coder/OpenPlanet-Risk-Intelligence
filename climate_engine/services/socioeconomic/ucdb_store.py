@@ -366,23 +366,30 @@ class UcdbStore:
     def lookup_by_coords(self, lat: float, lng: float, max_km: float = 35.0) -> Optional[Dict[str, Any]]:
         if not self.rows:
             return None
-        deg_lat = max_km / 111.0
+        # Expand pre-filter box up to max megacity footprint cap (60 km) so queries
+        # inside large agglomerations (e.g. Dhaka 6,611 km²) never get pruned before
+        # haversine extent matching.
+        search_km = max(max_km, 60.0)
+        deg_lat = search_km / 111.0
         cos_lat = max(0.15, abs(math.cos(math.radians(lat))))
-        deg_lng = max_km / (111.0 * cos_lat)
-        within_25km: List[Tuple[float, Dict[str, Any]]] = []
+        deg_lng = search_km / (111.0 * cos_lat)
+        within_extent: List[Tuple[float, Dict[str, Any]]] = []
         best_row: Optional[Dict[str, Any]] = None
         best_dist = max_km + 1.0
         for r in self.rows:
             if abs(r["lat"] - lat) > deg_lat or abs(r["lng"] - lng) > deg_lng:
                 continue
             d = _haversine_km(lat, lng, r["lat"], r["lng"])
-            if d <= 25.0:
-                within_25km.append((d, r))
+            area_km2 = float(r.get("area_km2") or 0.0)
+            r_equiv_km = math.sqrt(max(0.0, area_km2) / math.pi)
+            footprint_radius_km = max(25.0, min(60.0, r_equiv_km * 1.25))
+            if d <= footprint_radius_km:
+                within_extent.append((d, r))
             if d <= max_km and d < best_dist:
                 best_dist = d
                 best_row = r
-        if within_25km:
-            return max(within_25km, key=lambda item: (item[1]["pop_2025"], -item[0]))[1]
+        if within_extent:
+            return max(within_extent, key=lambda item: (item[1]["pop_2025"], -item[0]))[1]
         return best_row
 
     def search_cities(self, query: str, limit: int = 10) -> List[Dict[str, Any]]:
