@@ -31,9 +31,18 @@ except ImportError:
     from check_hf_sync import iter_canonical_files  # type: ignore
 
 
+EXTRA_ROOT_FILES: tuple[str, ...] = (
+    "requirements.txt",
+    ".dockerignore",
+)
+
+
 def get_files_to_sync() -> list[tuple[str, str]]:
-    """Build local → HF Space repo file mappings dynamically from climate_engine/."""
-    return [(rel, rel) for rel in iter_canonical_files(ROOT)]
+    """Build local → HF Space repo file mappings dynamically from climate_engine/ plus root deploy files."""
+    files = [(rel, rel) for rel in iter_canonical_files(ROOT)]
+    for rel in EXTRA_ROOT_FILES:
+        files.append((rel, rel))
+    return files
 
 
 FILES_TO_SYNC: list[tuple[str, str]] = get_files_to_sync()
