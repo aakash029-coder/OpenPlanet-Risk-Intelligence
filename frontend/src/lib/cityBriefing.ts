@@ -206,9 +206,11 @@ export function buildCityBriefing(input: CityBriefingInput): CityBriefingOutput 
   if (profile?.building_height_avg_m != null) morphBits.push(`${profile.building_height_avg_m.toFixed(1)} m mean building height`);
   if (profile?.current_tree_canopy_pct != null) morphBits.push(`${profile.current_tree_canopy_pct.toFixed(1)}% baseline canopy`);
   if (profile?.current_surface_albedo != null) morphBits.push(`${profile.current_surface_albedo.toFixed(3)} surface albedo`);
-  if (profile?.water_stress_score != null) {
+  if (profile?.water_stress_score != null && profile.water_stress_status !== 'unknown') {
     const wsLabel = profile.water_stress_label ? ` (${profile.water_stress_label.replace(/[()]/g, '').trim()})` : '';
     morphBits.push(`water stress ${profile.water_stress_score.toFixed(1)}/5${wsLabel}`);
+  } else if (profile) {
+    morphBits.push('water stress unknown (no Aqueduct coverage)');
   }
   const koppenDisplay = [input.koppenLabel ?? profile?.koppen_label, input.koppen ?? profile?.koppen_code].filter(Boolean).join(' ');
   // Keep only non-redundant qualitative forcing context from causal_chain (never repeat morphology numbers)

@@ -392,9 +392,10 @@ export function CompareTable({
       subLabel: 'UCDB water stress score and label',
       values: [cityA, cityB].map((city) => {
         const score = city.urban_profile?.water_stress_score;
+        const status = city.urban_profile?.water_stress_status;
         const label = city.urban_profile?.water_stress_label;
-        if (score == null && !label) return 'Not reported';
-        const scoreText = score == null ? null : `${fmt(score, 1)}/5`;
+        if (status === 'unknown' || score == null) return 'Unknown / No Aqueduct Coverage';
+        const scoreText = `${fmt(score, 1)}/5`;
         return [scoreText, label].filter(Boolean).join(' · ');
       }),
       delta: formatDetailDelta(
@@ -523,8 +524,8 @@ export function CompareTable({
       profile.built_pct == null ? 'built cover not reported' : `${fmt(profile.built_pct, 1)}% built`,
       profile.current_tree_canopy_pct == null ? 'baseline canopy not reported' : `${fmt(profile.current_tree_canopy_pct, 1)}% baseline canopy`,
       profile.current_surface_albedo == null ? 'baseline albedo not reported' : `${fmt(profile.current_surface_albedo, 3)} baseline albedo`,
-      profile.water_stress_score == null
-        ? 'water stress not reported'
+      profile.water_stress_status === 'unknown' || profile.water_stress_score == null
+        ? 'water stress unknown (no Aqueduct coverage)'
         : `water stress ${fmt(profile.water_stress_score, 1)}/5${profile.water_stress_label ? ` (${profile.water_stress_label.replace(/[()]/g, '').trim()})` : ''}`,
       profile.dominant_flood_type
         ? (() => {

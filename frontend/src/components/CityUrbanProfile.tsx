@@ -71,6 +71,11 @@ export default function CityUrbanProfile({ profile }: { profile: UrbanProfileDat
           <p className="text-[12px] font-sans tabular-nums text-[#CBD5E1] leading-snug">
             {fmtDensity(profile.pop_density_per_km2)} · Denser than {densityBetterThan} of global cities
           </p>
+          {profile.density_anomaly_flag && (
+            <p className="text-[10.5px] font-sans text-amber-300/85 leading-snug">
+              Boundary/area flag: verify GHS-UCDB urban footprint before street-level density comparisons.
+            </p>
+          )}
         </div>
 
         {/* 2. Urban Heat Form */}
@@ -119,6 +124,11 @@ export default function CityUrbanProfile({ profile }: { profile: UrbanProfileDat
               {profile.koppen_ssp585_2070 !== profile.koppen_code
                 ? `→ 2070: ${profile.koppen_ssp585_2070_label ?? profile.koppen_ssp585_2070} (${profile.koppen_ssp585_2070})`
                 : 'Stable climate zone through 2070'}
+            </p>
+          )}
+          {(profile.water_stress_status === 'unknown' || profile.water_stress_score == null) && (
+            <p className="text-[10.5px] font-sans text-[#8B95A5]">
+              Water stress: Unknown / No Aqueduct Coverage
             </p>
           )}
         </div>

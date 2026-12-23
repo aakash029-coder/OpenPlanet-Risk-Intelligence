@@ -10,6 +10,9 @@ import type { H3Datum } from '@/components/map/hexLayer';
 
 export interface ExportOpenDataPayload {
   city: string;
+  iso3?: string | null;
+  ucdb_id?: number | string | null;
+  export_slug?: string | null;
   lat: number;
   lng: number;
   year: number;
@@ -61,10 +64,19 @@ export function buildExportFilename(
   year: number,
   ssp: string,
   ext: 'json' | 'csv' | 'geojson',
+  disambig?: { iso3?: string | null; ucdb_id?: number | string | null; export_slug?: string | null },
 ): string {
-  const citySlug = sanitizeFilenameSlug(city);
   const sspSlug = sanitizeFilenameSlug(ssp);
-  return `openplanet-${citySlug}-${year}-${sspSlug}.${ext}`;
+  if (disambig?.export_slug) {
+    return `openplanet-${sanitizeFilenameSlug(disambig.export_slug)}-${year}-${sspSlug}.${ext}`;
+  }
+  const citySlug = sanitizeFilenameSlug(city);
+  const parts = [citySlug];
+  if (disambig?.iso3) parts.push(sanitizeFilenameSlug(disambig.iso3));
+  if (disambig?.ucdb_id != null && String(disambig.ucdb_id).trim() !== '') {
+    parts.push(sanitizeFilenameSlug(String(disambig.ucdb_id)));
+  }
+  return `openplanet-${parts.join('-')}-${year}-${sspSlug}.${ext}`;
 }
 
 function escapeCsvCell(value: unknown): string {
@@ -272,7 +284,11 @@ export function buildExportGeoJson(payload: ExportOpenDataPayload): string {
     return JSON.stringify(
       {
         type: 'FeatureCollection',
-        name: buildExportFilename(payload.city, payload.year, payload.ssp, 'geojson'),
+        name: buildExportFilename(payload.city, payload.year, payload.ssp, 'geojson', {
+          iso3: payload.iso3,
+          ucdb_id: payload.ucdb_id,
+          export_slug: payload.export_slug,
+        }),
         features: [
           {
             type: 'Feature',
@@ -302,7 +318,11 @@ export function buildExportGeoJson(payload: ExportOpenDataPayload): string {
   return JSON.stringify(
     {
       type: 'FeatureCollection',
-      name: buildExportFilename(payload.city, payload.year, payload.ssp, 'geojson'),
+      name: buildExportFilename(payload.city, payload.year, payload.ssp, 'geojson', {
+        iso3: payload.iso3,
+        ucdb_id: payload.ucdb_id,
+        export_slug: payload.export_slug,
+      }),
       metadata: {
         license: EXPORT_LICENSE_LABEL,
         crs: 'WGS84 (EPSG:4326)',

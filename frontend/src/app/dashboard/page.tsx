@@ -119,7 +119,11 @@ function ExportDataMenu({
   if (!payload) return null;
 
   const handleExport = (fmt: 'json' | 'csv' | 'geojson') => {
-    const filename = buildExportFilename(payload.city, payload.year, payload.ssp, fmt);
+    const filename = buildExportFilename(payload.city, payload.year, payload.ssp, fmt, {
+      iso3: payload.iso3,
+      ucdb_id: payload.ucdb_id,
+      export_slug: payload.export_slug,
+    });
     if (fmt === 'json') {
       triggerFileDownload(buildExportJson(payload), filename, 'application/json;charset=utf-8');
     } else if (fmt === 'csv') {

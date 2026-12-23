@@ -26,6 +26,9 @@ import { buildProvenance } from './export/rawDataSheet';
 // ── Types ─────────────────────────────────────────────────────────────
 export interface ExcelExportData {
   city_name:           string;
+  iso3?:               string | null;
+  ucdb_id?:            number | string | null;
+  export_slug?:        string | null;
   lat:                 number;
   lng:                 number;
   ssp:                 string;
@@ -90,12 +93,23 @@ export function downloadExcelAuditModel(data: ExcelExportData): void {
   ws3['!cols'] = [{ wch: 30 }, { wch: 40 }, { wch: 45 }, { wch: 65 }];
   XLSX.utils.book_append_sheet(wb, ws3, "Constants & Provenance");
 
-  const safeName = (data.city_name || 'Unknown')
-    .replace(/FORMULA TEMPLATE.*/, 'TEMPLATE')
-    .replace(/[^a-zA-Z0-9]/g, '_')
-    .replace(/_+/g, '_')
-    .substring(0, 40);
-  const filename = `OpenPlanet_${safeName}_${data.target_year}_${data.ssp}.xlsx`;
+  const baseSlug = data.export_slug
+    ? data.export_slug.replace(/[^a-zA-Z0-9-]/g, '_').replace(/_+/g, '_')
+    : (() => {
+        const namePart = (data.city_name || 'Unknown')
+          .replace(/FORMULA TEMPLATE.*/, 'TEMPLATE')
+          .replace(/[^a-zA-Z0-9]/g, '_')
+          .replace(/_+/g, '_')
+          .replace(/^_|_$/g, '')
+          .substring(0, 40) || 'location';
+        const parts = [namePart];
+        if (data.iso3) parts.push(String(data.iso3).replace(/[^a-zA-Z0-9]/g, ''));
+        if (data.ucdb_id != null && String(data.ucdb_id).trim() !== '') {
+          parts.push(String(data.ucdb_id).replace(/[^a-zA-Z0-9]/g, ''));
+        }
+        return parts.join('_');
+      })();
+  const filename = `OpenPlanet_${baseSlug}_${data.target_year}_${data.ssp}.xlsx`;
   XLSX.writeFile(wb, filename);
 }
 

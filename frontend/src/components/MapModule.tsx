@@ -735,6 +735,9 @@ const MapModule = React.memo(function MapModule({
     const effAlbedoExport = Math.min(coolRoof, maxRoofCap);
     onExportDataReady({
       city: selectedCity.locationQuery || selectedCity.name || 'Location',
+      iso3: activeExportProfile?.iso3 ?? null,
+      ucdb_id: activeExportProfile?.ucdb_id ?? null,
+      export_slug: activeExportProfile?.export_slug ?? null,
       lat,
       lng,
       year: Number(year),

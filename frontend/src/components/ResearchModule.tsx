@@ -205,6 +205,9 @@ export default function ResearchModule({ baseTarget }: { baseTarget: string }) {
   const excelData: ExcelExportData | null = (result && selectedProj)
     ? {
         city_name:           result.city_name,
+        iso3:                result.urban_profile?.iso3 ?? null,
+        ucdb_id:             result.urban_profile?.ucdb_id ?? null,
+        export_slug:         result.urban_profile?.export_slug ?? null,
         lat:                 result.lat,
         lng:                 result.lng,
         ssp,

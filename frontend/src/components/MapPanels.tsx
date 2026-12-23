@@ -164,12 +164,12 @@ export const LeftPanel = React.memo(function LeftPanel({
 }: LeftPanelProps) {
   const maxCanopyCap =
     urbanProfile?.max_feasible_canopy_increase_pct != null
-      ? Math.max(5, Math.round(urbanProfile.max_feasible_canopy_increase_pct))
+      ? Math.max(0, Math.round(urbanProfile.max_feasible_canopy_increase_pct))
       : 50;
   const maxRoofCap =
     urbanProfile?.paintable_roof_fraction_cap != null
       ? Math.max(
-          5,
+          0,
           Math.round(
             urbanProfile.paintable_roof_fraction_cap <= 1
               ? urbanProfile.paintable_roof_fraction_cap * 100
@@ -648,8 +648,8 @@ export const LeftPanel = React.memo(function LeftPanel({
               {/* 1-Click Adaptation Presets */}
               <div className="grid grid-cols-3 gap-1 pb-1">
                 {(() => {
-                  const partialCanopy = Math.max(1, Math.round(maxCanopyCap * 0.5));
-                  const partialRoof = Math.max(1, Math.round(maxRoofCap * 0.5));
+                  const partialCanopy = maxCanopyCap > 0 ? Math.max(1, Math.round(maxCanopyCap * 0.5)) : 0;
+                  const partialRoof = maxRoofCap > 0 ? Math.max(1, Math.round(maxRoofCap * 0.5)) : 0;
                   return [
                     { label: 'Baseline', sub: '0/0%', c: 0, a: 0 },
                     {
@@ -712,11 +712,15 @@ export const LeftPanel = React.memo(function LeftPanel({
                     />
                   )}
                 </div>
-                {urbanProfile?.canopy_water_warning && (
+                {urbanProfile?.canopy_water_warning ? (
                   <p className="text-[10px] font-sans text-amber-300/90 leading-snug">
                     Water-stress constraint: high-irrigation canopy expansion limited.
                   </p>
-                )}
+                ) : (urbanProfile && (urbanProfile.water_stress_status === 'unknown' || urbanProfile.water_stress_score == null)) ? (
+                  <p className="text-[10px] font-sans text-[#9AA5B4] leading-snug">
+                    Unknown / No Aqueduct Coverage — canopy cap reflects open land only.
+                  </p>
+                ) : null}
               </div>
               {/* Albedo */}
               <div className="space-y-1">

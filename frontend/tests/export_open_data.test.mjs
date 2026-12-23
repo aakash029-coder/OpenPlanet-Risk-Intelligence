@@ -17,7 +17,7 @@ const jsBody = exportSrc
   .replace(/import\s+type[\s\S]*?;\n/, '')
   .replace(/export\s+interface\s+ExportOpenDataPayload\s*\{[\s\S]*?\n\}\n/, '')
   .replace(/export\s+function\s+sanitizeFilenameSlug\s*\(name:\s*string\):\s*string\s*\{/, 'function sanitizeFilenameSlug(name) {')
-  .replace(/export\s+function\s+buildExportFilename\([\s\S]*?\):\s*string\s*\{/, 'function buildExportFilename(city, year, ssp, ext) {')
+  .replace(/export\s+function\s+buildExportFilename\([\s\S]*?\):\s*string\s*\{/, 'function buildExportFilename(city, year, ssp, ext, disambig) {')
   .replace(/function\s+escapeCsvCell\(value:\s*unknown\):\s*string\s*\{/, 'function escapeCsvCell(value) {')
   .replace(/function\s+closeRingIfNeeded\(ring:\s*number\[\]\[\]\):\s*number\[\]\[\]\s*\{/, 'function closeRingIfNeeded(ring) {')
   .replace(/export\s+function\s+buildExportJson\(payload:\s*ExportOpenDataPayload\):\s*string\s*\{/, 'function buildExportJson(payload) {')
@@ -72,6 +72,14 @@ test('filename builders produce deterministic clean slugs', () => {
   assert.equal(
     buildExportFilename('New Delhi, India', 2050, 'SSP2-4.5', 'geojson'),
     'openplanet-new-delhi-india-2050-ssp2-4-5.geojson',
+  );
+  assert.equal(
+    buildExportFilename('London, United Kingdom', 2050, 'SSP2-4.5', 'csv', { iso3: 'GBR', ucdb_id: 5816 }),
+    'openplanet-london-united-kingdom-gbr-5816-2050-ssp2-4-5.csv',
+  );
+  assert.equal(
+    buildExportFilename('胶南, China', 2050, 'SSP2-4.5', 'json', { export_slug: 'location-chn-10469' }),
+    'openplanet-location-chn-10469-2050-ssp2-4-5.json',
   );
 });
 
