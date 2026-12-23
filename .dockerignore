@@ -1,0 +1,10 @@
+.env*
+*key*.json
+secrets/
+.git/
+.venv/
+frontend/node_modules/
+frontend/.next/
+audit_output/
+__pycache__/
+*.pyc
