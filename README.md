@@ -15,7 +15,7 @@
 
 ## Executive Summary
 
-OpenPlanet translates continental-scale atmospheric reanalysis and forward-projection datasets into city-scale physical climate risk indicators and human survival thresholds. It converts raw ERA5 climatology and CMIP6 ensemble projections into directly actionable screening metrics: heat-attributable mortality estimates, GDP-denominated economic damage proxies, and wet-bulb survivability assessments — rendered at Uber H3 Resolution 9 spatial granularity (avg. cell ≈ 0.1053 km²) over any city on Earth.
+OpenPlanet translates continental-scale atmospheric reanalysis and forward-projection datasets into city-scale physical climate risk indicators and human survival thresholds. It converts raw ERA5 climatology (2011–2020 analytical baseline with 1995–2024 decadal trend context) and CMIP6 ensemble projections into directly actionable screening metrics: heat-attributable mortality estimates, GDP-denominated direct economic damage proxies, and wet-bulb survivability assessments — rendered on Adaptive Uber H3 hex grids (Resolutions 7–9 by urban footprint) across 11,117 verified global urban centres (GHS-UCDB R2024A).
 
 The system is designed for climate risk researchers, portfolio screening teams, and urban resilience analysts who require transparent, auditable, and reproducible directional calculations. Every output is traceable to a peer-reviewed source, a public dataset API, and an explicit formula. All outputs are macro-scale directional proxies and do not constitute certified financial instruments, engineering assessments, or regulatory filings.
 
@@ -36,8 +36,8 @@ The right panel displays live risk metrics drawn exclusively from `ClimateDataCo
 
 | Metric | Formula source | Uncertainty display |
 |--------|---------------|---------------------|
-| Attributable Deaths | Gasparrini et al. (2017) AF = (RR−1)/RR · OP-CVI | Model Variance Sensitivity Bounds ±15% |
-| Economic Impact | Burke et al. (2018) + ILO (2019) bipartite model | Model Variance Sensitivity Bounds ±8% |
+| Attributable Deaths | Gasparrini et al. (2017) AF = (RR−1)/RR · OP-CVI | Assumed screening bands (±15% deaths) |
+| Economic Impact | Burke et al. (2018) + Dunne (2013)/Kjellstrom (2018) WBGT hybrid | Assumed screening bands (±8% direct economic loss) |
 | Heatwave Days | ERA5 P95 threshold exceedance | — |
 | Peak Tx5d | CMIP6 ensemble 5-day maximum temperature | — |
 
@@ -166,9 +166,9 @@ Metropolitan GDP is estimated as national GDP per capita × urban population × 
 
 **Source:** Uber H3 geospatial indexing library at Resolution 9.
 
-The city boundary is polyfilled at H3 Resolution 9 (canonical specs: average hexagon area ≈ 0.1053 km², mean edge length ≈ 0.14 km). Each hex cell is assigned a thermal risk weight derived from the ERA5 P95 temperature relative to global baselines, the CMIP6 projected anomaly, and a distance-decay urban heat island function anchored at the geocoded city centroid.
+The city boundary is polyfilled using Adaptive Uber H3 hex grids (Resolutions 7–9 scaled dynamically by urban footprint; r9 avg. hexagon area ≈ 0.1053 km², r8 ≈ 0.737 km², r7 ≈ 5.16 km²). Each hex cell is assigned a thermal risk weight derived from the ERA5 P95 temperature relative to global baselines, the CMIP6 projected anomaly, and a distance-decay urban heat island function anchored at the geocoded city centroid.
 
-**Spatial scope note:** Risk calculations are computed at the city centroid and projected outward via a spatial decay model. The hex grid provides a city-scale risk surface for visual orientation; it does not represent independent sub-cell temperature measurements. ERA5 native resolution is ~31 km and CMIP6 native resolution is ~20–50 km — the H3 Resolution 9 cell size (≈ 0.1053 km²) exceeds the source data resolution and should be understood as a spatial indexing framework, not a measurement grid.
+**Spatial scope note:** Risk calculations are computed at the city centroid and projected outward via a spatial decay model. The hex grid provides a city-scale risk surface for visual orientation; it does not represent independent sub-cell temperature measurements. ERA5 native resolution is ~31 km and CMIP6 native resolution is ~20–50 km — H3 Resolutions 7–9 exceed the source data resolution and should be understood as a spatial indexing framework, not a measurement grid.
 
 The resulting hex grid is rendered client-side via DeckGL `H3HexagonLayer` with a continuous green → yellow → orange → red colour ramp mapped to [0.0, 1.0] normalized risk. When mitigation sliders are active, hex risk weights are scaled by `max(0.1, 1 − cooling_factor × 0.08)` — display-only approximation, does not feed mortality or economic calculations.
 
@@ -498,7 +498,7 @@ Every push and pull request runs the CI pipeline (`.github/workflows/main.yml`, 
 
 **1 — Non-Binding Directional Screening Tool.** All outputs produced by the OpenPlanet Climate Risk Intelligence Engine — including but not limited to heat-attributable mortality estimates, economic damage projections, wet-bulb temperature trajectories, heatwave day counts, and H3 hex-grid risk scores — are *directional macro-scale proxies* derived from public scientific datasets and open APIs. They are not certified weather forecasts, audited engineering assessments, actuarial certifications, insurance underwriting opinions, credit ratings, or financial instruments of any kind. No output constitutes investment advice or a binding recommendation under any applicable jurisdiction.
 
-**2 — Methodology Transparency & Known Constraints.** The mortality model applies the Gasparrini et al. (2017) global pooled β = 0.0801 coefficient as a cross-city macro-benchmarking constant; city-specific Exposure-Response Functions are not computed. The OpenPlanet Composite Vulnerability Index (OP-CVI) is an original cross-city normalization proxy — not a reproduction of any certified vulnerability index. Model Variance Sensitivity Bounds (±15% mortality, ±8% economic) are scaling constants for directional range display, not statistically derived confidence intervals. The 2011–2020 ERA5 Contemporary Non-Stationary Baseline is a deliberate design choice; outputs will differ from analyses using the WMO 30-year standard normal (1991–2020).
+**2 — Methodology Transparency & Known Constraints.** The mortality model applies the Gasparrini et al. (2017) global pooled β = 0.0801 coefficient as a cross-city macro-benchmarking constant; city-specific Exposure-Response Functions are not computed. The OpenPlanet Composite Vulnerability Index (OP-CVI) is an original cross-city normalization proxy — not a reproduction of any certified vulnerability index. Assumed screening bands (±15% deaths, ±8% direct economic loss) are scaling constants for directional range display, not statistically derived confidence intervals. The 2011–2020 ERA5 Contemporary Non-Stationary Baseline is a deliberate design choice; outputs will differ from analyses using the WMO 30-year standard normal (1991–2020).
 
 **3 — Data Lineage Transparency.** Every API response carries a `metadata.data_lineage` field. When this reads `"statistical_fallback"`, a latitude-based piecewise regression was substituted for one or more upstream API calls (Copernicus C3S ERA5 or Open-Meteo CMIP6) that timed out or returned an error. Fallback outputs carry materially higher uncertainty and must be treated as indicative order-of-magnitude estimates only.
 

@@ -24,15 +24,15 @@ const PlanetaryGlobe = dynamic(() => import('./PlanetaryGlobe'), {
 const TELEMETRY_STRIP = [
   {
     value: '0.25° ERA5',
-    detail: '30-year Copernicus historical reanalysis baseline',
+    detail: '2011–2020 Copernicus ERA5 climatological baseline (with 1995–2024 decadal trend context)',
   },
   {
     value: 'CMIP6 Ensemble',
     detail: 'SSP2-4.5 & SSP5-8.5 multi-model deltas',
   },
   {
-    value: 'H3 Resolution 9',
-    detail: 'Sub-kilometer urban heat island hex grids',
+    value: 'Adaptive H3 (r7–r9)',
+    detail: 'Adaptive Uber H3 hex grids (Resolutions 7–9 by urban footprint)',
   },
   {
     value: '2/5 Within 2×',

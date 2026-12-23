@@ -24,7 +24,7 @@ const NAV_COLS = [
       },
       {
         label: 'Source Code',
-        href: 'https://github.com/aakash029-coder/openplanet-climate',
+        href: 'https://github.com/aakash029-coder/OpenPlanet-Risk-Intelligence',
         external: true,
       },
       {
@@ -56,7 +56,7 @@ export default function SiteFooter() {
           </Link>
 
           <p className="font-sans text-[13px] leading-relaxed text-[#9AA5B4] max-w-[300px]">
-            Research-grade heat risk projections for any city on Earth. ERA5 reanalysis + CMIP6 ensemble projections, every formula auditable.
+            Research-grade heat risk projections for 11,117 verified global urban centres (GHS-UCDB R2024A). ERA5 reanalysis + CMIP6 ensemble projections, every formula auditable.
           </p>
 
           <div className="flex items-center gap-2.5 pt-1">
@@ -76,7 +76,7 @@ export default function SiteFooter() {
               </svg>
             </a>
             <a
-              href="https://github.com/aakash029-coder/openplanet-climate"
+              href="https://github.com/aakash029-coder/OpenPlanet-Risk-Intelligence"
               target="_blank"
               rel="noopener noreferrer"
               aria-label="OpenPlanet GitHub"
