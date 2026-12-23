@@ -168,15 +168,18 @@ export const AdaptationROI = ({
   baseWbtEff?: number;
   builtUpPct?: number | null;
 }) => {
+  const [discountRate, setDiscountRate] = useState<0 | 0.03 | 0.05>(0);
   const modeledCanopy = Math.min(canopy, maxCanopyCap);
   const modeledAlbedo = Math.min(albedo, maxRoofCap);
-  // TODO(science): add discount rate, canopy-maturation ramp, and annual maintenance costs.
+  // TODO(science): add canopy-maturation ramp and annual maintenance costs.
   // TODO(science): replace population/GDP proxy with area-based costs (km² canopy, m² roof × unit cost).
   // TODO(science): propagate temperature bias into uncertainty (deaths move ~40%/°C; flat ±15% is an assumed band).
   // Note: 0.50 (canopy) and 0.30 (albedo) deployment scaling factors are assumed screening constants.
   const canopyCost = (population ?? 5e6) * 2.5;
   const albedoCost = (gdp_usd ?? 50e9) * 0.0008;
   const totalInvest = (modeledCanopy / 100) * canopyCost * 50 + (modeledAlbedo / 100) * albedoCost * 30;
+  const pvFactor =
+    discountRate === 0 ? 30 : (1 - Math.pow(1 + discountRate, -30)) / discountRate;
   const imp = computeMitigatedImpacts({
     canopy: modeledCanopy,
     albedo: modeledAlbedo,
@@ -202,7 +205,8 @@ export const AdaptationROI = ({
   });
   const savedDeaths = imp.savedDeaths;
   const savedLoss = imp.savedLossUsd;
-  const roi = totalInvest > 0 ? ((savedLoss * 30 - totalInvest) / totalInvest) * 100 : 0;
+  const pvBenefit = savedLoss * pvFactor;
+  const roi = totalInvest > 0 ? ((pvBenefit - totalInvest) / totalInvest) * 100 : 0;
   const costPerLife = savedDeaths > 0 ? totalInvest / (savedDeaths * 30) : 0;
   const payback = totalInvest > 0 && savedLoss > 0 ? totalInvest / savedLoss : Infinity;
   const roiColor =
@@ -240,8 +244,27 @@ export const AdaptationROI = ({
             Adaptation ROI Engine
           </h3>
           <p className="text-[13px] font-sans text-[#9AA5B4] mt-1">
-            Estimated deployment investment vs avoided loss over a 30-year horizon
+            Estimated deployment investment vs avoided loss over a 30-year horizon ·{' '}
+            {discountRate === 0
+              ? '0% discount rate (undiscounted nominal · 30.0× annual)'
+              : `${(discountRate * 100).toFixed(0)}% social discount rate (PVF ${pvFactor.toFixed(2)}×)`}
           </p>
+          <div className="inline-flex items-center gap-1 mt-2" role="group" aria-label="Social discount rate">
+            {([0, 0.03, 0.05] as const).map((r) => (
+              <button
+                key={r}
+                type="button"
+                onClick={() => setDiscountRate(r)}
+                className={`px-2 py-0.5 rounded text-[11px] font-sans border transition-colors ${
+                  discountRate === r
+                    ? 'border-[#4B9CD3]/60 bg-[#4B9CD3]/15 text-[#F3F6FA]'
+                    : 'border-white/[0.08] bg-[#131922] text-[#9AA5B4] hover:text-white'
+                }`}
+              >
+                {r === 0 ? '0% nominal' : `${(r * 100).toFixed(0)}% PV`}
+              </button>
+            ))}
+          </div>
         </div>
         <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2">
           {presets.map((p) => {
@@ -345,16 +368,21 @@ export const AdaptationROI = ({
 
         <div className="bg-[#131922] border border-white/[0.08] rounded-xl p-4 sm:p-5">
           <p className="text-[13px] font-sans font-semibold text-[#F3F6FA] mb-3.5">
-            30-Year Benefit <span className="text-[11.5px] font-normal text-[#8B95A5]">(Undiscounted 30-yr linear proxy · annual × 30)</span>
+            30-Year Benefit{' '}
+            <span className="text-[11.5px] font-normal text-[#8B95A5]">
+              ({discountRate === 0
+                ? '0% discount rate · undiscounted nominal · annual × 30'
+                : `${(discountRate * 100).toFixed(0)}% social discount rate · annual × ${pvFactor.toFixed(2)}`})
+            </span>
           </p>
           <div className="space-y-3">
             {[
-              { label: 'Economic loss prevented', val: fmtUSD(savedLoss * 30) },
+              { label: 'Economic loss prevented', val: fmtUSD(pvBenefit) },
               { label: 'Lives saved (cumulative)', val: (savedDeaths * 30).toLocaleString() },
               {
                 label: 'Net benefit (prevented − cost)',
-                val: fmtUSD(savedLoss * 30 - totalInvest),
-                highlight: savedLoss * 30 - totalInvest > 0,
+                val: fmtUSD(pvBenefit - totalInvest),
+                highlight: pvBenefit - totalInvest > 0,
               },
             ].map((item) => (
               <div

@@ -148,3 +148,41 @@ def test_ucdb_store_preserves_unknown_water_stress_and_slug():
     sd = store.lookup_by_name("Saint-Denis", "Réunion")
     assert sd is not None
     assert sd["iso3"] == "REU"
+
+
+def test_pct_over65_source_provenance_and_production_backtest_report():
+    import asyncio
+
+    import httpx
+
+    from climate_engine.services.socioeconomic import fetch_live_socioeconomics
+    from climate_engine.services.socioeconomic.worldbank import fetch_country_indicators
+
+    async def _check_ind():
+        async with httpx.AsyncClient() as client:
+            reu_ind = await fetch_country_indicators("REU", "RE", client)
+            fra_ind = await fetch_country_indicators("FRA", "FR", client)
+            return reu_ind, fra_ind
+
+    # French DOM (null pct_over65 in socio_vault.json) must explicitly flag fallback_estimated
+    reu_ind, fra_ind = asyncio.run(_check_ind())
+    assert reu_ind["pct_over65_source"] == "fallback_estimated"
+    # Country with observed pct_over65 must flag socio_vault
+    assert fra_ind["pct_over65_source"] == "socio_vault"
+    assert fra_ind["pct_over65"] == 20.0
+
+    # When parquet is loaded, Saint-Denis (REU) profile must carry pct_over65_source
+    from climate_engine.services.socioeconomic.ucdb_store import get_ucdb_store
+
+    if get_ucdb_store().rows:
+        reu_socio = asyncio.run(fetch_live_socioeconomics("Saint-Denis, Réunion"))
+        assert reu_socio["pct_over65_source"] == "fallback_estimated"
+
+    # Reproducible production backtest report must exist and match exact 5-event metrics
+    report_path = ROOT / "docs" / "production_backtest_report.json"
+    assert report_path.exists()
+    rep = json.loads(report_path.read_text(encoding="utf-8"))
+    assert rep["summary"]["production_saturated"]["events_tested"] == 5
+    assert rep["summary"]["production_saturated"]["within_2x_count"] == 2
+    assert rep["summary"]["production_saturated"]["mape_pct"] == 58.3
+    assert rep["summary"]["production_science_v2"]["mape_pct"] == 60.6

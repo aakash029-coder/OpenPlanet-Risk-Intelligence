@@ -165,6 +165,8 @@ async def fetch_country_indicators(
     country_data = _OFFLINE_VAULT.get(iso3, {})
     tier = get_tier_for_country(iso2)
 
+    raw_u15 = country_data.get("pct_under15")
+    raw_o65 = country_data.get("pct_over65")
     final_data: Dict[str, Any] = {
         "gdp_per_capita": country_data.get("gdp_per_capita") or tier.gdp_per_capita,
         "gdp_total_usd": country_data.get("gdp_total_usd"),          # national nominal GDP (cap)
@@ -173,8 +175,9 @@ async def fetch_country_indicators(
         "gni_per_capita": country_data.get("gdp_per_capita") or tier.gdp_per_capita,
         "life_expectancy": country_data.get("life_expectancy") or tier.life_expectancy,
         "physicians_per1000": country_data.get("physicians_per1000") or tier.physicians_per1000,
-        "pct_under15": country_data.get("pct_under15") or tier.pct_under15,
-        "pct_over65": country_data.get("pct_over65") or tier.pct_over65,
+        "pct_under15": raw_u15 if raw_u15 is not None else tier.pct_under15,
+        "pct_over65": raw_o65 if raw_o65 is not None else tier.pct_over65,
+        "pct_over65_source": "socio_vault" if raw_o65 is not None else "fallback_estimated",
         "density_factor": tier.density_factor,
     }
 
