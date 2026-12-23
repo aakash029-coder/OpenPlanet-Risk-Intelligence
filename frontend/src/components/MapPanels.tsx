@@ -131,7 +131,7 @@ const AuditButton = ({ label, onClick }: { label: string; onClick: () => void })
 
 function compactLossLabel(raw: string): string {
   const low = raw.toLowerCase();
-  if (low.includes('outdoor')) return 'Outdoor labor loss';
+  if (low.includes('outdoor') || low.includes('macro & labor productivity')) return 'Macro & labor productivity loss';
   if (low.includes('0.38')) return 'AC service loss (0.38×)';
   if (low.includes('heat-exposed') || low.includes('macro')) return 'Direct labor & macro loss only';
   return raw;

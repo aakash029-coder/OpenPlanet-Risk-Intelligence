@@ -276,7 +276,7 @@ export default function ResearchModule({ baseTarget }: { baseTarget: string }) {
         ssp={ssp}
         computedValue={selectedProj?.economic_decay_usd ?? null}
         scopeOverride={selectedProj?.loss_scope ?? null}
-        disclaimer="Burke et al. (2018) + ILO (2019) — directional macroeconomic and labor-loss projection."
+        disclaimer="Burke et al. (2018) + Dunne (2013) / Kjellstrom (2018) / Parsons (2021) — directional macroeconomic and WBGT labor-loss projection."
       />
 
       {/* ── HEADER ── */}
@@ -613,7 +613,7 @@ export default function ResearchModule({ baseTarget }: { baseTarget: string }) {
                     </span>
                   </div>
                 </div>
-                <SourceLine source="Burke et al. (2018) · Dunne (2013) · Kjellstrom (2018) · ILO (2019) · World Bank" />
+                <SourceLine source="Burke et al. (2018) · Dunne (2013) · Kjellstrom (2018) · Parsons (2021) · World Bank" />
               </div>
 
               <div className="bg-[#131922] border border-white/[0.08] rounded-xl p-4 sm:p-5">
