@@ -80,3 +80,13 @@ def test_ucdb_urban_profile_labels_ranks_and_null_guards():
     lon_profile = UcdbStore.build_urban_profile(lon)
     assert lon_profile["koppen_ssp585_2070"] == "Cfa"
     assert lon_profile["koppen_ssp585_2070_label"] == "Humid Subtropical"
+
+
+def test_dhaka_central_coords_resolve_to_dhaka_not_savar():
+    """Central Dhaka (23.7764, 90.4024) must match Dhaka (6090), not satellite Savar (6000)."""
+    store = get_ucdb_store()
+    hit = store.lookup_by_coords(23.7764, 90.4024)
+    assert hit is not None
+    assert str(hit["ucdb_id"]) == "6090"
+    assert hit["city_name"] == "Dhaka"
+    assert hit["pop_2025"] > 35_000_000

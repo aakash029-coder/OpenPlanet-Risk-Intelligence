@@ -121,9 +121,9 @@ def _is_high_emission(ssp_code: str) -> bool:
 # ─────────────────────────────────────────────────────────────────────────────
 
 def _data_unavailable(detail: str) -> HTTPException:
-    logger.error("DATA UNAVAILABLE 404: %s", detail)
+    logger.error("DATA UNAVAILABLE 503: %s", detail)
     return HTTPException(
-        status_code=status.HTTP_404_NOT_FOUND,
+        status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
         detail=f"Scientific Data Unavailable: {detail}",
     )
 

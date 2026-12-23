@@ -38,6 +38,7 @@ export interface AuditTrailWetbulb {
   capped:                  boolean;
   theoretical_uncapped:    number;
   lethal_risk_flag:        boolean;
+  theoretical_35c_flag?:   boolean;
   source:                  string;
 }
 

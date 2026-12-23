@@ -23,7 +23,6 @@ from climate_engine.api._helpers import (
 )
 from climate_engine.api.errors import ScientificDataUnavailableError
 from climate_engine.api.physics import (
-    ClimateZone,
     WetBulbResult,
     ZoneClassification,
     _build_audit_trail,
@@ -43,6 +42,7 @@ from climate_engine.api.physics import (
 from climate_engine.api.physics.accuracy_guard import verify_prediction
 from climate_engine.api.physics.economics import compute_hybrid_economic_breakdown
 from climate_engine.api.physics.koppen import classify_koppen_live
+from climate_engine.api.physics.wetbulb import WBT_LETHAL_DANGER_THRESHOLD_C
 from climate_engine.science import compute_healthcare_vuln_mult, get_climate_regime
 from climate_engine.services.cmip6_service import (
     PROJECTION_HORIZON_YEAR,
@@ -194,9 +194,18 @@ async def compute_city_projection(
     iso3 = _ucdb_iso3 if (len(_ucdb_iso3) == 3 and _ucdb_iso3 != "WLD") else _iso2_to_iso3(iso2)
     vuln = socio.get("vulnerability_multiplier", 1.0)
 
-    # ── 3. External inputs (unified death-rate policy; no 7.5/8.0 substitutes) ─
+    # ── 3. Fail-fast local crude death rate (no 7.5/8.0 substitutes) ─────────
+    try:
+        death_rate = await _fetch_worldbank_death_rate(iso3)
+    except ScientificDataUnavailableError:
+        raise
+    except Exception as exc:
+        raise ScientificDataUnavailableError(
+            f"Crude death rate unavailable for '{location_hint}' ({iso3}): {exc}"
+        ) from exc
+
+    # ── 3a. External climate inputs ──────────────────────────────────────────
     tasks = [
-        _fetch_worldbank_death_rate(iso3),
         _fetch_relative_humidity_live(res_lat, res_lng) if include_ai else asyncio.sleep(0, result=None),
         _fetch_era5_humidity_p95(res_lat, res_lng),
         (
@@ -210,12 +219,8 @@ async def compute_city_projection(
             else asyncio.sleep(0, result=None)
         ),
     ]
-    death_rate, rh_live, rh_p95, historical_eras = await asyncio.gather(*tasks, return_exceptions=True)
+    rh_live, rh_p95, historical_eras = await asyncio.gather(*tasks, return_exceptions=True)
 
-    if isinstance(death_rate, Exception):
-        raise ScientificDataUnavailableError(
-            f"Crude death rate unavailable for '{location_hint}' ({iso3}): {death_rate}"
-        ) from death_rate
     if isinstance(rh_live, Exception) or rh_live is None:
         rh_live = None
     if isinstance(rh_p95, Exception) or rh_p95 is None:
@@ -290,6 +295,7 @@ async def compute_city_projection(
     _prev_tx5d_raw = tx5d_baseline
     _prev_txx_raw = txx_baseline
     _prev_hw_raw = baseline["hw_days_baseline"]
+    _prev_mean_raw = ann_mean
     for yr in chart_years:
         if yr not in projections:
             continue
@@ -302,16 +308,20 @@ async def compute_city_projection(
         mono_tx5d_raw = max(raw_tx5d, _prev_tx5d_raw)
         mono_txx_raw = max(raw_txx, _prev_txx_raw, mono_tx5d_raw)
         mono_hw_raw = max(raw_hw, _prev_hw_raw)
+        mono_mean_raw = max(raw_mean, _prev_mean_raw)
 
         proj["tx5d_raw_c"] = round(mono_tx5d_raw, 2)
         proj["txx_raw_c"] = round(mono_txx_raw, 2)
         proj["hw_days_raw"] = round(mono_hw_raw, 1)
-        proj["mean_temp_raw_c"] = round(raw_mean, 2)
+        proj["mean_temp_raw_c"] = round(mono_mean_raw, 2)
         proj["tx5d_c"] = round(mono_tx5d_raw - total_cooling, 2)
         proj["txx_c"] = round(mono_txx_raw - total_cooling, 2)
-        proj["mean_temp_c"] = round(raw_mean - total_cooling, 2)
+        proj["mean_temp_c"] = round(mono_mean_raw - total_cooling, 2)
         proj["hw_days"] = round(max(0.0, mono_hw_raw - total_cooling * 3.5), 1)
-        _prev_tx5d_raw, _prev_txx_raw, _prev_hw_raw = mono_tx5d_raw, mono_txx_raw, mono_hw_raw
+        _prev_tx5d_raw = mono_tx5d_raw
+        _prev_txx_raw = mono_txx_raw
+        _prev_hw_raw = mono_hw_raw
+        _prev_mean_raw = mono_mean_raw
 
     # ── 5. Wet-bulb profiles & per-year canonical projection records ─────────
     wb_results = await asyncio.gather(
@@ -319,11 +329,18 @@ async def compute_city_projection(
         return_exceptions=True,
     )
     wb_profiles: dict[int, dict] = {}
+    _prev_wbt_raw: Optional[float] = None
     for yr, wb_res in zip(chart_years, wb_results):
         if isinstance(wb_res, Exception):
             logger.warning("[compute] Physical wet-bulb unavailable for year=%d (%s)", yr, wb_res)
             continue
-        wb_profiles[yr] = wb_res
+        wb_copy = dict(wb_res)
+        raw_wb_val = float(wb_copy["projected_wb_c"])
+        if _prev_wbt_raw is not None:
+            raw_wb_val = max(raw_wb_val, _prev_wbt_raw)
+        wb_copy["projected_wb_c"] = round(raw_wb_val, 2)
+        _prev_wbt_raw = wb_copy["projected_wb_c"]
+        wb_profiles[yr] = wb_copy
 
     built_up_pct = urban_prof.get("built_pct")
     sci_regime = get_climate_regime(effective_koppen)
@@ -337,6 +354,7 @@ async def compute_city_projection(
     economic_chart: list[dict] = []
     projection_records: list[dict] = []
     year_state: dict[int, dict] = {}
+    _prev_wbt_eff: Optional[float] = None
 
     for yr in chart_years:
         if yr not in projections:
@@ -360,6 +378,9 @@ async def compute_city_projection(
                 if total_cooling > 0
                 else min(wbt_raw_yr, txx_yr)
             )
+            if _prev_wbt_eff is not None:
+                wbt_eff_yr = max(wbt_eff_yr, _prev_wbt_eff)
+            _prev_wbt_eff = round(wbt_eff_yr, 2)
 
         zone_yr: ZoneClassification = detect_climate_archetype(
             mean_temp=mean_yr,
@@ -411,7 +432,9 @@ async def compute_city_projection(
             wbt_capped_yr = wbt_result_yr.capped_at_survivability_limit
 
         cdd_yr = round(max(0.0, mean_yr - 18.0) * hw_yr, 1)
-        if wbt_out_yr >= 31:
+        lethal_risk_yr = bool(wbt_out_yr >= WBT_LETHAL_DANGER_THRESHOLD_C)
+        theoretical_35c_yr = bool(wbt_capped_yr or wbt_result_yr.capped_at_survivability_limit or wbt_out_yr >= 35.0)
+        if lethal_risk_yr:
             survivability_status = "CRITICAL"
         elif wbt_out_yr >= 28:
             # TODO(science): document/cite the 28°C WBT "DANGER" threshold or replace with primary citation
@@ -453,6 +476,7 @@ async def compute_city_projection(
             "year": yr,
             "source": proj["source"],
             "heatwave_days": round(hw_yr),
+            "heatwave_days_exact": round(float(hw_yr), 4),
             "peak_tx5d_c": round(tx5d_yr, 2),
             "peak_txx_c": round(txx_yr, 2),
             "mean_temp_c": round(mean_yr, 2),
@@ -469,7 +493,8 @@ async def compute_city_projection(
             "climate_zone": zone_yr.zone.value,
             "zone_confidence": zone_yr.confidence,
             "zone_diagnostics": list(zone_yr.diagnostic_flags),
-            "lethal_risk_flag": wbt_result_yr.lethal_risk_flag,
+            "lethal_risk_flag": lethal_risk_yr,
+            "theoretical_35c_flag": theoretical_35c_yr,
             "methodology": "Hybrid Bipartite Model (Burke Baseline + WBGT Labor Loss)",
             "audit_trail": audit_yr,
         })
@@ -515,7 +540,7 @@ async def compute_city_projection(
     # ── 6. Accuracy guard & confidence tier ──────────────────────────────────
     guard_metrics = {
         "lat": res_lat, "lng": res_lng, "elevation_m": elevation_m,
-        "koppen_main": koppen_code[0] if koppen_code else None,
+        "koppen_main": effective_koppen[0] if effective_koppen else None,
         "baseline_annual_mean_c": ann_mean,
         "baseline_tx5d_c": tx5d_baseline,
         "baseline_txx_c": txx_baseline,
@@ -695,19 +720,19 @@ async def compute_city_projection(
 
     wbt_str = f"{wbt_proj:.1f}" if wbt_proj is not None else None
     elevation_out = round(elevation_m, 1) if elevation_m is not None else None
-    lethal_flag = bool(
-        wbt_capped or (
-            wbt_proj is not None
-            and zone_obj_target.zone == ClimateZone.LETHAL_HUMID
-            and wbt_proj >= 31.0
-        )
-    )
+    # Unified survivability danger threshold (WBT >= 31.0°C) matching projections[] and auditTrail.wetbulb
+    lethal_flag = bool(wbt_proj is not None and wbt_proj >= WBT_LETHAL_DANGER_THRESHOLD_C)
+    theoretical_35c_flag = bool(wbt_capped or (wbt_proj is not None and wbt_proj >= 35.0))
+    if isinstance(audit.get("wetbulb"), dict):
+        audit["wetbulb"]["lethal_risk_flag"] = lethal_flag
+        audit["wetbulb"]["theoretical_35c_flag"] = theoretical_35c_flag
     uhi_delta = compute_urban_uhi_delta(zone_obj_target.zone, pop)
     peak_season_label = resolve_peak_heat_season(res_lat)
+    ci_source = "ghs_ucdb_r2024a" if urban_prof.get("koppen_code") else koppen_source
     ci_dict = climate_intelligence_to_dict(
         city_climate_intelligence,
-        precise_code=koppen_code,
-        classification_source=koppen_source,
+        precise_code=effective_koppen,
+        classification_source=ci_source,
         rh_p95=rh_p95,
         lat=res_lat,
         lng=res_lng,
@@ -763,6 +788,7 @@ async def compute_city_projection(
             "climate_zone": zone_obj_target.zone.value,
             "zone_confidence": zone_obj_target.confidence,
             "lethal_risk_flag": lethal_flag,
+            "theoretical_35c_flag": theoretical_35c_flag,
             "uhi": round(uhi_delta, 2),
             "surface_uhi": round(uhi_delta, 2),
             "peak_heat_season": peak_season_label,

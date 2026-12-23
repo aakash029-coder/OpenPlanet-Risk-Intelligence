@@ -122,6 +122,7 @@ export function getMitigatedValue(
     baseTmean: proj?.mean_temp_c ?? city?.baseline?.baseline_mean_c ?? 20,
     baseP95: city?.threshold_c,
     baseHwDays: baseHW,
+    heatwave_days_exact: proj?.heatwave_days_exact,
     baseWbt: proj?.wbt_max_c ?? 24,
     baseDeaths: proj?.attributable_deaths ?? baseValue,
     baseLossUsd: proj?.economic_decay_usd ?? baseValue,

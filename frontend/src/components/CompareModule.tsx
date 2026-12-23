@@ -382,6 +382,7 @@ export default function CompareModule({ baseTarget }: { baseTarget: string }) {
       urban_profile: primaryData.urban_profile ?? null,
       projections:      primaryData.projections.map(p => ({
         year: p.year, source: p.source, heatwave_days: p.heatwave_days,
+        heatwave_days_exact: p.heatwave_days_exact,
         peak_tx5d_c: p.peak_tx5d_c, peak_txx_c: p.peak_txx_c,
         mean_temp_c: p.mean_temp_c,
         wbt_max_c: p.wbt_max_c, uhi_intensity_c: p.uhi_intensity_c,

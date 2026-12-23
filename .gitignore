@@ -61,3 +61,4 @@ data/etl/
 .aider*
 scripts/audit_100_cities_report.json
 gee-key.json
+audit_output/

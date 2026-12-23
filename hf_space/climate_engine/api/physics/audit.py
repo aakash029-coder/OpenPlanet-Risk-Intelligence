@@ -13,7 +13,7 @@ from .economics import (
     describe_economic_scope,
 )
 from .mortality import _AF_MAX, _HEAT_BETA, _gasparrini_mortality, _saturating_temp_excess
-from .wetbulb import _stull_wetbulb
+from .wetbulb import WBT_LETHAL_DANGER_THRESHOLD_C, _stull_wetbulb
 
 
 def _build_audit_trail(
@@ -236,7 +236,8 @@ def _build_audit_trail(
             "result": round(wbt_display, 2),
             "capped": wbt_display >= 35.0,
             "theoretical_uncapped": wbt_result.theoretical_uncapped_wbt,
-            "lethal_risk_flag": wbt_result.lethal_risk_flag,
+            "lethal_risk_flag": bool(wbt_display >= WBT_LETHAL_DANGER_THRESHOLD_C),
+            "theoretical_35c_flag": bool(wbt_result.capped_at_survivability_limit or wbt_display >= 35.0),
             "source": (
                 "ERA5 observed daily-max wet-bulb (P95) + CMIP6 warming delta; "
                 "Stull (2011) empirical equation on co-occurring T/RH"

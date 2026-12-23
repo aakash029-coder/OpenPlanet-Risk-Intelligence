@@ -9,13 +9,16 @@ from __future__ import annotations
 import asyncio
 import base64
 import datetime
+import hashlib
+import hmac
 import json
 import logging
+import os
 import re
 import uuid
 
 import httpx
-from fastapi import Request
+from fastapi import HTTPException, Request, Response, status
 from fastapi.routing import APIRouter
 from pydantic import BaseModel
 
@@ -25,12 +28,18 @@ from climate_engine.api.physics import (
     _stull_wetbulb,
     detect_climate_archetype,
 )
+from climate_engine.api.security import (
+    get_rate_limit_string,
+    limiter,
+    verify_api_key,
+)
 from climate_engine.services.cmip6_service import (
     fetch_cmip6_projection,
     fetch_historical_baseline_full,
     fetch_wetbulb_profile,
 )
 from climate_engine.services.socioeconomic_service import geocode_city
+from climate_engine.settings import settings
 
 logger = logging.getLogger(__name__)
 
@@ -106,11 +115,79 @@ async def _get_asi_climate_summary(city_name: str) -> str:
     return "\n".join(lines)
 
 
+def _verify_asi_signature(body: dict, secret: str) -> None:
+    """Verify HMAC-SHA256 signature on incoming ASI /submit payload."""
+    sig = str(body.get("signature") or "").strip()
+    if not sig:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail={
+                "error": "MISSING_SIGNATURE",
+                "detail": "ASI request signature is required when ASI_WEBHOOK_SECRET is configured.",
+            },
+        )
+    sig_clean = sig.removeprefix("sha256=").lower()
+    payload_raw = body.get("payload")
+    if isinstance(payload_raw, str) and payload_raw:
+        canonical = payload_raw.encode("utf-8")
+    else:
+        unsigned_body = {k: v for k, v in body.items() if k != "signature"}
+        canonical = json.dumps(unsigned_body, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    expected = hmac.new(secret.encode("utf-8"), canonical, hashlib.sha256).hexdigest().lower()
+    if not hmac.compare_digest(sig_clean, expected):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={
+                "error": "INVALID_SIGNATURE",
+                "detail": "ASI request signature verification failed.",
+            },
+        )
+
+
 @router.post("/submit", tags=["ASI Agent"])
-async def agentverse_submit(request: Request):
-    # Always return 200 — never let Agentverse see a 4xx/5xx
+@limiter.limit(get_rate_limit_string())
+async def agentverse_submit(request: Request, response: Response):
+    # Validate API key when API_KEYS is configured (raises 401/403)
+    if settings.allowed_api_keys:
+        await verify_api_key(request, request.headers.get("X-API-Key"))
+
+    webhook_secret = os.environ.get("ASI_WEBHOOK_SECRET", "").strip()
+    is_prod = (
+        str(settings.ENV_MODE) == "production"
+        or getattr(settings.ENV_MODE, "value", "") == "production"
+    )
+    if is_prod and not settings.allowed_api_keys and not webhook_secret:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={
+                "error": "ASI_AUTH_UNCONFIGURED",
+                "detail": "Configure API_KEYS or ASI_WEBHOOK_SECRET before enabling /submit in production.",
+            },
+        )
+
     try:
         body = await request.json()
+    except Exception as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail={"error": "INVALID_JSON", "detail": "Request body must be valid JSON."},
+        ) from exc
+
+    if not isinstance(body, dict):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail={"error": "INVALID_PAYLOAD", "detail": "Request body must be a JSON object."},
+        )
+
+    # Verify HMAC signature whenever ASI_WEBHOOK_SECRET is configured
+    if webhook_secret:
+        _verify_asi_signature(body, webhook_secret)
+    elif body.get("signature"):
+        logger.warning(
+            "[asi/submit] signature provided while ASI_WEBHOOK_SECRET is unset — signature not verified"
+        )
+
+    try:
         sender = body.get("sender", "")
         session = body.get("session", str(uuid.uuid4()))
         schema_digest = body.get("schema_digest", "")
@@ -239,28 +316,14 @@ async def agentverse_submit(request: Request):
             "signature": "",
         }
 
+    except HTTPException:
+        raise
     except Exception as exc:
         logger.error("[asi/submit] unhandled error: %s", exc)
-        fallback_msg = {
-            "timestamp": datetime.datetime.now(datetime.timezone.utc).isoformat(),
-            "msg_id": str(uuid.uuid4()),
-            "content": [{"type": "text", "text": (
-                "Heat risk data temporarily unavailable. "
-                "Visit openplanetrisk.com for full analysis."
-            )}],
-        }
-        fallback = base64.b64encode(
-            json.dumps(fallback_msg).encode("utf-8")
-        ).decode("ascii")
-        return {
-            "version": 1,
-            "sender": _AGENT_ADDRESS,
-            "target": "",
-            "session": str(uuid.uuid4()),
-            "schema_digest": "",
-            "protocol_digest": "",
-            "payload": fallback,
-            "expires": 0,
-            "nonce": 0,
-            "signature": "",
-        }
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail={
+                "error": "ASI_SERVICE_UNAVAILABLE",
+                "detail": "Heat risk data temporarily unavailable.",
+            },
+        ) from exc
