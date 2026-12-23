@@ -74,11 +74,14 @@ function closeRingIfNeeded(ring: number[][]): number[][] {
   return [...ring, [first[0], first[1]]];
 }
 
+const EXPORT_LICENSE_LABEL =
+  'MIT (code) / Non-Commercial Research Only (upstream WHO GHO CC BY-NC-SA 3.0 IGO & Open-Meteo free tier; see DATA_LICENSE.md & /terms)';
+
 export function buildExportJson(payload: ExportOpenDataPayload): string {
   const doc = {
     schema: 'openplanet-climate-export/v1',
-    license: 'CC-BY-4.0',
-    license_notes: 'OpenPlanet code/methodology: MIT/CC-BY-4.0. OpenStreetMap-derived boundaries: ODbL. Open-Meteo free tier: non-commercial (commercial use requires an Open-Meteo commercial license).',
+    license: EXPORT_LICENSE_LABEL,
+    license_notes: 'OpenPlanet code: MIT. Exported outputs contain upstream data restricted to non-commercial research use (WHO GHO CC BY-NC-SA 3.0 IGO, Open-Meteo free tier). OpenStreetMap-derived boundaries: ODbL 1.0. Commercial use requires direct upstream commercial licensing.',
     attribution: 'OpenPlanet Risk Intelligence (Copernicus ERA5, CMIP6 2-model mean, OpenStreetMap ODbL, Uber H3)',
     coordinate_reference_system: 'WGS84 (EPSG:4326)',
     exported_at: new Date().toISOString(),
@@ -168,9 +171,9 @@ export function buildExportCsv(payload: ExportOpenDataPayload): string {
       ...baseCols,
       '',
       'export_metadata',
-      'CC-BY-4.0',
+      EXPORT_LICENSE_LABEL,
       'license',
-      `license=CC-BY-4.0; crs=WGS84; confidence_tier=${confTier}; sources=Copernicus ERA5, CMIP6 WCRP, Uber H3, OpenStreetMap ODbL`,
+      `license=${EXPORT_LICENSE_LABEL}; crs=WGS84; confidence_tier=${confTier}; sources=Copernicus ERA5, CMIP6 WCRP, WHO GHO, GHS-UCDB R2024A, Uber H3, OpenStreetMap ODbL`,
     ]
       .map(escapeCsvCell)
       .join(','),
@@ -280,10 +283,10 @@ export function buildExportGeoJson(payload: ExportOpenDataPayload): string {
       type: 'FeatureCollection',
       name: buildExportFilename(payload.city, payload.year, payload.ssp, 'geojson'),
       metadata: {
-        license: 'CC-BY-4.0',
+        license: EXPORT_LICENSE_LABEL,
         crs: 'WGS84 (EPSG:4326)',
         confidence_tier: payload.confidence?.tier ?? 'MODERATE',
-        attribution: 'OpenPlanet Risk Intelligence · Copernicus ERA5 · CMIP6 WCRP · Uber H3 · OpenStreetMap ODbL',
+        attribution: 'OpenPlanet Risk Intelligence · Copernicus ERA5 · CMIP6 WCRP · WHO GHO (CC BY-NC-SA 3.0 IGO) · Open-Meteo free tier (non-commercial) · Uber H3 · OpenStreetMap ODbL',
       },
       features,
     },

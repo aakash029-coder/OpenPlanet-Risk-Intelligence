@@ -33,6 +33,7 @@ export interface CityBriefingInput {
   baseTmean?: number;
   baseP95?: number;
   baseHwDays: number;
+  heatwave_days_exact?: number;
   baseWbt: number;
   baseDeaths: number;
   baseLossUsd: number;
@@ -141,6 +142,7 @@ export function buildCityBriefing(input: CityBriefingInput): CityBriefingOutput 
     baseTmean: input.baseTmean ?? 20,
     baseP95: input.baseP95,
     baseHwDays: input.baseHwDays,
+    heatwave_days_exact: input.heatwave_days_exact,
     baseWbt: input.baseWbt,
     baseDeaths: input.baseDeaths,
     baseLossUsd: input.baseLossUsd,

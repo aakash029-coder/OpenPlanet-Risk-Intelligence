@@ -13,6 +13,7 @@ export interface Projection {
   year: number;
   source: string;
   heatwave_days: number;
+  heatwave_days_exact?: number;
   peak_tx5d_c: number;
   peak_txx_c?: number;
   mean_temp_c?: number;
@@ -190,6 +191,7 @@ export const AdaptationROI = ({
     baseTmean: selectedProj.mean_temp_c ?? 20,
     baseP95,
     baseHwDays: selectedProj.heatwave_days,
+    heatwave_days_exact: selectedProj.heatwave_days_exact,
     baseWbt: selectedProj.wbt_max_c ?? 24,
     baseDeaths: selectedProj.attributable_deaths,
     baseLossUsd: selectedProj.economic_decay_usd,
