@@ -100,7 +100,18 @@ async function fetchClimateRisk(payload: {
   const riskResp = await fetch("/api/engine", {
     method:  "POST",
     headers: { "Content-Type": "application/json" },
-    body:    JSON.stringify({ endpoint: "/api/climate-risk", payload }),
+    body:    JSON.stringify({
+      endpoint: "/api/compute",
+      payload: {
+        city:     payload.location_hint,
+        lat:      payload.lat,
+        lng:      payload.lng,
+        ssp:      payload.ssp,
+        year:     "2050",
+        canopy:   Math.round(payload.canopy_offset_pct),
+        coolRoof: Math.round(payload.albedo_offset_pct),
+      },
+    }),
     signal,
   });
 
@@ -184,7 +195,7 @@ async function geocodeAndFetch(
   }
 }
 
-const COMPARE_YEARS = [2030, 2050];
+const COMPARE_YEARS = [2030, 2040, 2050];
 
 // ─────────────────────────────────────────────────────────────────
 // MAIN
@@ -658,7 +669,7 @@ export default function CompareModule({ baseTarget }: { baseTarget: string }) {
             )}
             {globalError && (
               <p className="font-sans text-[12px] text-[#E89B3C]">
-                Upstream gateway under load — please retry within 15 seconds.
+                {globalError}
               </p>
             )}
           </div>
@@ -696,10 +707,10 @@ export default function CompareModule({ baseTarget }: { baseTarget: string }) {
       {results.filter(r => r.error).map(r => (
         <div key={r.query} className="border border-[#E89B3C]/30 bg-[#0D1117] rounded-md px-5 py-4">
           <p className="font-sans text-[13px] font-semibold text-[#E89B3C] mb-1 truncate">
-            Upstream node disruption — {r.query}
+            Comparison data unavailable — {r.query}
           </p>
-          <p className="font-sans text-[12px] text-[#9AA5B4] leading-relaxed">
-            Copernicus data gateway is under transient load. Please run the comparison again shortly.
+          <p className="font-sans text-[12px] text-[#9AA5B4] leading-relaxed break-words">
+            {r.error}
           </p>
         </div>
       ))}

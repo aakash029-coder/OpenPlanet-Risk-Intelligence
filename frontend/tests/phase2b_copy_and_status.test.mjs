@@ -94,7 +94,7 @@ test('Phase 2B locks identical preset names, Data Lineage list, Grid Stress unit
   }
 
   const deep = fs.readFileSync(path.join(srcRoot, 'components/ResearchModule.tsx'), 'utf-8');
-  assert.ok(deep.includes('Δ °C·days, base 18°C'));
+  assert.ok(deep.includes('Annual CDD, base 18°C'));
 
   const meth = fs.readFileSync(path.join(srcRoot, 'components/MethodologyModule.tsx'), 'utf-8');
   assert.ok(meth.includes('Status / Source') && meth.includes('Sensitivity'));

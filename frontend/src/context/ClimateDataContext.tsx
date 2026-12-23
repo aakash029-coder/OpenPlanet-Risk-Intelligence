@@ -161,14 +161,15 @@ export function ClimateDataProvider({ children }: { children: React.ReactNode })
         headers: { "Content-Type": "application/json" },
         signal,
         body: JSON.stringify({
-          endpoint: "/api/climate-risk",
+          endpoint: "/api/compute",
           payload: {
-            lat:               params.lat,
-            lng:               params.lng,
-            ssp:               params.ssp,
-            canopy_offset_pct: params.canopy_offset_pct,
-            albedo_offset_pct: params.albedo_offset_pct,
-            location_hint:     params.city_name,
+            city:     params.city_name,
+            lat:      params.lat,
+            lng:      params.lng,
+            ssp:      params.ssp,
+            year:     "2050",
+            canopy:   Math.round(params.canopy_offset_pct),
+            coolRoof: Math.round(params.albedo_offset_pct),
           },
         }),
       });
