@@ -147,6 +147,15 @@ export function formatWetBulb(value: Maybe, decimals = 1): string {
   return `${value.toFixed(decimals)}°C`;
 }
 
+/**
+ * Snap near-zero floating-point deltas to exactly 0 so UI never prints
+ * "-0.0", "+0.0", or "Saved -0".
+ */
+export function snapDelta(value: number, threshold = 0.05): number {
+  if (!Number.isFinite(value)) return 0;
+  return Math.abs(value) < threshold ? 0 : value;
+}
+
 /** Generic fallback: render the em-dash for any empty/non-finite value. */
 export function dashIfEmpty(value: Maybe, render: (n: number) => string): string {
   return isFiniteNumber(value) ? render(value) : EM_DASH;

@@ -21,6 +21,8 @@ export function getAdaptationMultipliers(
   );
   const k = (koppen || '').trim();
 
+  // TODO(science): latFactor * skyFactor is an unsourced heuristic retained output-preserving in Phase 1;
+  // pending user approval in Phase 3 to cite a primary radiative/sky-view source or drop.
   let skyFactor = 1.0;
   if (k.startsWith('BW')) skyFactor = 1.45;
   else if (k.startsWith('BS')) skyFactor = 1.30;

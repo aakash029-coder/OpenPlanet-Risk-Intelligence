@@ -169,7 +169,7 @@ const DEMO_EXCEL: ExcelExportData = {
   mean_temp_c: 0,
   population: 0,
   gdp_usd: 0,
-  death_rate: 0,
+  death_rate: null,
   vulnerability: 0,
   canopy_pct: 0,
   albedo_pct: 0,
@@ -199,17 +199,26 @@ export default function MethodologyModule() {
           era5_p95_c: primaryData.threshold_c,
           era5_humidity_p95: primaryData.era5_humidity_p95 ?? 70,
           peak_tx5d_c: proj.peak_tx5d_c,
+          peak_txx_c: proj.peak_txx_c ?? proj.peak_tx5d_c,
           heatwave_days: proj.heatwave_days,
-          mean_temp_c: proj.peak_tx5d_c - 8,
+          mean_temp_c: proj.mean_temp_c ?? primaryData.baseline?.baseline_mean_c ?? 0,
           population: primaryData.population ?? 0,
           gdp_usd: primaryData.gdp_usd ?? 0,
-          death_rate: 7.7,
+          death_rate:
+            primaryData.death_rate ??
+            (proj.audit_trail?.mortality?.variables?.DR != null
+              ? Number(proj.audit_trail.mortality.variables.DR)
+              : null),
           vulnerability: Number(proj.audit_trail?.mortality?.variables?.V ?? 1.0),
           canopy_pct: primaryData.canopy_offset_pct,
           albedo_pct: primaryData.albedo_offset_pct,
           attributable_deaths: proj.attributable_deaths,
           economic_decay_usd: proj.economic_decay_usd,
           wbt_c: proj.wbt_max_c ?? 0,
+          loss_label: proj.loss_label,
+          loss_scope: proj.loss_scope,
+          economic_branch: proj.economic_branch,
+          data_lineage: primaryData.metadata?.data_lineage,
           cmip6_source: proj.source,
         }
       : DEMO_EXCEL;

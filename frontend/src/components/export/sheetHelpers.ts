@@ -1,14 +1,26 @@
 /**
- * export/sheetHelpers.ts — Shared helpers, types, and derived-calc logic for all Excel sheet builders.
- * Extracted from ExcelExport.tsx.
+ * export/sheetHelpers.ts — Shared helpers, types, and backend-aligned derived values
+ * for all Excel sheet builders.
+ *
+ * Phase 1 single-source-of-truth contract:
+ * - Consumes backend API values directly (zero hardcoded death_rate=7.7, zero
+ *   mean_temp = peak_tx5d - 8, zero 0.08 post-hoc severity scalar, zero legacy
+ *   ILO 0.40 * 0.20 fraction, zero unsaturated Gasparrini recomputation).
+ * - If a caller omits precomputed mitigated_* values while canopy_pct/albedo_pct > 0,
+ *   delegates to the canonical parity-locked computeMitigatedImpacts() helper.
  */
 
 import type { ExcelExportData } from '../ExcelExport';
+import { computeMitigatedImpacts } from '../../lib/adaptationPhysics';
 
 // ── Formula cell helper ───────────────────────────────────────────────
 export function F(formula: string, fallback: number | string, fmt?: string) {
   const type = typeof fallback === 'string' ? 's' : 'n';
-  const cell: any = { t: type, f: formula, v: fallback };
+  const cell: { t: string; f: string; v: number | string; z?: string } = {
+    t: type,
+    f: formula,
+    v: fallback,
+  };
   if (fmt && type === 'n') cell.z = fmt;
   return cell;
 }
@@ -16,7 +28,7 @@ export function F(formula: string, fallback: number | string, fmt?: string) {
 // ── Number cell helper ────────────────────────────────────────────────
 export function N(value: number | string, fmt?: string) {
   const type = typeof value === 'string' ? 's' : 'n';
-  const cell: any = { t: type, v: value };
+  const cell: { t: string; v: number | string; z?: string } = { t: type, v: value };
   if (fmt && type === 'n') cell.z = fmt;
   return cell;
 }
@@ -30,92 +42,187 @@ export const FMT = {
   pct:  '0.0"%"',
 };
 
-// ── Calibration — prevents unrealistic values ─────────────────────────
+// ── Snap near-zero floating point deltas to 0 (no "-0.0" / "Saved -0") ─
+export function snapDelta(value: number, threshold = 0.05): number {
+  if (!Number.isFinite(value)) return 0;
+  return Math.abs(value) < threshold ? 0 : value;
+}
+
+// ── Calibration — guards non-finite values without altering valid outputs
 export function calibrateMetric(
   value: number,
-  metricType: 'deaths' | 'loss' | 'heatwave' | 'temp'
+  metricType: 'deaths' | 'loss' | 'heatwave' | 'temp',
 ): number {
-  if (!isFinite(value) || isNaN(value)) return 0;
-  if (metricType === 'temp')     return Math.min(Math.max(value, 0), 60);
+  if (!Number.isFinite(value)) return 0;
+  if (metricType === 'temp') return Math.min(Math.max(value, -50), 60);
   if (metricType === 'heatwave') return Math.min(Math.max(value, 0), 365);
-  if (metricType === 'deaths')   return Math.min(Math.max(Math.round(value), 0), 2_000_000);
-  if (metricType === 'loss')     return Math.min(Math.max(value, 0), 5e13);
+  if (metricType === 'deaths') return Math.min(Math.max(Math.round(value), 0), 2_000_000);
+  if (metricType === 'loss') return Math.min(Math.max(value, 0), 5e13);
   return value;
 }
 
 // ── Derived calc type ─────────────────────────────────────────────────
 export type DerivedCalc = ReturnType<typeof derive>;
 
-// ── Derived calculations with full sanitization ───────────────────────
+// ── Backend-aligned derivations (zero legacy silent substitutes) ───────
 export function derive(d: ExcelExportData) {
   const beta = 0.0801;
   const tOpt = 13.0;
+  const asymptote = 6.0;
+  const afCap = 0.35;
 
-  const heatwave_days   = calibrateMetric(d.heatwave_days   || 0, 'heatwave');
-  const peak_tx5d_c     = calibrateMetric(d.peak_tx5d_c     || 0, 'temp');
-  const era5_p95_c      = calibrateMetric(d.era5_p95_c      || 0, 'temp');
-  const era5_humidity   = Math.max(0, Math.min(d.era5_humidity_p95 || 70, 100));
-
-  const mean_temp_c     = (d.mean_temp_c != null && isFinite(d.mean_temp_c))
-                          ? d.mean_temp_c
-                          : peak_tx5d_c;
-
-  const population      = Math.max(0, d.population      || 0);
-  const gdp_usd         = Math.max(0, d.gdp_usd         || 0);
-  const death_rate      = (d.death_rate != null && isFinite(d.death_rate) && d.death_rate > 0)
-                          ? Math.min(d.death_rate, 50)
-                          : null;
-  const vulnerability   = Math.max(0.1, Math.min(d.vulnerability || 1.0, 5.0));
-  const canopy_pct      = Math.max(0, Math.min(d.canopy_pct  || 0, 100));
-  const albedo_pct      = Math.max(0, Math.min(d.albedo_pct  || 0, 100));
-
-  const tempExcess = Math.max(0, peak_tx5d_c - era5_p95_c);
-  const rr         = Math.exp(beta * tempExcess);
-  const af         = (rr - 1) / rr;
-  const hwFrac     = Math.min(heatwave_days / 365, 1);
-  const burkePen   = 0.0127 * Math.pow(mean_temp_c - tOpt, 2) / 100;
-  const iloFrac    = (heatwave_days / 365) * 0.40 * 0.20;
-  const coolingC   = (canopy_pct / 100) * 1.2 + (albedo_pct / 100) * 0.8;
-  const effectTemp = calibrateMetric(Math.max(0, peak_tx5d_c - coolingC), 'temp');
-  const effectHW   = calibrateMetric(Math.max(0, heatwave_days - coolingC * 3.5), 'heatwave');
-  const hwR        = heatwave_days > 0 ? effectHW / heatwave_days : 1;
-  const sevR       = Math.max(0, 1 - coolingC * 0.08);
-
-  const deaths_raw = (d.attributable_deaths > 0 && isFinite(d.attributable_deaths))
-    ? d.attributable_deaths
-    : death_rate != null
-      ? Math.round(population * (death_rate / 1000) * hwFrac * af * vulnerability)
-      : 0;
-
-  const loss_raw = (d.economic_decay_usd > 0 && isFinite(d.economic_decay_usd))
-    ? d.economic_decay_usd
-    : gdp_usd * (burkePen + iloFrac);
-
-  const attributable_deaths = calibrateMetric(deaths_raw, 'deaths');
-  const economic_decay_usd  = calibrateMetric(loss_raw, 'loss');
-  const mitDeaths           = calibrateMetric(Math.round(attributable_deaths * hwR * sevR), 'deaths');
-  const mitLoss             = calibrateMetric(economic_decay_usd * hwR * sevR, 'loss');
-
-  const T = peak_tx5d_c;
-  const RH = era5_humidity;
-  const rawWBT = (T > 0 && RH > 0)
-    ? T * Math.atan(0.151977 * Math.sqrt(RH + 8.313659))
-      + Math.atan(T + RH)
-      - Math.atan(RH - 1.676331)
-      + 0.00391838 * Math.pow(RH, 1.5) * Math.atan(0.023101 * RH)
-      - 4.686035
+  const heatwave_days = calibrateMetric(d.heatwave_days ?? 0, 'heatwave');
+  const peak_tx5d_c = calibrateMetric(d.peak_tx5d_c ?? 0, 'temp');
+  const peak_txx_c = calibrateMetric(d.peak_txx_c ?? peak_tx5d_c, 'temp');
+  const era5_p95_c = calibrateMetric(d.era5_p95_c ?? 0, 'temp');
+  const era5_humidity = Number.isFinite(d.era5_humidity_p95)
+    ? Math.max(0, Math.min(d.era5_humidity_p95, 100))
     : 0;
-  const wbt = isFinite(rawWBT) ? Math.min(rawWBT, 35.0) : 0;
+  const mean_temp_c =
+    d.mean_temp_c != null && Number.isFinite(d.mean_temp_c) ? d.mean_temp_c : 0;
+
+  const population = Math.max(0, Number.isFinite(d.population) ? d.population : 0);
+  const gdp_usd = Math.max(0, Number.isFinite(d.gdp_usd) ? d.gdp_usd : 0);
+  const death_rate =
+    d.death_rate != null && Number.isFinite(d.death_rate) && d.death_rate > 0
+      ? Math.min(d.death_rate, 50)
+      : null;
+  const vulnerability =
+    Number.isFinite(d.vulnerability) && d.vulnerability > 0
+      ? Math.max(0.1, Math.min(d.vulnerability, 5.0))
+      : 1.0;
+  const canopy_pct = Math.max(0, Math.min(d.canopy_pct || 0, 100));
+  const albedo_pct = Math.max(0, Math.min(d.albedo_pct || 0, 100));
+
+  // Diagnostic Gasparrini (2017) with saturation asymptote matching backend mortality.py
+  const rawExcess = Math.max(0, peak_tx5d_c - era5_p95_c);
+  const tempExcess = rawExcess;
+  const effExcess =
+    rawExcess > 0 ? asymptote * (1 - Math.exp(-rawExcess / asymptote)) : 0;
+  const rr = Math.exp(beta * effExcess);
+  const af = Math.min(afCap, (rr - 1) / rr);
+  const hwFrac = Math.min(heatwave_days / 365, 1);
+
+  // Diagnostic Burke (2018) quadratic coefficient (reference only — backend hybrid governs)
+  const burkePen = (0.0127 * Math.pow(mean_temp_c - tOpt, 2)) / 100;
+
+  // Canonical backend outputs — consumed verbatim (no recomputation override)
+  const attributable_deaths = calibrateMetric(d.attributable_deaths ?? 0, 'deaths');
+  const economic_decay_usd = calibrateMetric(d.economic_decay_usd ?? 0, 'loss');
+  const wbt = Number.isFinite(d.wbt_c) ? Math.min(Math.max(d.wbt_c, -50), 35.0) : 0;
+
+  // Mitigated outputs: prefer explicit backend/tab values; otherwise canonical TS physics helper
+  const hasMitigation = canopy_pct > 0 || albedo_pct > 0;
+  const needsFallback =
+    hasMitigation &&
+    (d.mitigated_deaths == null ||
+      d.mitigated_loss_usd == null ||
+      d.mitigated_temp_c == null ||
+      d.mitigated_hw_days == null);
+
+  const fallbackMit = needsFallback
+    ? computeMitigatedImpacts({
+        canopy: canopy_pct,
+        albedo: albedo_pct,
+        canopyMax: d.canopy_max_c ?? 1.2,
+        albedoMax: d.albedo_max_c ?? 0.8,
+        lat: d.lat ?? 0,
+        koppen: d.koppen_class,
+        rhP95: era5_humidity || undefined,
+        baseWbtEff: d.wbt_efficiency,
+        baseTxx: peak_txx_c,
+        baseTx5d: peak_tx5d_c,
+        baseTmean: mean_temp_c,
+        baseP95: era5_p95_c,
+        baseHwDays: heatwave_days,
+        baseWbt: wbt,
+        baseDeaths: attributable_deaths,
+        baseLossUsd: economic_decay_usd,
+        gdpUsd: gdp_usd,
+        population,
+        builtUpPct: d.built_up_pct ?? null,
+      })
+    : null;
+
+  const coolingC = Number.isFinite(d.cooling_c)
+    ? (d.cooling_c as number)
+    : fallbackMit
+      ? fallbackMit.cooling
+      : 0;
+  const effectTemp = calibrateMetric(
+    Number.isFinite(d.mitigated_temp_c)
+      ? (d.mitigated_temp_c as number)
+      : fallbackMit
+        ? fallbackMit.mitTx5d
+        : peak_tx5d_c,
+    'temp',
+  );
+  const effectHW = calibrateMetric(
+    Number.isFinite(d.mitigated_hw_days)
+      ? (d.mitigated_hw_days as number)
+      : fallbackMit
+        ? Math.round(fallbackMit.mitHwDays)
+        : heatwave_days,
+    'heatwave',
+  );
+  const mitDeaths = calibrateMetric(
+    Number.isFinite(d.mitigated_deaths)
+      ? (d.mitigated_deaths as number)
+      : fallbackMit
+        ? fallbackMit.mitDeaths
+        : attributable_deaths,
+    'deaths',
+  );
+  const mitLoss = calibrateMetric(
+    Number.isFinite(d.mitigated_loss_usd)
+      ? (d.mitigated_loss_usd as number)
+      : fallbackMit
+        ? fallbackMit.mitLossUsd
+        : economic_decay_usd,
+    'loss',
+  );
+  const mitWbt = Number.isFinite(d.mitigated_wbt_c)
+    ? Math.min(Math.max(d.mitigated_wbt_c as number, -50), 35.0)
+    : fallbackMit
+      ? fallbackMit.mitWbt
+      : wbt;
 
   return {
-    beta, tOpt, tempExcess, rr, af, hwFrac, burkePen, iloFrac,
-    coolingC, effectTemp, effectHW, hwR, sevR,
-    attributable_deaths, economic_decay_usd,
-    mitDeaths, mitLoss, wbt,
-    rawWBT: isFinite(rawWBT) ? rawWBT : 0,
-    heatwave_days, peak_tx5d_c, era5_p95_c, era5_humidity,
-    mean_temp_c, population, gdp_usd, death_rate, vulnerability,
-    canopy_pct, albedo_pct,
-    era5_baseline_c: isFinite(d.era5_baseline_c) ? d.era5_baseline_c : 0,
+    beta,
+    tOpt,
+    asymptote,
+    afCap,
+    tempExcess,
+    effExcess,
+    rr,
+    af,
+    hwFrac,
+    burkePen,
+    coolingC: snapDelta(coolingC, 0.005),
+    effectTemp,
+    effectHW,
+    mitDeaths,
+    mitLoss,
+    mitWbt,
+    attributable_deaths,
+    economic_decay_usd,
+    wbt,
+    heatwave_days,
+    peak_tx5d_c,
+    peak_txx_c,
+    era5_p95_c,
+    era5_humidity,
+    mean_temp_c,
+    population,
+    gdp_usd,
+    death_rate,
+    vulnerability,
+    canopy_pct,
+    albedo_pct,
+    era5_baseline_c: Number.isFinite(d.era5_baseline_c) ? d.era5_baseline_c : 0,
+    deltaDeaths: mitDeaths - attributable_deaths,
+    deltaLoss: snapDelta(mitLoss - economic_decay_usd, 1),
+    deltaTemp: snapDelta(effectTemp - peak_tx5d_c, 0.05),
+    deltaHW: snapDelta(effectHW - heatwave_days, 0.5),
   };
 }

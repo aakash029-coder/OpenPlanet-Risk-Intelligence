@@ -156,26 +156,10 @@ export default function ResearchModule({ baseTarget }: { baseTarget: string }) {
   const dynamicData    = getMitigatedData();
   const wbtStatus      = dynamicData ? getWBTStatus(dynamicData.wbt) : getWBTStatus(0);
   const hasMitigation  = effectiveCanopy > 0 || effectiveAlbedo > 0;
-  const trajectoryPoints: Array<{ year: number; economic_decay_usd: number; isMidpoint: boolean }> =
-    (result?.projections ?? []).map(({ year, economic_decay_usd }) => ({
-      year,
-      economic_decay_usd,
-      isMidpoint: false,
-    }));
-  const projection2030 = trajectoryPoints.find((point) => point.year === 2030);
-  const projection2050 = trajectoryPoints.find((point) => point.year === 2050);
-  if (
-    !trajectoryPoints.some((point) => point.year === 2040) &&
-    projection2030 &&
-    projection2050
-  ) {
-    trajectoryPoints.push({
-      year: 2040,
-      economic_decay_usd: (projection2030.economic_decay_usd + projection2050.economic_decay_usd) / 2,
-      isMidpoint: true,
-    });
-    trajectoryPoints.sort((a, b) => a.year - b.year);
-  }
+  const trajectoryPoints = (result?.projections ?? []).map(({ year, economic_decay_usd }) => ({
+    year,
+    economic_decay_usd,
+  }));
   const trajectoryLosses = trajectoryPoints.map((point) => ({
     ...point,
     baseLoss: point.economic_decay_usd,
@@ -198,17 +182,33 @@ export default function ResearchModule({ baseTarget }: { baseTarget: string }) {
         era5_p95_c:          result.threshold_c,
         era5_humidity_p95:   result.era5_humidity_p95 ?? 70,
         peak_tx5d_c:         selectedProj.peak_tx5d_c,
+        peak_txx_c:          selectedProj.peak_txx_c ?? selectedProj.peak_tx5d_c,
         heatwave_days:       selectedProj.heatwave_days,
         mean_temp_c:         selectedProj.mean_temp_c,
         population:          result.population ?? 0,
         gdp_usd:             result.gdp_usd ?? 0,
-        death_rate:          selectedProj?.audit_trail?.mortality?.variables?.DR != null ? Number(selectedProj.audit_trail.mortality.variables.DR) : null,
+        death_rate:          result.death_rate ?? (selectedProj?.audit_trail?.mortality?.variables?.DR != null ? Number(selectedProj.audit_trail.mortality.variables.DR) : null),
         vulnerability:       Number(selectedProj?.audit_trail?.mortality?.variables?.V ?? 1.0),
         canopy_pct:          effectiveCanopy,
         albedo_pct:          effectiveAlbedo,
         attributable_deaths: selectedProj.attributable_deaths,
         economic_decay_usd:  selectedProj.economic_decay_usd,
         wbt_c:               selectedProj.wbt_max_c ?? 0,
+        mitigated_deaths:    dynamicData?.deaths,
+        mitigated_loss_usd:  dynamicData?.loss,
+        mitigated_temp_c:    dynamicData?.peakTemp,
+        mitigated_hw_days:   dynamicData?.hwDays,
+        mitigated_wbt_c:     dynamicData?.wbt,
+        cooling_c:           dynamicData?.cooling,
+        loss_label:          selectedProj.loss_label,
+        loss_scope:          selectedProj.loss_scope,
+        economic_branch:     selectedProj.economic_branch,
+        koppen_class:        cityKoppen,
+        canopy_max_c:        canopyMax,
+        albedo_max_c:        albedoMax,
+        wbt_efficiency:      (result.climateIntelligence as { adaptation_params?: { wbt_efficiency?: number } } | null | undefined)?.adaptation_params?.wbt_efficiency,
+        built_up_pct:        result.urban_profile?.built_pct ?? null,
+        data_lineage:        result.metadata?.data_lineage,
         cmip6_source:        selectedProj.source,
       }
     : null;
@@ -571,9 +571,7 @@ export default function ResearchModule({ baseTarget }: { baseTarget: string }) {
                 <div className="flex items-center justify-between gap-2 mb-2">
                   <p className="text-[13px] font-sans font-semibold text-[#F3F6FA]">Projected Loss Trajectory</p>
                   <span className="text-[11px] font-sans text-[#8B95A5]">
-                    {trajectoryLosses.some((point) => point.isMidpoint)
-                      ? '2040 is an interpolated midpoint'
-                      : 'Zero-based linear scale'}
+                    Zero-based linear scale
                   </span>
                 </div>
                 <div className="flex items-center gap-3 text-[11px] font-sans text-[#9AA5B4] mb-3">
@@ -597,13 +595,9 @@ export default function ResearchModule({ baseTarget }: { baseTarget: string }) {
                       <button
                         key={p.year}
                         type="button"
-                        disabled={p.isMidpoint}
-                        aria-label={p.isMidpoint ? `${p.year} interpolated midpoint of projected loss` : `Inspect ${p.year} projection`}
-                        title={p.isMidpoint ? 'Interpolated midpoint between modeled 2030 and 2050 losses' : undefined}
+                        aria-label={`Inspect ${p.year} projection`}
                         onClick={() => setSelectedYear(p.year)}
-                        className={`flex-1 h-full flex flex-col justify-end items-center group ${
-                          p.isMidpoint ? 'cursor-default' : 'cursor-pointer focus-visible:ring-2 focus-visible:ring-[#4B9CD3] focus-visible:ring-offset-2 focus-visible:ring-offset-[#131922]'
-                        }`}
+                        className="flex-1 h-full flex flex-col justify-end items-center group cursor-pointer focus-visible:ring-2 focus-visible:ring-[#4B9CD3] focus-visible:ring-offset-2 focus-visible:ring-offset-[#131922]"
                         style={{ touchAction: 'manipulation' }}
                       >
                         <div className="w-full flex items-end justify-center gap-1.5">

@@ -98,9 +98,10 @@ interface ClimateDataContextType {
   setPrimaryAiAnalysis: React.Dispatch<React.SetStateAction<Record<string, string> | null>>;
 
   // Actions
-  fetchPrimaryCity: (params: FetchParams) => Promise<void>;
-  fetchCompareCity: (slot: "A" | "B", params: FetchParams) => Promise<void>;
-  clearCompare:     () => void;
+  fetchPrimaryCity:   (params: FetchParams) => Promise<void>;
+  hydratePrimaryData: (data: CityClimateData) => void;
+  fetchCompareCity:   (slot: "A" | "B", params: FetchParams) => Promise<void>;
+  clearCompare:       () => void;
 }
 
 // ── Context ───────────────────────────────────────────────────────────────────
@@ -171,7 +172,12 @@ export function ClimateDataProvider({ children }: { children: React.ReactNode })
         }),
       });
 
-      if (!resp.ok) throw new Error(`Engine returned ${resp.status}`);
+      if (!resp.ok) {
+        if (resp.status === 503) {
+          throw new Error("Data unavailable for this city — upstream scientific data could not be retrieved.");
+        }
+        throw new Error(`Engine returned ${resp.status}`);
+      }
       const raw = await resp.json();
 
       if (raw.error) throw new Error(raw.error);
@@ -185,9 +191,11 @@ export function ClimateDataProvider({ children }: { children: React.ReactNode })
         albedo_offset_pct:  params.albedo_offset_pct,
         threshold_c:        raw.threshold_c,
         tx5d_baseline_c:    raw.tx5d_baseline_c,
+        txx_baseline_c:     raw.txx_baseline_c,
         cooling_offset_c:   raw.cooling_offset_c,
         gdp_usd:            raw.gdp_usd,
         population:         raw.population,
+        death_rate:         typeof raw.death_rate === "number" && Number.isFinite(raw.death_rate) ? raw.death_rate : null,
         projections:        raw.projections ?? [],
         baseline:           raw.baseline,
         era5_humidity_p95:    raw.era5_humidity_p95 ?? 70.0,
@@ -208,6 +216,21 @@ export function ClimateDataProvider({ children }: { children: React.ReactNode })
   }, []);
 
   // ── Public actions ────────────────────────────────────────────────────────
+
+  const hydratePrimaryData = useCallback((data: CityClimateData) => {
+    const key = getCacheKey(
+      data.city_name,
+      data.lat,
+      data.lng,
+      data.ssp,
+      data.canopy_offset_pct,
+      data.albedo_offset_pct,
+    );
+    setCache(key, data);
+    setPrimaryError(null);
+    setPrimaryLoading(false);
+    setPrimaryData(data);
+  }, []);
 
   const fetchPrimaryCity = useCallback(async (params: FetchParams) => {
     if (primaryAbortRef.current) {
@@ -272,6 +295,7 @@ export function ClimateDataProvider({ children }: { children: React.ReactNode })
       canopy, setCanopy, coolRoof, setCoolRoof,
       primaryAiAnalysis, setPrimaryAiAnalysis,
       fetchPrimaryCity,
+      hydratePrimaryData,
       fetchCompareCity,
       clearCompare,
     }}>
@@ -391,52 +415,4 @@ export function getBiomeAdaptationNote(
     return "In continental climates with large seasonal swings, deciduous urban canopy provides summer shade while permitting winter solar gain, complemented by cool and vegetated roof assemblies.";
   }
   return "Select a city to view Köppen-Geiger biome-calibrated cooling efficiency and urban adaptation guidance.";
-}
-
-/**
- * Audit math — live variable substitution for mortality formula
- * Returns string showing Gasparrini 2017 formula with actual values plugged in
- */
-export function auditMortality(
-  pop: number,
-  deathRate: number,
-  hwDays: number,
-  tempExcess: number,
-  vulnMultiplier: number,
-): { formula: string; computation: string; result: number } {
-  const beta = 0.0801;
-  const rr   = Math.exp(beta * Math.max(0, tempExcess));
-  const af   = (rr - 1) / rr;
-  const result = Math.round(pop * (deathRate / 1000) * (hwDays / 365) * af * vulnMultiplier);
-
-  return {
-    formula:     "Deaths = Pop × (DR/1000) × (HW/365) × AF × V",
-    computation: `${result.toLocaleString()} = ${pop.toLocaleString()} × (${deathRate.toFixed(2)}/1000) × (${hwDays}/365) × ${af.toFixed(4)} × ${vulnMultiplier.toFixed(2)}`,
-    result,
-  };
-}
-
-/**
- * Audit math — live variable substitution for economic loss formula
- * Returns string showing Burke 2018 + ILO 2019 formula with actual values
- */
-export function auditEconomics(
-  gdp: number,
-  meanTemp: number,
-  hwDays: number,
-): { formula: string; computation: string; result: number } {
-  const tOptimal     = 13.0;
-  const burkePenalty = 0.0127 * Math.pow(meanTemp - tOptimal, 2) / 100;
-  const iloFraction  = (hwDays / 365) * 0.40 * 0.20;
-  const totalFrac    = burkePenalty + iloFraction;
-  const result       = gdp * totalFrac;
-
-  const fmt = (v: number) =>
-    v >= 1e9 ? `$${(v / 1e9).toFixed(2)}B` : `$${(v / 1e6).toFixed(1)}M`;
-
-  return {
-    formula:     "Loss = GDP × (Burke_penalty + ILO_fraction)",
-    computation: `${fmt(result)} = ${fmt(gdp)} × (${burkePenalty.toFixed(5)} + ${iloFraction.toFixed(5)})`,
-    result,
-  };
 }

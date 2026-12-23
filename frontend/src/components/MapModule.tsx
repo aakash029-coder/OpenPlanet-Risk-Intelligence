@@ -1,8 +1,8 @@
 'use client';
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
-import { useClimateData } from '@/context/ClimateDataContext';
+import { useClimateData, type CityClimateData } from '@/context/ClimateDataContext';
 import { type MapRef } from 'react-map-gl/maplibre';
-import { fmtLoss, fetchElevationSafe } from './MapHelpers';
+import { fmtLoss } from './MapHelpers';
 import { LeftPanel, RightPanel, type SuggestionCity, type PanelSelectedCity, type MitigatedData } from './MapPanels';
 import { AnalyticsSection } from './MapCharts';
 import { buildReportModel } from '@/lib/reportData';
@@ -39,7 +39,7 @@ const MapModule = React.memo(function MapModule({
   onExportDataReady?: (payload: ExportOpenDataPayload | null) => void;
   isVisible?: boolean;
 }) {
-  const { fetchPrimaryCity, primaryData, canopy, setCanopy, coolRoof, setCoolRoof, setPrimaryAiAnalysis } = useClimateData();
+  const { hydratePrimaryData, primaryData, canopy, setCanopy, coolRoof, setCoolRoof, setPrimaryAiAnalysis } = useClimateData();
 
   const [isInitialized, setIsInitialized] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
@@ -434,6 +434,9 @@ const MapModule = React.memo(function MapModule({
             else if (errData.detail) errorDetail = typeof errData.detail === 'string' ? errData.detail : JSON.stringify(errData.detail);
           } catch { /* use status code */ }
 
+          if (res.status === 503) {
+            throw new Error(`Data unavailable for this city — ${errorDetail}`);
+          }
           if (errorDetail.toLowerCase().includes("location not found")) {
             throw new Error("Location not found—please select from dropdown.");
           }
@@ -504,8 +507,31 @@ const MapModule = React.memo(function MapModule({
         setChartData({ heatwave: hw, economic: chartsObj.economic || [] });
       }
       setIsInitialized(true);
-      const elevation = elevVal ?? await fetchElevationSafe(resolvedLat, resolvedLng);
-      fetchPrimaryCity({ city_name: cleanName, lat: resolvedLat, lng: resolvedLng, ssp, canopy_offset_pct: 0, albedo_offset_pct: 0, elevation });
+      const hydrated: CityClimateData = {
+        city_name: cleanName,
+        lat: resolvedLat,
+        lng: resolvedLng,
+        ssp,
+        canopy_offset_pct: 0,
+        albedo_offset_pct: 0,
+        threshold_c: Number(data.threshold_c ?? 0),
+        tx5d_baseline_c: Number(data.tx5d_baseline_c ?? 0),
+        txx_baseline_c: typeof data.txx_baseline_c === 'number' ? data.txx_baseline_c : undefined,
+        cooling_offset_c: Number(data.cooling_offset_c ?? 0),
+        gdp_usd: Number(data.gdp_usd ?? 0),
+        population: Number(data.population ?? 0),
+        death_rate: typeof data.death_rate === 'number' && Number.isFinite(data.death_rate) ? data.death_rate : null,
+        projections: Array.isArray(data.projections) ? (data.projections as CityClimateData['projections']) : [],
+        baseline: (data.baseline as CityClimateData['baseline']) ?? { baseline_mean_c: 0 },
+        era5_humidity_p95: typeof data.era5_humidity_p95 === 'number' ? data.era5_humidity_p95 : 70.0,
+        climateIntelligence: ciIntel,
+        urban_profile: (data.urban_profile as UrbanProfileData | null) ?? null,
+        elevation: elevVal ?? 0,
+        metadata: (data.metadata as CityClimateData['metadata']) ?? undefined,
+        fetched_at: Date.now(),
+        fetch_duration_ms: 0,
+      };
+      hydratePrimaryData(hydrated);
       if (onTargetLocked) onTargetLocked(cleanName);
     } catch (err: unknown) {
       if (err instanceof DOMException && err.name === 'AbortError') return;
@@ -513,7 +539,7 @@ const MapModule = React.memo(function MapModule({
     } finally {
       if (predictAbortRef.current === controller) setIsLoading(false);
     }
-  }, [selectedCity, searchQuery, ssp, year, onTargetLocked, fetchPrimaryCity, writeShareUrl, setCanopy, setCoolRoof]);
+  }, [selectedCity, searchQuery, ssp, year, onTargetLocked, hydratePrimaryData, writeShareUrl, setCanopy, setCoolRoof, setPrimaryAiAnalysis]);
 
   useEffect(() => {
     if (isInitialized && selectedCity) {

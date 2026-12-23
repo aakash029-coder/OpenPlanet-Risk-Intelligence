@@ -153,9 +153,10 @@ export interface CityClimateData {
   txx_baseline_c?: number;     // ETCCDI TXx historical baseline
   cooling_offset_c: number;
 
-  // Socioeconomics (GeoNames + World Bank)
+  // Socioeconomics (GHS-UCDB R2024A + World Bank)
   gdp_usd: number;
   population: number;
+  death_rate?: number | null;
 
   // CMIP6 projections (2030, 2050) + IPCC AR6 (2075, 2100)
   projections: Projection[];

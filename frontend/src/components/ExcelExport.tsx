@@ -34,6 +34,7 @@ export interface ExcelExportData {
   era5_p95_c:          number;
   era5_humidity_p95:   number;
   peak_tx5d_c:         number;
+  peak_txx_c?:         number;
   heatwave_days:       number;
   mean_temp_c:         number;
   population:          number;
@@ -45,6 +46,21 @@ export interface ExcelExportData {
   attributable_deaths: number;
   economic_decay_usd:  number;
   wbt_c:               number;
+  mitigated_deaths?:   number;
+  mitigated_loss_usd?: number;
+  mitigated_temp_c?:   number;
+  mitigated_hw_days?:  number;
+  mitigated_wbt_c?:    number;
+  cooling_c?:          number;
+  loss_label?:         string;
+  loss_scope?:         string;
+  economic_branch?:    string;
+  koppen_class?:       string;
+  canopy_max_c?:       number;
+  albedo_max_c?:       number;
+  wbt_efficiency?:     number;
+  built_up_pct?:       number | null;
+  data_lineage?:       string;
   cmip6_source:        string;
 }
 
