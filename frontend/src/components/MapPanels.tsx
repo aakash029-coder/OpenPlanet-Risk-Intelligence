@@ -711,7 +711,7 @@ export const LeftPanel = React.memo(({
               <div className="space-y-1">
                 <div className="flex justify-between items-center">
                   <label className="text-[11.5px] font-sans font-medium text-[#CBD5E1]">
-                    Canopy <span className="text-[10px] text-[#6B7686]">(cap {maxCanopyCap}%)</span>
+                    Canopy <span className="text-[10px] text-[#6B7686]">(cap {maxCanopyCap}%{[10, 15, 30].includes(maxCanopyCap) ? ' · class default' : ''})</span>
                   </label>
                   <span className="text-[11.5px] font-sans font-medium tabular-nums text-[#F3F6FA]">+{Math.min(canopy, maxCanopyCap)}%</span>
                 </div>

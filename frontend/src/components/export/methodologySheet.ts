@@ -44,7 +44,16 @@ export function buildCoreEngine(d: ExcelExportData, calc: DerivedCalc): (string 
   push(["  T_optimal", N(calc.tOpt, FMT.dec2), "°C", "= 13.0", "Burke et al. (2018) Nature"]);
   push(["  Mean Temperature", F("B9", calc.mean_temp_c, FMT.dec2), "°C", "=B9", d.cmip6_source]);
   push(["  Burke Reference Penalty", F("0.0127 * POWER(B28 - B27, 2) / 100", calc.burkePen, FMT.dec6), "fraction", "Quadratic reference", "Burke (2018) macro curve"]);
-  push(["  Active Economic Branch", N(d.economic_branch ?? "science_v2_hybrid"), "branch", "Anti-double-count blend", "max(L_macro, L_acute) + 0.35·min(...)"]);
+  const kGrp = (d.koppen_class ?? '').trim().toUpperCase()[0] ?? '';
+  const econBranchDisplay =
+    d.economic_branch === 'temperate_acute_shock'
+      ? kGrp === 'A' || kGrp === 'B'
+        ? 'acute-shock'
+        : 'temperate acute-shock'
+      : d.economic_branch === 'cool_anomaly_floor'
+        ? 'cool-anomaly disruption floor'
+        : 'hybrid chronic–acute';
+  push(["  Active Economic Branch", N(econBranchDisplay), "branch", "Anti-double-count blend", "max(L_macro, L_acute) + 0.35·min(...)"]);
   push(["▶ ECONOMIC LOSS (BACKEND)", N(calc.economic_decay_usd, FMT.usd), "USD/yr", "Canonical backend output", d.loss_label ?? "Burke (2018) + WBGT labor loss"]);
   push(["  Assumed Lower (−8%)", F("B31 * 0.92", calc.economic_decay_usd * 0.92, FMT.usd), "USD/yr", "=B31 * 0.92", "Assumed ±8% screening band"]);
   push(["  Assumed Upper (+8%)", F("B31 * 1.08", calc.economic_decay_usd * 1.08, FMT.usd), "USD/yr", "=B31 * 1.08", "Assumed ±8% screening band"]);

@@ -98,13 +98,29 @@ export class ErrorBoundary extends React.Component<Props, State> {
           </p>
         )}
 
-        <button
-          onClick={this.handleRetry}
-          className="font-mono text-[10px] uppercase tracking-[0.2em] px-5 py-2.5 transition-colors duration-150 hover:text-white mt-2"
-          style={{ border: '1px solid var(--hairline)', color: 'var(--text-2)', background: 'var(--raised)' }}
-        >
-          Retry
-        </button>
+        <div className="flex flex-wrap items-center justify-center gap-3 mt-2">
+          <button
+            onClick={this.handleRetry}
+            className="font-sans text-[13px] font-medium px-5 py-2.5 rounded-lg transition-colors duration-150 hover:text-white"
+            style={{ border: '1px solid var(--hairline)', color: 'var(--text-2)', background: 'var(--raised)' }}
+          >
+            Retry
+          </button>
+          <a
+            href="/"
+            className="font-sans text-[13px] font-medium px-5 py-2.5 rounded-lg transition-colors duration-150 hover:text-white"
+            style={{ border: '1px solid var(--hairline)', color: 'var(--muted)', background: 'transparent' }}
+          >
+            Go Home
+          </a>
+          <a
+            href="/dashboard?tab=methodology"
+            className="font-sans text-[13px] font-medium px-5 py-2.5 rounded-lg transition-colors duration-150 hover:text-white"
+            style={{ border: '1px solid var(--hairline)', color: 'var(--muted)', background: 'transparent' }}
+          >
+            Open Methodology
+          </a>
+        </div>
       </div>
     );
   }

@@ -644,30 +644,12 @@ const MapModule = React.memo(function MapModule({
     }));
   }, [hexData, canopy, coolRoof, biomeCoolingParams, activeAdaptationLat, currentProjection, primaryData, predictUrbanProfile]);
 
+  // Fixed to the unmitigated hex temperature domain so baseline and mitigated states remain comparable
   const colorScaleDomain = useMemo(() => {
-    const activeProfile = primaryData?.urban_profile ?? predictUrbanProfile;
-    const { maxCanopyCap, maxRoofCap } = resolveCityMitigationCaps(activeProfile);
-    const cooling = computeMitigatedImpacts({
-      canopy: Math.min(canopy, maxCanopyCap),
-      albedo: Math.min(coolRoof, maxRoofCap),
-      canopyMax: biomeCoolingParams.canopyMax,
-      albedoMax: biomeCoolingParams.albedoMax,
-      lat: activeAdaptationLat,
-      koppen: biomeCoolingParams.koppen,
-      baseTxx: 30,
-      baseTx5d: 29,
-      baseTmean: 20,
-      baseHwDays: 10,
-      baseWbt: 22,
-      baseDeaths: 0,
-      baseLossUsd: 0,
-    }).cooling;
-    const temps = h3Data.map((d) => d.temp_c);
-    const shiftedBackend: [number, number] | null = backendDomain
-      ? [Math.floor(backendDomain[0] - cooling), Math.ceil(backendDomain[1] - cooling)]
-      : null;
-    return computeColorScaleDomain(temps, shiftedBackend);
-  }, [h3Data, backendDomain, canopy, coolRoof, biomeCoolingParams, activeAdaptationLat]);
+    const fallbackTxx = currentProjection?.peak_txx_c ?? currentProjection?.peak_tx5d_c ?? 25.0;
+    const baseTemps = hexData.map((d) => (typeof d.temp_c === 'number' ? d.temp_c : fallbackTxx));
+    return computeColorScaleDomain(baseTemps, backendDomain);
+  }, [hexData, backendDomain, currentProjection]);
 
   const hexGeoJson = useMemo(
     () => buildHexGeoJson(h3Data, colorScaleDomain),

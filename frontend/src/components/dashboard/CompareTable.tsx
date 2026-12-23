@@ -484,17 +484,23 @@ export function CompareTable({
     },
   ];
 
-  const branchLabel = (branch: string | undefined) => {
+  const branchLabel = (branch: string | undefined, city?: CityResult) => {
     if (!branch) return 'not reported';
+    const koppen = String(
+      city?.urban_profile?.koppen_code ??
+        (city?.climateIntelligence as { koppen_class?: string } | null | undefined)?.koppen_class ??
+        '',
+    ).trim().toUpperCase();
+    const isWarmBiome = koppen.startsWith('A') || koppen.startsWith('B');
     const labels: Record<string, string> = {
       science_v2_hybrid: 'hybrid chronic–acute',
-      temperate_acute_shock: 'temperate acute-shock',
+      temperate_acute_shock: isWarmBiome ? 'acute-shock' : 'temperate acute-shock',
       cool_anomaly_floor: 'cool-anomaly disruption floor',
     };
     return labels[branch] ?? branch.replace(/_/g, ' ');
   };
-  const pathwayA = branchLabel(projA?.economic_branch);
-  const pathwayB = branchLabel(projB?.economic_branch);
+  const pathwayA = branchLabel(projA?.economic_branch, cityA);
+  const pathwayB = branchLabel(projB?.economic_branch, cityB);
   const pathwayComparison = pathwayA === pathwayB
     ? `Both projections use the ${pathwayA} economic pathway.`
     : `Economic pathways differ: ${cityA.query} uses ${pathwayA}; ${cityB.query} uses ${pathwayB}.`;

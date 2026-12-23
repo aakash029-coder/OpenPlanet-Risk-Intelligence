@@ -1,9 +1,14 @@
 /**
  * map/hexLayer.ts — Native MapLibre H3 GeoJSON builder & single-source-of-truth thermal color scale.
  *
+ * Uses fixed absolute temperature anchors (zero blue/cool stops on hot cities):
+ *   - < 28°C:  #64748B -> #CA8A04 (soft slate-gold for mild cities like Dublin)
+ *   - 28-34°C: #D97706 -> #EA580C (warm amber-orange)
+ *   - 34-40°C: #EA580C -> #DC2626 (vivid orange-red)
+ *   - 40°C+:   #B91C1C -> #FF2E2E (deep crimson hot core)
+ *
  * Drives BOTH the H3 fill colors AND the MapCanvas temperature legend ticks
- * from the exact same physical temperature domain & color interpolation function,
- * ensuring every hex's color matches its exact °C value on the legend.
+ * from the exact same interpolation function.
  */
 
 import { cellToBoundary } from 'h3-js';
@@ -15,18 +20,43 @@ export type H3Datum = {
   uhi_delta?: number;
 };
 
-const PALETTE: Array<[number, number, number]> = [
-  [44, 82, 112],    // #2C5270 — deep slate-blue (cool end)
-  [61, 122, 138],   // #3D7A8A — muted steel-teal
-  [201, 142, 58],   // #C98E3A — warm muted ochre/gold (mid)
-  [217, 107, 39],   // #D96B27 — luminous burnt-amber
-  [194, 59, 43],    // #C23B2B — deep terracotta-crimson (high end)
-];
+type Rgb = [number, number, number];
+
+const lerpRgb = (a: Rgb, b: Rgb, t: number): Rgb => {
+  const k = Math.max(0, Math.min(1, t));
+  return [
+    Math.round(a[0] + (b[0] - a[0]) * k),
+    Math.round(a[1] + (b[1] - a[1]) * k),
+    Math.round(a[2] + (b[2] - a[2]) * k),
+  ];
+};
+
+const BAND_SLATE_LOW: Rgb = [100, 116, 139];   // #64748B
+const BAND_GOLD_28: Rgb = [202, 138, 4];       // #CA8A04
+const BAND_AMBER_28: Rgb = [217, 119, 6];      // #D97706
+const BAND_ORANGE_34: Rgb = [234, 88, 12];     // #EA580C
+const BAND_RED_40: Rgb = [220, 38, 38];        // #DC2626
+const BAND_CRIMSON_40: Rgb = [185, 28, 28];    // #B91C1C
+const BAND_CORE_HOT: Rgb = [255, 46, 46];      // #FF2E2E
+
+function absoluteTempToRgb(tempC: number): Rgb {
+  if (!Number.isFinite(tempC)) return BAND_SLATE_LOW;
+  if (tempC < 28) {
+    return lerpRgb(BAND_SLATE_LOW, BAND_GOLD_28, (tempC - 18) / 10);
+  }
+  if (tempC < 34) {
+    return lerpRgb(BAND_AMBER_28, BAND_ORANGE_34, (tempC - 28) / 6);
+  }
+  if (tempC < 40) {
+    return lerpRgb(BAND_ORANGE_34, BAND_RED_40, (tempC - 34) / 6);
+  }
+  return lerpRgb(BAND_CRIMSON_40, BAND_CORE_HOT, (tempC - 40) / 6);
+}
 
 /**
- * Compute a clean integer [minTemp, maxTemp] domain bracketing actual hex °C values
- * whose span is evenly divisible by 4 (step of 1°C, 2°C, etc.), so the 5-stop map
- * legend never displays alternating uneven ticks (e.g. 37/39/40/42/43).
+ * Compute a clean integer [minTemp, maxTemp] domain bracketing actual unmitigated
+ * hex °C values whose span is evenly divisible by 4, so the 5-stop map legend
+ * always displays evenly spaced integer ticks (e.g. 38° / 40° / 42° / 44° / 46°).
  */
 export function computeColorScaleDomain(
   temps: number[],
@@ -34,7 +64,12 @@ export function computeColorScaleDomain(
 ): [number, number] {
   const finite = temps.filter((t) => Number.isFinite(t));
   if (finite.length === 0) {
-    if (fallbackDomain && fallbackDomain.length === 2 && Number.isFinite(fallbackDomain[0]) && Number.isFinite(fallbackDomain[1])) {
+    if (
+      fallbackDomain &&
+      fallbackDomain.length === 2 &&
+      Number.isFinite(fallbackDomain[0]) &&
+      Number.isFinite(fallbackDomain[1])
+    ) {
       const fMin = Math.floor(fallbackDomain[0]);
       const fSpan = Math.max(4, Math.ceil(fallbackDomain[1]) - fMin);
       const step = Math.max(1, Math.ceil(fSpan / 4));
@@ -51,35 +86,19 @@ export function computeColorScaleDomain(
 }
 
 /**
- * Dual-aware physical thermal mapping:
- * Blends absolute global temperature severity (12°C..46°C) with intra-city domain
- * position so cool cities stay in cool-to-warm tones while >38°C cities reach intense
- * burnt-amber/crimson, and within every city the UHI gradient is unmistakable.
+ * Fixed absolute thermal color mapping (no blue/cool shifts on hot cities).
+ * `domain` is retained for signature compatibility and alpha modulation only.
  */
 export function tempToRgba(
   tempC: number,
   domain: [number, number],
   alphaOverride?: number,
 ): [number, number, number, number] {
+  const [r, g, b] = absoluteTempToRgb(tempC);
   const [dMin, dMax] = domain;
   const span = Math.max(1, dMax - dMin);
   const rel = Math.max(0, Math.min(1, (tempC - dMin) / span));
-  const absNorm = Math.max(0, Math.min(1, (tempC - 12.0) / (46.0 - 12.0)));
-  // Anchor tightly (65%) to the city's actual [min_hex_temp, max_hex_temp] range so
-  // intra-city UHI gradients are unmistakably crisp, while 35% absolute tint keeps cool
-  // cities calmer/bluer than extreme >40°C heat.
-  const pos = Math.max(0, Math.min(1, 0.35 * absNorm + 0.65 * rel));
-
-  const scaled = pos * (PALETTE.length - 1);
-  const idx = Math.min(PALETTE.length - 2, Math.floor(scaled));
-  const t = scaled - idx;
-  const c1 = PALETTE[idx];
-  const c2 = PALETTE[idx + 1];
-
-  const r = Math.round(c1[0] + (c2[0] - c1[0]) * t);
-  const g = Math.round(c1[1] + (c2[1] - c1[1]) * t);
-  const b = Math.round(c1[2] + (c2[2] - c1[2]) * t);
-  const a = alphaOverride ?? Math.round(145 + pos * 75);
+  const a = alphaOverride ?? Math.round(150 + rel * 70);
   return [r, g, b, a];
 }
 
