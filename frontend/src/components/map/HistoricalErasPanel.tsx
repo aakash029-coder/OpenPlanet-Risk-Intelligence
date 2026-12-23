@@ -225,7 +225,7 @@ export default function HistoricalErasPanel({
   ];
 
   return (
-    <div className="w-full max-w-[1440px] mt-3 relative overflow-visible animate-fadeIn">
+    <div className="w-full max-w-[1680px] mt-3 relative overflow-visible animate-fadeIn">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 px-1 pb-3">
         <h2 className="font-sans text-[15px] font-semibold text-[#F3F6FA]">
           Historical Climate Record

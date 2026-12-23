@@ -9,7 +9,7 @@ import { formatCoord, formatWetBulb } from "@/lib/format";
 import { computeMitigatedImpacts, resolveCityMitigationCaps } from "@/lib/adaptationPhysics";
 import { getInfrastructureStatus } from "@/lib/statusThresholds";
 import { ExcelExportIconButton, type ExcelExportData } from "@/components/ExcelExport";
-import { AnalystSummaryCards } from "@/components/MapCharts";
+import { buildCityBriefing } from "@/lib/cityBriefing";
 
 import {
   fmt, fmtUSD, getWBTStatus,
@@ -365,7 +365,7 @@ export default function ResearchModule({ baseTarget }: { baseTarget: string }) {
 
       {/* ── YEAR SELECTOR ── */}
       {result && result.projections.length > 0 && (
-        <div className="sticky top-[100px] z-20 -mx-4 sm:-mx-5 px-4 sm:px-5 py-2.5 bg-[#07090D]/95 backdrop-blur-sm border-b border-white/[0.06]">
+        <div className="sticky top-[100px] z-20 -mx-4 sm:-mx-5 px-4 sm:px-5 py-2.5 bg-[#07090D]/95 border-b border-white/[0.06]">
           <div className="flex gap-2 flex-wrap">
             {result.projections.map(p => (
               <button
@@ -727,34 +727,78 @@ export default function ResearchModule({ baseTarget }: { baseTarget: string }) {
           />
 
           {/* ── UNIFIED ANALYST SUMMARY (matches main Dashboard) ── */}
-          {primaryAiAnalysis && (
-            <MobileSection title="Analyst Summary">
-              <div className="border border-white/[0.08] bg-[#0D1117] rounded-xl p-5 sm:p-6">
-                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4">
-                  <div>
-                    <h4 className="font-sans text-[15px] font-semibold text-[#F3F6FA]">
-                      Analyst Summary
-                    </h4>
-                    <p className="font-sans text-[12.5px] text-[#9AA5B4] mt-0.5">
-                      Climate risk profile · {baseTarget.split(',')[0]}
+          {(() => {
+            const ap = (result.climateIntelligence as { adaptation_params?: { wbt_efficiency?: number } } | null | undefined)?.adaptation_params;
+            const brief = buildCityBriefing({
+              cityName: result.city_name || baseTarget,
+              year: selectedYear ?? selectedProj.year,
+              ssp,
+              canopy: effectiveCanopy,
+              albedo: effectiveAlbedo,
+              maxCanopyCap,
+              maxRoofCap,
+              canopyMax,
+              albedoMax,
+              lat: result.lat ?? 0,
+              koppen: cityKoppen ?? result.urban_profile?.koppen_code ?? undefined,
+              koppenLabel: result.urban_profile?.koppen_label ?? undefined,
+              rhP95: result.era5_humidity_p95,
+              baseWbtEff: ap?.wbt_efficiency,
+              baseTxx: selectedProj.peak_txx_c ?? selectedProj.peak_tx5d_c,
+              baseTx5d: selectedProj.peak_tx5d_c,
+              baseTmean: selectedProj.mean_temp_c,
+              baseP95: result.threshold_c,
+              baseHwDays: selectedProj.heatwave_days,
+              baseWbt: selectedProj.wbt_max_c ?? 0,
+              baseDeaths: selectedProj.attributable_deaths,
+              baseLossUsd: selectedProj.economic_decay_usd,
+              baseUhi: selectedProj.uhi_intensity_c,
+              gdpUsd: result.gdp_usd,
+              population: result.population,
+              urbanProfile: result.urban_profile,
+              aiAnalysis: primaryAiAnalysis,
+            });
+            return (
+              <MobileSection title="Editorial City Briefing">
+                <article className="border border-white/[0.08] bg-[#0D1117] rounded-xl p-5 sm:p-6">
+                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-4 mb-5 border-b border-white/[0.08]">
+                    <div>
+                      <h4 className="font-sans text-[15px] font-semibold text-[#F3F6FA]">
+                        City Risk Briefing
+                      </h4>
+                      <p className="font-sans text-[12.5px] text-[#9AA5B4] mt-0.5">
+                        Dual-audience editorial summary · {baseTarget.split(',')[0]}
+                      </p>
+                    </div>
+                    <span
+                      className={`font-sans tabular-nums text-[11.5px] font-medium px-2.5 py-1 rounded-md border w-fit ${
+                        brief.isMitigating
+                          ? 'border-[#34B37E]/30 bg-[#34B37E]/10 text-[#34B37E]'
+                          : 'border-white/[0.10] bg-[#131922] text-[#CBD5E1]'
+                      }`}
+                    >
+                      {brief.sliderPill}
+                    </span>
+                  </div>
+
+                  <div className="space-y-4 max-w-[78ch] font-sans text-[14px] leading-[1.72] text-[#CBD5E1]">
+                    <p>
+                      <span className="font-semibold text-[#F3F6FA]">Plain-Language Overview — </span>
+                      {brief.overviewParagraph}
+                    </p>
+                    <p>
+                      <span className="font-semibold text-[#F3F6FA]">Live Adaptation &amp; Mitigation Impact — </span>
+                      {brief.adaptationParagraph}
+                    </p>
+                    <p>
+                      <span className="font-semibold text-[#F3F6FA]">Physical Mechanism, Constraints &amp; Provenance — </span>
+                      {brief.mechanismParagraph}
                     </p>
                   </div>
-                  <span className="font-sans tabular-nums text-[11.5px] px-2.5 py-1 rounded-md border border-white/[0.08] bg-[#131922] text-[#9AA5B4] w-fit">
-                    CMIP6 2-model mean · computed projection
-                  </span>
-                </div>
-                <AnalystSummaryCards
-                  aiAnalysis={primaryAiAnalysis}
-                  canopy={effectiveCanopy}
-                  coolRoof={effectiveAlbedo}
-                  canopyMax={canopyMax}
-                  albedoMax={albedoMax}
-                  targetYear={selectedYear ?? 2050}
-                  className="mb-0"
-                />
-              </div>
-            </MobileSection>
-          )}
+                </article>
+              </MobileSection>
+            );
+          })()}
         </>
       )}
     </div>

@@ -39,10 +39,12 @@ const MAX_PREDICT_CACHE = 40;
 const MapModule = React.memo(function MapModule({
   onTargetLocked,
   onExportDataReady,
+  onOpenDeepDive,
   isVisible = true,
 }: {
   onTargetLocked?: (city: string) => void;
   onExportDataReady?: (payload: ExportOpenDataPayload | null) => void;
+  onOpenDeepDive?: () => void;
   isVisible?: boolean;
 }) {
   const { hydratePrimaryData, primaryData, canopy, setCanopy, coolRoof, setCoolRoof, setPrimaryAiAnalysis } = useClimateData();
@@ -797,7 +799,7 @@ const MapModule = React.memo(function MapModule({
 
   return (
     <div className="w-full flex flex-col items-center px-2 sm:px-3 py-2 bg-[var(--canvas)] flex-1 min-h-0 gap-2">
-      <div className="w-full max-w-[1440px] flex flex-col lg:flex-row lg:items-stretch lg:min-h-[600px] gap-0 relative z-10 overflow-visible border border-white/[0.08]">
+      <div className="w-full max-w-[1680px] flex flex-col lg:flex-row lg:items-stretch lg:min-h-[600px] gap-0 relative z-10 overflow-visible border border-white/[0.08]">
         <LeftPanel
           selectedCity={selectedCity} searchQuery={searchQuery} setSearchQuery={setSearchQuery}
           suggestions={suggestions} setSuggestions={setSuggestions} setSelectedCity={setSelectedCity}
@@ -840,7 +842,7 @@ const MapModule = React.memo(function MapModule({
       </div>
 
       {isInitialized && activeUrbanProfile && (
-        <div className="w-full max-w-[1440px]">
+        <div className="w-full max-w-[1680px]">
           <CityUrbanProfile profile={activeUrbanProfile} />
         </div>
       )}
@@ -857,7 +859,7 @@ const MapModule = React.memo(function MapModule({
       )}
 
       {isInitialized && (
-        <details className="w-full max-w-[1440px] rounded-xl border border-white/[0.08] bg-[#0D1117]">
+        <details className="w-full max-w-[1680px] rounded-xl border border-white/[0.08] bg-[#0D1117]">
           <summary className="cursor-pointer select-none px-4 py-3 text-[12px] font-sans font-semibold text-[#F3F6FA] flex items-center justify-between">
             <span>Technical &amp; Methodology (H3 Metadata, Decadal Masking &amp; GHG Scenario Notes)</span>
             <span className="text-[11px] font-normal text-[#9AA5B4]">Expand / Collapse</span>
@@ -876,7 +878,7 @@ const MapModule = React.memo(function MapModule({
         </details>
       )}
 
-      <div className="w-full max-w-[1440px] z-0 mt-3 overflow-hidden rounded-xl" style={{ border: '1px solid var(--hairline)', background: 'var(--panel)' }}>
+      <div className="w-full max-w-[1680px] z-0 mt-3 overflow-hidden rounded-xl" style={{ border: '1px solid var(--hairline)', background: 'var(--panel)' }}>
         <AnalyticsSection
           isLoading={isLoading}
           isInitialized={isInitialized}
@@ -890,6 +892,19 @@ const MapModule = React.memo(function MapModule({
           coolRoof={coolRoof}
           ssp={ssp}
           biomeCoolingParams={biomeCoolingParams}
+          onOpenDeepDive={onOpenDeepDive}
+          briefingMeta={(() => {
+            const caps = resolveCityMitigationCaps(activeUrbanProfile);
+            return {
+              maxCanopyCap: caps.maxCanopyCap,
+              maxRoofCap: caps.maxRoofCap,
+              baseP95: primaryData?.threshold_c,
+              rhP95: primaryData?.era5_humidity_p95,
+              gdpUsd: primaryData?.gdp_usd,
+              population: primaryData?.population,
+              urbanProfile: activeUrbanProfile,
+            };
+          })()}
         />
       </div>
 

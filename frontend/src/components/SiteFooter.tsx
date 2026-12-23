@@ -48,7 +48,7 @@ export default function SiteFooter() {
   return (
     <footer className="mt-auto relative z-30 border-t border-white/[0.08] bg-[#06080B]">
       {/* Main 4-column institutional grid */}
-      <div className="max-w-[1320px] mx-auto px-4 sm:px-6 md:px-10 lg:px-12 pt-10 sm:pt-12 pb-8 sm:pb-10 grid grid-cols-1 lg:grid-cols-[1.5fr_2.5fr] gap-8 lg:gap-12">
+      <div className="w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 pt-10 sm:pt-12 pb-8 sm:pb-10 grid grid-cols-1 lg:grid-cols-[1.5fr_2.5fr] gap-8 lg:gap-12">
         {/* Brand column */}
         <div className="flex flex-col gap-4">
           <Link href="/" className="w-fit" aria-label="OpenPlanet Risk Intelligence">
@@ -149,7 +149,7 @@ export default function SiteFooter() {
       </div>
 
       {/* Bottom attribution line */}
-      <div className="max-w-[1320px] mx-auto px-4 sm:px-6 md:px-10 lg:px-12 py-5 border-t border-white/[0.08] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 sm:gap-3">
+      <div className="w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-5 border-t border-white/[0.08] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 sm:gap-3">
         <p className="font-sans text-[12px] text-[#8490A1]">
           MIT / CC-BY-4.0 (non-commercial / research tier) · Open-Meteo free API (non-commercial) · WHO GHO CC BY-NC-SA 3.0 IGO · © OpenStreetMap contributors (ODbL 1.0) · Copernicus ERA5 · CMIP6 2-model mean
         </p>

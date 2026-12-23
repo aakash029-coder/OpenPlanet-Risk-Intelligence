@@ -250,15 +250,14 @@ const MapCanvas = React.memo(function MapCanvas({
           if (!hoverRaf) hoverRaf = requestAnimationFrame(flushHover);
         };
 
-        // Immediately yield scripted fitBounds/flyTo transitions to user gestures
-        const onUserInteract = () => {
+        // Only yield scripted animations on wheel; never cancel normal drag gestures
+        const onWheelInteract = () => {
           mlMap.stop();
         };
 
         mlMap.on('load', onStyleReady);
         mlMap.on('style.load', onStyleReady);
-        mlMap.on('dragstart', onUserInteract);
-        mlMap.on('wheel', onUserInteract);
+        mlMap.on('wheel', onWheelInteract);
         mlMap.on('mousemove', HEX_FILL_LAYER_ID, onMouseMove);
         mlMap.on('mouseleave', HEX_FILL_LAYER_ID, onMouseLeave);
       }
@@ -334,8 +333,22 @@ const MapCanvas = React.memo(function MapCanvas({
   return (
     <div
       ref={containerRef}
-      className="map-canvas-container transition-gpu overflow-hidden relative flex-1 w-full h-full min-h-[340px]"
-      style={{ background: 'var(--canvas)', border: '1px solid var(--hairline)' }}
+      draggable={false}
+      onDragStart={(e) => e.preventDefault()}
+      onPointerDown={() => {
+        window.getSelection()?.removeAllRanges();
+        const mlMap = mapRef.current?.getMap?.();
+        if (mlMap && typeof mlMap.isEasing === 'function' && mlMap.isEasing()) {
+          mlMap.stop();
+        }
+      }}
+      className="map-canvas-container transition-gpu overflow-hidden relative flex-1 w-full h-full min-h-[340px] select-none"
+      style={{
+        background: 'var(--canvas)',
+        border: '1px solid var(--hairline)',
+        touchAction: 'none',
+        WebkitUserDrag: 'none',
+      } as React.CSSProperties}
     >
       {/* Loading / idle placeholder */}
       {!isInitialized && !isLoading && (
@@ -418,7 +431,11 @@ const MapCanvas = React.memo(function MapCanvas({
       )}
 
       {/* Zoom controls */}
-      <div className="absolute top-6 right-3 z-[45] flex flex-col bg-slate-950/95 border border-white/[0.14] rounded-[4px] overflow-hidden backdrop-blur-md shadow-lg">
+      <div
+        draggable={false}
+        onDragStart={(e) => e.preventDefault()}
+        className="absolute top-6 right-3 z-[45] flex flex-col bg-[#0B0F17]/95 border border-white/[0.14] rounded-[4px] overflow-hidden shadow-lg select-none"
+      >
         <button
           onClick={onZoomIn}
           className="w-9 h-9 flex items-center justify-center text-base font-sans tabular-nums text-slate-200 hover:text-white hover:bg-[#1a212c] transition-colors duration-150 border-b border-[#1f2630]"
@@ -435,7 +452,11 @@ const MapCanvas = React.memo(function MapCanvas({
 
       {/* Risk legend */}
       {isInitialized && (
-        <div className="absolute bottom-4 left-3 z-[45] bg-slate-950/95 backdrop-blur-md px-2.5 py-2 md:px-3 md:py-2.5 rounded-[4px] origin-bottom-left scale-90 md:scale-100 border border-white/[0.12] shadow-xl">
+        <div
+          draggable={false}
+          onDragStart={(e) => e.preventDefault()}
+          className="absolute bottom-4 left-3 z-[45] bg-[#0B0F17]/95 px-2.5 py-2 md:px-3 md:py-2.5 rounded-[4px] origin-bottom-left scale-90 md:scale-100 border border-white/[0.12] shadow-xl select-none"
+        >
           <p className="font-sans font-medium tabular-nums mb-1 text-[11px] text-slate-200">
             Peak TXx (°C) · {year} · {ssp}
           </p>
@@ -475,7 +496,7 @@ const MapCanvas = React.memo(function MapCanvas({
           <div
             role="region"
             aria-label="Map attribution"
-            className="bg-[#0B0F17]/95 backdrop-blur-md border border-white/15 px-3 py-1.5 rounded-full whitespace-nowrap flex items-center gap-2 text-[11px] font-sans text-slate-300 shadow-lg"
+            className="bg-[#0B0F17]/95 border border-white/15 px-3 py-1.5 rounded-full whitespace-nowrap flex items-center gap-2 text-[11px] font-sans text-slate-300 shadow-lg select-none"
           >
             <a
               href="https://www.openstreetmap.org/copyright"
@@ -510,7 +531,7 @@ const MapCanvas = React.memo(function MapCanvas({
       {/* Hex hover tooltip */}
       {hoveredHex?.object && (
         <div
-          className="absolute z-[60] pointer-events-none px-2.5 py-1.5 bg-[#08080A]/95 rounded-[4px] font-sans"
+          className="absolute z-[60] pointer-events-none select-none px-2.5 py-1.5 bg-[#08080A]/95 rounded-[4px] font-sans"
           style={{
             left: Math.min(hoveredHex.x + 12, 260),
             top: Math.max(hoveredHex.y - 42, 8),

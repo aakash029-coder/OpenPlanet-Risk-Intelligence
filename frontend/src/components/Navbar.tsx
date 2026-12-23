@@ -23,8 +23,9 @@ export default function Navbar() {
   return (
     <>
       <nav
-        className="sticky top-0 left-0 right-0 z-50 flex items-center justify-between px-4 sm:px-6 md:px-10 lg:px-12 h-14 shrink-0 bg-[#07090D] border-b border-white/[0.08]"
+        className="sticky top-0 left-0 right-0 z-50 h-14 shrink-0 bg-[#07090D] border-b border-white/[0.08]"
       >
+        <div className="relative w-full max-w-[1440px] mx-auto h-full px-4 sm:px-6 lg:px-8 flex items-center justify-between">
         {/* Brand */}
         <Link
           href="/"
@@ -109,6 +110,7 @@ export default function Navbar() {
               }`}
             />
           </button>
+        </div>
         </div>
       </nav>
 

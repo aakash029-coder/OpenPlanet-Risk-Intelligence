@@ -16,7 +16,7 @@ const TERMS_SECTIONS = [
 export default function TermsPage() {
   return (
     <div className="min-h-screen font-sans bg-[#07090D] text-[#F3F6FA]">
-      <div className="max-w-[1200px] mx-auto px-6 lg:px-10 py-12 lg:py-16">
+      <div className="w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-12 lg:py-16">
         {/* Full-Width Document Header */}
         <header className="border-b border-white/[0.08] pb-8 mb-10">
           <h1 className="font-serif text-3xl lg:text-5xl font-medium tracking-tight text-[#F3F6FA] mb-4">

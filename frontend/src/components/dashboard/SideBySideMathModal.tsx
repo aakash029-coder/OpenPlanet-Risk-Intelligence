@@ -110,7 +110,7 @@ export function SideBySideMathModal({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[120] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 sm:p-6"
+      className="fixed inset-0 z-[120] bg-black/82 flex items-center justify-center p-4 sm:p-6"
       onClick={onClose}
       role="dialog"
       aria-modal="true"

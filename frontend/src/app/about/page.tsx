@@ -4,7 +4,7 @@ export default function AboutPage() {
   return (
     <div className="flex flex-col w-full min-h-screen font-sans bg-[#07090D] selection:bg-white/10">
 
-      <div className="flex-grow w-full max-w-[1320px] mx-auto px-5 md:px-10 lg:px-12 py-12 md:py-16 flex flex-col gap-10">
+      <div className="flex-grow w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-12 md:py-16 flex flex-col gap-10">
 
         {/* HERO INTRO */}
         <div className="w-full border-b border-white/[0.08] pb-8">

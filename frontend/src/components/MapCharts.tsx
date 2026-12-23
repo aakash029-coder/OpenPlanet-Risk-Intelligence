@@ -15,6 +15,8 @@ import {
 import { fmtLoss } from './MapHelpers';
 import type { Projection } from '@/context/ClimateDataContext';
 import { computeAdaptationCooling, computeMitigatedImpacts } from '@/lib/adaptationPhysics';
+import { buildCityBriefing } from '@/lib/cityBriefing';
+import type { UrbanProfileData } from '@/types/climate';
 
 const HISTORICAL_P95_BASELINE_DAYS = 18.25; // Exact 5% of 365 days/yr
 
@@ -91,7 +93,7 @@ const HeatwaveTooltip = ({
   const val = Number(payload[0]?.value ?? 0);
   const pctVsBase = Math.round(((val - HISTORICAL_P95_BASELINE_DAYS) / HISTORICAL_P95_BASELINE_DAYS) * 100);
   return (
-    <div className="px-3.5 py-2.5 rounded-lg border border-white/[0.14] bg-[#0B0F17]/95 backdrop-blur-md shadow-xl">
+    <div className="px-3.5 py-2.5 rounded-lg border border-white/[0.14] bg-[#0B0F17]/95 shadow-xl">
       <p className="font-sans tabular-nums text-[11px] font-medium text-[#8B95A5] mb-1">
         {label} · Projected
       </p>
@@ -228,7 +230,7 @@ const EconomicTooltip = ({
   const valMillions = Number(payload[0]?.value ?? 0);
   const usd = valMillions * 1_000_000;
   return (
-    <div className="px-3.5 py-2.5 rounded-lg border border-white/[0.14] bg-[#0B0F17]/95 backdrop-blur-md shadow-xl">
+    <div className="px-3.5 py-2.5 rounded-lg border border-white/[0.14] bg-[#0B0F17]/95 shadow-xl">
       <p className="font-sans tabular-nums text-[11px] font-medium text-[#8B95A5] mb-1">
         {label} · Unmitigated Loss
       </p>
@@ -421,6 +423,8 @@ export const AnalyticsSection = React.memo(function AnalyticsSection({
   coolRoof = 0,
   ssp = 'SSP2-4.5',
   biomeCoolingParams,
+  onOpenDeepDive,
+  briefingMeta,
 }: {
   isLoading: boolean;
   isInitialized: boolean;
@@ -433,7 +437,17 @@ export const AnalyticsSection = React.memo(function AnalyticsSection({
   canopy?: number;
   coolRoof?: number;
   ssp?: string;
-  biomeCoolingParams?: { canopyMax: number; albedoMax: number; koppen?: string };
+  biomeCoolingParams?: { canopyMax: number; albedoMax: number; koppen?: string; wbtEff?: number };
+  onOpenDeepDive?: () => void;
+  briefingMeta?: {
+    maxCanopyCap: number;
+    maxRoofCap: number;
+    baseP95?: number;
+    rhP95?: number;
+    gdpUsd?: number | null;
+    population?: number | null;
+    urbanProfile?: UrbanProfileData | null;
+  };
 }) {
   const overallReduction = (() => {
     if (!mitigatedData || !baseDeathsNum || isNaN(baseDeathsNum) || baseDeathsNum === 0) return 0;
@@ -788,14 +802,55 @@ export const AnalyticsSection = React.memo(function AnalyticsSection({
             </span>
           </div>
 
-          <AnalystSummaryCards
-            aiAnalysis={aiAnalysis}
-            canopy={canopy}
-            coolRoof={coolRoof}
-            canopyMax={biomeCoolingParams?.canopyMax ?? 1.2}
-            albedoMax={biomeCoolingParams?.albedoMax ?? 0.8}
-            targetYear={projection?.year ?? 2050}
-          />
+          {(() => {
+            const liveBrief = projection
+              ? buildCityBriefing({
+                  cityName: selectedCity?.name || selectedCity?.locationQuery || 'Selected City',
+                  year: projection.year ?? 2050,
+                  ssp,
+                  canopy,
+                  albedo: coolRoof,
+                  maxCanopyCap: briefingMeta?.maxCanopyCap ?? 50,
+                  maxRoofCap: briefingMeta?.maxRoofCap ?? 100,
+                  canopyMax: biomeCoolingParams?.canopyMax ?? 1.2,
+                  albedoMax: biomeCoolingParams?.albedoMax ?? 0.8,
+                  lat: selectedCity?.lat ?? selectedCity?.latitude ?? 0,
+                  koppen: biomeCoolingParams?.koppen,
+                  rhP95: briefingMeta?.rhP95,
+                  baseWbtEff: biomeCoolingParams?.wbtEff,
+                  baseTxx: projection.peak_txx_c ?? projection.peak_tx5d_c,
+                  baseTx5d: projection.peak_tx5d_c,
+                  baseTmean: projection.mean_temp_c,
+                  baseP95: briefingMeta?.baseP95,
+                  baseHwDays: projection.heatwave_days,
+                  baseWbt: projection.wbt_max_c ?? 0,
+                  baseDeaths: projection.attributable_deaths,
+                  baseLossUsd: projection.economic_decay_usd,
+                  baseUhi: projection.uhi_intensity_c,
+                  gdpUsd: briefingMeta?.gdpUsd,
+                  population: briefingMeta?.population,
+                  urbanProfile: briefingMeta?.urbanProfile,
+                  aiAnalysis,
+                })
+              : null;
+            if (!liveBrief) return null;
+            return (
+              <div className="mb-5 rounded-xl border border-white/[0.08] bg-[#131922] px-4 py-3.5 sm:px-5 sm:py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <p className="font-sans text-[13.5px] leading-relaxed text-[#CBD5E1] max-w-[82ch]">
+                  {liveBrief.executiveSummary}
+                </p>
+                {onOpenDeepDive && (
+                  <button
+                    type="button"
+                    onClick={onOpenDeepDive}
+                    className="shrink-0 self-start sm:self-center px-3.5 py-2 rounded-lg border border-white/[0.12] bg-[#0D1117] hover:bg-white/[0.06] text-[12.5px] font-sans font-medium text-[#F3F6FA] whitespace-nowrap transition-colors"
+                  >
+                    Read full briefing in Deep Dive →
+                  </button>
+                )}
+              </div>
+            );
+          })()}
 
           {mitigatedData && (
             <div className="border border-white/[0.08] bg-[#131922] rounded-xl overflow-hidden">

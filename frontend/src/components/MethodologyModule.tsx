@@ -228,7 +228,7 @@ export default function MethodologyModule() {
       : DEMO_EXCEL;
 
   return (
-    <article className="w-full max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-10 py-8 sm:py-12 lg:py-16 text-left">
+    <article className="w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 lg:py-16 text-left">
       {/* ── Title & Editorial Workbook Bar ── */}
       <header className="border-b border-white/[0.08] pb-7 mb-8 lg:mb-10">
         <h1 className="font-serif text-[clamp(1.85rem,3.4vw,2.9rem)] leading-[1.12] font-normal text-[#F3F6FA] tracking-[-0.02em]">

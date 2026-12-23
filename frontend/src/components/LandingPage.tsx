@@ -6,8 +6,10 @@ import Image from 'next/image';
 import dynamic from 'next/dynamic';
 import { ArrowRight } from 'lucide-react';
 
-const ORBITAL_EARTH_BLUR_DATA_URL =
-  'data:image/webp;base64,UklGRmoAAABXRUJQVlA4IF4AAABQAgCdASoQAAwAA4BaJZQCw7EfmqeW05GaLAAA/vb0Kz2yzg0S4hfYsdl7Gr1uqNH9/vxcmuz11BnOOyzHwDSUqlNXOtfbwZ99SbEwJmC84vKlyxT8SEwRCPvGAAAA';
+const BELOW_FOLD_STYLE: React.CSSProperties = {
+  contentVisibility: 'auto',
+  containIntrinsicSize: '600px',
+};
 
 const PlanetaryGlobe = dynamic(() => import('./PlanetaryGlobe'), {
   ssr: false,
@@ -177,7 +179,7 @@ export default function LandingPage() {
           }}
         />
 
-        <div className="relative z-10 max-w-[1320px] mx-auto px-4 sm:px-6 md:px-10 lg:px-12 py-12 sm:py-16 md:py-14 lg:py-10 min-h-[420px] md:min-h-[540px] lg:min-h-[calc(100vh-56px)] flex flex-col justify-center">
+        <div className="relative z-10 w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16 md:py-14 lg:py-10 min-h-[420px] md:min-h-[540px] lg:min-h-[calc(100vh-56px)] flex flex-col justify-center">
           <div className="w-full grid grid-cols-1 md:grid-cols-12 items-center gap-5 sm:gap-7 md:gap-8 lg:gap-12">
             {/* Left column — Clean Editorial Narrative + Two CTAs */}
             <div className="md:col-span-7 flex flex-col gap-3.5 sm:gap-4 md:gap-5 order-1">
@@ -230,7 +232,7 @@ export default function LandingPage() {
         aria-label="Global climate data telemetry"
         className="border-b border-white/[0.08] bg-[#0D1117]/60"
       >
-        <div className="max-w-[1320px] mx-auto px-4 sm:px-6 md:px-10 lg:px-12 grid grid-cols-2 lg:grid-cols-4">
+        <div className="w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-2 lg:grid-cols-4">
           {TELEMETRY_STRIP.map((item, idx) => (
             <div
               key={item.value}
@@ -257,8 +259,8 @@ export default function LandingPage() {
       </section>
 
       {/* ── BAND 2: HOW OPENPLANET WORKS + MULTI-LAYER RISK STACK DIAGRAM ── */}
-      <section className="border-b border-white/[0.08] bg-[#07090D]">
-        <div className="max-w-[1320px] mx-auto px-4 sm:px-6 md:px-10 lg:px-12 py-12 sm:py-14 md:py-20 grid grid-cols-1 lg:grid-cols-[1.05fr_0.95fr] items-center gap-8 sm:gap-10 lg:gap-14">
+      <section className="border-b border-white/[0.08] bg-[#07090D]" style={BELOW_FOLD_STYLE}>
+        <div className="w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-14 md:py-20 grid grid-cols-1 lg:grid-cols-[1.05fr_0.95fr] items-center gap-8 sm:gap-10 lg:gap-14">
           <div>
             <h2
               className="font-serif font-medium tracking-[-0.015em] leading-[1.12] text-[#F3F6FA]"
@@ -377,22 +379,20 @@ export default function LandingPage() {
       </section>
 
       {/* ── BAND 3: ABOUT OPENPLANET / GLOBAL MISSION + ORBITAL VISUAL ── */}
-      <section className="border-b border-white/[0.08] bg-[#07090D]">
-        <div className="max-w-[1320px] mx-auto px-4 sm:px-6 md:px-10 lg:px-12 py-14 sm:py-16 lg:py-24 grid grid-cols-1 lg:grid-cols-[0.95fr_1.05fr] items-center gap-8 sm:gap-10 lg:gap-14">
-          {/* Left Column: Cropped Edge-to-Edge Orbital Visual + Caption Bar */}
-          <div className="rounded-xl border border-white/[0.08] overflow-hidden bg-[#07090D] shadow-2xl flex flex-col">
-            <div className="relative overflow-hidden aspect-[16/10] sm:aspect-[4/3] w-full bg-[#07090D]">
-              <Image
+      <section className="border-b border-white/[0.08] bg-[#07090D]" style={BELOW_FOLD_STYLE}>
+        <div className="w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-16 lg:py-24 grid grid-cols-1 lg:grid-cols-[0.95fr_1.05fr] items-center gap-8 sm:gap-10 lg:gap-14">
+          {/* Left Column: Direct Edge-CDN WebP Orbital Visual (zero blur stall) */}
+          <div className="rounded-xl border border-white/[0.08] overflow-hidden bg-[#0B0F15] shadow-2xl flex flex-col">
+            <div className="relative overflow-hidden aspect-[4/3] w-full bg-[#0B0F15]">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
                 src="/earth-orbital-pipeline.webp"
                 alt="Global Earth orbital observation coverage spanning climate biomes"
                 width={960}
                 height={720}
-                quality={80}
-                sizes="(max-width: 1024px) 100vw, 50vw"
-                placeholder="blur"
-                blurDataURL={ORBITAL_EARTH_BLUR_DATA_URL}
                 loading="eager"
                 decoding="async"
+                fetchPriority="high"
                 className="w-full h-full object-cover object-center scale-[1.06] block"
               />
             </div>
@@ -473,8 +473,8 @@ export default function LandingPage() {
       </section>
 
       {/* ── BAND 4: HONEST VALIDATION & SCIENTIFIC LIMITATIONS ── */}
-      <section className="border-b border-white/[0.08] bg-[#0D1117]/40">
-        <div className="max-w-[1320px] mx-auto px-4 sm:px-6 md:px-10 lg:px-12 py-12 sm:py-14 md:py-20">
+      <section className="border-b border-white/[0.08] bg-[#0D1117]/40" style={BELOW_FOLD_STYLE}>
+        <div className="w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-14 md:py-20">
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">
             <div className="max-w-2xl">
               <h2
@@ -564,8 +564,8 @@ export default function LandingPage() {
       </section>
 
       {/* ── BAND 5: INSTITUTIONAL OPEN ACCESS CTA STRIP ── */}
-      <section className="bg-[#07090D]">
-        <div className="max-w-[1320px] mx-auto px-4 sm:px-6 md:px-10 lg:px-12 py-12 md:py-16 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
+      <section className="bg-[#07090D]" style={BELOW_FOLD_STYLE}>
+        <div className="w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-12 md:py-16 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
           <div className="max-w-xl">
             <h2
               className="font-serif font-medium tracking-[-0.015em] text-[#F3F6FA]"

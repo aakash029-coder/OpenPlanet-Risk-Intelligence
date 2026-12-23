@@ -72,7 +72,7 @@ export function CookieBanner() {
     <aside
       role="dialog"
       aria-label="Cookie & Analytics Consent"
-      className="fixed bottom-0 left-0 right-0 z-[9000] border-t border-white/[0.08] px-5 py-4 shadow-2xl backdrop-blur-md"
+      className="fixed bottom-0 left-0 right-0 z-[9000] border-t border-white/[0.08] px-5 py-4 shadow-2xl bg-[#0D1117]/98"
       style={{ background: 'var(--panel, rgba(10, 15, 29, 0.96))' }}
     >
       <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-start md:items-center justify-between gap-4">

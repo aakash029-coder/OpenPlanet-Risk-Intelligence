@@ -325,8 +325,7 @@ function DashboardPageInner() {
 
       {/* Mobile warning modal */}
       {showWarningModal && (
-        <div className="fixed inset-0 z-[999] flex items-center justify-center bg-black/90 p-4"
-             style={{ backdropFilter: 'blur(16px)' }}>
+        <div className="fixed inset-0 z-[999] flex items-center justify-center bg-[#05070A]/92 p-4">
           <div className="relative w-full max-w-sm overflow-hidden animate-fadeSlideUp"
                style={{ background: 'var(--panel)', border: '1px solid var(--hairline)' }}>
             <div className="h-px w-full" style={{ background: 'linear-gradient(90deg, transparent, rgba(255,255,255,0.10), transparent)' }} />
@@ -438,12 +437,13 @@ function DashboardPageInner() {
             <MapModule
               onTargetLocked={handleTargetLocked}
               onExportDataReady={setExportPayload}
+              onOpenDeepDive={() => handleTabSelect('Deep Dive')}
               isVisible={activeTab === 'Dashboard'}
             />
           </ErrorBoundary>
         </div>
 
-        <div className={(activeTab === "Deep Dive" || activeTab === "Compare") ? "max-w-[1320px] w-full mx-auto px-4 sm:px-6 lg:px-10 py-6 md:py-8" : "hidden"}>
+        <div className={(activeTab === "Deep Dive" || activeTab === "Compare") ? "max-w-[1680px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 md:py-8" : "hidden"}>
           {visitedTabs.has('Deep Dive') && targetCity && (
             <div className={activeTab === "Deep Dive" ? "block" : "hidden"}>
               <ErrorBoundary>

@@ -432,7 +432,7 @@ export default function CompareModule({ baseTarget }: { baseTarget: string }) {
   const projB     = okResults[1]?.projections?.find(p => p.year === compareYear) ?? null;
 
   return (
-    <div className="max-w-[1200px] mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-700 relative z-10">
+    <div className="w-full max-w-[1680px] mx-auto px-0 sm:px-1 py-4 sm:py-6 space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-700 relative z-10">
 
       <SideBySideMathModal
         open={mathModal.open}

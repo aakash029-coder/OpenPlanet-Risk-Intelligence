@@ -56,7 +56,7 @@ export default function DiscoverPage() {
 
   return (
     <div className="w-full min-h-screen bg-[#07090D] text-[#F3F6FA]">
-      <div className="max-w-[1320px] mx-auto px-5 md:px-10 lg:px-12 py-10 md:py-14 space-y-8">
+      <div className="w-full max-w-[1680px] mx-auto px-4 sm:px-6 lg:px-8 py-10 md:py-14 space-y-8">
         {/* Header */}
         <header className="border-b border-white/[0.08] pb-7 flex flex-col lg:flex-row lg:items-end justify-between gap-6">
           <div className="max-w-2xl">
