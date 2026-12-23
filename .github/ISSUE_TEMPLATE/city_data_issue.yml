@@ -1,0 +1,30 @@
+name: City Data Issue
+description: Report missing, inaccurate, or outdated city metadata, boundaries, or socioeconomic figures.
+labels: ["data", "triage"]
+body:
+  - type: input
+    id: city
+    attributes:
+      label: City & Country
+      placeholder: Chennai, India
+    validations:
+      required: true
+  - type: input
+    id: coords
+    attributes:
+      label: Coordinates (lat, lng)
+      placeholder: 13.0399, 80.1949
+  - type: textarea
+    id: issue
+    attributes:
+      label: What is wrong or missing?
+      description: Describe the incorrect value (population, GDP, boundary polygon, Köppen zone, flood/water stress, etc.).
+    validations:
+      required: true
+  - type: textarea
+    id: source
+    attributes:
+      label: Authoritative Source / Reference
+      description: Link to official census, World Bank, GHS-UCDB, OSM relation ID, or peer-reviewed source.
+    validations:
+      required: true

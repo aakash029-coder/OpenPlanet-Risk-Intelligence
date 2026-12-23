@@ -1,0 +1,51 @@
+name: Bug Report
+description: Report a crash, incorrect UI state, or unexpected behavior.
+labels: ["bug", "triage"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened?
+      description: Describe the bug clearly, including the page/tab and city tested.
+      placeholder: Opening Compare with Chennai + Pune shows...
+    validations:
+      required: true
+  - type: input
+    id: url
+    attributes:
+      label: Shareable URL or Route
+      placeholder: /dashboard?city=Chennai%2C+India&lat=13.0399&lng=80.1949&year=2050&ssp=SSP2-4.5
+  - type: dropdown
+    id: area
+    attributes:
+      label: Affected Area
+      options:
+        - Dashboard / H3 Map
+        - Deep Dive
+        - Compare
+        - Methodology / Exports (PDF / Excel)
+        - Backend API (/api/compute)
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to Reproduce
+      placeholder: |
+        1. Navigate to ...
+        2. Set sliders to ...
+        3. Observe ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected Behavior
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Browser Console / Backend Logs
+      render: text

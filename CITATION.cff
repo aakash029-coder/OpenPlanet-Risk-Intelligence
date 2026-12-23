@@ -1,0 +1,22 @@
+cff-version: 1.2.0
+title: "OpenPlanet Risk Intelligence"
+message: "If you use OpenPlanet Risk Intelligence in your research, policy analysis, or software, please cite it using this metadata."
+type: software
+authors:
+  - family-names: "Goswami"
+    given-names: "Aakash"
+    email: "aakash@openplanetrisk.com"
+repository-code: "https://github.com/aakash029-coder/OpenPlanet-Risk-Intelligence"
+url: "https://www.openplanetrisk.com"
+license: "MIT"
+doi: "10.5281/zenodo.19340991"
+keywords:
+  - climate-risk
+  - urban-heat-island
+  - era5
+  - cmip6
+  - h3
+  - epidemiology
+  - open-science
+  - fastapi
+  - nextjs

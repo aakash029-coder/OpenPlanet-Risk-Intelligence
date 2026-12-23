@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: OpenPlanet Scientific Methodology
+    url: https://www.openplanetrisk.com/methodology
+    about: Inspect live equations, parameters, backtests, and upstream data sources.
+  - name: Security Vulnerability Disclosure
+    url: https://github.com/aakash029-coder/OpenPlanet-Risk-Intelligence/blob/main/SECURITY.md
+    about: Do not open public issues for security vulnerabilities — report privately.

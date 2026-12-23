@@ -1,0 +1,40 @@
+name: Scientific Model Proposal
+description: Propose a new equation, peer-reviewed parameter, threshold, or calibration update.
+labels: ["science", "needs-review"]
+body:
+  - type: textarea
+    id: motivation
+    attributes:
+      label: Scientific Motivation
+      description: Which model component or limitation does this address?
+    validations:
+      required: true
+  - type: textarea
+    id: equation
+    attributes:
+      label: Proposed Equation & Parameters (with Units)
+      description: Provide the exact formula, parameter names, units, and valid regime bounds.
+    validations:
+      required: true
+  - type: textarea
+    id: citations
+    attributes:
+      label: Verified Primary Peer-Reviewed Citation(s) / DOI(s)
+      description: Every constant must cite a verified primary DOI, or be explicitly labeled `assumed` + `TODO(science)`.
+      placeholder: Author et al. (Year), Journal, DOI 10.xxxx/...
+    validations:
+      required: true
+  - type: textarea
+    id: impact
+    attributes:
+      label: Expected Impact on Reference Cities (Chennai, Cairo, Pune)
+      description: Show old vs proposed outputs (2050, SSP2-4.5, +0/+0 and +10/+11).
+    validations:
+      required: true
+  - type: textarea
+    id: validation
+    attributes:
+      label: Validation Plan
+      description: How will accuracy and TS/Python/Excel parity be verified?
+    validations:
+      required: true

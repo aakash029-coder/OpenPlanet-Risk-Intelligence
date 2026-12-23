@@ -1,11 +1,15 @@
 # OpenPlanet — Climate Risk Intelligence Engine
 
-[![CI](https://github.com/aakash029-coder/openplanet-climate/actions/workflows/ci.yml/badge.svg)](https://github.com/aakash029-coder/openplanet-climate/actions/workflows/ci.yml)
+[![CI](https://github.com/aakash029-coder/OpenPlanet-Risk-Intelligence/actions/workflows/ci.yml/badge.svg)](https://github.com/aakash029-coder/OpenPlanet-Risk-Intelligence/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.x-blue.svg)](https://www.typescriptlang.org/)
 [![Python](https://img.shields.io/badge/Python-3.11%2B-blue.svg)](https://www.python.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.115-009688.svg)](https://fastapi.tiangolo.com/)
 [![Next.js](https://img.shields.io/badge/Next.js-16-black.svg)](https://nextjs.org/)
+
+> **5-Minute Quickstart:** Run `make setup`, copy `.env.example` to `.env` / `frontend/.env.local`, then launch `make dev-backend` and `make dev-frontend`. See [ARCHITECTURE.md](ARCHITECTURE.md) · [CONTRIBUTING.md](CONTRIBUTING.md) · [ROADMAP.md](ROADMAP.md) · [CITATION.cff](CITATION.cff) · [SECURITY.md](SECURITY.md).
+>
+> **Upstream Licensing:** OpenPlanet software is MIT-licensed; third-party datasets (`ERA5`, `CMIP6`, `GHS-UCDB R2024A`, `Open-Meteo` free tier, `WHO GHO CC BY-NC-SA 3.0 IGO`, `© OpenStreetMap contributors ODbL 1.0`) retain their respective upstream licenses (see [DATA_LICENSE.md](DATA_LICENSE.md) and Commercial Launch Blockers below).
 
 ---
 
