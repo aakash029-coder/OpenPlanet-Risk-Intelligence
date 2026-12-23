@@ -131,34 +131,32 @@ const MODEL_PARAMETERS = [
   { param: 'Excess-heat asymptote (S)', value: `${ASSUMED_BANDS.mortality_dt_saturation_c.toFixed(1)} °C`, status: 'assumed · TODO(science)', sensitivity: 'High at >6°C ΔT', scope: 'Mortality' },
   { param: 'AF safety cap', value: `${ASSUMED_BANDS.mortality_af_cap.toFixed(2)} (${Math.round(ASSUMED_BANDS.mortality_af_cap * 100)}%)`, status: 'assumed · TODO(science)', sensitivity: 'Binds >13.6°C raw excess', scope: 'Mortality' },
   { param: 'Regime acclimatization', value: '0.85–1.15×', status: 'assumed · TODO(science)', sensitivity: 'Linear (±15%)', scope: 'Mortality (Arid–Temp)' },
-  { param: 'Healthcare capacity (HDI)', value: '0.80–1.25×', status: 'assumed · TODO(science)', sensitivity: 'Linear (1.25−0.45·HDI)', scope: 'Mortality' },
+  { param: 'HDI composite capacity modifier', value: '0.80–1.25×', status: 'assumed · TODO(science) collinearity w/ physicians/1k', sensitivity: 'Linear (1.25−0.45·HDI)', scope: 'Mortality' },
   { param: 'Macro/acute blend weight', value: `${ASSUMED_BANDS.economics_macro_acute_blend_weight.toFixed(2)}`, status: 'assumed · TODO(science)', sensitivity: 'Moderate (secondary term)', scope: 'Economics' },
   { param: 'AC shield ceiling by regime', value: '30%–72%', status: 'assumed · TODO(science)', sensitivity: 'High in wealthy hot cities', scope: 'Economics' },
   { param: 'AC shield GDP midpoint', value: '$18k–$40k', status: 'assumed · TODO(science)', sensitivity: 'Moderate (logistic inflection)', scope: 'Economics' },
   { param: 'Chronic / labor AC weights', value: '0.65× / 0.50×', status: 'assumed · TODO(science)', sensitivity: 'Moderate', scope: 'Economics' },
   { param: 'Acute infra threshold (T_adapt)', value: 'min(34, max(26, T_mean + 8°C))', status: 'assumed · TODO(science)', sensitivity: 'High near threshold', scope: 'Economics' },
   { param: 'HW reduction per °C cooling', value: `${ASSUMED_BANDS.hw_days_per_cooling_c.toFixed(1)} d/°C`, status: 'assumed · TODO(science)', sensitivity: 'Linear', scope: 'Mitigation' },
-  { param: 'latFactor × skyFactor', value: `${ASSUMED_BANDS.lat_sky_multiplier_min.toFixed(2)}–${ASSUMED_BANDS.lat_sky_multiplier_max.toFixed(2)}×`, status: 'assumed · TODO(science)', sensitivity: 'Low (~0.015°C Cairo)', scope: 'Mitigation (Phase 3)' },
   { param: 'ROI canopy / albedo scaling', value: '0.50× / 0.30×', status: 'assumed · TODO(science)', sensitivity: 'Linear on capex', scope: 'ROI Engine' },
-  { param: 'WBT Danger / Critical / Cap', value: `${ASSUMED_BANDS.wbt_danger_threshold_c.toFixed(0)} / ${ASSUMED_BANDS.wbt_critical_threshold_c.toFixed(0)} / ${ASSUMED_BANDS.wbt_survivability_cap_c.toFixed(0)} °C`, status: '28°C assumed · ≥31°C / 35°C documented', sensitivity: 'Badge classification', scope: 'Wet-Bulb' },
+  { param: 'WBT Danger / Critical / Cap', value: `${ASSUMED_BANDS.wbt_danger_threshold_c.toFixed(0)} / ${ASSUMED_BANDS.wbt_critical_threshold_c.toFixed(0)} / ${ASSUMED_BANDS.wbt_survivability_cap_c.toFixed(0)} °C`, status: '28°C assumed buffer · ≥31°C Vecellio 2022 · 35°C Sherwood & Huber 2010 / Raymond 2020', sensitivity: 'Badge classification', scope: 'Wet-Bulb' },
   { param: 'Mortality display band', value: `±${ASSUMED_BANDS.mortality_display_band_pct}%`, status: 'assumed · TODO(science)', sensitivity: 'Flat band (~40%/°C unprop.)', scope: 'UI Display Band' },
   { param: 'Economic display band', value: `±${ASSUMED_BANDS.economic_display_band_pct}%`, status: 'assumed · TODO(science)', sensitivity: 'Flat band', scope: 'UI Display Band' },
   { param: 'Heatwave / TXx display bands', value: `±${ASSUMED_BANDS.heatwave_days_display_band_pct}% / ±${ASSUMED_BANDS.peak_txx_display_band_c.toFixed(1)}°C`, status: 'assumed · TODO(science)', sensitivity: 'Flat band', scope: 'UI Display Band' },
 ] as const;
 
 const BACKTESTS = [
-  { event: 'Andhra Pradesh, India', year: '2015', duration: '12 days', residual: 9.8 },
-  { event: 'England, United Kingdom', year: '2022', duration: '5 days', residual: -16.7 },
-  { event: 'Moscow, Russia', year: '2010', duration: '44 days', residual: -28.3 },
-  { event: 'Paris, France', year: '2003', duration: '9 days', residual: -73.4 },
-  { event: 'Chicago, United States', year: '1995', duration: '5 days', residual: -75.1 },
+  { event: 'Andhra Pradesh, India', year: '2015', duration: '12 days', observed: '4,620', unsat: '5,075', unsatErr: 9.8, prod: '3,533', prodErr: -23.5 },
+  { event: 'England, United Kingdom', year: '2022', duration: '5 days', observed: '3,271', unsat: '2,725', unsatErr: -16.7, prod: '1,788', prodErr: -45.3 },
+  { event: 'Moscow, Russia', year: '2010', duration: '44 days', observed: '11,300', unsat: '8,104', unsatErr: -28.3, prod: '5,105', prodErr: -54.8 },
+  { event: 'Paris, France', year: '2003', duration: '9 days', observed: '4,500', unsat: '1,196', unsatErr: -73.4, prod: '680', prodErr: -84.9 },
+  { event: 'Chicago, United States', year: '1995', duration: '5 days', observed: '739', unsat: '184', unsatErr: -75.1, prod: '126', prodErr: -82.9 },
 ] as const;
 
-function backtestValidationStatus(residual: number): string {
-  if (Math.abs(residual) <= 30) return 'Within ±30%';
-  if (residual >= -50 && residual <= 100) return 'Within 2×';
-  if (residual < -50) return 'Documented undershoot (acute shock)';
-  return 'Outside stated thresholds';
+function backtestValidationStatus(prodErr: number): string {
+  if (Math.abs(prodErr) <= 30) return 'Within ±30%';
+  if (prodErr >= -50 && prodErr <= 100) return 'Within 2×';
+  return 'Undershoot (>50% below obs.)';
 }
 
 const DEMO_EXCEL: ExcelExportData = {
@@ -272,7 +270,7 @@ export default function MethodologyModule() {
           {/* 01 Climate Data Sources */}
           <SectionHead id="sources" num="01" title="Climate Data Sources" />
           <Prose>
-            Historical temperature baselines are derived from the Copernicus ERA5 reanalysis published by ECMWF (<Cite>Hersbach et al. 2020</Cite>), accessed via the Open-Meteo Historical Weather API. The 30-year Historical Climate Record tracks three non-overlapping observed decades (1995–2004, 2005–2014, and 2015–2024), while P95 heatwave exceedance thresholds anchor to the 1991–2020 WMO climatological reference period.
+            Historical temperature baselines are derived from the Copernicus ERA5 reanalysis published by ECMWF (<Cite>Hersbach et al. 2020</Cite>), accessed via the Open-Meteo Historical Weather API. Baseline climatology, P95 heatwave exceedance thresholds, and annual means anchor to the <Cite>2011–2020</Cite> ERA5 window (matching the CMIP6 delta baseline), while the Historical Climate Record display cards separately summarize three observed decades (<Cite>1995–2024</Cite>).
           </Prose>
           <Prose>
             Future climate forcing for SSP2-4.5 (moderate) and SSP5-8.5 (high emissions) is derived from two Open-Meteo CMIP6/HighResMIP models (<Cite>MRI-AGCM3-2-S</Cite> and <Cite>MPI-ESM1-2-XR</Cite>). Because HighResMIP runs near SSP5-8.5 forcing, OpenPlanet computes the dual-model delta relative to 2011–2020 and scales it by the target SSP-to-SSP5-8.5 global 2050 warming ratio (<Eq math="\Delta T_{\text{SSP}} / \Delta T_{\text{SSP5-8.5}}" />). Outputs therefore represent a <Cite>CMIP6 2-model mean</Cite> rather than a full multi-model ensemble distribution.
@@ -319,7 +317,7 @@ export default function MethodologyModule() {
             <Def sym="r" desc="Baseline crude death rate per 1,000 inhabitants (World Bank / UN WPP 2022)" />
             <Def sym="h" desc="Projected annual days exceeding historical P95 (CMIP6 2-model mean)" />
             <Def sym="AF" desc="Saturating heat attributable fraction (Gasparrini 2017)" />
-            <Def sym="V" desc="Geometric mean of AC/wealth, age structure, and baseline health exposure × climate-regime acclimatization × national HDI healthcare capacity (clamp(1.25 − 0.45·HDI, 0.80, 1.25); OSM hospital counts are intentionally excluded from V to avoid mapping caps, so healthcare is never double-counted)" />
+            <Def sym="V" desc="Geometric mean of AC/wealth, age structure, and baseline health exposure (physicians/1k) × climate-regime acclimatization × HDI composite capacity modifier (clamp(1.25 − 0.45·HDI, 0.80, 1.25); OSM hospital counts are excluded). TODO(science): potential collinearity between physicians/1k and HDI life expectancy inside the HDI composite capacity modifier." />
           </div>
           <Prose>
             Uncertainty: mortality estimates carry an <Cite>assumed ±15% band</Cite>. The seasonal exposure slope captures multi-week heatwaves (12–44 days) within ±30%; see §06 for acute-event benchmark caveats.
@@ -394,32 +392,44 @@ export default function MethodologyModule() {
           {/* 06 Historical Backtests */}
           <SectionHead id="backtests" num="06" title="Historical Backtests" />
           <Prose>
-            The 5-event benchmark uses an <Cite>unsaturated acute</Cite> Gasparrini β + <Cite>OP-CVI</Cite> (OpenPlanet Climate Vulnerability Index, combining AC/wealth, age structure, and healthcare capacity factors) formula, distinct from the production seasonal mortality calculation. Three of five events meet the stated validation bands (all within ±30%, including England 2022 at −16.7%); the remaining two (Paris 2003 and Chicago 1995) exceed −50% residual. That unacclimatized urban acute heat shocks ≤9 days systematically undershoot under the pooled β is treated as a <Cite>working hypothesis</Cite> (noting England 2022 lasted 5 days yet stayed within −16.7%).
+            The table below reports <Cite>both</Cite> the unsaturated acute benchmark formula (Gasparrini β + OP-CVI without the 6°C saturation asymptote or 35% AF cap) and the <Cite>production saturated model</Cite> live in OpenPlanet. Under production saturation, <Cite>2 of 5</Cite> events stay within 2× (Andhra Pradesh 2015 and England 2022); Moscow 2010 (−54.8%), Paris 2003 (−84.9%), and Chicago 1995 (−82.9%) undershoot by more than 50%. The model should therefore be used strictly as a conservative relative screening tool, not a point predictor of acute heatwave mortality.
           </Prose>
           <div className="overflow-x-auto border border-white/[0.08] rounded-xl bg-[#0D1117] my-5">
-            <table className="w-full text-left border-collapse min-w-[540px]">
+            <table className="w-full text-left border-collapse min-w-[680px]">
               <thead>
                 <tr className="border-b border-white/[0.08] bg-[#111620]">
                   <th className="py-3 px-4 font-sans text-[12px] font-semibold text-[#9AA5B4]">Historical Event</th>
-                  <th className="py-3 px-4 font-sans text-[12px] font-semibold text-[#9AA5B4]">Year</th>
-                  <th className="py-3 px-4 font-sans text-[12px] font-semibold text-[#9AA5B4]">Duration</th>
-                  <th className="py-3 px-4 font-sans text-[12px] font-semibold text-[#9AA5B4]">Model Residual</th>
-                  <th className="py-3 px-4 font-sans text-[12px] font-semibold text-[#9AA5B4]">Validation</th>
+                  <th className="py-3 px-3 font-sans text-[12px] font-semibold text-[#9AA5B4]">Duration</th>
+                  <th className="py-3 px-3 font-sans text-[12px] font-semibold text-[#9AA5B4]">Observed</th>
+                  <th className="py-3 px-3 font-sans text-[12px] font-semibold text-[#9AA5B4]">Unsaturated Acute</th>
+                  <th className="py-3 px-3 font-sans text-[12px] font-semibold text-[#9AA5B4]">Production Saturated</th>
+                  <th className="py-3 px-4 font-sans text-[12px] font-semibold text-[#9AA5B4]">Production Status</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-white/[0.06]">
                 {BACKTESTS.map((row) => (
                   <tr key={row.event} className="hover:bg-white/[0.02]">
-                    <td className="py-3 px-4 font-sans text-[13.5px] font-medium text-[#F3F6FA]">{row.event}</td>
-                    <td className="py-3 px-4 font-sans tabular-nums text-[13px] text-[#9AA5B4]">{row.year}</td>
-                    <td className="py-3 px-4 font-sans tabular-nums text-[13px] text-[#9AA5B4]">{row.duration}</td>
-                    <td className="py-3 px-4 font-sans tabular-nums text-[13px] font-medium text-[#CBD5E1]">
-                      {row.residual < 0 ? '−' : '+'}{Math.abs(row.residual).toFixed(1)}%
+                    <td className="py-3 px-4 font-sans text-[13.5px] font-medium text-[#F3F6FA]">
+                      {row.event} <span className="text-[#6B7686] font-normal tabular-nums">({row.year})</span>
                     </td>
-                    <td className={`py-3 px-4 font-sans text-[13px] font-medium ${
-                      row.residual < -50 ? 'text-[#E89B3C]' : 'text-[#34B37E]'
+                    <td className="py-3 px-3 font-sans tabular-nums text-[13px] text-[#9AA5B4]">{row.duration}</td>
+                    <td className="py-3 px-3 font-sans tabular-nums text-[13px] text-[#F3F6FA]">{row.observed}</td>
+                    <td className="py-3 px-3 font-sans tabular-nums text-[13px] text-[#CBD5E1]">
+                      {row.unsat}{' '}
+                      <span className="text-[#8B95A5]">
+                        ({row.unsatErr < 0 ? '−' : '+'}{Math.abs(row.unsatErr).toFixed(1)}%)
+                      </span>
+                    </td>
+                    <td className="py-3 px-3 font-sans tabular-nums text-[13px] font-medium text-[#F3F6FA]">
+                      {row.prod}{' '}
+                      <span className={row.prodErr < -50 ? 'text-[#E89B3C]' : 'text-[#34B37E]'}>
+                        ({row.prodErr < 0 ? '−' : '+'}{Math.abs(row.prodErr).toFixed(1)}%)
+                      </span>
+                    </td>
+                    <td className={`py-3 px-4 font-sans text-[12.5px] font-medium ${
+                      row.prodErr < -50 ? 'text-[#E89B3C]' : 'text-[#34B37E]'
                     }`}>
-                      {backtestValidationStatus(row.residual)}
+                      {backtestValidationStatus(row.prodErr)}
                     </td>
                   </tr>
                 ))}
@@ -439,8 +449,8 @@ export default function MethodologyModule() {
               </h3>
               <ul className="space-y-1 text-[#9AA5B4] text-[13px]">
                 <li>• <strong className="text-slate-200">Geospatial:</strong> WGS84 (EPSG:4326), RFC 7946 GeoJSON, Uber H3 (r7/r8/r9 adaptive)</li>
-                <li>• <strong className="text-slate-200">Code &amp; Methodology:</strong> Open-source (MIT) / CC-BY-4.0 documentation &amp; exports</li>
-                <li>• <strong className="text-slate-200">Upstream Data Terms:</strong> OpenStreetMap-derived layers are <strong className="text-slate-200">ODbL</strong>; Open-Meteo&apos;s free tier is <strong className="text-slate-200">non-commercial</strong> (commercial deployment requires an Open-Meteo commercial license)</li>
+                <li>• <strong className="text-slate-200">Code &amp; Methodology:</strong> Open-source (MIT) / CC-BY-4.0 (non-commercial / research tier)</li>
+                <li>• <strong className="text-slate-200">Upstream Data Terms:</strong> Open-Meteo free API is <strong className="text-slate-200">non-commercial</strong> (commercial use requires paid Open-Meteo API or self-hosted server); WHO GHO baseline schedules are <strong className="text-slate-200">CC BY-NC-SA 3.0 IGO</strong> (swap to UN WPP CC BY 3.0 IGO prior to commercial monetization); OpenStreetMap boundaries/exports are <strong className="text-slate-200">© OpenStreetMap contributors, ODbL 1.0</strong></li>
                 <li>• <strong className="text-slate-200">Design &amp; Security:</strong> WCAG 2.1 AA contrast/keyboard, OWASP, Principles for Digital Development</li>
               </ul>
             </div>
@@ -510,8 +520,8 @@ export default function MethodologyModule() {
               authors="Santamouris, M."
               year={2015}
               title="Regulating the damaged thermostat of cities — Status, impacts and mitigation challenges"
-              journal="Energy and Buildings"
-              doi="10.1016/j.enbuild.2014.11.027"
+              journal="Energy and Buildings, Vol. 91, pp. 43–56"
+              doi="10.1016/j.enbuild.2015.01.027"
             />
             <Ref
               id="8"
@@ -534,7 +544,8 @@ export default function MethodologyModule() {
               authors="Oke, T.R."
               year={1982}
               title="The energetic basis of the urban heat island (canyon geometry & surface energy balance)"
-              journal="Quarterly Journal of the Royal Meteorological Society"
+              journal="Quarterly Journal of the Royal Meteorological Society, 108(455), 1–24"
+              doi="10.1002/qj.49710845502"
             />
             <Ref
               id="11"
@@ -616,14 +627,38 @@ export default function MethodologyModule() {
               authors="Zippenfenig, P."
               year={2023}
               title="Open-Meteo.com Weather API"
-              journal="Zenodo (ERA5 Historical & CMIP6 HighResMIP Feeds)"
+              journal="Zenodo (concept DOI; latest version 10.5281/zenodo.14582479)"
               doi="10.5281/zenodo.7970649"
+            />
+            <Ref
+              id="22"
+              authors="Vecellio, D.J. et al."
+              year={2022}
+              title="Evaluating the 35°C wet-bulb temperature adaptability threshold for young, healthy subjects (PSU HEAT Project)"
+              journal="Journal of Applied Physiology, 132(2), 340–345"
+              doi="10.1152/japplphysiol.00738.2021"
+            />
+            <Ref
+              id="23"
+              authors="Raymond, C., Matthews, T., Horton, R.M."
+              year={2020}
+              title="The emergence of heat and humidity too severe for human tolerance"
+              journal="Science Advances, 6(19), eaaw1838"
+              doi="10.1126/sciadv.aaw1838"
             />
           </div>
 
           {/* 09 Downstream Modules */}
           <SectionHead id="downstream" num="09" title="Downstream Modules" />
           <div className="bg-[#0D1117] border border-white/[0.08] rounded-xl p-5 grid grid-cols-1 md:grid-cols-2 gap-4 text-[13px] leading-relaxed text-[#9AA5B4]">
+            <div>
+              <h3 className="font-sans text-[13.5px] font-semibold text-[#F3F6FA] mb-1">
+                City GDP Downscaling (UCDB)
+              </h3>
+              <p>
+                City-level GDP per capita derives from GHS-UCDB R2024A <code className="text-[#CBD5E1]">SC_GDP_SUM_2020</code> (PPP converted to nominal USD via World Bank ratios) divided by <code className="text-[#CBD5E1]">pop_2025</code>. Because the numerator reflects 2020 GDP and the denominator uses 2025 population, fast-growing cities may show modest downward per-capita dilution (<strong className="text-[#CBD5E1]">TODO(data)</strong>: align base years in v2.1 parquet rebuild).
+              </p>
+            </div>
             <div>
               <h3 className="font-sans text-[13.5px] font-semibold text-[#F3F6FA] mb-1">
                 Adaptation ROI Engine

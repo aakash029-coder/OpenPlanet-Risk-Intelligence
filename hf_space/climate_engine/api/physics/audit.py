@@ -37,6 +37,8 @@ def _build_audit_trail(
     confidence_obj: Optional[dict] = None,
     koppen_code: Optional[str] = None,
     built_up_pct: Optional[float] = None,
+    regime_acclim_mult: Optional[float] = None,
+    hdi_capacity_mult: Optional[float] = None,
 ) -> dict:
     """Build a transparent, human-readable audit trail for all scientific formulas."""
     if zone is None:
@@ -75,6 +77,9 @@ def _build_audit_trail(
 
     base_loss = float(econ_bd["baseline_loss_usd"])
     shock_loss = float(econ_bd["shock_loss_usd"])
+    raw_l_macro = float(econ_bd["l_macro_usd"])
+    raw_l_acute = float(econ_bd["l_acute_raw_usd"])
+    blend_weight = float(econ_bd["blend_weight"])
     base_pct = float(econ_bd["baseline_pct_gdp"])
     shock_pct = float(econ_bd["shock_pct_gdp"])
     total_pct = float(econ_bd["total_pct_gdp"])
@@ -102,25 +107,26 @@ def _build_audit_trail(
         econ_formula = "Loss = max(L_macro, L_acute) + 0.35 × min(L_macro, L_acute)"
         econ_notes = [
             f"Acute infrastructure exceedance active: Tx5d ({tx5d:.1f}°C) > T_adapt ({adapt_thresh:.1f}°C = min(34, max(26, T_mean + 8°C)))",
-            f"Combined with reduced-form Burke (2018) macro proxy ({_format_usd_compact(base_loss)}) and anti-double-counting blend",
+            f"Anti-double-counting blend (calibrated assumption, w={blend_weight:.2f}): max(L_macro={_format_usd_compact(raw_l_macro)}, L_acute={_format_usd_compact(raw_l_acute)}) + {blend_weight:.2f} × min(...)",
         ]
         cal_suffix = f" × {cal_factor:.3f} (calibration)" if has_cal_diff else ""
         econ_computation = (
-            f"{_format_usd_compact(resolved_econ_loss)} = ("
-            f"{_format_usd_compact(base_loss)} Burke proxy + "
-            f"{_format_usd_compact(shock_loss)} acute shock){cal_suffix}"
+            f"{_format_usd_compact(resolved_econ_loss)} = max("
+            f"{_format_usd_compact(raw_l_macro)}, {_format_usd_compact(raw_l_acute)}) + "
+            f"{blend_weight:.2f} × min(...){cal_suffix}"
         )
     else:
         econ_formula = "Loss = max(L_macro, L_acute) + 0.35 × min(L_macro, L_acute)"
         econ_notes = [
             f"Reduced-form Burke (2018) macro proxy applied on {max(0.0, 365.0 - min(365.0, hw_days)):.1f} non-heatwave days (T_mean={mean_temp:.1f}°C)",
             f"Dunne (2013) shaded WBGT ({econ_bd['wbgt_shade_c']:.2f}°C) + Kjellstrom (2018) erf labor loss over {hw_days:.1f} HW days/yr",
+            f"Anti-double-counting blend (calibrated assumption, w={blend_weight:.2f}): raw L_macro={_format_usd_compact(raw_l_macro)}, raw L_acute={_format_usd_compact(raw_l_acute)}, residual above L_macro={_format_usd_compact(shock_loss)}",
         ]
         cal_suffix = f" × {cal_factor:.3f} (calibration)" if has_cal_diff else ""
         econ_computation = (
-            f"{_format_usd_compact(resolved_econ_loss)} = ("
-            f"{_format_usd_compact(base_loss)} Burke proxy, {base_pct:.2f}% GDP + "
-            f"{_format_usd_compact(shock_loss)} WBGT labor shock, {shock_pct:.2f}% GDP){cal_suffix}"
+            f"{_format_usd_compact(resolved_econ_loss)} = max("
+            f"{_format_usd_compact(raw_l_macro)}, {_format_usd_compact(raw_l_acute)}) + "
+            f"{blend_weight:.2f} × min(...){cal_suffix}"
         )
 
     if true_wbt is not None and wbt_baseline_p95_c is not None:
@@ -166,7 +172,10 @@ def _build_audit_trail(
                 "HW": round(hw_days, 1),
                 "AF": af,
                 "V": round(vuln, 3),
-                "V_formula": "V = (AC × Age × Health)^(1/3) × Regime_Acclim × HC_Mult",
+                # TODO(science): potential collinearity between physicians/1k (health_factor) and HDI life expectancy inside hdi_capacity_mult.
+                "V_formula": "V = (AC × Age × Health)^(1/3) × Regime_Acclim × HDI_Capacity_Mod",
+                "regime_acclim_mult": round(regime_acclim_mult, 3) if regime_acclim_mult is not None else None,
+                "hdi_capacity_mult": round(hdi_capacity_mult, 3) if hdi_capacity_mult is not None else None,
                 "V_components": vuln_components or {
                     "gdp_ac_factor": None,
                     "demographic_elderly_factor": None,
@@ -207,6 +216,10 @@ def _build_audit_trail(
                 "light_loss_pct": econ_bd["light_loss_pct"],
                 "baseline_loss_usd": round(base_loss),
                 "shock_loss_usd": round(shock_loss),
+                "raw_l_macro_usd": round(raw_l_macro),
+                "raw_l_acute_usd": round(raw_l_acute),
+                "blend_weight": blend_weight,
+                "blend_residual_usd": round(shock_loss),
                 "baseline_pct_gdp": round(base_pct, 4),
                 "shock_pct_gdp": round(shock_pct, 4),
                 "branch": econ_branch,

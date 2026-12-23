@@ -118,7 +118,17 @@ export function formatVariableEntry(key: string, value: unknown): { label: strin
     case 'V_formula':
       return {
         label: 'Vulnerability Multiplier Formula',
-        formatted: String(value ?? 'V = (AC × Age × Health)^(1/3)'),
+        formatted: String(value ?? 'V = (AC × Age × Health)^(1/3) × Regime × HDI'),
+      };
+    case 'regime_acclim_mult':
+      return {
+        label: 'Regime Acclimatization Multiplier',
+        formatted: num != null ? `${num.toFixed(3)}×` : '—',
+      };
+    case 'hdi_capacity_mult':
+      return {
+        label: 'HDI Composite Capacity Modifier',
+        formatted: num != null ? `${num.toFixed(3)}×` : '—',
       };
     case 'beta':
       return {
@@ -170,9 +180,29 @@ export function formatVariableEntry(key: string, value: unknown): { label: strin
         label: 'Reduced-form Burke macro proxy',
         formatted: num != null ? formatCompactUsd(num) : String(value ?? '—'),
       };
+    case 'raw_l_macro_usd':
+      return {
+        label: 'Raw Burke Macro Loss (L_macro)',
+        formatted: num != null ? formatCompactUsd(num) : String(value ?? '—'),
+      };
+    case 'raw_l_acute_usd':
+      return {
+        label: 'Raw WBGT/Acute Shock (L_acute)',
+        formatted: num != null ? formatCompactUsd(num) : String(value ?? '—'),
+      };
+    case 'blend_weight':
+      return {
+        label: 'Blend Weight (calibrated assumption)',
+        formatted: num != null ? num.toFixed(2) : String(value ?? '—'),
+      };
+    case 'blend_residual_usd':
+      return {
+        label: 'Blend Residual Above L_macro',
+        formatted: num != null ? formatCompactUsd(num) : String(value ?? '—'),
+      };
     case 'shock_loss_usd':
       return {
-        label: 'WBGT Labor Shock Loss',
+        label: 'Blend Residual Above L_macro',
         formatted: num != null ? formatCompactUsd(num) : String(value ?? '—'),
       };
     case 'wbgt_shade_c':

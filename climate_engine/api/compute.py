@@ -440,6 +440,8 @@ async def compute_city_projection(
             vuln_components=socio.get("vulnerability_components"),
             koppen_code=effective_koppen,
             built_up_pct=built_up_pct,
+            regime_acclim_mult=sci_regime.mort_acclim_mult,
+            hdi_capacity_mult=hc_vuln_mult,
         )
 
         heatwave_chart.append({"year": str(yr), "val": int(round(hw_raw_yr))})

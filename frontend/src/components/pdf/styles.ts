@@ -131,7 +131,12 @@ export const REFERENCES = [
   'International Labour Organization (2019). Working on a Warmer Planet: The impact of heat stress on labour productivity. ILO, Geneva.',
   'Stull R. (2011). Wet-Bulb Temperature from Relative Humidity and Air Temperature. J. Applied Meteorology and Climatology 50(11): 2267-2269.',
   'Sherwood S.C., Huber M. (2010). An adaptability limit to climate change due to heat stress. PNAS 107(21): 9552-9555.',
+  'Vecellio D.J. et al. (2022). PSU HEAT Project uncompensable wet-bulb limits. J. Appl. Physiol. 132(2): 340-345.',
+  'Raymond C., Matthews T., Horton R.M. (2020). Emergence of heat and humidity too severe for human tolerance. Sci. Adv. 6(19): eaaw1838.',
+  'Santamouris M. (2015). Regulating the damaged thermostat of cities. Energy and Buildings 91: 43-56. DOI: 10.1016/j.enbuild.2015.01.027.',
+  'Oke T.R. (1982). The energetic basis of the urban heat island. Q. J. R. Meteorol. Soc. 108(455): 1-24. DOI: 10.1002/qj.49710845502.',
   'Hersbach H. et al. (2020). The ERA5 global reanalysis. Q. J. R. Meteorol. Soc. 146: 1999-2049.',
+  'Zippenfenig P. (2023). Open-Meteo.com Weather API. Zenodo. Concept DOI: 10.5281/zenodo.7970649 (v14582479).',
   'IPCC (2021). Climate Change 2021: The Physical Science Basis (AR6 WG1). Cambridge University Press.',
 ];
 
@@ -139,7 +144,8 @@ export const SOURCE_ROWS: [string, string][] = [
   ['Baseline climatology', 'Copernicus C3S ERA5 reanalysis (2011-2020) via Open-Meteo'],
   ['Forward projections', 'CMIP6 MRI-AGCM3-2-S / MPI-ESM1-2-XR ensemble; IPCC AR6 deltas post-2050'],
   ['Mortality model', 'Gasparrini et al. (2017), beta = 0.0801; saturating delta-T, AF cap 0.35'],
-  ['Economic model', 'Burke et al. (2018) T_opt 13 deg-C + ILO (2019) labour heat-stress'],
-  ['Wet-bulb model', 'Stull (2011); 35 deg-C ceiling per Sherwood & Huber (2010)'],
-  ['Socioeconomic data', 'World Bank WDI (death rate, GDP); UN / metro population vault'],
+  ['Economic model', 'Burke et al. (2018) T_opt 13 deg-C + Dunne (2013)/Kjellstrom (2018) WBGT'],
+  ['Wet-bulb model', 'Stull (2011); >=31C Vecellio 2022; 35C cap Sherwood & Huber 2010 / Raymond 2020'],
+  ['Socioeconomic data', 'World Bank WDI (CC BY 4.0); UN WPP; WHO GHO (CC BY-NC-SA 3.0 IGO)'],
+  ['Licensing & tier', 'CC-BY-4.0 (non-commercial / research tier); Open-Meteo free API; OSM ODbL 1.0'],
 ];

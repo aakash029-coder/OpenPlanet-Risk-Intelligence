@@ -18,6 +18,4 @@ export const ASSUMED_BANDS = {
   wbt_danger_threshold_c: 28.0,
   wbt_critical_threshold_c: 31.0,
   wbt_survivability_cap_c: 35.0,
-  lat_sky_multiplier_min: 0.55,
-  lat_sky_multiplier_max: 1.5,
 } as const;

@@ -576,6 +576,9 @@ export const LeftPanel = React.memo(({
                 <option value="SSP2-4.5">SSP2-4.5 – Moderate</option>
                 <option value="SSP5-8.5">SSP5-8.5 – High</option>
               </select>
+              <p className="text-[11px] font-sans text-[#6B7686] leading-snug mt-1">
+                SSP2-4.5 delta pattern-scaled from HighResMIP (~SSP5-8.5)
+              </p>
             </div>
           </div>
 

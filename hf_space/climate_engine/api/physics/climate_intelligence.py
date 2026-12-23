@@ -575,43 +575,11 @@ def compute_adaptation_multipliers(
     koppen_code: Optional[str] = None,
 ) -> tuple[float, float]:
     """
-    Latitude and Köppen cloud/aridity cooling multipliers.
-
-    TODO(science): Verify and source latFactor * skyFactor urban cooling multipliers
-    against empirical canopy/albedo field studies (currently carried over as an
-    assumed heuristic to preserve identical outputs across backend and frontend).
+    Phase 3 Decision (Item 9): Dropped unsourced latFactor * skyFactor heuristic.
+    Retained as (1.0, 1.0) identity so biome cooling derives purely from the
+    base canopy/albedo ceilings (Bowler 2010; Santamouris 2015) and city caps.
     """
-    import math
-
-    abs_lat = abs(float(lat or 0.0))
-    lat_factor = min(1.0, max(0.55, math.cos((max(0.0, abs_lat - 23.5) * math.pi) / 180.0)))
-    k = (koppen_code or "").strip()
-
-    sky_factor = 1.0
-    if k.startswith("BW"):
-        sky_factor = 1.45
-    elif k.startswith("BS"):
-        sky_factor = 1.30
-    elif k in ("Csa", "Csb"):
-        sky_factor = 1.20
-    elif k in ("Af", "Am"):
-        sky_factor = 0.85
-    elif k in ("Cfb", "Cfc", "Dfb", "Dfc", "ET", "EF"):
-        sky_factor = 0.75
-
-    albedo_mult = min(1.50, max(0.55, lat_factor * sky_factor))
-
-    canopy_mult = 1.05
-    if k.startswith("BW"):
-        canopy_mult = 0.80
-    elif k in ("Af", "Am"):
-        canopy_mult = 0.85
-    elif k in ("Cfc", "Dfc", "Dwc", "ET", "EF"):
-        canopy_mult = 0.70
-    elif k.startswith("BS") or k in ("Aw", "As"):
-        canopy_mult = 0.95
-
-    return canopy_mult, albedo_mult
+    return 1.0, 1.0
 
 
 def compute_biome_cooling(
@@ -644,14 +612,8 @@ def compute_biome_cooling(
     code = (precise_koppen_code or ci.koppen_class.value or "").strip()
     canopy_frac = max(0.0, min(1.0, eff_canopy_pct / 100.0))
     albedo_frac = max(0.0, min(1.0, eff_roof_pct / 100.0))
-    # Slider max for canopy is typically 50%; full 100% slider scales linearly.
-    # Apply latFactor * skyFactor when lat is supplied to preserve exact parity with UI.
-    if lat is not None:
-        canopy_mult, albedo_mult = compute_adaptation_multipliers(lat, code)
-    else:
-        canopy_mult, albedo_mult = 1.0, 1.0
-    canopy_delta = canopy_frac * ci.canopy_cooling_max_c * canopy_mult
-    albedo_delta = albedo_frac * ci.albedo_cooling_max_c * albedo_mult
+    canopy_delta = canopy_frac * ci.canopy_cooling_max_c
+    albedo_delta = albedo_frac * ci.albedo_cooling_max_c
     dry_cooling = round(min(3.5, canopy_delta + albedo_delta), 3)
 
     is_humid_evap_biome = (

@@ -11,34 +11,12 @@
  */
 
 export function getAdaptationMultipliers(
-  lat: number,
-  koppen?: string,
+  _lat: number,
+  _koppen?: string,
 ): { canopyMultiplier: number; albedoMultiplier: number } {
-  const absLat = Math.abs(lat || 0);
-  const latFactor = Math.min(
-    1.0,
-    Math.max(0.55, Math.cos((Math.max(0, absLat - 23.5) * Math.PI) / 180)),
-  );
-  const k = (koppen || '').trim();
-
-  // TODO(science): latFactor * skyFactor is an unsourced heuristic retained output-preserving in Phase 1;
-  // pending user approval in Phase 3 to cite a primary radiative/sky-view source or drop.
-  let skyFactor = 1.0;
-  if (k.startsWith('BW')) skyFactor = 1.45;
-  else if (k.startsWith('BS')) skyFactor = 1.30;
-  else if (k === 'Csa' || k === 'Csb') skyFactor = 1.20;
-  else if (k === 'Af' || k === 'Am') skyFactor = 0.85;
-  else if (['Cfb', 'Cfc', 'Dfb', 'Dfc', 'ET', 'EF'].includes(k)) skyFactor = 0.75;
-
-  const albedoMultiplier = Math.min(1.50, Math.max(0.55, latFactor * skyFactor));
-
-  let canopyMultiplier = 1.05;
-  if (k.startsWith('BW')) canopyMultiplier = 0.80;
-  else if (k === 'Af' || k === 'Am') canopyMultiplier = 0.85;
-  else if (['Cfc', 'Dfc', 'Dwc', 'ET', 'EF'].includes(k)) canopyMultiplier = 0.70;
-  else if (k.startsWith('BS') || k === 'Aw' || k === 'As') canopyMultiplier = 0.95;
-
-  return { canopyMultiplier, albedoMultiplier };
+  // Phase 3 Item 9: dropped unsourced latFactor * skyFactor heuristic.
+  // Cooling scales directly by biome canopyMax / albedoMax ceilings.
+  return { canopyMultiplier: 1.0, albedoMultiplier: 1.0 };
 }
 
 export function computeAdaptationCooling(params: {

@@ -9,7 +9,7 @@ const FAQS = [
   },
   {
     q: 'Where does OpenPlanet get its climate data?',
-    a: 'The engine uses ERA5 reanalysis data via Open-Meteo for historical baselines (1991–2020), and a CMIP6 2-model mean (MRI-AGCM3-2-S, MPI-ESM1-2-XR) for projections up to 2050. Socioeconomic attributes combine verified census/World Bank records with GHS-UCDB R2024A urban centres.',
+    a: 'The engine uses ERA5 reanalysis data via Open-Meteo for baseline climatology and P95 thresholds (2011–2020; three-decade trend cards span 1995–2024), and a CMIP6 2-model mean (MRI-AGCM3-2-S, MPI-ESM1-2-XR) for projections up to 2050. Socioeconomic attributes combine verified World Bank records with GHS-UCDB R2024A urban centres. Note: Open-Meteo free API and WHO GHO schedules (CC BY-NC-SA 3.0 IGO) restrict free-tier usage to non-commercial research.',
   },
   {
     q: 'Are the projections deterministic predictions of the future?',
@@ -21,7 +21,7 @@ const FAQS = [
   },
   {
     q: 'How accurate are the climate risk models?',
-    a: 'Mortality follows Gasparrini et al. (2017, Lancet Planetary Health, β = 0.0801). Direct labor & macro economic loss follows Burke et al. (2018, Nature) combined with Dunne (2013)/Kjellstrom (2018) WBGT labor productivity loss. Wet-bulb temperature uses co-occurring ERA5 daily-max WBT + CMIP6 delta (Stull 2011) capped at 35°C per Sherwood & Huber (2010). Historical validation stays within 2× across 5/5 benchmark heatwaves.',
+    a: 'Mortality follows Gasparrini et al. (2017, Lancet Planetary Health, β = 0.0801). Direct labor & macro economic loss follows Burke et al. (2018, Nature) combined with Dunne (2013)/Kjellstrom (2018) WBGT labor productivity loss. Wet-bulb temperature uses co-occurring ERA5 daily-max WBT + CMIP6 delta (Stull 2011) with ≥31°C uncompensable limit (Vecellio et al. 2022) and 35°C survivability cap (Sherwood & Huber 2010; Raymond et al. 2020). Under the production saturated model, 2 of 5 historical heatwave backtests stay within 2× (Andhra Pradesh −23.5%, England −45.3%), while Moscow (−54.8%), Paris (−84.9%), and Chicago (−82.9%) undershoot by >50%.',
   },
   {
     q: 'Can I export or audit the calculations?',

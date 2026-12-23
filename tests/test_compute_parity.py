@@ -279,12 +279,35 @@ def test_llm_cache_key_includes_prompt_version():
 
 
 def test_adaptation_multipliers_golden_values():
+    """Phase 3 Item 9: unsourced latFactor * skyFactor heuristic dropped -> identity (1.0, 1.0)."""
     chennai_c, chennai_a = compute_adaptation_multipliers(13.0399, "Aw")
     cairo_c, cairo_a = compute_adaptation_multipliers(30.0444, "BWh")
     pune_c, pune_a = compute_adaptation_multipliers(18.5204, "Aw")
-    assert (round(chennai_c, 3), round(chennai_a, 3)) == (0.950, 1.000)
-    assert (round(cairo_c, 3), round(cairo_a, 3)) == (0.800, 1.441)
-    assert (round(pune_c, 3), round(pune_a, 3)) == (0.950, 1.000)
+    assert (chennai_c, chennai_a) == (1.0, 1.0)
+    assert (cairo_c, cairo_a) == (1.0, 1.0)
+    assert (pune_c, pune_a) == (1.0, 1.0)
+
+
+def test_wrong_santamouris_doi_absent_from_repo():
+    """Phase 3 Item 7 regression: Gul (2015) wrong DOI must not reappear anywhere in source/docs."""
+    import pathlib
+
+    bad_doi = "10.1016/" + "j.enbuild.2014.11.027"
+    root = pathlib.Path(__file__).resolve().parent.parent
+    scan_dirs = [root / "climate_engine", root / "frontend" / "src", root / "hf_space"]
+    scan_files = [root / "README.md"]
+    hits = []
+    for f in scan_files:
+        if f.exists() and bad_doi in f.read_text(encoding="utf-8", errors="ignore"):
+            hits.append(str(f))
+    for d in scan_dirs:
+        if not d.exists():
+            continue
+        for p in d.rglob("*"):
+            if p.is_file() and p.suffix in {".py", ".ts", ".tsx", ".js", ".jsx", ".md", ".json"}:
+                if bad_doi in p.read_text(encoding="utf-8", errors="ignore"):
+                    hits.append(str(p))
+    assert hits == [], f"Wrong Santamouris DOI (Gul 2015) found in: {hits}"
 
 
 def test_partial_cmip6_ensemble_raises_unavailable():

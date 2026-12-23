@@ -3,25 +3,25 @@
  * Physiological Limit Monitor, and Infrastructure Fragility badges.
  *
  * Documented thresholds:
- *   - >= 31°C: Critical (sustained severe wet-bulb heat stress)
- *   - 35°C:    Survivability cap (Sherwood & Huber 2010, PNAS)
+ *   - >= 31°C: Critical / empirical uncompensable limit (Vecellio et al. 2022, J. Appl. Physiol., PSU HEAT)
+ *   - 35°C:    Theoretical survivability cap (Sherwood & Huber 2010, PNAS; Raymond et al. 2020, Sci. Adv.)
  *
- * Assumed thresholds (unchanged from Phase 1 — pending Phase 3 citation):
- *   - TODO(science): cite or replace 28°C WBT "Danger" cutoff (assumed).
- *   - TODO(science): cite or replace 200 / 500 °C·days ΔCDD cutoffs (assumed).
+ * Assumed thresholds:
+ *   - 28°C WBT "Danger" buffer (assumed operational warning threshold below 31°C).
+ *   - 200 / 500 °C·days ΔCDD cutoffs (assumed grid-stress thresholds).
  */
 
 import { ASSUMED_BANDS } from './assumedBands';
 
 export const WBT_THRESHOLDS = {
-  dangerC: ASSUMED_BANDS.wbt_danger_threshold_c,         // 28.0°C (assumed)
-  criticalC: ASSUMED_BANDS.wbt_critical_threshold_c,     // 31.0°C (documented)
-  survivabilityCapC: ASSUMED_BANDS.wbt_survivability_cap_c, // 35.0°C (Sherwood & Huber 2010)
+  dangerC: ASSUMED_BANDS.wbt_danger_threshold_c,         // 28.0°C (assumed buffer)
+  criticalC: ASSUMED_BANDS.wbt_critical_threshold_c,     // 31.0°C (Vecellio et al. 2022)
+  survivabilityCapC: ASSUMED_BANDS.wbt_survivability_cap_c, // 35.0°C (Sherwood & Huber 2010; Raymond et al. 2020)
 } as const;
 
 export const CDD_THRESHOLDS = {
-  elevated: 200, // TODO(science): assumed ΔCDD threshold (base 18°C)
-  exceeded: 500, // TODO(science): assumed ΔCDD threshold (base 18°C)
+  elevated: 200, // assumed ΔCDD threshold (base 18°C)
+  exceeded: 500, // assumed ΔCDD threshold (base 18°C)
 } as const;
 
 export interface StatusDescriptor {

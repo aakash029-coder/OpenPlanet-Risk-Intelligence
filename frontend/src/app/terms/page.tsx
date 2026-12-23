@@ -126,7 +126,7 @@ export default function TermsPage() {
                 Open-Source Licence &amp; Acceptable Use
               </h2>
               <p className="mb-3">
-                OpenPlanet software code is licensed under the <strong className="text-white">MIT License</strong> (Copyright &copy; 2026 Aakash Goswami); documentation and derived analytical outputs are shared under <strong className="text-white">CC-BY-4.0</strong> with attribution to underlying scientific data providers. Users may freely inspect, export, and reference outputs for academic, municipal, and public-interest climate resilience work.
+                OpenPlanet software code is licensed under the <strong className="text-white">MIT License</strong> (Copyright &copy; 2026 Aakash Goswami); documentation and derived analytical outputs are shared under <strong className="text-white">CC-BY-4.0 (non-commercial / research tier)</strong> with attribution to underlying scientific data providers. Upstream constraints apply: <strong className="text-white">Open-Meteo</strong>&apos;s free API is non-commercial (commercial use requires a paid Open-Meteo license or self-hosted server); <strong className="text-white">WHO GHO</strong> schedules carry <strong className="text-white">CC BY-NC-SA 3.0 IGO</strong> (requiring swap to UN WPP CC BY 3.0 IGO prior to commercial monetization); redistributed <strong className="text-white">OpenStreetMap</strong> boundary/spatial exports carry <strong className="text-white">&copy; OpenStreetMap contributors, ODbL 1.0</strong>.
               </p>
               <p>
                 Automated scraping designed to degrade service availability, bypass rate limits, or disrupt upstream geospatial APIs is prohibited. For maintainer or licensing inquiries, contact{' '}

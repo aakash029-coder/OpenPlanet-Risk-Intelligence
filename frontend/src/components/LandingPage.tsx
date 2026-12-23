@@ -30,8 +30,8 @@ const TELEMETRY_STRIP = [
     detail: 'Sub-kilometer urban heat island hex grids',
   },
   {
-    value: '5/5 Backtests',
-    detail: 'Validated within 2× across historic extreme events',
+    value: '2/5 Within 2×',
+    detail: 'Production saturated backtest (unsaturated acute: 3/5 within ±30%)',
   },
 ] as const;
 
@@ -81,45 +81,50 @@ const BACKTEST_EVENTS = [
     event: 'Andhra Pradesh, India',
     year: '2015',
     duration: '12d sustained',
-    observed: '~4,620',
-    modeled: '5,075',
-    error: '+9.8%',
+    observed: '4,620',
+    modeled: '3,533',
+    unsat: '5,075 (+9.8%)',
+    error: '−23.5%',
     tone: 'positive' as const,
   },
   {
     event: 'England, UK',
     year: '2022',
     duration: '5d event',
-    observed: '~3,271',
-    modeled: '2,725',
-    error: '−16.7%',
-    tone: 'positive' as const,
+    observed: '3,271',
+    modeled: '1,788',
+    unsat: '2,725 (−16.7%)',
+    error: '−45.3%',
+    tone: 'amber' as const,
   },
   {
     event: 'Moscow, Russia',
     year: '2010',
     duration: '44d blocking dome',
-    observed: '~11,300',
-    modeled: '8,104',
-    error: '−28.3%',
-    tone: 'amber' as const,
+    observed: '11,300',
+    modeled: '5,105',
+    unsat: '8,104 (−28.3%)',
+    error: '−54.8%',
+    tone: 'critical' as const,
   },
   {
     event: 'Paris, France',
     year: '2003',
     duration: '9d acute shock',
-    observed: '~4,500',
-    modeled: '1,196',
-    error: '−73.4%',
+    observed: '4,500',
+    modeled: '680',
+    unsat: '1,196 (−73.4%)',
+    error: '−84.9%',
     tone: 'critical' as const,
   },
   {
     event: 'Chicago, USA',
     year: '1995',
     duration: '5d acute shock',
-    observed: '~739',
-    modeled: '184',
-    error: '−75.1%',
+    observed: '739',
+    modeled: '126',
+    unsat: '184 (−75.1%)',
+    error: '−82.9%',
     tone: 'critical' as const,
   },
 ];
@@ -456,7 +461,7 @@ export default function LandingPage() {
                 Validated against five historic heatwaves—limitations stated upfront.
               </h2>
               <p className="font-sans text-[14px] leading-relaxed text-[#9AA5B4] mt-2.5">
-                Our pooled chronic relative-risk parameter (Gasparrini et al., 2017, β = 0.0801) aligns closely with sustained events (India 2015, Moscow 2010) and stays within 2× across all 5 historical backtests, while systematically under-predicting short acute 5–9 day urban shocks where nocturnal stagnation spikes.
+                Under the live production saturated model (Gasparrini et al., 2017, β = 0.0801, 6°C asymptote, 35% AF cap), 2 of 5 historical events fall within 2× (Andhra Pradesh 2015 −23.5%, England 2022 −45.3%), while Moscow 2010 (−54.8%), Paris 2003 (−84.9%), and Chicago 1995 (−82.9%) undershoot by more than 50%. Each card also lists the unsaturated acute benchmark for full transparency.
               </p>
             </div>
 
@@ -517,9 +522,15 @@ export default function LandingPage() {
                     </span>
                   </div>
                   <div className="flex justify-between font-sans">
-                    <span className="text-[#9AA5B4]">Modeled</span>
+                    <span className="text-[#9AA5B4]">Production</span>
                     <span className="font-sans tabular-nums font-medium text-[#CBD5E1]">
                       {ev.modeled}
+                    </span>
+                  </div>
+                  <div className="flex justify-between font-sans text-[11px]">
+                    <span className="text-[#6B7686]">Unsat. acute</span>
+                    <span className="font-sans tabular-nums text-[#8B95A5]">
+                      {ev.unsat}
                     </span>
                   </div>
                 </div>

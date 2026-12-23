@@ -32,7 +32,7 @@ export function buildCoreEngine(d: ExcelExportData, calc: DerivedCalc): (string 
   push(["  Relative Risk (RR)", F("EXP(B14 * B15)", calc.rr, FMT.dec6), "ratio", "=EXP(β × ΔT_eff)", "Gasparrini (2017) saturated"]);
   push(["  Attributable Fraction (AF)", F("MIN(0.35, (B16 - 1) / B16)", calc.af, FMT.dec6), "fraction", "min(0.35, (RR−1)/RR)", "35% safety cap (assumed)"]);
   push(["  Annual Death Rate", calc.death_rate != null ? F("'Control Panel'!B15 / 1000", calc.death_rate / 1000, FMT.dec6) : N("N/A"), "fraction", "='Control Panel'!B15 / 1000", "World Bank SP.DYN.CDRT.IN"]);
-  push(["  Vulnerability (V)", F("'Control Panel'!B16", calc.vulnerability, FMT.dec2), "multiplier", "='Control Panel'!B16", "Regime acclim × healthcare capacity"]);
+  push(["  Vulnerability (V)", F("'Control Panel'!B16", calc.vulnerability, FMT.dec2), "multiplier", "='Control Panel'!B16", "Regime acclim × HDI composite capacity modifier"]);
   push(["  Population", F("'Control Panel'!B13", calc.population, FMT.int), "persons", "='Control Panel'!B13", "GHS-UCDB R2024A"]);
   push(["▶ ATTRIBUTABLE DEATHS", N(calc.attributable_deaths, FMT.int), "lives/yr", "Canonical backend output", "compute_city_projection() — Gasparrini (2017)"]);
   push(["  Assumed Lower (−15%)", F("ROUND(B21 * 0.85, 0)", Math.round(calc.attributable_deaths * 0.85), FMT.int), "lives/yr", "=ROUND(B21 * 0.85, 0)", "Assumed ±15% screening band"]);
@@ -69,7 +69,7 @@ export function buildCoreEngine(d: ExcelExportData, calc: DerivedCalc): (string 
   push(["[ E ] PHYSICS-INPUT MITIGATION SUMMARY", "Value", "Unit", "Method", "Source"]);
   push(["  Canopy Offset %", F("'Control Panel'!B18", calc.canopy_pct, FMT.dec2), "%", "='Control Panel'!B18", "Active slider (capped by city feasibility)"]);
   push(["  Albedo (Cool Roof) %", F("'Control Panel'!B19", calc.albedo_pct, FMT.dec2), "%", "='Control Panel'!B19", "Active slider (capped by paintable roof area)"]);
-  push(["  Dry-Bulb Cooling ΔT (°C)", N(calc.coolingC, FMT.dec2), "°C", "Biome-scaled Bowler + Santamouris", "TODO(science): lat×sky heuristic retained Phase 1"]);
+  push(["  Dry-Bulb Cooling ΔT (°C)", N(calc.coolingC, FMT.dec2), "°C", "Biome-scaled Bowler + Santamouris", "Phase 3: direct biome canopyMax/albedoMax"]);
   push(["  Effective Peak Tx5d", N(calc.effectTemp, FMT.dec2), "°C", "Cooled input Tx5d", "Re-evaluated physics"]);
   push(["  Effective HW Days", N(calc.effectHW, FMT.dec2), "days/yr", "Cooled input HW days", "3.5 d/°C (assumed)"]);
   blank();

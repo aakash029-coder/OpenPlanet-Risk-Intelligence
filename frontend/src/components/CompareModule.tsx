@@ -522,6 +522,9 @@ export default function CompareModule({ baseTarget }: { baseTarget: string }) {
                 </button>
               ))}
             </div>
+            <span className="hidden xl:inline font-sans text-[11px] text-[#6B7686]">
+              SSP2-4.5 delta pattern-scaled from HighResMIP (~SSP5-8.5)
+            </span>
           </div>
 
           <div className="flex items-center gap-2.5">

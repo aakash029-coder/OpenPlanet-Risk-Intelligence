@@ -153,7 +153,7 @@ def compute_hybrid_economic_breakdown(
     l_macro = baseline_loss_raw * (1.0 - 0.65 * ac_shield)
     total_loss = max(l_macro, l_acute) + 0.35 * min(l_macro, l_acute)
     baseline_loss = l_macro
-    extreme_loss = max(0.0, total_loss - baseline_loss)
+    blend_residual = max(0.0, total_loss - baseline_loss)
     branch = "temperate_acute_shock" if (l_infra_shock > l_labor and l_infra_shock >= l_macro) else "science_v2_hybrid"
     ac_factor = 1.0 - 0.65 * ac_shield
 
@@ -163,7 +163,7 @@ def compute_hybrid_economic_breakdown(
         if anomaly_floor > total_loss:
             total_loss = anomaly_floor
             baseline_loss = l_macro
-            extreme_loss = max(0.0, total_loss - baseline_loss)
+            blend_residual = max(0.0, total_loss - baseline_loss)
             branch = "cool_anomaly_floor"
         elif t_mean <= 13.0:
             branch = "cool_anomaly_floor"
@@ -171,11 +171,17 @@ def compute_hybrid_economic_breakdown(
     return {
         "total_loss_usd": float(total_loss),
         "baseline_loss_usd": float(baseline_loss),
-        "shock_loss_usd": float(extreme_loss),
+        "shock_loss_usd": float(blend_residual),
+        "l_macro_usd": float(l_macro),
+        "l_acute_raw_usd": float(l_acute),
+        "l_labor_usd": float(l_labor),
+        "l_infra_usd": float(l_infra_shock),
+        "blend_weight": 0.35,
+        "blend_residual_usd": float(blend_residual),
         "raw_baseline_loss_usd": float(baseline_loss_raw),
         "raw_shock_loss_usd": float(extreme_loss_raw),
         "baseline_pct_gdp": float(baseline_loss / safe_gdp * 100.0),
-        "shock_pct_gdp": float(extreme_loss / safe_gdp * 100.0),
+        "shock_pct_gdp": float(blend_residual / safe_gdp * 100.0),
         "raw_baseline_pct_gdp": float(baseline_loss_raw / safe_gdp * 100.0),
         "raw_shock_pct_gdp": float(extreme_loss_raw / safe_gdp * 100.0),
         "total_pct_gdp": float(total_loss / safe_gdp * 100.0),

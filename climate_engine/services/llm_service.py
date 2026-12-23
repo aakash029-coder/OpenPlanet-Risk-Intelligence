@@ -672,8 +672,13 @@ def build_deterministic_analyst_brief(payload: Dict[str, Any]) -> Dict[str, str]
         hydro_bits.append(f"baseline water stress of {payload['water_stress_score']:.1f}/5{ws_lbl}")
     if payload.get("dominant_flood_type") and payload.get("rx1day_mm") is not None:
         flood_prose = _format_flood_types(str(payload["dominant_flood_type"]))
+        unreg_note = (
+            ", unregulated Aqueduct 4.0 baseline (excludes local dam/levee control)"
+            if "riverine" in flood_prose.lower()
+            else ""
+        )
         hydro_bits.append(
-            f"dominant {flood_prose} flood exposure (Rx1day (annual max 1-day rainfall) {payload['rx1day_mm']:.0f} mm)"
+            f"dominant {flood_prose} flood exposure (Rx1day (annual max 1-day rainfall) {payload['rx1day_mm']:.0f} mm{unreg_note})"
         )
     hydro_clause = " and ".join(hydro_bits) if hydro_bits else "regional hydro-climatic forcing"
 

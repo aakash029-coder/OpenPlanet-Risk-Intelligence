@@ -278,6 +278,9 @@ export default function ResearchModule({ baseTarget }: { baseTarget: string }) {
               <option value="SSP2-4.5">SSP2-4.5 (Moderate)</option>
               <option value="SSP5-8.5">SSP5-8.5 (High Risk)</option>
             </select>
+            <p className="text-[11px] font-sans text-[#6B7686] leading-snug mt-1.5">
+              SSP2-4.5 delta pattern-scaled from HighResMIP (~SSP5-8.5)
+            </p>
           </div>
           <div className="space-y-2">
             <div className="flex justify-between">
@@ -321,7 +324,7 @@ export default function ResearchModule({ baseTarget }: { baseTarget: string }) {
           </div>
         </div>
         <div className="font-sans tabular-nums text-[12px] text-[#8B95A5] border border-white/[0.06] bg-[#07090D] rounded-lg px-3.5 py-2 mt-3">
-          CMIP6 2-model mean · MRI-AGCM3-2-S · MPI-ESM1-2-XR · Dual-model delta vs ERA5 1995–2024
+          CMIP6 2-model mean · MRI-AGCM3-2-S · MPI-ESM1-2-XR · Dual-model delta vs ERA5 2011–2020
         </div>
       </div>
 
@@ -437,7 +440,7 @@ export default function ResearchModule({ baseTarget }: { baseTarget: string }) {
               </p>
               {result.baseline?.baseline_mean_c && (
                 <p className="text-[12px] font-sans tabular-nums text-[#8B95A5] mt-2">
-                  ERA5 historical mean: {fmt(result.baseline.baseline_mean_c)}°C (1995–2024)
+                  ERA5 historical mean: {fmt(result.baseline.baseline_mean_c)}°C (2011–2020)
                 </p>
               )}
               <SourceLine source="Stull (2011) · ERA5 P95 Humidity" />
@@ -454,7 +457,7 @@ export default function ResearchModule({ baseTarget }: { baseTarget: string }) {
                     color: "text-[#CBD5E1]",
                     barColor: "#4B9CD3",
                     w: `${Math.min(100, Math.max(0, ((result.baseline?.baseline_mean_c ?? 0) / 40) * 100))}%`,
-                    source: "ERA5 1995–2024 · scale 0–40°C",
+                    source: "ERA5 2011–2020 · scale 0–40°C",
                   },
                   {
                     label: "Urban Heat Island",

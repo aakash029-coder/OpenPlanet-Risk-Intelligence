@@ -411,9 +411,15 @@ export function CompareTable({
       values: [cityA, cityB].map((city) => {
         const profile = city.urban_profile;
         const flood = formatFloodTypes(profile?.dominant_flood_type);
+        const floodLabel =
+          profile?.dominant_flood_type && flood
+            ? flood.toLowerCase().includes('riverine')
+              ? `${flood} (Unregulated Aqueduct 4.0 baseline — excludes local dam/levee control)`
+              : flood
+            : null;
         const rx1day = profile?.rx1day_mm;
         return [
-          profile?.dominant_flood_type ? flood : null,
+          floodLabel,
           rx1day == null ? null : `Rx1day ${fmt(rx1day, 1)} mm`,
         ].filter(Boolean).join(' · ') || 'Not reported';
       }),
@@ -520,7 +526,13 @@ export function CompareTable({
         ? 'water stress not reported'
         : `water stress ${fmt(profile.water_stress_score, 1)}/5${profile.water_stress_label ? ` (${profile.water_stress_label.replace(/[()]/g, '').trim()})` : ''}`,
       profile.dominant_flood_type
-        ? `${formatFloodTypes(profile.dominant_flood_type)} flood driver${profile.rx1day_mm == null ? '' : ` (Rx1day ${fmt(profile.rx1day_mm, 1)} mm)`}`
+        ? (() => {
+            const floodText = formatFloodTypes(profile.dominant_flood_type);
+            const qual = floodText.toLowerCase().includes('riverine')
+              ? ' — Unregulated Aqueduct 4.0 baseline (excludes local dam/levee control)'
+              : '';
+            return `${floodText} flood driver${profile.rx1day_mm == null ? '' : ` (Rx1day ${fmt(profile.rx1day_mm, 1)} mm)`}${qual}`;
+          })()
         : 'dominant flood driver not reported',
     ];
     return parts.join('; ') + '.';

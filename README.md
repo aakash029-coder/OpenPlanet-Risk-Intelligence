@@ -366,17 +366,24 @@ mortality formula and OP-CVI index are applied identically to all events.
 python -m climate_engine.validation.run_all
 ```
 
-| Event | Duration | Temp excess | OP-CVI | Model | Observed | Error |
-|-------|----------|-------------|--------|-------|----------|-------|
-| Paris, France 2003 | 9 days | +10.9 °C | 0.836 | 1,196 | ~4,500 | **−73%** |
-| Andhra Pradesh, India 2015 | 12 days | +5.7 °C | 1.168 | 5,075 | ~4,620† | **+10%** |
-| Chicago, USA 1995 | 5 days | +6.0 °C | 0.776 | 184 | ~739 | **−75%** |
-| Moscow, Russia 2010 | 44 days | +8.0 °C | 0.869 | 8,104 | ~11,300 | **−28%** |
-| England, UK 2022 | 5 days | +7.0 °C | 0.719 | 2,725 | ~3,271 | **−17%** |
+| Event | Duration | Observed | Unsaturated Acute Benchmark | Production Saturated Model |
+|-------|----------|----------|-----------------------------|----------------------------|
+| Andhra Pradesh, India 2015 | 12 days | ~4,620† | 5,075 (**+9.8%**) | **3,533 (−23.5%)** |
+| England, UK 2022 | 5 days | ~3,271 | 2,725 (**−16.7%**) | **1,788 (−45.3%)** |
+| Moscow, Russia 2010 | 44 days | ~11,300 | 8,104 (**−28.3%**) | **5,105 (−54.8%)** |
+| Paris, France 2003 | 9 days | ~4,500 | 1,196 (**−73.4%**) | **680 (−84.9%)** |
+| Chicago, USA 1995 | 5 days | ~739 | 184 (**−75.1%**) | **126 (−82.9%)** |
 
 † ICMR excess mortality estimate. Official NDMA attributed count: ~2,500 (significant undercount due to cause-of-death attribution gap in India's civil registration system).
 
-**Mean absolute error: 41%. All 5 events within 2× of observed (5/5).**
+**Production saturated model: 2 of 5 events stay within 2× of observed** (Andhra Pradesh 2015, England 2022); Moscow 2010 (−54.8%), Paris 2003 (−84.9%), and Chicago 1995 (−82.9%) undershoot by more than 50%. The unsaturated acute benchmark stays within ±30% on 3 of 5 events (mean absolute error: 41%).
+
+### Commercial Launch Blockers
+
+OpenPlanet currently operates on a **non-commercial / research tier**. Before any commercial monetization:
+1. **Open-Meteo API:** The free Open-Meteo endpoint prohibits commercial use. Upgrade to a paid Open-Meteo commercial plan or self-host an Open-Meteo instance.
+2. **WHO GHO Schedules:** Age-specific baseline mortality schedules derived from WHO Global Health Observatory carry `CC BY-NC-SA 3.0 IGO` (non-commercial share-alike). Swap to **UN WPP 2022 (`CC BY 3.0 IGO`)** before commercial deployment.
+3. **OpenStreetMap Boundaries:** Redistributed administrative boundary and spatial exports derived from OSM require `© OpenStreetMap contributors, ODbL 1.0` attribution and share-alike compliance for modified databases.
 
 ### Key Finding — Duration Governs Accuracy
 
