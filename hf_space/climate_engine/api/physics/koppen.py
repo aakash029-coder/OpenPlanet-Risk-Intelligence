@@ -25,10 +25,10 @@ from __future__ import annotations
 import logging
 from typing import List, Optional, Tuple
 
+from climate_engine.api.errors import ScientificDataUnavailableError
 from .climate_intelligence import (
     KoppenMacro,
     ClimateIntelligence,
-    classify_climate_intelligence,
     _TROPICAL_HUMID,
     _TROPICAL_SAVANNA,
     _ARID_HOT_DESERT,
@@ -300,40 +300,9 @@ async def classify_koppen_live(
         }
     except Exception as exc:
         logger.warning(
-            "[koppen] ERA5 monthly classification failed for (%.3f, %.3f): %s — "
-            "falling back to annual-stat heuristic.",
+            "[koppen] ERA5 monthly classification failed for (%.3f, %.3f): %s",
             lat, lng, exc,
         )
-        if ann_mean_c is not None and rh_p95 is not None and p95_temp_c is not None:
-            macro = classify_climate_intelligence(lat, ann_mean_c, rh_p95, p95_temp_c)
-            return {
-                "koppen_code": macro.koppen_class.value,
-                "main_group": macro.koppen_class.value[0],
-                "macro": macro,
-                "source": "annual_heuristic_fallback",
-                "confidence": "medium",
-            }
-        # Last resort — never raise: a coarse latitude-only macro so the request
-        # always returns a (low-confidence) climate context for any point on Earth.
-        macro = _latitude_only_macro(lat)
-        return {
-            "koppen_code": macro.koppen_class.value,
-            "main_group": macro.koppen_class.value[0],
-            "macro": macro,
-            "source": "latitude_only_fallback",
-            "confidence": "low",
-        }
-
-
-def _latitude_only_macro(lat: float) -> ClimateIntelligence:
-    """Coarse latitude-band climate macro — the never-fail last resort."""
-    a = abs(lat)
-    if a >= 66:
-        return _POLAR
-    if a >= 55:
-        return _BOREAL
-    if a >= 40:
-        return _CONTINENTAL_HUMID
-    if a >= 23:
-        return _MEDITERRANEAN
-    return _TROPICAL_SAVANNA
+        raise ScientificDataUnavailableError(
+            f"ERA5 monthly normals unavailable for Köppen-Geiger classification at ({lat:.3f}, {lng:.3f}): {exc}"
+        ) from exc

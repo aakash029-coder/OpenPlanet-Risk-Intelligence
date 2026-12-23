@@ -23,6 +23,7 @@ import httpx
 from collections import OrderedDict
 import threading
 
+from climate_engine.api.errors import ScientificDataUnavailableError
 from climate_engine.settings import settings
 from climate_engine.services.disk_cache import disk_get, disk_set
 
@@ -54,9 +55,14 @@ HEADERS = {
     "Accept": "application/json",
 }
 
-# ── Cache — 24hr TTL, hard size cap ───────────────────────────────────
-_CACHE_TTL = 86400
-_CACHE_MAX  = 20_000   # (lat, lng, ssp, year) tuples; 4 SSPs × 3 years × ~1667 locations
+# ── Cache — 30-day TTL on 0.25° Open-Meteo grid cells, hard size cap ───
+_CACHE_TTL = 86400 * 30
+_CACHE_MAX  = 20_000   # (cell, model, scenario, period) tuples
+
+
+def _cell_key(lat: float, lng: float) -> str:
+    """Snap coordinates to the nearest 0.25° ERA5/CMIP6 grid cell."""
+    return f"{round(lat * 4) / 4:.2f}_{round(lng * 4) / 4:.2f}"
 
 
 class _BoundedCache:
@@ -427,7 +433,7 @@ async def fetch_era5_bundle(lat: float, lng: float) -> dict:
     all read from it instead of issuing their own calls — critical for staying
     under the Open-Meteo rate limit on Hugging Face's shared free-tier IP.
     """
-    key = f"era5_bundle_{round(lat, 2)}_{round(lng, 2)}"
+    key = f"era5_bundle_{_cell_key(lat, lng)}_{ERA5_BASELINE_START}_{ERA5_BASELINE_END}"
     cached = _cache_get(key)
     if cached is not None:
         return cached
@@ -502,7 +508,7 @@ async def _fetch_cmip6_model_full(
     lat: float, lng: float, model: str, client: httpx.AsyncClient
 ) -> Optional[dict]:
     """Fetch (and cache) a model's full 2011–2050 daily series with all variables."""
-    cache_key = f"cmip6_full_{round(lat,2)}_{round(lng,2)}_{model}"
+    cache_key = f"cmip6_full_{_cell_key(lat, lng)}_{model}_{CMIP6_FULL_START}_{CMIP6_FULL_END}"
     cached = _cache_get(cache_key)
     if cached is not None:
         return cached
@@ -746,7 +752,7 @@ async def fetch_historical_baseline(lat: float, lng: float) -> float:
         _cache_set(cache_key, result)
         return result
     except Exception as exc:
-        raise ValueError(
+        raise ScientificDataUnavailableError(
             f"Upstream climate baseline matrices unreachable for ({lat:.4f}, {lng:.4f}): {exc}"
         ) from exc
 
@@ -838,7 +844,7 @@ async def fetch_historical_baseline_full(
         _cache_set(cache_key, result)
         return result
     except Exception as exc:
-        raise ValueError(
+        raise ScientificDataUnavailableError(
             f"Upstream climate baseline matrices unreachable for ({lat:.4f}, {lng:.4f}): {exc}"
         ) from exc
 
@@ -940,41 +946,9 @@ def _ipcc_minimum_delta(ssp_param: str, target_year: int, warming_factor: float)
     return max(0.0, g2050 * frac * max(0.75, warming_factor * 0.90))
 
 
-def _ipcc_deterministic_projection(
-    baseline: dict, ssp_param: str, target_year: int, warming_factor: float, total_cooling: float
-) -> dict:
-    """Final-tier projection from IPCC AR6 regional warming — used only when both
-    Open-Meteo CMIP6 and World Bank CCKP are unavailable, so the engine never fails
-    to return a (clearly lower-confidence) projection for any location on Earth."""
-    era5_tx5d = baseline["tx5d_baseline_c"]
-    era5_txx = baseline.get("txx_baseline_c", era5_tx5d)
-    era5_hw = baseline["hw_days_baseline"]
-    era5_mean = baseline["annual_mean_c"]
-    g2050 = _SSP_GLOBAL_DELTA_2050_C.get(ssp_param, 1.1)
-    frac = max(0.0, (target_year - 2020) / 30.0)
-    delta = max(0.0, g2050 * frac * max(0.5, warming_factor))
-    raw_tx5d = round(era5_tx5d + delta, 2)
-    raw_txx = round(era5_txx + delta, 2)
-    raw_hw = round(era5_hw + delta * 4.0, 1)
-    raw_mean = round(era5_mean + delta, 2)
-    return {
-        "year": target_year,
-        "tx5d_c": round(raw_tx5d - total_cooling, 2),
-        "tx5d_raw_c": raw_tx5d,
-        "txx_c": round(raw_txx - total_cooling, 2),
-        "txx_raw_c": raw_txx,
-        "delta_tx5d_c": round(delta, 2),
-        "delta_txx_c": round(delta, 2),
-        "hw_days": round(max(0.0, raw_hw - total_cooling * 3.5), 1),
-        "hw_days_raw": raw_hw,
-        "mean_temp_c": round(raw_mean - total_cooling, 2),
-        "mean_temp_raw_c": raw_mean,
-        "delta_mean_c": round(delta, 2),
-        "baseline_tx5d_c": era5_tx5d,
-        "baseline_txx_c": era5_txx,
-        "n_models": 0,
-        "source": "ipcc_ar6_deterministic_fallback",
-    }
+# NOTE: _ipcc_deterministic_projection moved to tests/offline_fallbacks.py in
+# Phase 1b (Rule 4 — production raises ScientificDataUnavailableError on partial
+# or missing CMIP6 ensemble models).
 
 
 async def fetch_cmip6_projection(
@@ -1013,7 +987,7 @@ async def fetch_cmip6_projection(
     ssp_scale = _ssp_scale_factor(ssp_param)
     min_delta = _ipcc_minimum_delta(ssp_param, target_year, warming_factor)
 
-    cache_key = f"proj_v2_{round(lat,2)}_{round(lng,2)}_{ssp_param}_{target_year}_{round(total_cooling,3)}"
+    cache_key = f"proj_v3_{_cell_key(lat, lng)}_{ssp_param}_{target_year}_{round(total_cooling,3)}"
     cached = _cache_get(cache_key)
     if cached is not None:
         return cached
@@ -1063,45 +1037,11 @@ async def fetch_cmip6_projection(
                 fut_stats["txx_c"], base_stats["txx_c"],
             )
 
-    if n_models == 0:
-        cckp_delta = await _fetch_cckp_warming_delta(country_iso3 or "", ssp_param, target_year)
-        if cckp_delta is None:
-            logger.warning(
-                "[cmip6] Open-Meteo + CCKP unavailable for (%.4f,%.4f) — IPCC AR6 deterministic fallback.",
-                lat, lng,
-            )
-            result = _ipcc_deterministic_projection(baseline, ssp_param, target_year, warming_factor, total_cooling)
-            _cache_set(cache_key, result)
-            return result
-        delta = max(min_delta, cckp_delta)
-        proj_tx5d = max(era5_tx5d + delta, era5_tx5d)
-        proj_txx = max(era5_txx + delta, era5_txx)
-        proj_hw = max(era5_hw + delta * 4.0, era5_hw)
-        proj_mean = era5_mean + delta
-        raw_tx5d = round(proj_tx5d, 2)
-        raw_txx = round(proj_txx, 2)
-        raw_hw_days = round(proj_hw, 1)
-        raw_mean = round(proj_mean, 2)
-        result = {
-            "year": target_year,
-            "tx5d_c": round(raw_tx5d - total_cooling, 2),
-            "tx5d_raw_c": raw_tx5d,
-            "txx_c": round(raw_txx - total_cooling, 2),
-            "txx_raw_c": raw_txx,
-            "delta_tx5d_c": round(delta, 2),
-            "delta_txx_c": round(delta, 2),
-            "hw_days": round(max(0.0, raw_hw_days - total_cooling * 3.5), 1),
-            "hw_days_raw": raw_hw_days,
-            "mean_temp_c": round(raw_mean - total_cooling, 2),
-            "mean_temp_raw_c": raw_mean,
-            "delta_mean_c": round(delta, 2),
-            "baseline_tx5d_c": era5_tx5d,
-            "baseline_txx_c": era5_txx,
-            "n_models": 0,
-            "source": "worldbank_cckp_fallback",
-        }
-        _cache_set(cache_key, result)
-        return result
+    if n_models < len(models):
+        raise ScientificDataUnavailableError(
+            f"Incomplete CMIP6 ensemble for ({lat:.4f}, {lng:.4f}) {ssp_param} {target_year}: "
+            f"got {n_models}/{len(models)} models. Refusing to return partial ensemble as 2-model mean."
+        )
 
     delta_mean = max((sum(deltas_mean) / n_models) * ssp_scale, min_delta * 0.75)
     delta_tx5d = max((sum(deltas_tx5d) / n_models) * ssp_scale, delta_mean, min_delta)
@@ -1262,7 +1202,7 @@ async def fetch_wetbulb_profile(
     Raises ValueError if the gold-standard ERA5 wet-bulb series is unavailable;
     callers should fall back to the legacy estimate in that case.
     """
-    cache_key = f"wetbulb_{round(lat,2)}_{round(lng,2)}_{SSP_PARAM_MAP.get(ssp,'ssp245')}_{target_year}"
+    cache_key = f"wetbulb_v2_{_cell_key(lat, lng)}_{SSP_PARAM_MAP.get(ssp,'ssp245')}_{target_year}"
     cached = _cache_get(cache_key)
     if cached is not None:
         return cached
@@ -1313,18 +1253,15 @@ async def fetch_wetbulb_profile(
             if p is not None:
                 fut_stull_vals.append(p)
 
-    # ── Combine: anchor to ERA5 observed, add SSP-scaled CMIP6 warming delta ──
+    # ── Combine: anchor to ERA5 observed, add full-ensemble CMIP6 warming delta ──
     ssp_scale = _ssp_scale_factor(ssp_param)
-    if fut_stull_vals and wb_base_stull is not None:
-        wb_fut_stull = sum(fut_stull_vals) / len(fut_stull_vals)
-        delta = max(0.0, (wb_fut_stull - wb_base_stull) * ssp_scale)
-    else:
-        # No usable future signal — report current observed wet-bulb, no warming.
-        logger.warning(
-            "[wetbulb] No CMIP6 wet-bulb signal for (%.2f, %.2f); projecting baseline only.",
-            lat, lng,
+    if len(fut_stull_vals) < len(models) or wb_base_stull is None:
+        raise ScientificDataUnavailableError(
+            f"Incomplete CMIP6 wet-bulb ensemble for ({lat:.2f}, {lng:.2f}) {ssp_param} {target_year}: "
+            f"got {len(fut_stull_vals)}/{len(models)} models."
         )
-        delta = 0.0
+    wb_fut_stull = sum(fut_stull_vals) / len(fut_stull_vals)
+    delta = max(0.0, (wb_fut_stull - wb_base_stull) * ssp_scale)
 
     projected = wb_base_obs + delta
     capped = projected > _SURVIVABILITY_CAP_C

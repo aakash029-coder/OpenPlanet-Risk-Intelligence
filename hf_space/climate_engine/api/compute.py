@@ -119,19 +119,23 @@ async def compute_city_projection(
     elif strict_coords and abs(lat) < 0.001 and abs(lng) < 0.001:
         raise ValueError("Location not found—please select from dropdown.")
     elif strict_coords and (abs(lat) >= 0.001 or abs(lng) >= 0.001):
+        # Fast path: resolve country/coords locally via GHS-UCDB (zero Nominatim call)
         try:
-            async with httpx.AsyncClient(timeout=30.0, trust_env=False) as geo_client:
-                geo = await geocode_city(location_hint, geo_client)
+            from climate_engine.services.socioeconomic.ucdb_store import get_ucdb_store
+            _row = get_ucdb_store().lookup_by_coords(lat, lng)
+            _cc = str((_row or {}).get("iso2") or (_row or {}).get("country_code") or "UN")
         except Exception:
-            geo = GeocodingResult(
-                city_population=0,
-                country_code="UN",
-                latitude=lat,
-                longitude=lng,
-                elevation=float(elevation or 0.0),
-                elevation_source="request" if elevation else "unresolved",
-                source="request_coords",
-            )
+            _row = None
+            _cc = "UN"
+        geo = GeocodingResult(
+            city_population=int((_row or {}).get("pop_2025") or 0),
+            country_code=_cc,
+            latitude=lat,
+            longitude=lng,
+            elevation=float(elevation or 0.0),
+            elevation_source="request" if elevation else "unresolved",
+            source="ucdb_coords" if _row else "request_coords",
+        )
     else:
         try:
             async with httpx.AsyncClient(timeout=30.0, trust_env=False) as geo_client:
@@ -185,8 +189,10 @@ async def compute_city_projection(
     pop = socio["population"]
     gdp = socio["city_gdp_usd"]
     gdp_pc = float(socio.get("gdp_per_capita") or (gdp / max(1.0, pop)))
+    urban_prof = socio.get("urban_profile") or {}
     iso2 = socio.get("country_code", "UN")
-    iso3 = _iso2_to_iso3(iso2)
+    _ucdb_iso3 = str(urban_prof.get("iso3") or "").strip().upper()
+    iso3 = _ucdb_iso3 if (len(_ucdb_iso3) == 3 and _ucdb_iso3 != "WLD") else _iso2_to_iso3(iso2)
     vuln = socio.get("vulnerability_multiplier", 1.0)
 
     # ── 3. External inputs (unified death-rate policy; no 7.5/8.0 substitutes) ─
@@ -231,7 +237,6 @@ async def compute_city_projection(
     koppen_code = koppen["koppen_code"]
     koppen_source = koppen["source"]
     city_climate_intelligence = koppen["macro"]
-    urban_prof = socio.get("urban_profile") or {}
     effective_koppen = urban_prof.get("koppen_code") or koppen_code
 
     biome_cooling = compute_biome_cooling(
@@ -275,31 +280,12 @@ async def compute_city_projection(
             continue
         projections[yr] = res
 
-    if not projections:
+    if not projections or len(projections) < len(chart_years):
+        missing_yrs = [yr for yr in chart_years if yr not in projections]
         raise ScientificDataUnavailableError(
-            f"CMIP6 projections unavailable for ({res_lat:.2f}, {res_lng:.2f}) under {ssp} ({ssp_code})."
+            f"CMIP6 projections unavailable for ({res_lat:.2f}, {res_lng:.2f}) under "
+            f"{ssp} ({ssp_code}); missing year(s): {missing_yrs}."
         )
-
-    # Ensure 2050 projection is always present if upstream dropped only 2050
-    if 2050 not in projections and (2040 in projections or 2030 in projections):
-        ref_yr = 2040 if 2040 in projections else 2030
-        ref_proj = projections[ref_yr]
-        w_factor = city_climate_intelligence.ipcc_warming_rate_factor
-        hw_step = max(3.0, (ref_proj.get("hw_days_raw", ref_proj["hw_days"]) - baseline["hw_days_baseline"]) * (0.5 if ref_yr == 2040 else 1.0))
-        projections[2050] = {
-            "tx5d_raw_c": round(ref_proj.get("tx5d_raw_c", ref_proj["tx5d_c"]) + 1.2 * w_factor, 2),
-            "txx_raw_c": round(ref_proj.get("txx_raw_c", ref_proj.get("txx_c", ref_proj["tx5d_c"])) + 1.2 * w_factor, 2),
-            "hw_days_raw": round(ref_proj.get("hw_days_raw", ref_proj["hw_days"]) + hw_step, 1),
-            "mean_temp_raw_c": round(ref_proj.get("mean_temp_raw_c", ref_proj["mean_temp_c"]) + 0.8 * w_factor, 2),
-            "tx5d_c": round(ref_proj["tx5d_c"] + 1.2 * w_factor, 2),
-            "txx_c": round(ref_proj.get("txx_c", ref_proj["tx5d_c"]) + 1.2 * w_factor, 2),
-            "hw_days": round(ref_proj["hw_days"] + hw_step, 1),
-            "mean_temp_c": round(ref_proj["mean_temp_c"] + 0.8 * w_factor, 2),
-            "source": "extrapolated_ensemble",
-        }
-        if 2050 not in chart_years:
-            chart_years.append(2050)
-            chart_years.sort()
 
     # Clamp monotonically on raw CMIP6 outputs, then apply cooling to inputs
     _prev_tx5d_raw = tx5d_baseline
@@ -585,7 +571,7 @@ async def compute_city_projection(
 
     if (
         any_fallback
-        or (include_eras and not historical_data_available)
+        or historical_data_available is False
         or not has_urban_profile
         or gdp_is_proxy
         or pop_source not in (
@@ -602,7 +588,12 @@ async def compute_city_projection(
             "Coordinate is outside curated GHS-UCDB urban centres, lacks reported nominal GDP, "
             "or relied on statistical/proxy climate fallbacks."
         )
-    elif pop_source in ("ghs_ucdb_r2024a", "verified_city_vault", "verified_city_vault_proximity") and verification.get("status") == "verified":
+    elif (
+        historical_data_available is True
+        and pop_source in ("ghs_ucdb_r2024a", "verified_city_vault", "verified_city_vault_proximity")
+        and verification.get("status") == "verified"
+        and n_models >= 2
+    ):
         conf_tier = "HIGH"
         conf_label = "Model 2-Model Mean"
         conf_note = (
@@ -611,10 +602,10 @@ async def compute_city_projection(
         )
     else:
         conf_tier = "MODERATE"
-        conf_label = "Regional Proxy Estimate"
+        conf_label = "Moderate · Historical Eras Not Fetched" if historical_data_available is None else "Regional Proxy Estimate"
         conf_note = (
-            f"Observed ERA5 baseline + CMIP6 ({n_models} model(s)) paired with "
-            f"regional socioeconomic baseline ({pop_source})."
+            f"Observed ERA5 baseline + CMIP6 ({n_models} model(s)); "
+            + ("historical decadal eras were omitted on this fast endpoint." if historical_data_available is None else f"paired with regional socioeconomic baseline ({pop_source}).")
         )
 
     confidence_obj = {
@@ -640,52 +631,52 @@ async def compute_city_projection(
     else:
         hex_grid_data, hex_coverage_method, hex_grid_meta = [], "skipped", {}
 
-    # ── 8. Analyst Summary (Gemini → Groq → deterministic) ───────────────────
+    # ── 8. Analyst Summary payload (LLM decoupled onto /api/analyst-summary) ─
+    _econ_bd = ts["econ_bd"]
+    _brief_payload = build_analyst_brief_payload(
+        ucdb_id=urban_prof.get("ucdb_id"),
+        city_name=urban_prof.get("city_name") or location_hint,
+        country_name=urban_prof.get("country_name") or (geo.country_code or ""),
+        lat=res_lat,
+        lon=res_lng,
+        country_code=geo.country_code or iso2,
+        pop_2025=urban_prof.get("pop_2025") or pop,
+        pop_density_per_km2=urban_prof.get("pop_density_per_km2"),
+        koppen_code=effective_koppen,
+        koppen_label=urban_prof.get("koppen_label") or city_climate_intelligence.koppen_label,
+        lcz_label=urban_prof.get("lcz_label"),
+        built_pct=urban_prof.get("built_pct"),
+        building_height_avg_m=urban_prof.get("building_height_avg_m"),
+        current_tree_canopy_pct=urban_prof.get("current_tree_canopy_pct"),
+        current_surface_albedo=urban_prof.get("current_surface_albedo"),
+        water_stress_score=urban_prof.get("water_stress_score"),
+        water_stress_label=urban_prof.get("water_stress_label"),
+        drought_risk_score=urban_prof.get("drought_risk_score"),
+        dominant_flood_type=urban_prof.get("dominant_flood_type"),
+        rx1day_mm=urban_prof.get("rx1day_mm"),
+        ssp=ssp,
+        year=str(target_year),
+        peak_txx_c=round(txx, 1),
+        heatwave_days=int(round(hw_days_tgt)),
+        attributable_deaths=deaths,
+        total_loss_usd=final_loss,
+        total_pct_gdp=float(_econ_bd.get("total_pct_gdp", 0.0)),
+        economic_branch=str(_econ_bd.get("branch", "science_v2_hybrid")),
+        mitigation_primary_action=urban_prof.get("mitigation_primary_action"),
+        mitigation_secondary_action=urban_prof.get("mitigation_secondary_action"),
+        mitigation_reason=urban_prof.get("mitigation_reason"),
+        max_feasible_canopy_increase_pct=urban_prof.get("max_feasible_canopy_increase_pct"),
+        paintable_roof_fraction_cap=urban_prof.get("paintable_roof_fraction_cap"),
+        canopy_water_warning=bool(biome_cooling.get("canopy_water_warning")),
+        canopy_max_c=biome_cooling.get("canopy_max_c"),
+        albedo_max_c=biome_cooling.get("albedo_max_c"),
+        canopy_offset=int(round(canopy)),
+        albedo_offset=int(round(cool_roof)),
+        cooling_c=float(biome_cooling.get("dry_cooling_c", 0.0)),
+    )
     ai: Optional[dict] = None
     if include_ai:
         try:
-            _econ_bd = ts["econ_bd"]
-            _brief_payload = build_analyst_brief_payload(
-                ucdb_id=urban_prof.get("ucdb_id"),
-                city_name=urban_prof.get("city_name") or location_hint,
-                country_name=urban_prof.get("country_name") or (geo.country_code or ""),
-                lat=res_lat,
-                lon=res_lng,
-                country_code=geo.country_code or iso2,
-                pop_2025=urban_prof.get("pop_2025") or pop,
-                pop_density_per_km2=urban_prof.get("pop_density_per_km2"),
-                koppen_code=effective_koppen,
-                koppen_label=urban_prof.get("koppen_label") or city_climate_intelligence.koppen_label,
-                lcz_label=urban_prof.get("lcz_label"),
-                built_pct=urban_prof.get("built_pct"),
-                building_height_avg_m=urban_prof.get("building_height_avg_m"),
-                current_tree_canopy_pct=urban_prof.get("current_tree_canopy_pct"),
-                current_surface_albedo=urban_prof.get("current_surface_albedo"),
-                water_stress_score=urban_prof.get("water_stress_score"),
-                water_stress_label=urban_prof.get("water_stress_label"),
-                drought_risk_score=urban_prof.get("drought_risk_score"),
-                dominant_flood_type=urban_prof.get("dominant_flood_type"),
-                rx1day_mm=urban_prof.get("rx1day_mm"),
-                ssp=ssp,
-                year=str(target_year),
-                peak_txx_c=round(txx, 1),
-                heatwave_days=int(round(hw_days_tgt)),
-                attributable_deaths=deaths,
-                total_loss_usd=final_loss,
-                total_pct_gdp=float(_econ_bd.get("total_pct_gdp", 0.0)),
-                economic_branch=str(_econ_bd.get("branch", "science_v2_hybrid")),
-                mitigation_primary_action=urban_prof.get("mitigation_primary_action"),
-                mitigation_secondary_action=urban_prof.get("mitigation_secondary_action"),
-                mitigation_reason=urban_prof.get("mitigation_reason"),
-                max_feasible_canopy_increase_pct=urban_prof.get("max_feasible_canopy_increase_pct"),
-                paintable_roof_fraction_cap=urban_prof.get("paintable_roof_fraction_cap"),
-                canopy_water_warning=bool(biome_cooling.get("canopy_water_warning")),
-                canopy_max_c=biome_cooling.get("canopy_max_c"),
-                albedo_max_c=biome_cooling.get("albedo_max_c"),
-                canopy_offset=int(round(canopy)),
-                albedo_offset=int(round(cool_roof)),
-                cooling_c=float(biome_cooling.get("dry_cooling_c", 0.0)),
-            )
             ai = await generate_strategic_analysis(
                 location_hint,
                 ssp,
@@ -794,6 +785,7 @@ async def compute_city_projection(
         "urban_profile": socio.get("urban_profile"),
         "hexGrid": hex_grid_data,
         "aiAnalysis": ai,
+        "brief_payload": _brief_payload,
         "auditTrail": audit,
         "charts": {
             "heatwave": heatwave_chart,

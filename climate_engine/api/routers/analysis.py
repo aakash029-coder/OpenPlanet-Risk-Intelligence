@@ -10,22 +10,58 @@ from __future__ import annotations
 import logging
 import re
 
+from typing import Any, Dict, Optional
+
 from fastapi import Request, Response
 from fastapi.routing import APIRouter
+from pydantic import BaseModel, Field
 
 from climate_engine.api.security import get_rate_limit_string, limiter
 from climate_engine.api.schemas import ResearchAIRequest, CompareAnalysisRequest
 from climate_engine.services.llm_service import (
+    generate_strategic_analysis,
     generate_strategic_analysis_raw,
     generate_deterministic_research_narrative,
     generate_compare_analysis,
     generate_deterministic_compare_narrative,
 )
 
+
+class AnalystSummaryRequest(BaseModel):
+    city: str = Field(..., min_length=2, max_length=200)
+    ssp: str = Field(..., min_length=2, max_length=32)
+    year: str = Field(..., pattern=r"^(2030|2040|2050)$")
+    canopy: int = Field(0, ge=0, le=100)
+    coolRoof: int = Field(0, ge=0, le=100)
+    peak_txx_c: float
+    heatwave_days: int
+    attributable_deaths: int
+    total_loss_usd: float
+    brief_payload: Optional[Dict[str, Any]] = None
+
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
 _rate_limit = get_rate_limit_string()
+
+
+@router.post("/api/analyst-summary", tags=["Analysis"])
+@limiter.limit(_rate_limit)
+async def analyst_summary(request: Request, req: AnalystSummaryRequest, response: Response):
+    """Async analyst-summary endpoint decoupled from /api/compute numeric engine."""
+    ai = await generate_strategic_analysis(
+        req.city,
+        req.ssp,
+        req.year,
+        req.canopy,
+        req.coolRoof,
+        round(req.peak_txx_c, 1),
+        int(req.heatwave_days),
+        int(req.attributable_deaths),
+        float(req.total_loss_usd),
+        brief_payload=req.brief_payload,
+    )
+    return {"aiAnalysis": ai}
 
 
 @router.post("/api/research-analysis", tags=["Analysis"])

@@ -15,10 +15,10 @@ from dataclasses import dataclass
 
 import httpx
 
+from climate_engine.api.errors import ScientificDataUnavailableError
 from .climate_zone import ClimateZone
 from .utils import (
     _ERA5_CACHE, _cache_get, _cache_set,
-    _latitude_p95_humidity_fallback,
     rate_limit_lock,
 )
 
@@ -68,13 +68,16 @@ async def _fetch_era5_humidity_p95(lat: float, lng: float) -> float:
             return p95_rh
     except Exception as exc:
         logger.warning(
-            "ERA5 P95 RH via bundle failed for (%.2f, %.2f): %s — latitude fallback.",
+            "ERA5 P95 RH via bundle failed for (%.2f, %.2f): %s",
             lat, lng, exc,
         )
+        raise ScientificDataUnavailableError(
+            f"ERA5 P95 relative humidity unavailable for ({lat:.2f}, {lng:.2f}): {exc}"
+        ) from exc
 
-    fallback = _latitude_p95_humidity_fallback(lat)
-    _cache_set(_ERA5_CACHE, cache_key, fallback)
-    return fallback
+    raise ScientificDataUnavailableError(
+        f"ERA5 P95 relative humidity has insufficient warm-season observations for ({lat:.2f}, {lng:.2f})."
+    )
 
 
 async def _fetch_relative_humidity_live(lat: float, lng: float) -> float:
@@ -109,9 +112,11 @@ async def _fetch_relative_humidity_live(lat: float, lng: float) -> float:
                 await asyncio.sleep(2 ** attempt)
                 logger.warning("Live RH attempt %d failed: %s", attempt, exc)
             else:
-                logger.error("Live RH completely failed: %s — using fallback", exc)
+                logger.error("Live RH completely failed: %s", exc)
 
-    return _latitude_p95_humidity_fallback(lat)
+    raise ScientificDataUnavailableError(
+        f"Live relative humidity unavailable for ({lat:.2f}, {lng:.2f})."
+    )
 
 
 # ── Stull (2011) Wet-Bulb Temperature ─────────────────────────────────────────

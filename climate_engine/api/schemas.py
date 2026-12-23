@@ -169,6 +169,7 @@ class SimulationResponse(BaseModel):
     urban_profile:       Optional[Dict[str, Any]]        = None
     metadata:            Optional[ResponseMetadata]      = None
     climateIntelligence: Optional[Dict[str, Any]]        = None
+    brief_payload:       Optional[Dict[str, Any]]        = None
 
 
 # ---------------------------------------------------------------------------
