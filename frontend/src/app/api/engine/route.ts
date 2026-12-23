@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getEngineBaseUrl } from '@/lib/engine';
 
-const ALLOWED_POST = new Set(['/api/predict', '/api/climate-risk', '/api/compute']);
+const ALLOWED_POST = new Set(['/api/predict', '/api/climate-risk', '/api/compute', '/api/analyst-summary']);
 const ALLOWED_GET = new Set(['/health', '/api/geocode-search', '/']);
 
 function normalizeEndpoint(raw: unknown): string {

@@ -3,6 +3,7 @@ import { fmtLoss } from './MapHelpers';
 import { useClimateData, formatDeathsRange, formatEconomicRange, getBiomeAdaptationNote } from '@/context/ClimateDataContext';
 import type { UrbanProfileData } from '@/types/climate';
 import { formatCoord } from '@/lib/format';
+import { ASSUMED_BANDS } from '@/lib/assumedBands';
 import { MapPin, X, Loader2, SlidersHorizontal } from 'lucide-react';
 import { formatCityCountry, cleanCityName, searchLocalCities, type KoppenFilter, type RegionFilter } from '@/lib/citySearch';
 
@@ -1010,7 +1011,7 @@ export const RightPanel = React.memo(({ isInitialized, isLoading = false, select
               )}
               {!showLoading && projection && (
                 <p className="mt-0.5 font-sans text-[11px] text-[#8b95a5] tabular-nums">
-                  {Math.round(effHwVal * 0.82)}–{Math.round(effHwVal * 1.18)} d/yr
+                  {Math.round(effHwVal * (1 - ASSUMED_BANDS.heatwave_days_display_band_pct / 100))}–{Math.round(effHwVal * (1 + ASSUMED_BANDS.heatwave_days_display_band_pct / 100))} d/yr
                 </p>
               )}
             </div>
@@ -1053,7 +1054,7 @@ export const RightPanel = React.memo(({ isInitialized, isLoading = false, select
               )}
               {!showLoading && peakTxxVal != null && (
                 <p className="mt-0.5 font-sans text-[11px] text-[#8b95a5] tabular-nums">
-                  {(peakTxxVal + txxShift - 0.8).toFixed(1)}–{(peakTxxVal + txxShift + 0.8).toFixed(1)}°C
+                  {(peakTxxVal + txxShift - ASSUMED_BANDS.peak_txx_display_band_c).toFixed(1)}–{(peakTxxVal + txxShift + ASSUMED_BANDS.peak_txx_display_band_c).toFixed(1)}°C
                 </p>
               )}
             </div>

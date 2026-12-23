@@ -424,7 +424,7 @@ const MapModule = React.memo(function MapModule({
         const res = await fetch('/api/engine', {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
           signal: controller.signal,
-          body: JSON.stringify({ endpoint: '/api/predict', payload: { city: locationQuery, lat: requestLat, lng: requestLng, ssp, year, canopy: 0, coolRoof: 0 } }),
+          body: JSON.stringify({ endpoint: '/api/compute', payload: { city: locationQuery, lat: requestLat, lng: requestLng, ssp, year, canopy: 0, coolRoof: 0 } }),
         });
         if (!res.ok) {
           let errorDetail = `HTTP ${res.status}`;
@@ -532,6 +532,41 @@ const MapModule = React.memo(function MapModule({
         fetch_duration_ms: 0,
       };
       hydratePrimaryData(hydrated);
+      if (!aiPayload && data.brief_payload) {
+        const brief = data.brief_payload as Record<string, unknown>;
+        const metricsObj2 = (data.metrics as Record<string, unknown>) ?? {};
+        const targetProj = Array.isArray(data.projections)
+          ? (data.projections as Array<{ year?: number; economic_decay_usd?: number }>).find((p) => Number(p.year) === Number(year))
+          : null;
+        void fetch('/api/engine', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          signal: controller.signal,
+          body: JSON.stringify({
+            endpoint: '/api/analyst-summary',
+            payload: {
+              city: cleanName,
+              ssp,
+              year,
+              canopy: 0,
+              coolRoof: 0,
+              peak_txx_c: Number(metricsObj2.peak_txx ?? metricsObj2.temp ?? 0),
+              heatwave_days: Number(metricsObj2.heatwave ?? 0),
+              attributable_deaths: Number(String(metricsObj2.deaths ?? '0').replace(/,/g, '')) || 0,
+              total_loss_usd: Number(targetProj?.economic_decay_usd ?? 0),
+              brief_payload: brief,
+            },
+          }),
+        })
+          .then((r) => (r.ok ? r.json() : null))
+          .then((j) => {
+            if (!controller.signal.aborted && j?.aiAnalysis) {
+              setAiAnalysis(j.aiAnalysis as Record<string, string>);
+              setPrimaryAiAnalysis(j.aiAnalysis as Record<string, string>);
+            }
+          })
+          .catch(() => { /* non-fatal async narrative */ });
+      }
       if (onTargetLocked) onTargetLocked(cleanName);
     } catch (err: unknown) {
       if (err instanceof DOMException && err.name === 'AbortError') return;
