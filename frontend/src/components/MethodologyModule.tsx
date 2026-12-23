@@ -506,11 +506,10 @@ export default function MethodologyModule() {
             />
             <Ref
               id="3"
-              authors="ILO"
-              year={2019}
-              title="Working on a Warmer Planet: The Impact of Heat Stress on Labour Productivity and Decent Work"
-              journal="International Labour Organization (Technical Report)"
-              url="https://www.ilo.org/publications/working-warmer-planet-impact-heat-stress-labour-productivity-and-decent"
+              authors="Dunne, J.P., Stouffer, R.J., John, J.G. (2013) · Kjellstrom, T. et al. (2018) · Parsons, L.A. et al. (2021)"
+              year={2021}
+              title="Shaded WBGT labor-capacity loss (0.7·Tw + 0.3·Ta) and sectoral cumulative normal work-capacity curves (Heavy/Moderate/Light)"
+              journal="Nature Climate Change · Int. J. Biometeorology · Environ. Res. Lett."
             />
             <Ref
               id="4"

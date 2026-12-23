@@ -1,4 +1,4 @@
-.PHONY: help setup dev-backend dev-frontend test lint sync audit
+.PHONY: help setup dev-backend dev-frontend test lint sync audit demo
 
 PYTHON ?= .venv/bin/python
 PYTEST ?= .venv/bin/pytest
@@ -32,3 +32,6 @@ sync: ## Sync canonical climate_engine/ to hf_space/ mirror and verify parity
 
 audit: ## Run offline 11,117-city dataset integrity & biome stress audit
 	$(PYTHON) scripts/audit_dataset.py
+
+demo: ## Run offline Science v2 projection demo with bundled real sample fixtures (no API keys)
+	$(PYTHON) examples/run_local_demo.py --check

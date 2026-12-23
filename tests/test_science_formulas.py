@@ -241,7 +241,7 @@ def test_economic_scope_labels_and_cool_floor():
     sg_scope = describe_economic_scope(t_mean=27.8, tx5d=35.0, gdp_per_capita=85_000)
     delhi_scope = describe_economic_scope(t_mean=25.5, tx5d=44.5, gdp_per_capita=2_500)
 
-    assert "Outdoor" in dublin_scope["label"]
+    assert "Macro & Labor Productivity" in dublin_scope["label"]
     assert "0.38" in sg_scope["label"]
     assert "Burke" in delhi_scope["scope"]
 

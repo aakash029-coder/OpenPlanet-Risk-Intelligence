@@ -581,8 +581,9 @@ async def fetch_historical_eras(
         ValueError: If all 4 tiers return None — no arithmetic fallbacks are
                     used. Data integrity is non-negotiable.
     """
+    from climate_engine.services.cmip6_service import _cell_key
     elev_tag = int(round(target_elevation_m, -1)) if target_elevation_m is not None else "raw"
-    cache_key = f"hist_eras_v11_{round(lat, 2)}_{round(lng, 2)}_{elev_tag}"
+    cache_key = f"hist_eras_v12_{_cell_key(lat, lng)}_{elev_tag}"
     cached = _cache_get(cache_key)
     if cached:
         return cached

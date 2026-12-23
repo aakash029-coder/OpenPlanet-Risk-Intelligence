@@ -720,7 +720,7 @@ async def fetch_historical_baseline(lat: float, lng: float) -> float:
     Annual mean temperature from ERA5 (Tier 1) or NASA POWER (Tier 2).
     Raises ValueError if both data sources are unavailable.
     """
-    cache_key = f"baseline_mean_{round(lat, 2)}_{round(lng, 2)}"
+    cache_key = f"baseline_mean_{_cell_key(lat, lng)}"
     cached = _cache_get(cache_key)
     if cached is not None:
         return cached
@@ -773,7 +773,7 @@ async def fetch_historical_baseline_full(
     adjustment (-6.5°C / 1000m). Raises ValueError if both tiers are unavailable.
     """
     elev_tag = round(target_elevation_m, -1) if target_elevation_m is not None else "raw"
-    cache_key = f"baseline_full_v2_{round(lat, 2)}_{round(lng, 2)}_{elev_tag}"
+    cache_key = f"baseline_full_v3_{_cell_key(lat, lng)}_{elev_tag}"
     cached = _cache_get(cache_key)
     if cached is not None:
         return cached

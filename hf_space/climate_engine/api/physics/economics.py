@@ -241,7 +241,7 @@ def describe_economic_scope(
     """
     if tx5d < 26.0:
         return {
-            "label": "Outdoor & Heat-Exposed Labor Loss",
+            "label": "Macro & Labor Productivity Loss",
             "scope": (
                 "WBGT-based labor productivity loss (Dunne 2013 shaded WBGT + "
                 "Kjellstrom 2018 / Parsons 2021 erf curve) + Reduced-form Burke et al. (2018) macro proxy."

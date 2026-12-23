@@ -28,18 +28,18 @@ The system is designed for climate risk researchers, portfolio screening teams, 
 The primary interface presents an H3 hex-grid thermal risk map overlaid on a MapLibre vector basemap. Risk intensity is computed from the CMIP6 ensemble projection for the selected SSP and target year. The left panel provides:
 
 - **Location search** with strict `"City, Country"` dropdown enforcement — the Generate Projection button is locked until an explicit dropdown selection is made, preventing free-text coordinate guessing.
-- **Target year selector** (2030 · 2050). Projections are strictly capped at the validated CMIP6 horizon of 2050 — we do not extrapolate to 2075 or 2100.
-- **Emission scenario selector** (SSP2-4.5 · SSP5-8.5).
-- **Theoretical Mitigation Simulator** — directional canopy expansion and albedo (cool-roof) sliders that apply deterministic cooling offsets derived from Bowler et al. (2010) urban greening studies.
+- **Target year selector** (2030 · 2040 · 2050). Real CMIP6 horizons are evaluated individually (never linearly interpolated for 2040) and strictly capped at the validated CMIP6 horizon of 2050 — we do not extrapolate to 2075 or 2100.
+- **Emission scenario selector** (SSP2-4.5 · SSP5-8.5; SSP2-4.5 delta is pattern-scaled from HighResMIP ~SSP5-8.5).
+- **Adaptation Simulator** — constraint-aware canopy expansion and albedo (cool-roof) sliders bounded by city open-land and roof-fraction caps (plus WRI Aqueduct 4.0 water-stress status) that apply biome-calibrated dry-bulb cooling directly to model temperature inputs before re-evaluating mortality, economics, and wet-bulb.
 
-The right panel displays live risk metrics drawn exclusively from `ClimateDataContext` — the single source of truth populated by a single `/api/climate-risk` call:
+The right panel displays live risk metrics drawn exclusively from `ClimateDataContext` — the single source of truth populated by a single `/api/compute` call:
 
 | Metric | Formula source | Uncertainty display |
 |--------|---------------|---------------------|
-| Attributable Deaths | Gasparrini et al. (2017) AF = (RR−1)/RR · OP-CVI | Assumed screening bands (±15% deaths) |
-| Economic Impact | Burke et al. (2018) + Dunne (2013)/Kjellstrom (2018) WBGT hybrid | Assumed screening bands (±8% direct economic loss) |
-| Heatwave Days | ERA5 P95 threshold exceedance | — |
-| Peak Tx5d | CMIP6 ensemble 5-day maximum temperature | — |
+| Attributable Deaths | Gasparrini et al. (2017) saturating AF (`6°C` asymptote, `0.35` cap) × `V` | Assumed screening bands (±15% deaths) |
+| Economic Impact | Science v2: Burke et al. (2018) + Dunne (2013) / Kjellstrom (2018) / Parsons (2021) WBGT blend (`w=0.35`) | Assumed screening bands (±8% direct economic loss) |
+| Heatwave Days | ERA5 2011–2020 P95 threshold exceedance | Assumed screening band |
+| Peak TXx | CMIP6 2-model mean annual maximum daily Tmax (ETCCDI TXx); `Tx5d` drives Gasparrini & WBGT | Assumed screening band |
 
 ### 2. Deep Dive Research Tab
 
@@ -116,51 +116,48 @@ The 35 °C WBT ceiling per Sherwood & Huber (2010) is enforced as a hard display
 **Source:** Gasparrini et al. (2017), *Lancet Planetary Health* — "Projections of temperature-related excess mortality under climate change scenarios."
 
 ```
-Deaths = Pop × (DR / 1000) × (HW / 365) × AF × OP-CVI
+Deaths = Pop × (DR / 1000) × (HW / 365) × AF × V
 
 where:
-  Pop    = scaled metropolitan population (GeoNames + UN Population Division)
-  DR     = crude death rate per 1,000 (World Bank WDI API; WHO fallback)
-  HW     = projected heatwave days for target year
-  AF     = attributable fraction = (RR − 1) / RR
-  RR     = relative risk = exp(β × ΔT)
-  β      = 0.0801  [Gasparrini et al. 2017 global pooled mean — applied as a
-           cross-city macro-benchmarking constant; city-specific ERFs not computed]
-  ΔT     = peak_Tx5d − ERA5_P95_threshold
-  OP-CVI = OpenPlanet Composite Vulnerability Index (see below)
+  Pop    = GHS-UCDB R2024A urban-centre population (11,117 verified cities with World Bank nominal GDP)
+  DR     = country/territory crude death rate per 1,000 (World Bank WDI / INSEE for French DOMs; strict HTTP 503 if missing)
+  HW     = projected heatwave days (>2011–2020 ERA5 P95) for target year (2030 / 2040 / 2050)
+  ΔT     = max(0, peak_Tx5d − ERA5_P95_threshold)
+  ΔT_eff = 6.0 × (1 − exp(−ΔT / 6.0))   [saturating excess-heat asymptote]
+  RR     = exp(β × ΔT_eff), β = 0.0801   [Gasparrini et al. 2017 global pooled mean]
+  AF     = min((RR − 1) / RR, 0.35)      [attributable-fraction safety cap]
+  V      = (AC × Age × Health)^(1/3) × Regime_Acclim × HDI_Capacity_Mod
 ```
 
-**OpenPlanet Composite Vulnerability Index (OP-CVI)** is a cross-city macro-benchmarking proxy constructed from three independent socioeconomic axes:
-- **Wealth proxy** — inverse of GDP per capita (AC adoption and cooling infrastructure access).
-- **Age structure** — cohorts aged 65+ carry a **3.2× physiological sensitivity weight** derived from Gasparrini et al. (2017) age-stratified supplementary analysis.
-- **Health system capacity** — physicians per 1,000 persons (World Bank SH.MED.PHYS.ZS).
+The composite vulnerability multiplier `V` combines wealth/AC proxy, age structure, and health capacity with Science v2 **5-regime Köppen acclimatization** and **HDI/healthcare capacity modulation** (`climate_engine/science/climate_regimes.py`, `climate_engine/api/physics/mortality.py`). Missing baseline death rates fail closed with HTTP `503` rather than substituting hardcoded constants.
 
-The OP-CVI multiplicative composite is an original OpenPlanet cross-city normalization index designed for comparative portfolio screening. It is not a direct reproduction of any single published vulnerability index. All three dimensions are pulled live from the World Bank API at query time, with the pre-computed `socio_vault.json` as the structured fallback.
+### Step 5 — Econometrics (Science v2)
 
-### Step 5 — Econometrics
+**Sources:** Burke, Hsiang & Miguel (2018), *Nature* + Dunne, Stouffer & John (2013), *Nature Climate Change* + Kjellstrom et al. (2018), *Int. J. Biometeorology* + Parsons et al. (2021), *Environ. Res. Lett.*
 
-**Source:** Burke, Hsiang & Miguel (2018), *Nature* + International Labour Organization (2019).
+The engine executes a **Science v2 5-regime bipartite economic damage model** (`climate_engine/api/physics/economics.py`) with income- and regime-stratified AC shielding (`ac_shield`) and outdoor labor share (`s_outdoor`):
 
-The engine implements a **bipartite economic damage model** that separately addresses two distinct loss channels:
-
-**Channel A — Macro growth penalty (Burke et al. 2018):**
+**Channel A — Reduced-form macroeconomic proxy (Burke et al. 2018):**
 ```
-Burke_penalty = 0.0127 × (T_mean − 13.0)² / 100
+L_macro = normal_GDP_share × (0.0127 × max(0, T_mean − 13.0)² / 100) × (1 − 0.65 × ac_shield)
 ```
-Applied to the full GDP stock. The 13 °C global optimal temperature and the 0.0127 quadratic coefficient are taken directly from Burke et al. (2018) Table S3 (global sample, all-year model).
+Applied on non-heatwave days when annual `T_mean > 13 °C`.
 
-**Channel B — Heat-shock labour productivity loss (ILO 2019):**
+**Channel B — Acute WBGT labor productivity & exceedance shock (Dunne 2013 + Kjellstrom 2018 / Parsons 2021):**
 ```
-ILO_fraction = (HW_days / 365) × 0.40 × 0.20
-```
-The 0.40 outdoor labour share and 0.20 per-day productivity loss floor are from ILO (2019) Annex Table A4, applied strictly during projected heatwave days.
-
-**Combined loss:**
-```
-Total_Loss = GDP × (Burke_penalty + ILO_fraction)
+WBGT_shade = 0.7 × Tw + 0.3 × Tx5d                  [Dunne et al. 2013 shaded approximation]
+loss_frac  = 0.5 × (1 + erf((WBGT_shade − μ) / (σ√2)))  [Heavy μ=32.47/σ=4.16, Mod 33.49/3.94, Light 35.33/3.94]
+L_labor    = extreme_GDP_share × blended_loss_frac × s_outdoor × (1 − 0.50 × ac_shield)
+L_acute    = max(L_labor, infra_shock)
 ```
 
-Metropolitan GDP is estimated as national GDP per capita × urban population × urban productivity ratio. This is a directional actuarial proxy, not audited financial reporting.
+**Anti-double-counting blend (`w = 0.35`, calibrated assumption):**
+```
+Total_Loss = max(L_macro, L_acute) + 0.35 × min(L_macro, L_acute)
+```
+*(For cool/high-altitude cities where `Tx5d < 26 °C` and `HW > 0`, a P95 anomaly disruption floor `GDP × 0.00015 × (HW / 365)` applies. The legacy `ILO (2019)` `0.40 × 0.20` flat fraction was removed in Science v2 / Phase 1.)*
+
+Urban GDP comes from GHS-UCDB R2024A Kummu PPP downscaling scaled to World Bank WDI nominal USD (`cities_11k.parquet`). Outputs represent **direct labor productivity & reduced-form macro loss only** (excluding insured infrastructure damage and public healthcare outlays).
 
 ### Step 6 — Spatial Architecture
 
@@ -170,7 +167,7 @@ The city boundary is polyfilled using Adaptive Uber H3 hex grids (Resolutions 7�
 
 **Spatial scope note:** Risk calculations are computed at the city centroid and projected outward via a spatial decay model. The hex grid provides a city-scale risk surface for visual orientation; it does not represent independent sub-cell temperature measurements. ERA5 native resolution is ~31 km and CMIP6 native resolution is ~20–50 km — H3 Resolutions 7–9 exceed the source data resolution and should be understood as a spatial indexing framework, not a measurement grid.
 
-The resulting hex grid is rendered client-side via DeckGL `H3HexagonLayer` with a continuous green → yellow → orange → red colour ramp mapped to [0.0, 1.0] normalized risk. When mitigation sliders are active, hex risk weights are scaled by `max(0.1, 1 − cooling_factor × 0.08)` — display-only approximation, does not feed mortality or economic calculations.
+The resulting hex grid is rendered client-side via a **native MapLibre GL H3 polygon layer** with zoom-aware translucent fill opacity and fixed absolute thermal color anchors (`<28°C` slate-gold, `28–34°C` amber-orange, `34–40°C` orange-red, `40°C+` deep crimson — never blue on hot cities).
 
 ---
 
@@ -195,11 +192,25 @@ The resulting hex grid is rendered client-side via DeckGL `H3HexagonLayer` with 
 
 ---
 
+### 0. Offline Reproducible Demo (No API Keys / No Hosted URL Required)
+
+Reviewers can clone the repository and execute the **real production `compute_city_projection()` engine** completely offline against bundled real ERA5/CMIP6/elevation recordings (`tests/fixtures/phase1b_upstream_recordings.json`) for 3 reference cities (Chennai, Cairo, Pune; unmitigated vs `+10%/+11%` adaptation):
+
+```bash
+git clone https://github.com/aakash029-coder/OpenPlanet-Risk-Intelligence.git
+cd OpenPlanet-Risk-Intelligence
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+make demo
+# Or customize horizon/scenario/adaptation:
+python examples/run_local_demo.py --year 2050 --ssp SSP2-4.5 --canopy 10 --albedo 11 --out /tmp/demo.json --check
+```
+
 ### 1. Clone the repository
 
 ```bash
-git clone https://github.com/aakash029-coder/openplanet-climate.git
-cd openplanet-climate
+git clone https://github.com/aakash029-coder/OpenPlanet-Risk-Intelligence.git
+cd OpenPlanet-Risk-Intelligence
 ```
 
 ### 2. Start the FastAPI engine
@@ -335,8 +346,12 @@ All `/api/*` routes are proxied through the Next.js `/api/engine` route handler 
 | Reference | Used for |
 |-----------|---------|
 | Gasparrini A. et al. (2017). *Lancet Planetary Health.* | Mortality dose-response, AF formula, β = 0.0801 (global pooled mean); age-stratified sensitivity weights in OP-CVI |
-| Burke M. et al. (2018). *Nature.* | Macroeconomic damage function, T_optimal = 13 °C |
-| ILO (2019). *Working on a Warmer Planet.* | Labour productivity heat-stress loss |
+| Burke M. et al. (2018). *Nature.* | Reduced-form macroeconomic damage proxy, T_optimal = 13 °C |
+| Dunne J.P. et al. (2013). *Nature Climate Change.* | Shaded WBGT approximation (`0.7·Tw + 0.3·Ta`) |
+| Kjellstrom T. et al. (2018). *Int. J. Biometeorology.* | Sectoral cumulative normal (`erf`) work-capacity loss curves |
+| Parsons L.A. et al. (2021). *Environ. Res. Lett.* | Heavy/moderate/light metabolic WBGT exposure parameters |
+| EC JRC GHS-UCDB R2024A (2024). | 11,117 verified global urban centres, built form, population, LCZ, Köppen |
+| WRI Aqueduct 4.0 (2023). | Baseline water stress, drought, riverine & coastal flood indicators |
 | Stull R. (2011). *J. Applied Meteorology and Climatology.* | Wet-bulb temperature calculation |
 | Sherwood S.C. & Huber M. (2010). *PNAS.* | 35 °C WBT physiological survivability ceiling |
 | Hersbach H. et al. (2020). *Q. J. R. Meteorol. Soc.* | ERA5 global reanalysis baseline |
@@ -456,14 +471,14 @@ OpenPlanet is designed as a digital public good directly advancing two core Unit
 - **Target 13.3 — Improve education, awareness-raising and human and institutional capacity:** Exposes every equation, input parameter, and confidence interval transparently inside the UI, with open academic methodology documentation and direct JSON/CSV/GeoJSON downloads for universities, journalists, and planners.
 
 ### SDG 11: Sustainable Cities and Communities
-- **Target 11.5 — Reduce mortality and economic losses from disasters, protecting vulnerable populations:** Translates raw climate data (ERA5 reanalysis and CMIP6 ensembles) into localized epidemiological mortality estimates (Gasparrini et al. 2017) and labor productivity impacts (Burke et al. 2018 / ILO 2019) weighted by the OpenPlanet Composite Vulnerability Index (OP-CVI).
+- **Target 11.5 — Reduce mortality and economic losses from disasters, protecting vulnerable populations:** Translates raw climate data (ERA5 reanalysis and CMIP6 2-model mean) into localized epidemiological mortality estimates (Gasparrini et al. 2017) and Science v2 labor/macroeconomic impacts (Burke et al. 2018 + Dunne 2013 / Kjellstrom 2018 / Parsons 2021 WBGT) weighted by 5-regime vulnerability and healthcare capacity.
 - **Target 11.b — Implement integrated adaptation and resilience policies in human settlements:** Provides an open-source, keyless, and platform-independent intelligence platform freely available to municipal planners, researchers, and civil society without subscription costs or vendor lock-in.
 
 ### SDG 3: Good Health and Well-Being
 - **Target 3.d — Strengthen early warning, risk reduction and management of national and global health risks:** Quantifies heat-attributable excess mortality risk and lethal wet-bulb temperature exceedance (`≥31°C–35°C`) alongside healthcare capacity normalization (`OP-CVI`) across developing and developed cities alike.
 
 ### Demonstrated Capabilities vs Real-World Deployment Status
-- **Empirical Validation:** 422 automated engine tests, 21 frontend validation tests, 25 reference cities across all major Köppen climate zones (221/221 field checks passed in [`VALIDATION_REPORT.md`](VALIDATION_REPORT.md)), and 5 historical heatwave back-tests (Paris 2003, Chicago 1995, Moscow 2010, India 2015, England 2022).
+- **Empirical Validation:** `499` automated backend pytest tests, `59` frontend unit & TS↔Python parity tests, an offline reproducible demo (`make demo`), 11,117-city dataset integrity checks (`tests/test_dataset_integrity.py` & `scripts/audit_dataset.py`), and 5 historical heatwave back-tests (Paris 2003, Chicago 1995, Moscow 2010, India 2015, England 2022).
 - **Prospective Public Sector Use Cases:** Climate resilience screening for municipal heat action plans, academic spatial vulnerability mapping, and regional climate adaptation prioritization.
 - **Transparent Adoption Disclosure:** OpenPlanet is an open-source screening and research platform. The project does **not** claim completed formal municipal pilots, sovereign government partnerships, or verified population-level mortality reductions in live field operations. All outputs remain non-binding directional research proxies.
 
@@ -471,15 +486,15 @@ OpenPlanet is designed as a digital public good directly advancing two core Unit
 
 ## Engineering Quality & Quality Gates
 
-Every push and pull request runs the CI pipeline (`.github/workflows/main.yml`, free GitHub Actions):
+Every push and pull request runs the CI pipeline (`.github/workflows/ci.yml`, GitHub Actions):
 
 | Gate | What it enforces |
 |------|------------------|
-| `pytest tests/` | Offline unit tests for geocoding, climate-zone detection, and H3 spatial helpers |
-| `tests/test_science_formulas.py` | **Pins the scientific formulas** — β, AF cap, ΔT saturation, OP-CVI bounds, wet-bulb < dry-bulb, Burke optimum at 13 °C, and the invariant that production mortality ≤ the un-saturated back-test at high ΔT |
-| `validation/run_all` | Re-reproduces all 5 historical heatwave back-tests on every run |
+| `pytest tests/` (`499` tests) | Offline unit tests for mortality, WBGT/Burke blend, adaptation offsets, geocoding, dataset integrity, and replay parity |
+| `examples/run_local_demo.py --check` | Runs the production `compute_city_projection()` engine offline on bundled real ERA5/CMIP6 fixtures and asserts physical invariants |
+| `tests/test_science_formulas.py` | **Pins the scientific formulas** — β, AF cap, ΔT saturation, `V` bounds, wet-bulb < dry-bulb, Burke optimum at 13 °C, and the invariant that production mortality ≤ the un-saturated back-test at high ΔT |
 | `scripts/check_hf_sync.py` | Fails CI if the **shared scientific core** drifts between `climate_engine/` and the `hf_space/` deployment mirror, so the live Space can never report different numbers than the audited repo |
-| Frontend `tsc --noEmit` + `eslint` + `next build` | Typecheck, lint, and production build of the Next.js app |
+| Frontend `tsc --noEmit` + `eslint` + `npm test` (`59` tests) + `next build` | Typecheck, lint, TS↔Python parity/URL/export tests, and production build of the Next.js app |
 
 > The `hf_space/` mirror is intentionally a **superset** of the root package — it
 > adds the Agentverse/uAgents integration. Only the physics/services/validation
@@ -522,7 +537,7 @@ OpenPlanet adheres to open geospatial, API, security, and accessibility standard
 
 ## Security & Responsible Governance
 
-- **Security Policy:** See [`SECURITY.md`](SECURITY.md) — report vulnerabilities privately to [aakash@openplanetrisk.com](mailto:aakash@openplanetrisk.com) or [GitHub Security Advisories](https://github.com/aakash029-coder/openplanet-climate/security/advisories).
+- **Security Policy:** See [`SECURITY.md`](SECURITY.md) — report vulnerabilities privately to [aakash@openplanetrisk.com](mailto:aakash@openplanetrisk.com) or [GitHub Security Advisories](https://github.com/aakash029-coder/OpenPlanet-Risk-Intelligence/security/advisories).
 - **Code of Conduct:** [Contributor Covenant Code of Conduct v2.1](CODE_OF_CONDUCT.md) — report incidents privately to [aakash@openplanetrisk.com](mailto:aakash@openplanetrisk.com).
 - **Contributing:** See [`CONTRIBUTING.md`](CONTRIBUTING.md).
 - **Privacy Policy:** See [`PRIVACY.md`](PRIVACY.md) and [`/privacy`](https://www.openplanetrisk.com/privacy).

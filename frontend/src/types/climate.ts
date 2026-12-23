@@ -121,7 +121,10 @@ export interface UrbanProfileData {
   current_tree_canopy_pct?: number | null;
   current_surface_albedo?: number | null;
   water_stress_score?: number | null;
+  water_stress_status?: 'known' | 'unknown' | string | null;
   water_stress_label?: string | null;
+  density_anomaly_flag?: boolean | null;
+  export_slug?: string | null;
   water_depletion_score?: number | null;
   drought_risk_score?: number | null;
   riverine_flood_risk_score?: number | null;

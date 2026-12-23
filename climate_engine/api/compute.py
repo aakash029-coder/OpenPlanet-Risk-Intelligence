@@ -693,7 +693,7 @@ async def compute_city_projection(
         mitigation_reason=urban_prof.get("mitigation_reason"),
         max_feasible_canopy_increase_pct=urban_prof.get("max_feasible_canopy_increase_pct"),
         paintable_roof_fraction_cap=urban_prof.get("paintable_roof_fraction_cap"),
-        canopy_water_warning=bool(biome_cooling.get("canopy_water_warning")),
+        canopy_water_warning=biome_cooling.get("canopy_water_warning"),
         canopy_max_c=biome_cooling.get("canopy_max_c"),
         albedo_max_c=biome_cooling.get("albedo_max_c"),
         canopy_offset=int(round(canopy)),

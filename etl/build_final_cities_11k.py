@@ -1,3 +1,4 @@
+import math
 import shutil
 import numpy as np
 import pandas as pd
@@ -52,10 +53,18 @@ df["pluvial_flood_risk_score"] = (5.0 * (0.70 * rain_norm + 0.30 * imp_norm)).ro
 # 5. Compute Dominant Flood Type, Mitigation Plan, Reason & Slider Constraints
 def build_mitigation(row):
     ws = row["water_stress_score"]
-    ws_val = float(ws) if pd.notna(ws) else 1.5
+    ws_known = pd.notna(ws)
+    ws_val = float(ws) if ws_known else None
+    ws_status = "known" if ws_known else "unknown"
+    ws_label = (
+        str(row["water_stress_label"]).strip()
+        if ws_known and pd.notna(row.get("water_stress_label"))
+        else "Unknown / No Aqueduct Coverage"
+    )
     canopy_pct = float(row["current_tree_canopy_pct"]) if pd.notna(row["current_tree_canopy_pct"]) else 15.0
     albedo = float(row["current_surface_albedo"]) if pd.notna(row["current_surface_albedo"]) else 0.15
     built_f = float(row["built_frac_2025"]) if pd.notna(row["built_frac_2025"]) else 0.45
+    built_pct = built_f * 100.0
     rx_mm = float(row["rx1day_mm"]) if pd.notna(row["rx1day_mm"]) else 60.0
 
     rfr = float(row["riverine_flood_risk_score"]) if pd.notna(row["riverine_flood_risk_score"]) else 0.0
@@ -74,22 +83,36 @@ def build_mitigation(row):
 
     high_flood = max(rfr, cfr, pfr) >= 3.0
 
-    # Slider constraints
-    canopy_warn = ws_val >= 3.0
-    max_canopy_inc = 10 if ws_val >= 4.0 else (15 if ws_val >= 3.0 else 30)
+    # Physical open-land constraint: built_pct + current_tree_canopy_pct + max_canopy_inc <= 100.0
+    open_land_pct = max(0.0, 100.0 - built_pct - canopy_pct)
+    open_land_cap = math.floor(open_land_pct * 10.0) / 10.0
+
+    # Slider constraints — never fabricate ws_val=1.5 when Aqueduct 4.0 has no coverage
+    canopy_warn = (ws_val >= 3.0) if ws_known else None
+    if ws_known:
+        ws_cap = 10.0 if ws_val >= 4.0 else (15.0 if ws_val >= 3.0 else 30.0)
+    else:
+        ws_cap = 30.0
+    max_canopy_inc = round(min(ws_cap, open_land_cap), 1)
     roof_cap = round(min(0.60, built_f * 0.50), 2)
 
+    ws_note = (
+        f"baseline water stress is {ws_val:.1f}/5"
+        if ws_known
+        else "Aqueduct 4.0 water-stress coverage is unavailable for this coordinate"
+    )
+
     # Action + Reason
-    if ws_val >= 3.0 and high_flood:
+    if ws_known and ws_val >= 3.0 and high_flood:
         primary = "Cool Roofs & Sponge-City Drainage"
         secondary = "Drought-Tolerant Shade Corridors"
         priority = "Critical"
         reason = (
             f"Baseline water stress is high ({ws_val:.1f}/5) and surface albedo is {albedo:.3f}, "
             f"making mass tree planting water-intensive. Meanwhile, {dom_flood.lower()} flood exposure "
-            f"(Rx1day {rx_mm:.0f} mm over {built_f*100:.0f}% built surface) demands reflective roofs paired with permeable stormwater drainage."
+            f"(Rx1day {rx_mm:.0f} mm over {built_pct:.0f}% built surface) demands reflective roofs paired with permeable stormwater drainage."
         )
-    elif ws_val >= 3.0:
+    elif ws_known and ws_val >= 3.0:
         primary = "Cool Roofs & High-Albedo Surfaces"
         secondary = "Native Drought-Tolerant Urban Trees"
         priority = "High"
@@ -102,27 +125,29 @@ def build_mitigation(row):
         secondary = "Urban Tree Canopy Expansion" if canopy_pct < 25 else "Cool Roof Retrofits"
         priority = "High"
         reason = (
-            f"Elevated {dom_flood.lower()} flood risk (Rx1day {rx_mm:.0f} mm, {built_f*100:.0f}% built surface) "
-            f"with manageable water stress ({ws_val:.1f}/5). Bioswales, permeable parks, and shade trees cut both urban heat and stormwater runoff."
+            f"Elevated {dom_flood.lower()} flood risk (Rx1day {rx_mm:.0f} mm, {built_pct:.0f}% built surface); "
+            f"{ws_note}. Bioswales, permeable parks, and shade trees cut both urban heat and stormwater runoff."
         )
     elif canopy_pct < 20.0:
         primary = "Urban Tree Canopy Expansion"
         secondary = "Cool Roofs on High-Density Blocks"
         priority = "Moderate"
         reason = (
-            f"Current tree canopy is only {canopy_pct:.1f}% while baseline water stress is manageable ({ws_val:.1f}/5). "
-            f"Expanding urban shade trees is viable and provides dual cooling via shade and evapotranspiration."
+            f"Current tree canopy is only {canopy_pct:.1f}%; {ws_note}. "
+            f"Expanding urban shade trees where open land allows provides dual cooling via shade and evapotranspiration."
         )
     else:
         primary = "Targeted Cool Roofs & Canopy Preservation"
         secondary = "Permeable Pavements"
         priority = "Standard"
         reason = (
-            f"Tree canopy ({canopy_pct:.1f}%) and water stress ({ws_val:.1f}/5) are relatively balanced. "
+            f"Tree canopy is {canopy_pct:.1f}%; {ws_note}. "
             f"Focus on preserving existing green cover and upgrading dark roofs (albedo {albedo:.3f}) in dense hotspots."
         )
 
     return pd.Series({
+        "water_stress_status": ws_status,
+        "water_stress_label": ws_label,
         "dominant_flood_type": dom_flood,
         "mitigation_primary_action": primary,
         "mitigation_secondary_action": secondary,
@@ -134,6 +159,7 @@ def build_mitigation(row):
     })
 
 mit = df.apply(build_mitigation, axis=1)
+df = df.drop(columns=[c for c in ["water_stress_status", "water_stress_label"] if c in df.columns], errors="ignore")
 df = pd.concat([df, mit], axis=1)
 
 # 6. Save final parquet

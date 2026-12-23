@@ -243,14 +243,14 @@ export function resolveCityMitigationCaps(profile?: CityCapProfile | null): {
 } {
   const maxCanopyCap =
     profile?.max_feasible_canopy_increase_pct != null
-      ? Math.min(50, Math.max(5, Math.round(profile.max_feasible_canopy_increase_pct)))
+      ? Math.min(50, Math.max(0, Math.round(profile.max_feasible_canopy_increase_pct)))
       : 50;
   const maxRoofCap =
     profile?.paintable_roof_fraction_cap != null
       ? Math.min(
           100,
           Math.max(
-            5,
+            0,
             Math.round(
               profile.paintable_roof_fraction_cap <= 1
                 ? profile.paintable_roof_fraction_cap * 100

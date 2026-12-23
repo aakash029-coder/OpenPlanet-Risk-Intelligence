@@ -281,12 +281,29 @@ class UcdbStore:
                 utci_2020 = _safe_int(cols.get("utci_hot_days_2020", [None] * n)[i])
                 utci_delta = _safe_int(cols.get("utci_hot_days_delta_50yr", [None] * n)[i])
                 water_stress = _safe_float(cols.get("water_stress_score", [None] * n)[i])
-                raw_canopy_warn = cols.get("canopy_water_warning", [None] * n)[i]
-                canopy_warn = (
-                    bool(raw_canopy_warn)
-                    if raw_canopy_warn is not None
-                    else (water_stress is not None and water_stress >= 3.0)
+                ws_status_col = cols.get("water_stress_status", [None] * n)[i]
+                water_stress_status = (
+                    str(ws_status_col).strip().lower()
+                    if ws_status_col is not None and str(ws_status_col).strip()
+                    else ("known" if water_stress is not None else "unknown")
                 )
+                raw_canopy_warn = cols.get("canopy_water_warning", [None] * n)[i]
+                if water_stress is None:
+                    canopy_warn: Optional[bool] = None
+                elif raw_canopy_warn is not None:
+                    canopy_warn = bool(raw_canopy_warn)
+                else:
+                    canopy_warn = water_stress >= 3.0
+                raw_ws_label = cols.get("water_stress_label", [None] * n)[i]
+                ws_label_str = str(raw_ws_label or "").strip()
+                if water_stress is None or ws_label_str == "No Data" or not ws_label_str:
+                    water_stress_label: Optional[str] = "Unknown / No Aqueduct Coverage" if water_stress is None else None
+                else:
+                    water_stress_label = ws_label_str
+                raw_density_flag = cols.get("density_anomaly_flag", [None] * n)[i]
+                density_anomaly_flag = bool(raw_density_flag) if raw_density_flag is not None else False
+                raw_export_slug = cols.get("export_slug", [None] * n)[i]
+                export_slug = str(raw_export_slug or "").strip() or None
 
                 def _opt_str(col_name: str) -> Optional[str]:
                     v = cols.get(col_name, [None] * n)[i]
@@ -323,7 +340,10 @@ class UcdbStore:
                     "current_tree_canopy_pct": _safe_float(cols.get("current_tree_canopy_pct", [None] * n)[i]),
                     "current_surface_albedo": _safe_float(cols.get("current_surface_albedo", [None] * n)[i]),
                     "water_stress_score": water_stress,
-                    "water_stress_label": _opt_str("water_stress_label"),
+                    "water_stress_status": water_stress_status,
+                    "water_stress_label": water_stress_label,
+                    "density_anomaly_flag": density_anomaly_flag,
+                    "export_slug": export_slug,
                     "water_depletion_score": _safe_float(cols.get("water_depletion_score", [None] * n)[i]),
                     "drought_risk_score": _safe_float(cols.get("drought_risk_score", [None] * n)[i]),
                     "riverine_flood_risk_score": _safe_float(cols.get("riverine_flood_risk_score", [None] * n)[i]),
@@ -486,7 +506,10 @@ class UcdbStore:
             "current_tree_canopy_pct": r.get("current_tree_canopy_pct"),
             "current_surface_albedo": r.get("current_surface_albedo"),
             "water_stress_score": r.get("water_stress_score"),
+            "water_stress_status": r.get("water_stress_status") or ("known" if r.get("water_stress_score") is not None else "unknown"),
             "water_stress_label": r.get("water_stress_label"),
+            "density_anomaly_flag": bool(r.get("density_anomaly_flag", False)),
+            "export_slug": r.get("export_slug"),
             "water_depletion_score": r.get("water_depletion_score"),
             "drought_risk_score": r.get("drought_risk_score"),
             "riverine_flood_risk_score": r.get("riverine_flood_risk_score"),
