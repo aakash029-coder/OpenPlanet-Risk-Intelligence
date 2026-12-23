@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
-import { IBM_Plex_Sans, Noto_Sans_Mono, Newsreader } from 'next/font/google';
+import { IBM_Plex_Sans, Noto_Sans_Mono } from 'next/font/google';
+import localFont from 'next/font/local';
 import './globals.css';
 import 'katex/dist/katex.min.css';
 import Navbar from '@/components/Navbar';
@@ -23,10 +24,12 @@ const notoSansMono = Noto_Sans_Mono({
   display: 'swap',
 });
 
-const newsreader = Newsreader({
-  subsets: ['latin'],
-  weight: ['400', '500', '600'],
-  style: ['normal', 'italic'],
+// Self-hosted to avoid Next.js 16 Turbopack + Vercel Google Font module-not-found regression
+const newsreader = localFont({
+  src: [
+    { path: '../fonts/newsreader-latin-normal.woff2', weight: '400 600', style: 'normal' },
+    { path: '../fonts/newsreader-latin-italic.woff2', weight: '400 600', style: 'italic' },
+  ],
   variable: '--font-serif',
   display: 'swap',
 });
