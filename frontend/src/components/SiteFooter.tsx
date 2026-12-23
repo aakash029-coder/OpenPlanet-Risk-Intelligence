@@ -93,7 +93,7 @@ export default function SiteFooter() {
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-6 gap-y-8">
           {NAV_COLS.map((col) => (
             <div key={col.heading} className="flex flex-col gap-3">
-              <p className="font-sans text-[12px] font-semibold uppercase tracking-[0.08em] text-[#6B7686]">
+              <p className="font-sans text-[12px] font-semibold uppercase tracking-[0.08em] text-[#8490A1]">
                 {col.heading}
               </p>
               <ul className="flex flex-col gap-2.5">
@@ -150,10 +150,10 @@ export default function SiteFooter() {
 
       {/* Bottom attribution line */}
       <div className="max-w-[1320px] mx-auto px-4 sm:px-6 md:px-10 lg:px-12 py-5 border-t border-white/[0.08] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 sm:gap-3">
-        <p className="font-sans text-[12px] text-[#6B7686]">
+        <p className="font-sans text-[12px] text-[#8490A1]">
           MIT / CC-BY-4.0 (non-commercial / research tier) · Open-Meteo free API (non-commercial) · WHO GHO CC BY-NC-SA 3.0 IGO · © OpenStreetMap contributors (ODbL 1.0) · Copernicus ERA5 · CMIP6 2-model mean
         </p>
-        <p className="font-sans tabular-nums text-[11px] text-[#6B7686] shrink-0">
+        <p className="font-sans tabular-nums text-[11px] text-[#8490A1] shrink-0">
           Gasparrini 2017 · Burke 2018 · Stull 2011
         </p>
       </div>

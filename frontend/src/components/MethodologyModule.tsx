@@ -256,7 +256,7 @@ export default function MethodologyModule() {
                 href={`#${item.id}`}
                 className="flex items-center gap-2.5 pl-3.5 py-1.5 font-sans text-[13px] text-[#9AA5B4] hover:text-[#F3F6FA] border-l-2 border-transparent hover:border-white/[0.35] -ml-px transition-colors"
               >
-                <span className="font-sans tabular-nums text-[11px] font-semibold text-[#6B7686]">
+                <span className="font-sans tabular-nums text-[11px] font-semibold text-[#8490A1]">
                   {item.num}
                 </span>
                 <span className="truncate">{item.label}</span>
@@ -410,7 +410,7 @@ export default function MethodologyModule() {
                 {BACKTESTS.map((row) => (
                   <tr key={row.event} className="hover:bg-white/[0.02]">
                     <td className="py-3 px-4 font-sans text-[13.5px] font-medium text-[#F3F6FA]">
-                      {row.event} <span className="text-[#6B7686] font-normal tabular-nums">({row.year})</span>
+                      {row.event} <span className="text-[#8490A1] font-normal tabular-nums">({row.year})</span>
                     </td>
                     <td className="py-3 px-3 font-sans tabular-nums text-[13px] text-[#9AA5B4]">{row.duration}</td>
                     <td className="py-3 px-3 font-sans tabular-nums text-[13px] text-[#F3F6FA]">{row.observed}</td>

@@ -25,7 +25,7 @@ export default function TermsPage() {
           <p className="font-sans text-[15px] leading-relaxed text-slate-300 max-w-3xl">
             OpenPlanet is an open-source research instrument providing directional climate risk intelligence derived from Copernicus ERA5 reanalysis archives, CMIP6 ensembles, and peer-reviewed epidemiology. By using this platform you agree to the terms below.
           </p>
-          <p className="font-sans text-[12.5px] text-[#6B7686] mt-3">
+          <p className="font-sans text-[12.5px] text-[#8490A1] mt-3">
             Document Ref OP-TOS-01 · Effective March 2026
           </p>
         </header>
@@ -35,7 +35,7 @@ export default function TermsPage() {
           {/* Left Sticky Sidebar */}
           <aside className="hidden lg:block sticky top-24 self-start space-y-6">
             <div>
-              <p className="font-sans text-[11px] font-semibold uppercase tracking-[0.12em] text-[#6B7686] mb-3">
+              <p className="font-sans text-[11px] font-semibold uppercase tracking-[0.12em] text-[#8490A1] mb-3">
                 On This Page
               </p>
               <nav aria-label="Terms of Service Table of Contents" className="space-y-1.5 border-l border-white/[0.08] pl-3">
@@ -45,7 +45,7 @@ export default function TermsPage() {
                     href={`#${s.id}`}
                     className="block py-1 font-sans text-[12.5px] text-[#9AA5B4] hover:text-[#F3F6FA] transition-colors leading-snug"
                   >
-                    <span className="font-mono text-[11px] text-[#6B7686] mr-1.5">{s.num}</span>
+                    <span className="font-mono text-[11px] text-[#8490A1] mr-1.5">{s.num}</span>
                     {s.title}
                   </a>
                 ))}
@@ -53,7 +53,7 @@ export default function TermsPage() {
             </div>
 
             <div className="pt-4 border-t border-white/[0.08] space-y-2">
-              <p className="font-sans text-[11px] font-semibold uppercase tracking-[0.12em] text-[#6B7686]">
+              <p className="font-sans text-[11px] font-semibold uppercase tracking-[0.12em] text-[#8490A1]">
                 Related Documents
               </p>
               <Link href="/privacy" className="block font-sans text-[13px] text-[#CBD5E1] hover:text-white">
@@ -146,7 +146,7 @@ export default function TermsPage() {
               </p>
             </section>
 
-            <footer className="pt-8 border-t border-white/[0.08] text-[12.5px] text-[#6B7686]">
+            <footer className="pt-8 border-t border-white/[0.08] text-[12.5px] text-[#8490A1]">
               OpenPlanet Risk Intelligence · Copyright &copy; 2026 Aakash Goswami (aakash@openplanetrisk.com) · MIT License &amp; CC-BY-4.0 · Copernicus C3S (ECMWF), WCRP CMIP6, and OpenStreetMap contributors.
             </footer>
           </div>

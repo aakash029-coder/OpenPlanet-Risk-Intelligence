@@ -114,7 +114,7 @@ export class ErrorBoundary extends React.Component<Props, State> {
             Go Home
           </a>
           <a
-            href="/dashboard?tab=methodology"
+            href="/dashboard?tab=Methodology"
             className="font-sans text-[13px] font-medium px-5 py-2.5 rounded-lg transition-colors duration-150 hover:text-white"
             style={{ border: '1px solid var(--hairline)', color: 'var(--muted)', background: 'transparent' }}
           >

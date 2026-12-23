@@ -596,7 +596,7 @@ export function CompareTable({
                     <span className="font-sans text-[11px] font-medium text-[#8B95A5]">
                       {idx === 0 ? 'Base City' : 'Comparison'}
                     </span>
-                    <span className="text-slate-600" aria-hidden="true">·</span>
+                    <span className="text-slate-400" aria-hidden="true">·</span>
                     <span className="font-sans tabular-nums text-[11.5px] text-[#9AA5B4]">
                       {popLabel}
                     </span>
@@ -781,7 +781,7 @@ export function CompareTable({
                       </div>
                     </div>
                   ) : (
-                    <span className="font-sans text-[12px] text-[#6B7686]">—</span>
+                    <span className="font-sans text-[12px] text-[#8490A1]">—</span>
                   )}
                 </td>
               </tr>
@@ -944,7 +944,7 @@ export function CompareTable({
             </p>
           </section>
         </div>
-        <p className="font-sans text-[11.5px] text-[#6B7686] mt-4 pt-3 border-t border-white/[0.06]">
+        <p className="font-sans text-[11.5px] text-[#8490A1] mt-4 pt-3 border-t border-white/[0.06]">
           All figures reflect CMIP6 2-model mean projections calibrated against ERA5 historical baselines using reduced-form Gasparrini (2017) acute mortality and Burke (2018) / Dunne-Kjellstrom WBGT labor models.
         </p>
       </div>

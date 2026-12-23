@@ -280,7 +280,7 @@ export default function LandingPage() {
               <span className="font-sans text-[12px] font-semibold text-[#F3F6FA]">
                 Multi-Layer Spatial Risk Stack
               </span>
-              <span className="font-sans tabular-nums text-[11px] text-[#6B7686] shrink-0">
+              <span className="font-sans tabular-nums text-[11px] text-[#8490A1] shrink-0">
                 WGS84 · EPSG:4326
               </span>
             </div>
@@ -491,7 +491,7 @@ export default function LandingPage() {
               >
                 <div>
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-sans tabular-nums text-[11px] text-[#6B7686]">
+                    <span className="font-sans tabular-nums text-[11px] text-[#8490A1]">
                       {ev.year}
                     </span>
                     <span
@@ -509,7 +509,7 @@ export default function LandingPage() {
                   <h3 className="font-sans text-[14px] font-semibold text-[#F3F6FA] mt-2">
                     {ev.event}
                   </h3>
-                  <p className="font-sans text-[12px] text-[#6B7686] mt-0.5">
+                  <p className="font-sans text-[12px] text-[#8490A1] mt-0.5">
                     {ev.duration}
                   </p>
                 </div>
@@ -528,7 +528,7 @@ export default function LandingPage() {
                     </span>
                   </div>
                   <div className="flex justify-between font-sans text-[11px]">
-                    <span className="text-[#6B7686]">Unsat. acute</span>
+                    <span className="text-[#8490A1]">Unsat. acute</span>
                     <span className="font-sans tabular-nums text-[#8B95A5]">
                       {ev.unsat}
                     </span>

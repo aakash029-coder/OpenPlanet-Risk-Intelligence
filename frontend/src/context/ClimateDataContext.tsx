@@ -131,6 +131,7 @@ export function ClimateDataProvider({ children }: { children: React.ReactNode })
   // In-flight request guards & cancellation controllers
   const inFlight = useRef(new Set<string>());
   const primaryAbortRef = useRef<AbortController | null>(null);
+  const compareAbortRefs = useRef<{ A: AbortController | null; B: AbortController | null }>({ A: null, B: null });
 
   // ── Fetch climate-risk data for a city ────────────────────────────────────
 
@@ -256,6 +257,12 @@ export function ClimateDataProvider({ children }: { children: React.ReactNode })
   }, [fetchCityData]);
 
   const fetchCompareCity = useCallback(async (slot: "A" | "B", params: FetchParams) => {
+    if (compareAbortRefs.current[slot]) {
+      compareAbortRefs.current[slot]!.abort();
+    }
+    const controller = new AbortController();
+    compareAbortRefs.current[slot] = controller;
+
     if (slot === "A") {
       setCompareALoading(true);
       setCompareAError(null);
@@ -265,18 +272,21 @@ export function ClimateDataProvider({ children }: { children: React.ReactNode })
     }
 
     try {
-      const data = await fetchCityData(params);
-      if (data) {
+      const data = await fetchCityData(params, controller.signal);
+      if (data && !controller.signal.aborted) {
         if (slot === "A") setCompareA(data);
         else              setCompareB(data);
       }
     } catch (e: unknown) {
+      if (e instanceof DOMException && e.name === "AbortError") return;
       const msg = e instanceof Error ? e.message : "Unknown error";
       if (slot === "A") setCompareAError(msg);
       else              setCompareBError(msg);
     } finally {
-      if (slot === "A") setCompareALoading(false);
-      else              setCompareBLoading(false);
+      if (compareAbortRefs.current[slot] === controller) {
+        if (slot === "A") setCompareALoading(false);
+        else              setCompareBLoading(false);
+      }
     }
   }, [fetchCityData]);
 

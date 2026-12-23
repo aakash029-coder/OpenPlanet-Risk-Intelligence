@@ -17,6 +17,7 @@ import {
   formatCityCountry,
   type CitySuggestion,
 } from '@/lib/citySearch';
+import { mergeDashboardUrlInPlace, parseDashboardUrlState } from '@/lib/urlState';
 
 // ─────────────────────────────────────────────────────────────────
 // CACHES
@@ -25,11 +26,15 @@ interface GeocodeHit { place_id: string; name: string; display_name: string; lat
 
 const geocodeCache = new Map<string, GeocodeHit[]>();
 const elevationCache = new Map<string, number>();
+const compareRiskCache = new Map<string, Omit<CityResult, 'loading' | 'error'>>();
+const MAX_COMPARE_CACHE = 40;
 
-async function fetchUcdbSearchSafe(query: string): Promise<GeocodeHit[]> {
+async function fetchUcdbSearchSafe(query: string, outerSignal?: AbortSignal): Promise<GeocodeHit[]> {
   const key = query.toLowerCase().trim();
   if (geocodeCache.has(key)) return geocodeCache.get(key)!;
   const controller = new AbortController();
+  const onOuterAbort = () => controller.abort();
+  outerSignal?.addEventListener('abort', onOuterAbort, { once: true });
   const timer = setTimeout(() => controller.abort(), 5000);
   try {
     const res = await fetch(
@@ -50,13 +55,21 @@ async function fetchUcdbSearchSafe(query: string): Promise<GeocodeHit[]> {
     }));
     geocodeCache.set(key, hits);
     return hits;
-  } catch { clearTimeout(timer); return []; }
+  } catch (err) {
+    clearTimeout(timer);
+    if (outerSignal?.aborted) throw err;
+    return [];
+  } finally {
+    outerSignal?.removeEventListener('abort', onOuterAbort);
+  }
 }
 
-async function fetchElevationSafe(lat: number, lng: number): Promise<number> {
+async function fetchElevationSafe(lat: number, lng: number, outerSignal?: AbortSignal): Promise<number> {
   const key = `${lat.toFixed(3)},${lng.toFixed(3)}`;
   if (elevationCache.has(key)) return elevationCache.get(key)!;
   const controller = new AbortController();
+  const onOuterAbort = () => controller.abort();
+  outerSignal?.addEventListener('abort', onOuterAbort, { once: true });
   const timer = setTimeout(() => controller.abort(), 5000);
   try {
     const res = await fetch(
@@ -69,7 +82,13 @@ async function fetchElevationSafe(lat: number, lng: number): Promise<number> {
     const elev = data?.elevation?.[0] ?? 0;
     elevationCache.set(key, elev);
     return elev;
-  } catch { clearTimeout(timer); return 0; }
+  } catch (err) {
+    clearTimeout(timer);
+    if (outerSignal?.aborted) throw err;
+    return 0;
+  } finally {
+    outerSignal?.removeEventListener('abort', onOuterAbort);
+  }
 }
 
 async function fetchClimateRisk(payload: {
@@ -117,13 +136,14 @@ async function geocodeAndFetch(
   ssp: string,
   knownLat?: number,
   knownLng?: number,
+  outerSignal?: AbortSignal,
 ): Promise<Omit<CityResult, "loading" | "error"> | null> {
   let lat = knownLat ?? 0;
   let lng = knownLng ?? 0;
   let displayName = query;
 
   if (Math.abs(lat) < 0.001 && Math.abs(lng) < 0.001) {
-    const geoData = await fetchUcdbSearchSafe(query);
+    const geoData = await fetchUcdbSearchSafe(query, outerSignal);
     if (!geoData.length) throw new Error("Location not found.");
     const g = geoData[0];
     lat = parseFloat(g.lat);
@@ -131,10 +151,16 @@ async function geocodeAndFetch(
     displayName = g.display_name || query;
   }
 
-  const elevation    = await fetchElevationSafe(lat, lng);
+  const cacheKey = `${query.toLowerCase().trim()}_${lat.toFixed(2)}_${lng.toFixed(2)}_${ssp}`;
+  const cached = compareRiskCache.get(cacheKey);
+  if (cached) return cached;
+
+  const elevation    = await fetchElevationSafe(lat, lng, outerSignal);
   const locationHint = query.trim() || displayName.trim();
 
   const controller = new AbortController();
+  const onOuterAbort = () => controller.abort();
+  outerSignal?.addEventListener('abort', onOuterAbort, { once: true });
   const timer      = setTimeout(() => controller.abort(), 30000);
 
   try {
@@ -143,10 +169,18 @@ async function geocodeAndFetch(
       controller.signal
     );
     clearTimeout(timer);
-    return { query, display_name: displayName, lat, lng, elevation, ...riskData } as Omit<CityResult, 'loading' | 'error'>;
+    const result = { query, display_name: displayName, lat, lng, elevation, ...riskData } as Omit<CityResult, 'loading' | 'error'>;
+    if (compareRiskCache.size >= MAX_COMPARE_CACHE) {
+      const oldest = compareRiskCache.keys().next().value;
+      if (oldest) compareRiskCache.delete(oldest);
+    }
+    compareRiskCache.set(cacheKey, result);
+    return result;
   } catch (err) {
     clearTimeout(timer);
     throw err;
+  } finally {
+    outerSignal?.removeEventListener('abort', onOuterAbort);
   }
 }
 
@@ -164,6 +198,8 @@ export default function CompareModule({ baseTarget }: { baseTarget: string }) {
   const [highlightedIndex2, setHighlightedIndex2] = useState(-1);
   const [isSearchingRemote2, setIsSearchingRemote2] = useState(false);
   const remoteAbortRef2 = useRef<AbortController | null>(null);
+  const compareAbortRef = useRef<AbortController | null>(null);
+  const urlRestoreAttemptedRef = useRef(false);
   const activeQueryRef2 = useRef<string>('');
   const containerRef2 = useRef<HTMLDivElement>(null);
   const inputRef2 = useRef<HTMLInputElement>(null);
@@ -190,18 +226,36 @@ export default function CompareModule({ baseTarget }: { baseTarget: string }) {
     const label = formatCityCountry(cleanName, city.country);
     setSearchQuery2(label);
     setCity2Geo({ display_name: label, lat: city.latitude, lng: city.longitude });
-    if (typeof window !== 'undefined') {
-      const p = new URLSearchParams(window.location.search);
-      p.set('compare', label);
-      window.history.replaceState(null, '', `${window.location.pathname}?${p.toString()}`);
-    }
+    mergeDashboardUrlInPlace({ compare: label });
     setSuggestions2([]);
     setHighlightedIndex2(-1);
   };
 
-  const savedState = typeof window !== 'undefined' ? (() => { try { return JSON.parse(localStorage.getItem('op_sync_state') || '{}'); } catch { return {}; } })() : {};
-  const [ssp, setSsp]                 = useState(() => primaryData?.ssp || savedState.ssp || "SSP2-4.5");
-  const [compareYear, setCompareYear] = useState(savedState.year ? Number(savedState.year) : 2050);
+  const [ssp, setSsp]                 = useState(() => primaryData?.ssp || "SSP2-4.5");
+  const [compareYear, setCompareYear] = useState(2050);
+
+  // Hydrate ssp/year/compare from URL or localStorage after mount
+  useEffect(() => {
+    const parsed = parseDashboardUrlState(window.location.search);
+    let stored: { ssp?: string; year?: string } = {};
+    try { stored = JSON.parse(localStorage.getItem('op_sync_state') || '{}'); } catch { /* ignore */ }
+    if (parsed.ssp) setSsp(parsed.ssp);
+    else if (stored.ssp === 'SSP2-4.5' || stored.ssp === 'SSP5-8.5') setSsp(stored.ssp);
+    if (parsed.year) setCompareYear(Number(parsed.year));
+    else if (stored.year && ['2030', '2050'].includes(stored.year)) setCompareYear(Number(stored.year));
+    if (parsed.compare && !searchQuery2) {
+      setSearchQuery2(parsed.compare);
+      const localMatch = searchLocalCities(parsed.compare, 1);
+      if (localMatch.length > 0) {
+        setCity2Geo({
+          display_name: formatCityCountry(cleanCityName(localMatch[0].name), localMatch[0].country),
+          lat: localMatch[0].latitude,
+          lng: localMatch[0].longitude,
+        });
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const [results, setResults]         = useState<CityResult[]>([]);
   const [running, setRunning]         = useState(false);
@@ -215,10 +269,17 @@ export default function CompareModule({ baseTarget }: { baseTarget: string }) {
   const primaryDataRef = useRef(primaryData);
   useEffect(() => { primaryDataRef.current = primaryData; });
 
-  // Sync to localStorage
+  // Sync to localStorage & URL
   useEffect(() => {
-    localStorage.setItem('op_sync_state', JSON.stringify({ ssp, year: compareYear.toString() }));
+    try { localStorage.setItem('op_sync_state', JSON.stringify({ ssp, year: compareYear.toString() })); } catch { /* ignore */ }
+    mergeDashboardUrlInPlace({ ssp, year: compareYear });
   }, [ssp, compareYear]);
+
+  // Cleanup compare requests on unmount
+  useEffect(() => () => {
+    compareAbortRef.current?.abort();
+    remoteAbortRef2.current?.abort();
+  }, []);
 
   // Only re-fetch baseline when SSP changes; adaptation sliders apply client-side without double-counting
   const lastFetchSspRef = useRef('');
@@ -287,8 +348,13 @@ export default function CompareModule({ baseTarget }: { baseTarget: string }) {
   }, [searchQuery2, city2Geo]);
 
   const handleCompare = async () => {
-    if (!primaryData || !city2Geo || running) return;
+    if (!primaryData || !city2Geo) return;
+    if (compareAbortRef.current) compareAbortRef.current.abort();
+    const controller = new AbortController();
+    compareAbortRef.current = controller;
+
     setGlobalError(null); setRunning(true); setRetryStatus(null);
+    mergeDashboardUrlInPlace({ compare: city2Geo.display_name, ssp, year: compareYear });
 
     const cityAResult: CityResult = {
       query:            primaryData.city_name,
@@ -325,16 +391,20 @@ export default function CompareModule({ baseTarget }: { baseTarget: string }) {
     const newResults: CityResult[] = [cityAResult];
     let success = false; let retries = 3; let lastError: unknown = null;
     while (!success && retries > 0) {
+      if (controller.signal.aborted) return;
       try {
         if (retries < 3) setRetryStatus(`Retrying ${city2Geo.display_name}... (${4 - retries}/3)`);
-        const data = await geocodeAndFetch(city2Geo.display_name, ssp, city2Geo.lat, city2Geo.lng);
+        const data = await geocodeAndFetch(city2Geo.display_name, ssp, city2Geo.lat, city2Geo.lng, controller.signal);
+        if (controller.signal.aborted) return;
         if (data) newResults.push({ ...data, loading: false, error: null });
         success = true; setRetryStatus(null);
       } catch (err: unknown) {
+        if (controller.signal.aborted || (err instanceof DOMException && err.name === 'AbortError')) return;
         lastError = err; retries--;
         if (retries > 0) await new Promise(r => setTimeout(r, 3000));
       }
     }
+    if (controller.signal.aborted) return;
     if (!success) {
       const errMsg = String(lastError instanceof Error ? lastError.message : lastError).replace('Error: ', '');
       newResults.push({
@@ -344,8 +414,18 @@ export default function CompareModule({ baseTarget }: { baseTarget: string }) {
       });
     }
     setResults(newResults);
-    setRunning(false);
+    if (compareAbortRef.current === controller) setRunning(false);
   };
+
+  // Auto-run URL-seeded ?compare= once both primaryData and city2Geo are available
+  useEffect(() => {
+    if (urlRestoreAttemptedRef.current || !primaryData || !city2Geo) return;
+    const parsed = parseDashboardUrlState(window.location.search);
+    if (!parsed.compare) return;
+    urlRestoreAttemptedRef.current = true;
+    void handleCompare();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [primaryData, city2Geo]);
 
   const okResults = results.filter(r => !r.loading && !r.error && r.projections?.length > 0);
   const projA     = okResults[0]?.projections?.find(p => p.year === compareYear) ?? null;
@@ -423,7 +503,7 @@ export default function CompareModule({ baseTarget }: { baseTarget: string }) {
                   }
                 }}
                 placeholder="Search city to compare (e.g., Paris, Pune, Sydney)..."
-                className="w-full h-[42px] px-3.5 pr-20 rounded-lg text-[13px] font-sans text-[#F3F6FA] placeholder-[#6B7686] bg-[#131922] border border-white/[0.12] hover:border-white/[0.20] focus:border-white/[0.35] outline-none transition-colors"
+                className="w-full h-[42px] px-3.5 pr-20 rounded-lg text-[13px] font-sans text-[#F3F6FA] placeholder-[#8490A1] bg-[#131922] border border-white/[0.12] hover:border-white/[0.20] focus:border-white/[0.35] outline-none transition-colors"
               />
 
               <div className="absolute right-3 top-1/2 -translate-y-1/2 flex items-center gap-1.5">
@@ -481,7 +561,7 @@ export default function CompareModule({ baseTarget }: { baseTarget: string }) {
                           {label}
                         </span>
                       </div>
-                      <span className="font-sans tabular-nums text-[11.5px] text-[#6B7686] shrink-0">
+                      <span className="font-sans tabular-nums text-[11.5px] text-[#8490A1] shrink-0">
                         {city.latitude.toFixed(1)}°, {city.longitude.toFixed(1)}°
                       </span>
                     </div>
@@ -522,7 +602,7 @@ export default function CompareModule({ baseTarget }: { baseTarget: string }) {
                 </button>
               ))}
             </div>
-            <span className="hidden xl:inline font-sans text-[11px] text-[#6B7686]">
+            <span className="hidden xl:inline font-sans text-[11px] text-[#8490A1]">
               SSP2-4.5 delta pattern-scaled from HighResMIP (~SSP5-8.5)
             </span>
           </div>

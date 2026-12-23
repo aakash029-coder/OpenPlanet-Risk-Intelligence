@@ -16,6 +16,7 @@ import {
   CalcModal, AdaptationROI, MortalityDecomposition, SourceLine, CalcBtn
 } from "./ResearchComponents";
 import CityUrbanProfile from "@/components/CityUrbanProfile";
+import { mergeDashboardUrlInPlace, parseDashboardUrlState } from "@/lib/urlState";
 
 // ─────────────────────────────────────────────────────────────────
 // MOBILE COLLAPSIBLE SECTION
@@ -46,14 +47,20 @@ function MobileSection({ title, defaultOpen = true, children }: {
 export default function ResearchModule({ baseTarget }: { baseTarget: string }) {
   const { primaryData, primaryLoading, primaryError, fetchPrimaryCity, canopy, setCanopy, coolRoof: albedo, setCoolRoof: setAlbedo, primaryAiAnalysis } = useClimateData();
 
-  // SSP / mitigation state — initialize from primaryData if already loaded, else localStorage
-  const savedState = typeof window !== 'undefined'
-    ? (() => { try { return JSON.parse(localStorage.getItem('op_sync_state') || '{}'); } catch { return {}; } })()
-    : {};
-  const [ssp, setSsp] = useState(() => primaryData?.ssp || savedState.ssp || "SSP2-4.5");
-  const [selectedYear, setSelectedYear] = useState<number | null>(
-    savedState.year ? Number(savedState.year) : null
-  );
+  // SSP / mitigation state — hydrate from URL/localStorage after mount to prevent hydration drift
+  const [ssp, setSsp] = useState(() => primaryData?.ssp || "SSP2-4.5");
+  const [selectedYear, setSelectedYear] = useState<number | null>(null);
+  const urlSyncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    const parsed = parseDashboardUrlState(window.location.search);
+    let stored: { ssp?: string; year?: string } = {};
+    try { stored = JSON.parse(localStorage.getItem('op_sync_state') || '{}'); } catch { /* ignore */ }
+    if (parsed.ssp) setSsp(parsed.ssp);
+    else if (stored.ssp === 'SSP2-4.5' || stored.ssp === 'SSP5-8.5') setSsp(stored.ssp);
+    if (parsed.year) setSelectedYear(Number(parsed.year));
+    else if (stored.year && ['2030', '2040', '2050'].includes(stored.year)) setSelectedYear(Number(stored.year));
+  }, []);
 
   const [calcModal, setCalcModal] = useState<{ open: boolean; key: "mortality" | "economics" }>({
     open: false, key: "mortality",
@@ -63,24 +70,46 @@ export default function ResearchModule({ baseTarget }: { baseTarget: string }) {
   const primaryDataRef = useRef(primaryData);
   useEffect(() => { primaryDataRef.current = primaryData; });
 
-  // Sync to localStorage whenever controls change
+  // Sync to localStorage & debounced URL whenever controls change
   useEffect(() => {
-    localStorage.setItem('op_sync_state', JSON.stringify({
-      ssp,
-      year: selectedYear?.toString() || '2050',
-    }));
-  }, [ssp, selectedYear]);
+    try {
+      localStorage.setItem('op_sync_state', JSON.stringify({
+        ssp,
+        year: selectedYear?.toString() || '2050',
+      }));
+    } catch { /* ignore */ }
+    if (urlSyncTimerRef.current) clearTimeout(urlSyncTimerRef.current);
+    urlSyncTimerRef.current = setTimeout(() => {
+      mergeDashboardUrlInPlace({
+        ssp,
+        year: selectedYear ?? undefined,
+        canopy,
+        albedo,
+      });
+    }, 200);
+    return () => {
+      if (urlSyncTimerRef.current) clearTimeout(urlSyncTimerRef.current);
+    };
+  }, [ssp, selectedYear, canopy, albedo]);
 
   // Set initial year from projections once data arrives
   useEffect(() => {
     if (primaryData?.projections?.length && !selectedYear) {
-      const fromStorage = savedState.year ? Number(savedState.year) : null;
-      const matchYear   = fromStorage
-        ? primaryData.projections.find(p => p.year === fromStorage)?.year
+      const parsed = typeof window !== 'undefined' ? parseDashboardUrlState(window.location.search) : {};
+      let fromStorage: number | null = null;
+      if (typeof window !== 'undefined') {
+        try {
+          const s = JSON.parse(localStorage.getItem('op_sync_state') || '{}');
+          if (s.year) fromStorage = Number(s.year);
+        } catch { /* ignore */ }
+      }
+      const target = parsed.year ? Number(parsed.year) : fromStorage;
+      const matchYear = target
+        ? primaryData.projections.find(p => p.year === target)?.year
         : null;
       setSelectedYear(matchYear ?? primaryData.projections[0].year);
     }
-  }, [primaryData]);
+  }, [primaryData, selectedYear]);
 
   // Only re-fetch baseline when SSP changes; adaptation sliders apply client-side without double-counting
   const lastFetchSspRef = useRef('');
@@ -268,27 +297,31 @@ export default function ResearchModule({ baseTarget }: { baseTarget: string }) {
       <div className="border border-white/[0.08] bg-[#0D1117] rounded-xl p-4 sm:p-5">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 mb-3">
           <div>
-            <label className="block text-[12.5px] font-sans font-medium text-[#CBD5E1] mb-2">SSP Scenario</label>
+            <label htmlFor="research-ssp-select" className="block text-[12.5px] font-sans font-medium text-[#CBD5E1] mb-2">SSP Scenario</label>
             <select
+              id="research-ssp-select"
               value={ssp}
               onChange={e => setSsp(e.target.value)}
               disabled={primaryLoading}
+              aria-label="Emission scenario"
               className="w-full bg-[#131922] border border-white/[0.12] rounded-lg px-3 py-2.5 min-h-[42px] text-[13px] font-sans text-[#F3F6FA] outline-none disabled:opacity-50"
             >
               <option value="SSP2-4.5">SSP2-4.5 (Moderate)</option>
               <option value="SSP5-8.5">SSP5-8.5 (High Risk)</option>
             </select>
-            <p className="text-[11px] font-sans text-[#6B7686] leading-snug mt-1.5">
+            <p className="text-[11px] font-sans text-[#8490A1] leading-snug mt-1.5">
               SSP2-4.5 delta pattern-scaled from HighResMIP (~SSP5-8.5)
             </p>
           </div>
           <div className="space-y-2">
             <div className="flex justify-between">
-              <label className="text-[12.5px] font-sans font-medium text-[#CBD5E1]">Urban Canopy</label>
+              <label htmlFor="research-canopy-slider" className="text-[12.5px] font-sans font-medium text-[#CBD5E1]">Urban Canopy</label>
               <span className="text-[12.5px] font-sans font-semibold tabular-nums text-[#34B37E]">+{effectiveCanopy}%</span>
             </div>
             <input
+              id="research-canopy-slider"
               type="range" min={0} max={maxCanopyCap} value={effectiveCanopy}
+              aria-label="Urban canopy expansion percentage"
               onChange={e => setCanopy(Number(e.target.value))}
               className="op-slider"
               style={{ touchAction: "manipulation" }}
@@ -296,11 +329,13 @@ export default function ResearchModule({ baseTarget }: { baseTarget: string }) {
           </div>
           <div className="space-y-2">
             <div className="flex justify-between">
-              <label className="text-[12.5px] font-sans font-medium text-[#CBD5E1]">Albedo Roofs (% roof area)</label>
+              <label htmlFor="research-albedo-slider" className="text-[12.5px] font-sans font-medium text-[#CBD5E1]">Albedo Roofs (% roof area)</label>
               <span className="text-[12.5px] font-sans font-semibold tabular-nums text-[#4B9CD3]">+{effectiveAlbedo}% roof area</span>
             </div>
             <input
+              id="research-albedo-slider"
               type="range" min={0} max={maxRoofCap} value={effectiveAlbedo}
+              aria-label="Albedo cool roofs area percentage"
               onChange={e => setAlbedo(Number(e.target.value))}
               className="op-slider"
               style={{ touchAction: "manipulation" }}

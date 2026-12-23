@@ -182,7 +182,7 @@ export default function SupportPage() {
                       name="name"
                       required
                       placeholder="Jane Doe"
-                      className="w-full h-10 px-3.5 rounded-md bg-[#131922] border border-white/[0.12] focus:border-white/[0.35] font-sans text-[13.5px] text-[#F3F6FA] placeholder-[#6B7686] outline-none transition-colors"
+                      className="w-full h-10 px-3.5 rounded-md bg-[#131922] border border-white/[0.12] focus:border-white/[0.35] font-sans text-[13.5px] text-[#F3F6FA] placeholder-[#8490A1] outline-none transition-colors"
                     />
                   </div>
 
@@ -196,7 +196,7 @@ export default function SupportPage() {
                       name="email"
                       required
                       placeholder="jane@institution.org"
-                      className="w-full h-10 px-3.5 rounded-md bg-[#131922] border border-white/[0.12] focus:border-white/[0.35] font-sans text-[13.5px] text-[#F3F6FA] placeholder-[#6B7686] outline-none transition-colors"
+                      className="w-full h-10 px-3.5 rounded-md bg-[#131922] border border-white/[0.12] focus:border-white/[0.35] font-sans text-[13.5px] text-[#F3F6FA] placeholder-[#8490A1] outline-none transition-colors"
                     />
                   </div>
 
@@ -209,7 +209,7 @@ export default function SupportPage() {
                       type="text"
                       name="organization"
                       placeholder="University, Municipality, or Research Lab"
-                      className="w-full h-10 px-3.5 rounded-md bg-[#131922] border border-white/[0.12] focus:border-white/[0.35] font-sans text-[13.5px] text-[#F3F6FA] placeholder-[#6B7686] outline-none transition-colors"
+                      className="w-full h-10 px-3.5 rounded-md bg-[#131922] border border-white/[0.12] focus:border-white/[0.35] font-sans text-[13.5px] text-[#F3F6FA] placeholder-[#8490A1] outline-none transition-colors"
                     />
                   </div>
 
@@ -244,7 +244,7 @@ export default function SupportPage() {
                       required
                       rows={4}
                       placeholder="How can we help?"
-                      className="w-full p-3.5 rounded-md bg-[#131922] border border-white/[0.12] focus:border-white/[0.35] font-sans text-[13.5px] text-[#F3F6FA] placeholder-[#6B7686] outline-none transition-colors resize-none leading-relaxed"
+                      className="w-full p-3.5 rounded-md bg-[#131922] border border-white/[0.12] focus:border-white/[0.35] font-sans text-[13.5px] text-[#F3F6FA] placeholder-[#8490A1] outline-none transition-colors resize-none leading-relaxed"
                     />
                   </div>
 

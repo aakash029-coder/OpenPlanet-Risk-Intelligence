@@ -61,7 +61,7 @@ export default function PrivacyPage() {
           <p className="font-sans text-[15px] leading-relaxed text-slate-300 max-w-3xl">
             OpenPlanet is an open-source physical climate risk intelligence platform. The core climate engine can be accessed completely without an account. This specification documents our data handling, server-side caching, external providers, and user privacy controls.
           </p>
-          <p className="font-sans text-[12.5px] text-[#6B7686] mt-3">
+          <p className="font-sans text-[12.5px] text-[#8490A1] mt-3">
             Owner &amp; Accountable Steward: Aakash Goswami (aakash@openplanetrisk.com) · Document Ref OP-PRV-02 · Verified December 2026
           </p>
         </header>
@@ -71,7 +71,7 @@ export default function PrivacyPage() {
           {/* Left Sticky Sidebar */}
           <aside className="hidden lg:block sticky top-24 self-start space-y-6">
             <div>
-              <p className="font-sans text-[11px] font-semibold uppercase tracking-[0.12em] text-[#6B7686] mb-3">
+              <p className="font-sans text-[11px] font-semibold uppercase tracking-[0.12em] text-[#8490A1] mb-3">
                 On This Page
               </p>
               <nav aria-label="Privacy Policy Table of Contents" className="space-y-1.5 border-l border-white/[0.08] pl-3">
@@ -81,7 +81,7 @@ export default function PrivacyPage() {
                     href={`#${s.id}`}
                     className="block py-1 font-sans text-[12.5px] text-[#9AA5B4] hover:text-[#F3F6FA] transition-colors leading-snug"
                   >
-                    <span className="font-mono text-[11px] text-[#6B7686] mr-1.5">{s.num}</span>
+                    <span className="font-mono text-[11px] text-[#8490A1] mr-1.5">{s.num}</span>
                     {s.title}
                   </a>
                 ))}
@@ -89,7 +89,7 @@ export default function PrivacyPage() {
             </div>
 
             <div className="pt-4 border-t border-white/[0.08] space-y-2">
-              <p className="font-sans text-[11px] font-semibold uppercase tracking-[0.12em] text-[#6B7686]">
+              <p className="font-sans text-[11px] font-semibold uppercase tracking-[0.12em] text-[#8490A1]">
                 Quick Links
               </p>
               <Link href="/support" className="block font-sans text-[13px] text-[#CBD5E1] hover:text-white">

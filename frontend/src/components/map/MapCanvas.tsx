@@ -469,7 +469,7 @@ const MapCanvas = React.memo(function MapCanvas({
             >
               © OpenStreetMap contributors
             </a>
-            <span className="text-slate-500" aria-hidden="true">·</span>
+            <span className="text-slate-400" aria-hidden="true">·</span>
             <a
               href="https://carto.com/attributions"
               target="_blank"

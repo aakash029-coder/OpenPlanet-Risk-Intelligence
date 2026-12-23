@@ -329,7 +329,7 @@ const AdaptationImpactSummary = ({
         <div>
           <div className="flex justify-between text-[12px] mb-1.5 font-sans tabular-nums">
             <span className="text-[#CBD5E1]">Urban Canopy (+{canopy}%)</span>
-            <span className={canopy > 0 ? 'text-[#34B37E] font-medium' : 'text-[#6B7686]'}>
+            <span className={canopy > 0 ? 'text-[#34B37E] font-medium' : 'text-[#8490A1]'}>
               −{canopyCool.toFixed(1)}°C
             </span>
           </div>
@@ -339,7 +339,7 @@ const AdaptationImpactSummary = ({
         <div>
           <div className="flex justify-between text-[12px] mb-1.5 font-sans tabular-nums">
             <span className="text-[#CBD5E1]">Albedo Roofs (+{albedo}%)</span>
-            <span className={albedo > 0 ? 'text-[#4B9CD3] font-medium' : 'text-[#6B7686]'}>
+            <span className={albedo > 0 ? 'text-[#4B9CD3] font-medium' : 'text-[#8490A1]'}>
               −{albedoCool.toFixed(1)}°C
             </span>
           </div>
@@ -840,13 +840,13 @@ export const AnalyticsSection = React.memo(({
                       {item.label}
                     </p>
                     <div>
-                      <p className="font-sans text-[11px] text-[#6B7686]">Without mitigation</p>
+                      <p className="font-sans text-[11px] text-[#8490A1]">Without mitigation</p>
                       <p className="text-[20px] font-sans font-semibold tabular-nums mt-0.5" style={{ color: item.baseColor }}>
                         {item.baseline}
                       </p>
                     </div>
                     <div>
-                      <p className="font-sans text-[11px] text-[#6B7686]">With mitigation</p>
+                      <p className="font-sans text-[11px] text-[#8490A1]">With mitigation</p>
                       <p className="text-[20px] font-sans font-semibold tabular-nums text-[#F3F6FA] mt-0.5">
                         {item.mitigated}
                       </p>

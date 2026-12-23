@@ -13,6 +13,7 @@ import type { UrbanProfileData } from '@/types/climate';
 import DerivationModal, { type DerivationSectionData } from './ui/DerivationModal';
 import { buildHexGeoJson, computeColorScaleDomain, type H3Datum } from './map/hexLayer';
 import type { ExportOpenDataPayload } from '@/lib/exportOpenData';
+import { mergeDashboardUrlInPlace, parseDashboardUrlState } from '@/lib/urlState';
 import { computeMitigatedImpacts, resolveCityMitigationCaps } from '@/lib/adaptationPhysics';
 import {
   searchLocalCities,
@@ -55,13 +56,22 @@ const MapModule = React.memo(function MapModule({
   const activeQueryRef = useRef<string>('');
   const [viewState, setViewState] = useState<ViewState>({ longitude: 0, latitude: 20, zoom: 1.8, pitch: 0, bearing: 0 });
 
-  const savedState = typeof window !== 'undefined' ? (() => { try { return JSON.parse(localStorage.getItem('op_sync_state') || '{}'); } catch { return {}; } })() : {};
-  const urlParams = typeof window !== 'undefined'
-    ? new URLSearchParams(window.location.search)
-    : new URLSearchParams();
-  const [ssp, setSsp] = useState(urlParams.get('ssp') || savedState.ssp || 'SSP2-4.5');
-  const [year, setYear] = useState(urlParams.get('year') || savedState.year || '2050');
+  const [ssp, setSsp] = useState('SSP2-4.5');
+  const [year, setYear] = useState('2050');
   const didAutoRun = useRef(false);
+  const urlSyncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingUrlMitigationRef = useRef<{ canopy: number; albedo: number } | null>(null);
+
+  // Hydrate ssp/year from URL or localStorage after mount to avoid hydration mismatches
+  useEffect(() => {
+    const parsed = parseDashboardUrlState(window.location.search);
+    let stored: { ssp?: string; year?: string } = {};
+    try { stored = JSON.parse(localStorage.getItem('op_sync_state') || '{}'); } catch { /* ignore */ }
+    if (parsed.ssp) setSsp(parsed.ssp);
+    else if (stored.ssp === 'SSP2-4.5' || stored.ssp === 'SSP5-8.5') setSsp(stored.ssp);
+    if (parsed.year) setYear(String(parsed.year));
+    else if (stored.year && ['2030', '2040', '2050'].includes(stored.year)) setYear(stored.year);
+  }, []);
 
   const [isMobile, setIsMobile] = useState(false);
   const [mapInteractive, setMapInteractive] = useState(false);
@@ -81,18 +91,15 @@ const MapModule = React.memo(function MapModule({
   useEffect(() => () => { if (mapLockTimerRef.current) clearTimeout(mapLockTimerRef.current); }, []);
 
   const writeShareUrl = useCallback((cityName: string, lat: number, lng: number) => {
-    if (typeof window === 'undefined') return;
-    const p = new URLSearchParams(window.location.search);
-    p.set('city', cityName);
-    if (Number.isFinite(lat) && lat !== 0) p.set('lat', lat.toFixed(4));
-    if (Number.isFinite(lng) && lng !== 0) p.set('lng', lng.toFixed(4));
-    p.set('year', year);
-    p.set('ssp', ssp);
-    if (canopy > 0) p.set('canopy', String(canopy));
-    else p.delete('canopy');
-    if (coolRoof > 0) p.set('albedo', String(coolRoof));
-    else p.delete('albedo');
-    window.history.replaceState(null, '', `${window.location.pathname}?${p.toString()}`);
+    mergeDashboardUrlInPlace({
+      city: cityName,
+      lat,
+      lng,
+      year,
+      ssp,
+      canopy,
+      albedo: coolRoof,
+    });
   }, [year, ssp, canopy, coolRoof]);
 
   const unlockMap = useCallback(() => {
@@ -412,7 +419,11 @@ const MapModule = React.memo(function MapModule({
     const controller = new AbortController();
     predictAbortRef.current = controller;
 
-    setIsLoading(true); setApiError(null); setCanopy(0); setCoolRoof(0);
+    const pendingMit = pendingUrlMitigationRef.current;
+    pendingUrlMitigationRef.current = null;
+    setIsLoading(true); setApiError(null);
+    setCanopy(pendingMit ? pendingMit.canopy : 0);
+    setCoolRoof(pendingMit ? pendingMit.albedo : 0);
     setHistoricalEras(null); setHexData([]); setBackendDomain(null); setHoveredHex(null); setIsInitialized(false); setPredictUrbanProfile(null);
     const cleanName = cityToLoad.name && cityToLoad.country
       ? `${cityToLoad.name}, ${cityToLoad.country}`
@@ -576,33 +587,46 @@ const MapModule = React.memo(function MapModule({
     }
   }, [selectedCity, searchQuery, ssp, year, onTargetLocked, hydratePrimaryData, writeShareUrl, setCanopy, setCoolRoof, setPrimaryAiAnalysis]);
 
+  // Debounce URL history updates for rapid adaptation slider drags while keeping UI at 0ms
   useEffect(() => {
-    if (isInitialized && selectedCity) {
-      const lat = selectedCity.lat ?? selectedCity.latitude ?? 0;
-      const lng = selectedCity.lng ?? selectedCity.longitude ?? 0;
+    if (!isInitialized || !selectedCity) return;
+    const lat = selectedCity.lat ?? selectedCity.latitude ?? 0;
+    const lng = selectedCity.lng ?? selectedCity.longitude ?? 0;
+    if (urlSyncTimerRef.current) clearTimeout(urlSyncTimerRef.current);
+    urlSyncTimerRef.current = setTimeout(() => {
       writeShareUrl(selectedCity.locationQuery || selectedCity.name || '', lat, lng);
-    }
+    }, 200);
+    return () => {
+      if (urlSyncTimerRef.current) clearTimeout(urlSyncTimerRef.current);
+    };
   }, [year, ssp, canopy, coolRoof, isInitialized, selectedCity, writeShareUrl]);
 
   useEffect(() => {
     if (didAutoRun.current) return;
-    const city = urlParams.get('city');
-    if (!city) return;
+    const parsed = parseDashboardUrlState(window.location.search);
+    if (!parsed.city) return;
     didAutoRun.current = true;
-    const urlCanopy = parseInt(urlParams.get('canopy') || '', 10);
-    const urlAlbedo = parseInt(urlParams.get('albedo') || '', 10);
-    if (Number.isFinite(urlCanopy) && urlCanopy > 0) setCanopy(Math.min(50, urlCanopy));
-    if (Number.isFinite(urlAlbedo) && urlAlbedo > 0) setCoolRoof(Math.min(100, urlAlbedo));
-    let lat = parseFloat(urlParams.get('lat') || ''), lng = parseFloat(urlParams.get('lng') || '');
+    const restoredCanopy = parsed.canopy ?? 0;
+    const restoredAlbedo = parsed.albedo ?? 0;
+    pendingUrlMitigationRef.current = { canopy: restoredCanopy, albedo: restoredAlbedo };
+    if (restoredCanopy > 0) setCanopy(restoredCanopy);
+    if (restoredAlbedo > 0) setCoolRoof(restoredAlbedo);
+    let lat = parsed.lat ?? NaN;
+    let lng = parsed.lng ?? NaN;
     if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
-      const match = searchLocalCities(city, 1);
+      const match = searchLocalCities(parsed.city, 1);
       if (match.length > 0) {
         lat = match[0].latitude;
         lng = match[0].longitude;
       }
     }
-    const seeded: SelectedCity = { locationQuery: city, name: city.split(',')[0]?.trim() || city, ...(Number.isFinite(lat) ? { lat, latitude: lat } : {}), ...(Number.isFinite(lng) ? { lng, longitude: lng } : {}) };
-    setSearchQuery(city); setSelectedCity(seeded); handleInitialize(seeded);
+    const seeded: SelectedCity = {
+      locationQuery: parsed.city,
+      name: parsed.city.split(',')[0]?.trim() || parsed.city,
+      ...(Number.isFinite(lat) ? { lat, latitude: lat } : {}),
+      ...(Number.isFinite(lng) ? { lng, longitude: lng } : {}),
+    };
+    setSearchQuery(parsed.city); setSelectedCity(seeded); handleInitialize(seeded);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

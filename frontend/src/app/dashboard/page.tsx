@@ -18,6 +18,12 @@ import {
   triggerFileDownload,
   type ExportOpenDataPayload,
 } from "@/lib/exportOpenData";
+import {
+  DASHBOARD_TABS,
+  mergeDashboardUrlInPlace,
+  parseDashboardUrlState,
+  type DashboardTab,
+} from "@/lib/urlState";
 
 const MapModule = dynamic(() => import("@/components/MapModule"), {
   ssr: false,
@@ -36,8 +42,8 @@ const MapModule = dynamic(() => import("@/components/MapModule"), {
   )
 });
 
-type Tab = 'Dashboard' | 'Deep Dive' | 'Compare' | 'Methodology';
-const TABS: Tab[] = ['Dashboard', 'Deep Dive', 'Compare', 'Methodology'];
+type Tab = DashboardTab;
+const TABS: readonly Tab[] = DASHBOARD_TABS;
 const NEXT_TAB_MAP: Record<Tab, Tab | null> = {
   'Dashboard':   'Deep Dive',
   'Deep Dive':   'Compare',
@@ -221,22 +227,27 @@ function ExportDataMenu({
 
 function DashboardPageInner() {
   const { data: session }         = useSession();
-  const [activeTab, setActiveTab]     = useState<Tab>(() => {
-    if (typeof window === 'undefined') return 'Dashboard';
-    const raw = new URLSearchParams(window.location.search).get('tab');
-    return TABS.includes(raw as Tab) ? (raw as Tab) : 'Dashboard';
-  });
+  const [activeTab, setActiveTab]     = useState<Tab>('Dashboard');
   const [targetCity, setTargetCity]   = useState<string | null>(null);
   const [exportPayload, setExportPayload] = useState<ExportOpenDataPayload | null>(null);
-  const [visitedTabs, setVisitedTabs] = useState<Set<Tab>>(() => {
-    if (typeof window === 'undefined') return new Set(['Dashboard']);
-    const raw = new URLSearchParams(window.location.search).get('tab');
-    const initial: Tab = TABS.includes(raw as Tab) ? (raw as Tab) : 'Dashboard';
-    return new Set(['Dashboard', initial]);
-  });
+  const [visitedTabs, setVisitedTabs] = useState<Set<Tab>>(() => new Set(['Dashboard']));
+  const pendingUrlTabRef = useRef<Tab | null>(null);
   const [showWarningModal, setShowWarningModal] = useState(false);
   const [linkCopied, setLinkCopied] = useState(false);
   const resizeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Restore ?tab= after hydration so SSR and initial client render match 1:1
+  useEffect(() => {
+    const parsed = parseDashboardUrlState(window.location.search);
+    if (!parsed.tab || parsed.tab === 'Dashboard') return;
+    if (parsed.tab === 'Methodology' || parsed.city) {
+      pendingUrlTabRef.current = parsed.city && parsed.tab !== 'Methodology' ? parsed.tab : null;
+      if (parsed.tab === 'Methodology') {
+        setActiveTab('Methodology');
+        setVisitedTabs(prev => new Set([...prev, 'Methodology']));
+      }
+    }
+  }, []);
 
   const handleCopyLink = useCallback(async () => {
     try {
@@ -276,10 +287,20 @@ function DashboardPageInner() {
       next.add(tab);
       return next;
     });
-    if (typeof window !== 'undefined') {
-      const p = new URLSearchParams(window.location.search);
-      p.set('tab', tab);
-      window.history.replaceState(null, '', `${window.location.pathname}?${p.toString()}`);
+    mergeDashboardUrlInPlace({ tab });
+  }, []);
+
+  const handleTargetLocked = useCallback((city: string) => {
+    setTargetCity(city);
+    if (pendingUrlTabRef.current) {
+      const target = pendingUrlTabRef.current;
+      pendingUrlTabRef.current = null;
+      setActiveTab(target);
+      setVisitedTabs(prev => {
+        const next = new Set(prev);
+        next.add(target);
+        return next;
+      });
     }
   }, []);
 
@@ -352,13 +373,16 @@ function DashboardPageInner() {
            className="w-full h-11 shrink-0 sticky top-14 z-50 border-b border-white/[0.08] bg-[#07090D]"
            style={{ touchAction: 'pan-y' }}>
         <div className="flex items-center justify-between h-full px-2 sm:px-4 md:px-10 lg:px-16 w-full">
-          <div className="flex items-center justify-between md:justify-start w-full md:w-auto h-full">
+          <div role="tablist" aria-label="Analysis views" className="flex items-center justify-between md:justify-start w-full md:w-auto h-full">
             {TABS.map((tab) => {
-              const isLocked = !targetCity && tab !== 'Dashboard';
+              const isLocked = !targetCity && tab !== 'Dashboard' && tab !== 'Methodology';
               const isActive = activeTab === tab;
               return (
                 <button
                   key={tab}
+                  type="button"
+                  role="tab"
+                  aria-selected={isActive}
                   disabled={isLocked}
                   aria-current={isActive ? 'page' : undefined}
                   onClick={() => handleTabSelect(tab)}
@@ -412,7 +436,7 @@ function DashboardPageInner() {
         <div className={activeTab === "Dashboard" ? "block w-full" : "hidden"}>
           <ErrorBoundary>
             <MapModule
-              onTargetLocked={(city: string) => setTargetCity(city)}
+              onTargetLocked={handleTargetLocked}
               onExportDataReady={setExportPayload}
               isVisible={activeTab === 'Dashboard'}
             />
@@ -487,7 +511,7 @@ function DashboardPageInner() {
         <p className="text-[11px] font-sans font-semibold text-[#9AA5B4]">
           Scientific Disclaimer
         </p>
-        <p className="text-[12px] leading-relaxed max-w-4xl px-6 font-sans text-[#6B7686]">
+        <p className="text-[12px] leading-relaxed max-w-4xl px-6 font-sans text-[#8490A1]">
           OpenPlanet is a computational estimation engine based on global meta-analyses (Gasparrini 2017, Burke 2018).
           Designed for directional risk visualization and strategic planning, not localized actuarial or medical forecasting.
           All outputs are model-driven estimates and do not constitute professional operational advice.

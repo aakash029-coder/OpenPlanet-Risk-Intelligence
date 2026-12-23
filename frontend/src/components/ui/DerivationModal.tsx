@@ -522,7 +522,7 @@ export default function DerivationModal({
               </p>
             )}
             {disclaimer && (
-              <p className="font-sans text-[11.5px] text-[#6B7686] leading-relaxed">
+              <p className="font-sans text-[11.5px] text-[#8490A1] leading-relaxed">
                 {disclaimer}
               </p>
             )}

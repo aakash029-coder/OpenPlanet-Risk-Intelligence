@@ -94,13 +94,13 @@ const MetricRow = ({
 }) => (
   <div className="space-y-1.5">
     <div className="flex items-center justify-between">
-      <span className="text-[8px] font-mono text-slate-500 uppercase tracking-widest font-bold flex items-center">
+      <span className="text-[8px] font-mono text-slate-400 uppercase tracking-widest font-bold flex items-center">
         {label}
       </span>
     </div>
     {isSimulating && baseValue ? (
       <div className="space-y-0.5">
-        <p className="text-[10px] font-mono text-slate-600 tabular-nums">{baseValue}{unit} <span className="text-slate-700">baseline</span></p>
+        <p className="text-[10px] font-mono text-slate-400 tabular-nums">{baseValue}{unit} <span className="text-slate-700">baseline</span></p>
         <p className={`text-[22px] font-mono font-bold leading-none tabular-nums text-emerald-400`}>
           ↓ {value}{unit}
         </p>
@@ -108,7 +108,7 @@ const MetricRow = ({
     ) : (
       <p className={`text-[26px] font-mono font-bold leading-none tabular-nums ${color}`}>{value}{unit}</p>
     )}
-    <p className="text-[8px] font-mono text-slate-600">{sub}</p>
+    <p className="text-[8px] font-mono text-slate-400">{sub}</p>
   </div>
 );
 
@@ -300,7 +300,7 @@ export const LeftPanel = React.memo(({
           </div>
 
           <div className="space-y-1.5">
-            <p className="font-sans text-[10.5px] font-medium text-[#6B7686]">Climate (Köppen)</p>
+            <p className="font-sans text-[10.5px] font-medium text-[#8490A1]">Climate (Köppen)</p>
             <div className="flex flex-wrap gap-1.5">
               {KOPPEN_CHIPS.map((c) => (
                 <button
@@ -320,7 +320,7 @@ export const LeftPanel = React.memo(({
           </div>
 
           <div className="space-y-1.5">
-            <p className="font-sans text-[10.5px] font-medium text-[#6B7686]">Region</p>
+            <p className="font-sans text-[10.5px] font-medium text-[#8490A1]">Region</p>
             <div className="flex flex-wrap gap-1.5">
               {REGION_CHIPS.map((r) => (
                 <button
@@ -340,7 +340,7 @@ export const LeftPanel = React.memo(({
           </div>
 
           <div className="border-t border-white/[0.08] pt-2">
-            <p className="font-sans text-[10.5px] text-[#6B7686] mb-1.5">
+            <p className="font-sans text-[10.5px] text-[#8490A1] mb-1.5">
               Matching Cities ({filteredDrawerCities.length})
             </p>
             <div className="max-h-40 overflow-y-auto divide-y divide-white/[0.06] custom-scrollbar">
@@ -387,7 +387,7 @@ export const LeftPanel = React.memo(({
               )}
             </div>
             <div className="relative" ref={containerRef}>
-              <div className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none text-slate-500">
+              <div className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ color: 'var(--muted)' }}>
                   <circle cx="11" cy="11" r="8" /><path d="M21 21l-4.35-4.35" />
                 </svg>
@@ -432,7 +432,7 @@ export const LeftPanel = React.memo(({
                     setHighlightedIndex(-1);
                   }
                 }}
-                className="w-full pl-9 pr-8 text-[13px] font-sans outline-none transition-colors duration-150 placeholder:text-[#6B7686] rounded-[4px]"
+                className="w-full pl-9 pr-8 text-[13px] font-sans outline-none transition-colors duration-150 placeholder:text-[#8490A1] rounded-[4px]"
                 style={{
                   background: 'var(--raised)',
                   border: '1px solid var(--hairline)',
@@ -451,7 +451,7 @@ export const LeftPanel = React.memo(({
                     setHighlightedIndex(-1);
                     inputRef.current?.focus();
                   }}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-500 hover:text-white transition-colors p-1"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white transition-colors p-1"
                   aria-label="Clear location search"
                 >
                   <X size={12} />
@@ -550,8 +550,8 @@ export const LeftPanel = React.memo(({
               >
                 <option value="2030">2030 – Near-term</option>
                 <option value="2050">2050 – Mid-century</option>
-                <option value="2070" disabled className="text-slate-500">2070 – Extended horizon (premium)</option>
-                <option value="2100" disabled className="text-slate-500">2100 – Extended horizon (premium)</option>
+                <option value="2070" disabled className="text-slate-400">2070 – Extended horizon (premium)</option>
+                <option value="2100" disabled className="text-slate-400">2100 – Extended horizon (premium)</option>
               </select>
             </div>
             <div className="space-y-1">
@@ -576,7 +576,7 @@ export const LeftPanel = React.memo(({
                 <option value="SSP2-4.5">SSP2-4.5 – Moderate</option>
                 <option value="SSP5-8.5">SSP5-8.5 – High</option>
               </select>
-              <p className="text-[11px] font-sans text-[#6B7686] leading-snug mt-1">
+              <p className="text-[11px] font-sans text-[#8490A1] leading-snug mt-1">
                 SSP2-4.5 delta pattern-scaled from HighResMIP (~SSP5-8.5)
               </p>
             </div>
@@ -627,7 +627,7 @@ export const LeftPanel = React.memo(({
               <span className="text-[11.5px] font-sans font-semibold text-[#F3F6FA]">
                 Adaptation Scenario
               </span>
-              <span className="text-[10px] font-sans text-[#6B7686]">
+              <span className="text-[10px] font-sans text-[#8490A1]">
                 Directional
               </span>
             </div>
@@ -691,14 +691,16 @@ export const LeftPanel = React.memo(({
               {/* Canopy */}
               <div className="space-y-1">
                 <div className="flex justify-between items-center">
-                  <label className="text-[11.5px] font-sans font-medium text-[#CBD5E1]">
-                    Canopy <span className="text-[10px] text-[#6B7686]">(cap {maxCanopyCap}%{[10, 15, 30].includes(maxCanopyCap) ? ' · class default' : ''})</span>
+                  <label htmlFor="panel-canopy-slider" className="text-[11.5px] font-sans font-medium text-[#CBD5E1]">
+                    Canopy <span className="text-[10px] text-[#8490A1]">(cap {maxCanopyCap}%{[10, 15, 30].includes(maxCanopyCap) ? ' · class default' : ''})</span>
                   </label>
                   <span className="text-[11.5px] font-sans font-medium tabular-nums text-[#F3F6FA]">+{Math.min(canopy, maxCanopyCap)}%</span>
                 </div>
                 <div className="relative flex items-center">
                   <input
+                    id="panel-canopy-slider"
                     type="range" min="0" max={maxCanopyCap} value={Math.min(canopy, maxCanopyCap)}
+                    aria-label="Urban canopy expansion percentage"
                     onChange={(e) => handleMitigationChange('canopy', Number(e.target.value))}
                     className="op-slider"
                     style={{ touchAction: 'pan-y' }}
@@ -719,14 +721,16 @@ export const LeftPanel = React.memo(({
               {/* Albedo */}
               <div className="space-y-1">
                 <div className="flex justify-between items-center">
-                  <label className="text-[11.5px] font-sans font-medium text-[#CBD5E1]">
-                    Albedo Roofs <span className="text-[10px] text-[#6B7686]">(cap {maxRoofCap}%)</span>
+                  <label htmlFor="panel-albedo-slider" className="text-[11.5px] font-sans font-medium text-[#CBD5E1]">
+                    Albedo Roofs <span className="text-[10px] text-[#8490A1]">(cap {maxRoofCap}%)</span>
                   </label>
                   <span className="text-[11.5px] font-sans font-medium tabular-nums text-[#F3F6FA]">+{Math.min(coolRoof, maxRoofCap)}%</span>
                 </div>
                 <div className="relative flex items-center">
                   <input
+                    id="panel-albedo-slider"
                     type="range" min="0" max={maxRoofCap} value={Math.min(coolRoof, maxRoofCap)}
+                    aria-label="Albedo cool roofs percentage"
                     onChange={(e) => handleMitigationChange('coolRoof', Number(e.target.value))}
                     className="op-slider"
                     style={{ touchAction: 'pan-y' }}

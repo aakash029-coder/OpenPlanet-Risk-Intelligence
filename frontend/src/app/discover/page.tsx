@@ -86,7 +86,7 @@ export default function DiscoverPage() {
             <div className="relative flex-1 max-w-md">
               <Search
                 size={15}
-                className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#6B7686] pointer-events-none"
+                className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#8490A1] pointer-events-none"
               />
               <input
                 type="text"
@@ -94,7 +94,7 @@ export default function DiscoverPage() {
                 onChange={(e) => setQuery(e.target.value)}
                 aria-label="Filter cities by name or country"
                 placeholder="Search city or country (e.g., New Delhi, Sydney, Dublin)..."
-                className="w-full h-10 pl-10 pr-4 rounded-md bg-[#131922] border border-white/[0.12] hover:border-white/[0.20] focus:border-white/[0.35] font-sans text-[13px] text-[#F3F6FA] placeholder-[#6B7686] outline-none transition-colors"
+                className="w-full h-10 pl-10 pr-4 rounded-md bg-[#131922] border border-white/[0.12] hover:border-white/[0.20] focus:border-white/[0.35] font-sans text-[13px] text-[#F3F6FA] placeholder-[#8490A1] outline-none transition-colors"
               />
             </div>
 
@@ -105,7 +105,7 @@ export default function DiscoverPage() {
 
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pt-3 border-t border-white/[0.06]">
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="font-sans text-[12px] text-[#6B7686] mr-1.5">Climate:</span>
+              <span className="font-sans text-[12px] text-[#8490A1] mr-1.5">Climate:</span>
               {CLIMATE_FILTERS.map((cf) => (
                 <button
                   key={cf.id}
@@ -123,7 +123,7 @@ export default function DiscoverPage() {
             </div>
 
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="font-sans text-[12px] text-[#6B7686] mr-1.5">Region:</span>
+              <span className="font-sans text-[12px] text-[#8490A1] mr-1.5">Region:</span>
               {REGION_FILTERS.map((rf) => (
                 <button
                   key={rf.id}
@@ -220,7 +220,7 @@ export default function DiscoverPage() {
                           )}
                         </div>
                         <div className="flex items-center justify-between pt-3 border-t border-white/[0.06]">
-                          <p className="font-mono tabular-nums text-[11px] text-[#6B7686]">
+                          <p className="font-mono tabular-nums text-[11px] text-[#8490A1]">
                             {Math.abs(city.latitude).toFixed(2)}°{city.latitude >= 0 ? 'N' : 'S'},{' '}
                             {Math.abs(city.longitude).toFixed(2)}°{city.longitude >= 0 ? 'E' : 'W'}
                           </p>
@@ -277,7 +277,7 @@ export default function DiscoverPage() {
                       <p className="font-sans text-[12px] text-[#9AA5B4]">
                         {city.climateTag || 'Climate telemetry indexed'}
                       </p>
-                      <p className="font-mono tabular-nums text-[11px] text-[#6B7686] mt-0.5">
+                      <p className="font-mono tabular-nums text-[11px] text-[#8490A1] mt-0.5">
                         {Math.abs(city.latitude).toFixed(2)}°{city.latitude >= 0 ? 'N' : 'S'},{' '}
                         {Math.abs(city.longitude).toFixed(2)}°{city.longitude >= 0 ? 'E' : 'W'}
                       </p>

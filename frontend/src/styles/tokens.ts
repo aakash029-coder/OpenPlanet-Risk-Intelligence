@@ -34,7 +34,7 @@ export const color = {
   // Text scale
   text: "#F3F6FA",
   textSecondary: "#9AA5B4",
-  muted: "#6B7686",
+  muted: "#8490A1",
 
   // Semantic accents
   copper: "#E89B3C",
