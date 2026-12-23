@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
+import * as XLSX from 'xlsx';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -199,4 +200,93 @@ test('snapDelta eliminates -0.0 and tiny noise residuals', () => {
   assert.equal(formatMod.snapDelta(-0.2), -0.2);
   assert.equal(formatMod.snapDelta(0.3), 0.3);
   assert.ok(Object.is(formatMod.snapDelta(NaN), 0));
+});
+
+test('Excel active-mitigation export (+10/+11% Chennai 2050 SSP2-4.5) matches computeMitigatedImpacts in XLSX round-trip', () => {
+  const input = {
+    city_name: 'Chennai, India',
+    lat: 13.0399,
+    lng: 80.1949,
+    ssp: 'SSP2-4.5',
+    target_year: 2050,
+    era5_baseline_c: 28.8,
+    era5_p95_c: 36.2,
+    era5_humidity_p95: 87.0,
+    peak_tx5d_c: 40.3,
+    peak_txx_c: 41.4,
+    heatwave_days: 22,
+    heatwave_days_exact: 22.4,
+    mean_temp_c: 30.4,
+    population: 11_470_000,
+    gdp_usd: 78_000_000_000,
+    death_rate: 7.1,
+    vulnerability: 0.92,
+    canopy_pct: 10,
+    albedo_pct: 11,
+    attributable_deaths: 708,
+    economic_decay_usd: 2_110_000_000,
+    wbt_c: 29.4,
+    koppen_class: 'Aw',
+    canopy_max_c: 1.05,
+    albedo_max_c: 0.95,
+    wbt_efficiency: 0.55,
+    built_up_pct: 68,
+    cmip6_source: 'cmip6_ensemble_2model',
+  };
+
+  const expected = adaptMod.computeMitigatedImpacts({
+    canopy: 10,
+    albedo: 11,
+    canopyMax: 1.05,
+    albedoMax: 0.95,
+    lat: 13.0399,
+    koppen: 'Aw',
+    rhP95: 87.0,
+    baseWbtEff: 0.55,
+    baseTxx: 41.4,
+    baseTx5d: 40.3,
+    baseTmean: 30.4,
+    baseP95: 36.2,
+    baseHwDays: 22.4,
+    heatwave_days_exact: 22.4,
+    baseWbt: 29.4,
+    baseDeaths: 708,
+    baseLossUsd: 2_110_000_000,
+    gdpUsd: 78_000_000_000,
+    population: 11_470_000,
+    builtUpPct: 68,
+  });
+
+  const calc = sheetHelpers.derive(input);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(summarySheet.buildReadme(input, calc)), 'README');
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(projSheet.buildControlPanel(input, calc)), 'Control Panel');
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(methSheet.buildCoreEngine(input, calc)), 'Core Engine');
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rawSheet.buildProvenance(input)), 'Constants & Provenance');
+
+  const buf = XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' });
+  const roundtrip = XLSX.read(buf, { type: 'buffer' });
+  const cp = roundtrip.Sheets['Control Panel'];
+  const ce = roundtrip.Sheets['Core Engine'];
+  const pv = roundtrip.Sheets['Constants & Provenance'];
+
+  // Active sliders pre-populated (B18=10%, B19=11%) and exact hw days (B10=22.4)
+  assert.equal(cp.B10.v, 22.4);
+  assert.equal(cp.B18.v, 10);
+  assert.equal(cp.B19.v, 11);
+
+  // Mitigated KPIs + Lives Saved + GDP Protected + Cooling °C match computeMitigatedImpacts()
+  assert.equal(cp.B33.v, 708);
+  assert.equal(cp.C33.v, expected.mitDeaths);
+  assert.equal(cp.C34.v, expected.mitLossUsd);
+  assert.equal(cp.C38.v, sheetHelpers.snapDelta(expected.cooling, 0.005));
+  assert.equal(cp.C39.v, Math.max(0, 708 - expected.mitDeaths));
+  assert.equal(cp.C40.v, sheetHelpers.snapDelta(Math.max(0, 2_110_000_000 - expected.mitLossUsd), 1));
+  assert.equal(ce.B47.v, expected.mitDeaths);
+  assert.equal(ce.B49.v, expected.mitLossUsd);
+
+  // WBGT Moderate constant typo fixed (33.49°C, never 34.48°C)
+  const pvText = JSON.stringify(XLSX.utils.sheet_to_json(pv, { header: 1 }));
+  assert.ok(pvText.includes('33.49°C'));
+  assert.ok(!pvText.includes('34.48°C'));
 });

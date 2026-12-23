@@ -72,6 +72,10 @@ export function buildCoreEngine(d: ExcelExportData, calc: DerivedCalc): (string 
   push(["  Dry-Bulb Cooling ΔT (°C)", N(calc.coolingC, FMT.dec2), "°C", "Biome-scaled Bowler + Santamouris", "Phase 3: direct biome canopyMax/albedoMax"]);
   push(["  Effective Peak Tx5d", N(calc.effectTemp, FMT.dec2), "°C", "Cooled input Tx5d", "Re-evaluated physics"]);
   push(["  Effective HW Days", N(calc.effectHW, FMT.dec2), "days/yr", "Cooled input HW days", "3.5 d/°C (assumed)"]);
+  push(["  Mitigated Deaths", F("'Control Panel'!C33", calc.mitDeaths, FMT.int), "lives/yr", "='Control Panel'!C33", "Gasparrini re-evaluation on cooled inputs"]);
+  push(["  Lives Saved", F("MAX(0, B21-B47)", calc.savedDeaths, FMT.int), "lives/yr", "=MAX(0, B21-B47)", "Unmitigated − Mitigated deaths/yr"]);
+  push(["  Mitigated Economic Loss", F("'Control Panel'!C34", calc.mitLoss, FMT.usd), "USD/yr", "='Control Panel'!C34", "Burke + WBGT re-evaluation on cooled inputs"]);
+  push(["  GDP Protected", F("MAX(0, B31-B49)", calc.savedLoss, FMT.usd), "USD/yr", "=MAX(0, B31-B49)", "Unmitigated − Mitigated direct loss/yr"]);
   blank();
 
   push(["[ F ] SENSITIVITY — ASSUMED SCREENING BANDS", "Lower Bound", "Point Estimate", "Upper Bound", "Uncertainty Source"]);

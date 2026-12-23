@@ -198,6 +198,7 @@ export interface PhysicsMitigationInputs {
   baseTmean: number;
   baseP95?: number;
   baseHwDays: number;
+  heatwave_days_exact?: number;
   baseWbt: number;
   baseDeaths: number;
   baseLossUsd: number;
@@ -276,6 +277,11 @@ export function computeMitigatedImpacts(input: PhysicsMitigationInputs): Physics
     koppen: input.koppen,
   });
 
+  const baseHw =
+    typeof input.heatwave_days_exact === 'number' && Number.isFinite(input.heatwave_days_exact)
+      ? input.heatwave_days_exact
+      : input.baseHwDays;
+
   if (cooling <= 0) {
     return {
       canopyCool: 0,
@@ -286,7 +292,7 @@ export function computeMitigatedImpacts(input: PhysicsMitigationInputs): Physics
       mitTxx: input.baseTxx,
       mitTx5d: input.baseTx5d,
       mitTmean: input.baseTmean,
-      mitHwDays: input.baseHwDays,
+      mitHwDays: baseHw,
       mitWbt: input.baseWbt,
       mitUhi: input.baseUhi ?? 0,
       mitDeaths: Math.round(input.baseDeaths),
@@ -309,7 +315,7 @@ export function computeMitigatedImpacts(input: PhysicsMitigationInputs): Physics
   const mitTxx = Math.max(0, input.baseTxx - cooling);
   const mitTx5d = Math.max(0, input.baseTx5d - cooling);
   const mitTmean = input.baseTmean - cooling;
-  const mitHwDays = Math.max(0, input.baseHwDays - cooling * 3.5);
+  const mitHwDays = Math.max(0, baseHw - cooling * 3.5);
   const mitWbt = Math.min(35, Math.min(mitTxx, Math.max(0, input.baseWbt - wbtCooling)));
   const mitUhi = Math.max(0, Math.min(8, (input.baseUhi ?? 2.1) - cooling));
 
@@ -320,7 +326,7 @@ export function computeMitigatedImpacts(input: PhysicsMitigationInputs): Physics
       : input.baseTx5d - 3.5;
   const afBase = gasparriniAf(input.baseTx5d - p95);
   const afMit = gasparriniAf(mitTx5d - p95);
-  const hwRatio = input.baseHwDays > 0 ? mitHwDays / input.baseHwDays : 1;
+  const hwRatio = baseHw > 0 ? mitHwDays / baseHw : 1;
   const afRatio = afBase > 0 ? afMit / afBase : 1;
   const deathRatio = Math.max(0, Math.min(1, hwRatio * afRatio));
   const mitDeaths = Math.round(input.baseDeaths * deathRatio);
@@ -334,7 +340,7 @@ export function computeMitigatedImpacts(input: PhysicsMitigationInputs): Physics
     cityGdp: gdp,
     tMean: input.baseTmean,
     tx5d: input.baseTx5d,
-    hwDays: input.baseHwDays,
+    hwDays: baseHw,
     wbtMaxC: input.baseWbt,
     gdpPerCapita: gdpPc,
     koppen: input.koppen,

@@ -27,6 +27,16 @@ export interface ExportOpenDataPayload {
     loss_label?: string | null;
     loss_scope?: string | null;
     baseline?: Record<string, unknown> | null;
+    mitigated?: {
+      cooling_c?: number;
+      peak_txx_c?: number | null;
+      heatwave_days?: number | null;
+      wbt_max_c?: number | null;
+      attributable_deaths?: number | null;
+      saved_deaths?: number | null;
+      economic_decay_usd?: number | null;
+      saved_loss_usd?: number | null;
+    } | null;
   };
   historicalEras?: Record<string, unknown> | null;
   climateIntelligence?: Record<string, unknown> | null;
@@ -182,6 +192,17 @@ export function buildExportCsv(payload: ExportOpenDataPayload): string {
     ['attributable_deaths', payload.metrics.attributable_deaths, 'deaths/yr', 'Gasparrini exposure-response model'],
     ['economic_decay_usd', payload.metrics.economic_decay_usd, 'USD/yr', payload.metrics.loss_scope || payload.metrics.loss_label || 'Macroeconomic + labor heat impact'],
   ];
+
+  if (payload.metrics.mitigated) {
+    const m = payload.metrics.mitigated;
+    metricEntries.push(
+      ['cooling_c', m.cooling_c ?? null, 'degC', 'Active canopy + albedo dry-bulb cooling'],
+      ['mitigated_deaths', m.attributable_deaths ?? null, 'deaths/yr', 'Mitigated heat-attributable deaths'],
+      ['saved_deaths', m.saved_deaths ?? null, 'deaths/yr', 'Baseline minus mitigated deaths/yr'],
+      ['mitigated_economic_loss_usd', m.economic_decay_usd ?? null, 'USD/yr', 'Mitigated direct labor & macro loss'],
+      ['saved_economic_loss_usd', m.saved_loss_usd ?? null, 'USD/yr', 'Baseline minus mitigated direct loss/yr'],
+    );
+  }
 
   for (const [name, val, unit, notes] of metricEntries) {
     rows.push(

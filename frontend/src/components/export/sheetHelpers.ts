@@ -72,6 +72,10 @@ export function derive(d: ExcelExportData) {
   const afCap = 0.35;
 
   const heatwave_days = calibrateMetric(d.heatwave_days ?? 0, 'heatwave');
+  const heatwave_days_exact =
+    typeof d.heatwave_days_exact === 'number' && Number.isFinite(d.heatwave_days_exact)
+      ? calibrateMetric(d.heatwave_days_exact, 'heatwave')
+      : heatwave_days;
   const peak_tx5d_c = calibrateMetric(d.peak_tx5d_c ?? 0, 'temp');
   const peak_txx_c = calibrateMetric(d.peak_txx_c ?? peak_tx5d_c, 'temp');
   const era5_p95_c = calibrateMetric(d.era5_p95_c ?? 0, 'temp');
@@ -134,7 +138,7 @@ export function derive(d: ExcelExportData) {
         baseTx5d: peak_tx5d_c,
         baseTmean: mean_temp_c,
         baseP95: era5_p95_c,
-        baseHwDays: heatwave_days,
+        baseHwDays: heatwave_days_exact,
         baseWbt: wbt,
         baseDeaths: attributable_deaths,
         baseLossUsd: economic_decay_usd,
@@ -187,6 +191,9 @@ export function derive(d: ExcelExportData) {
       ? fallbackMit.mitWbt
       : wbt;
 
+  const savedDeaths = Math.max(0, attributable_deaths - mitDeaths);
+  const savedLoss = snapDelta(Math.max(0, economic_decay_usd - mitLoss), 1);
+
   return {
     beta,
     tOpt,
@@ -202,12 +209,15 @@ export function derive(d: ExcelExportData) {
     effectTemp,
     effectHW,
     mitDeaths,
+    savedDeaths,
     mitLoss,
+    savedLoss,
     mitWbt,
     attributable_deaths,
     economic_decay_usd,
     wbt,
     heatwave_days,
+    heatwave_days_exact,
     peak_tx5d_c,
     peak_txx_c,
     era5_p95_c,
