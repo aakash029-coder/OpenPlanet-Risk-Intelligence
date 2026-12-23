@@ -464,6 +464,7 @@ async def compute_city_projection(
             built_up_pct=built_up_pct,
             regime_acclim_mult=sci_regime.mort_acclim_mult,
             hdi_capacity_mult=hc_vuln_mult,
+            pct_over65_source=socio.get("pct_over65_source"),
         )
 
         heatwave_chart.append({"year": str(yr), "val": int(round(hw_raw_yr))})

@@ -39,6 +39,7 @@ def _build_audit_trail(
     built_up_pct: Optional[float] = None,
     regime_acclim_mult: Optional[float] = None,
     hdi_capacity_mult: Optional[float] = None,
+    pct_over65_source: Optional[str] = None,
 ) -> dict:
     """Build a transparent, human-readable audit trail for all scientific formulas."""
     if zone is None:
@@ -177,6 +178,7 @@ def _build_audit_trail(
                     "demographic_elderly_factor": None,
                     "healthcare_capacity_factor": None,
                 },
+                "pct_over65_source": pct_over65_source or "unknown",
                 "beta": beta,
                 "RR": round(rr, 4),
                 "temp_excess_c": round(temp_excess, 2),

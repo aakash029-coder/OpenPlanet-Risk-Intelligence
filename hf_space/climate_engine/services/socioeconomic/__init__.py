@@ -155,8 +155,11 @@ async def fetch_live_socioeconomics(
         tier = get_tier_for_country(iso2)
         physicians = country_data.get("physicians_per_1000") or tier.physicians_per1000
         death_rate_val = country_data.get("death_rate") or tier.death_rate
-        pct_u15 = country_data.get("pct_under15") or tier.pct_under15
-        pct_o65 = country_data.get("pct_over65") or tier.pct_over65
+        raw_u15 = country_data.get("pct_under15")
+        raw_o65 = country_data.get("pct_over65")
+        pct_u15 = raw_u15 if raw_u15 is not None else tier.pct_under15
+        pct_o65 = raw_o65 if raw_o65 is not None else tier.pct_over65
+        pct_o65_src = "socio_vault" if raw_o65 is not None else "fallback_estimated"
         median_age = compute_median_age(pct_u15, pct_o65)
         life_exp = ucdb_row.get("life_expectancy_2020") or country_data.get("life_expectancy") or tier.life_expectancy
         national_gdp_total = country_data.get("gdp_total_usd")
@@ -188,6 +191,8 @@ async def fetch_live_socioeconomics(
             },
             "gdp_per_capita": gdp_pc,
             "median_age": median_age,
+            "pct_over65": pct_o65,
+            "pct_over65_source": pct_o65_src,
             "life_expectancy": life_exp,
             "physicians_per1000": physicians,
             "death_rate_per1000": death_rate_val,
@@ -217,8 +222,11 @@ async def fetch_live_socioeconomics(
             tier = get_tier_for_country(iso2)
             country_data = _OFFLINE_VAULT.get(iso3, {})
             life_exp = country_data.get("life_expectancy") or tier.life_expectancy
-            pct_u15 = country_data.get("pct_under15") or tier.pct_under15
-            pct_o65 = country_data.get("pct_over65") or tier.pct_over65
+            raw_u15 = country_data.get("pct_under15")
+            raw_o65 = country_data.get("pct_over65")
+            pct_u15 = raw_u15 if raw_u15 is not None else tier.pct_under15
+            pct_o65 = raw_o65 if raw_o65 is not None else tier.pct_over65
+            pct_o65_src = "socio_vault" if raw_o65 is not None else "fallback_estimated"
             median_age = compute_median_age(pct_u15, pct_o65)
             # The verified city-vault gdp_pc is ALREADY a metro-level per-capita
             # figure, so the national→metro productivity premium must NOT be applied
@@ -244,6 +252,8 @@ async def fetch_live_socioeconomics(
                 },
                 "gdp_per_capita": gdp_pc,
                 "median_age": median_age,
+                "pct_over65": pct_o65,
+                "pct_over65_source": pct_o65_src,
                 "life_expectancy": life_exp,
                 "physicians_per1000": physicians,
                 "death_rate_per1000": death_rate_vault,
@@ -282,8 +292,11 @@ async def fetch_live_socioeconomics(
                 tier = get_tier_for_country(iso2)
                 country_data = _OFFLINE_VAULT.get(iso3, {})
                 life_exp = country_data.get("life_expectancy") or tier.life_expectancy
-                pct_u15 = country_data.get("pct_under15") or tier.pct_under15
-                pct_o65 = country_data.get("pct_over65") or tier.pct_over65
+                raw_u15 = country_data.get("pct_under15")
+                raw_o65 = country_data.get("pct_over65")
+                pct_u15 = raw_u15 if raw_u15 is not None else tier.pct_under15
+                pct_o65 = raw_o65 if raw_o65 is not None else tier.pct_over65
+                pct_o65_src = "socio_vault" if raw_o65 is not None else "fallback_estimated"
                 median_age = compute_median_age(pct_u15, pct_o65)
                 national_gdp_total = country_data.get("gdp_total_usd")
                 city_gdp = raw_pop * gdp_pc
@@ -306,6 +319,8 @@ async def fetch_live_socioeconomics(
                     },
                     "gdp_per_capita": gdp_pc,
                     "median_age": median_age,
+                    "pct_over65": pct_o65,
+                    "pct_over65_source": pct_o65_src,
                     "life_expectancy": life_exp,
                     "physicians_per1000": physicians,
                     "death_rate_per1000": death_rate_vault,
@@ -413,6 +428,8 @@ async def fetch_live_socioeconomics(
         },
         "gdp_per_capita": indicators["gdp_per_capita"],
         "median_age": median_age,
+        "pct_over65": indicators["pct_over65"],
+        "pct_over65_source": indicators.get("pct_over65_source", "fallback_estimated"),
         "life_expectancy": indicators["life_expectancy"],
         "physicians_per1000": indicators["physicians_per1000"],
         "_geocoder_source": pop_source,

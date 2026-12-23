@@ -395,7 +395,12 @@ python -m climate_engine.validation.run_all
 
 † ICMR excess mortality estimate. Official NDMA attributed count: ~2,500 (significant undercount due to cause-of-death attribution gap in India's civil registration system).
 
-**Production saturated model: 2 of 5 events stay within 2× of observed** (Andhra Pradesh 2015, England 2022); Moscow 2010 (−54.8%), Paris 2003 (−84.9%), and Chicago 1995 (−82.9%) undershoot by more than 50%. The unsaturated acute benchmark stays within ±30% on 3 of 5 events (mean absolute error: 41%).
+**Reproducible backtest (`python scripts/backtest_production_model.py` → [`docs/production_backtest_report.json`](docs/production_backtest_report.json)):**
+- **Unsaturated acute benchmark:** MAPE `40.7%` · Mean bias `−36.7%` · MAE `1,611.2` deaths · `3/5` within 2×
+- **Production saturated model (`6°C` asymptote, `0.35` AF cap):** MAPE `58.3%` · Mean bias `−58.3%` · MAE `2,639.6` deaths · `2/5` within 2× (Andhra Pradesh 2015, England 2022)
+- **Production Science v2 (saturated + regime acclimatization + HDI modifier):** MAPE `60.6%` · Mean bias `−60.6%` · MAE `2,715.8` deaths · `2/5` within 2× (Paris `676` `−85.0%`, Andhra Pradesh `3,075` `−33.4%`, Chicago `124` `−83.2%`, Moscow `5,275` `−53.3%`, England `1,701` `−48.0%`)
+
+Observed CMIP6 2-model climate spread (**`MRI-AGCM3-2-S` vs `MPI-ESM1-2-XR`**) is distinct from assumed impact screening bands (`±15%` mortality, `±8%` direct economic loss). Urban GDP uses GHS-UCDB R2024A Kummu 2020 PPP × `(wb_nom_gdp_usd / wb_ppp_2020_2017int)` ÷ `pop_2025`. 30-year ROI defaults to `0%` discount rate (undiscounted nominal) with `3%` (`19.60×`) / `5%` (`15.37×`) social discount toggles in Deep Dive.
 
 ### Commercial Launch Blockers
 
