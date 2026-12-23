@@ -344,7 +344,7 @@ def test_eight_city_global_pipeline_consistency(city):
     from climate_engine.api.physics.economics import compute_hybrid_economic_loss
     from climate_engine.api.physics.koppen import koppen_to_macro
     from climate_engine.api.physics.mortality import _gasparrini_mortality
-    from climate_engine.services.cmip6_service import _ipcc_deterministic_projection
+    from offline_fallbacks import ipcc_deterministic_projection as _ipcc_deterministic_projection
 
     baseline = {
         "annual_mean_c": city["ann_mean"],
@@ -400,7 +400,7 @@ def test_eight_city_global_pipeline_consistency(city):
 def test_new_delhi_unification_bounds_and_warming_delta():
     """Verify New Delhi resolves to full metro coordinates/pop/bounds (>800 hexes) and realistic 2050 warming."""
     from climate_engine.api._helpers import _CITY_COORDS, _coords_vault_key, _generate_hex_grid_data
-    from climate_engine.services.cmip6_service import _ipcc_deterministic_projection
+    from offline_fallbacks import ipcc_deterministic_projection as _ipcc_deterministic_projection
     from climate_engine.services.socioeconomic import _city_vault_key, fetch_live_socioeconomics
 
     key = _coords_vault_key("New Delhi, India")

@@ -1,13 +1,16 @@
 """
-tests/test_resilience.py — Offline tests for the never-fail fallback tiers that
-guarantee the engine serves every location on Earth (no network required).
+tests/test_resilience.py — Offline tests for socioeconomic caps and test-only
+offline helper invariants (production code raises ScientificDataUnavailableError
+instead of silently substituting fallbacks).
 """
 from __future__ import annotations
 
 import pytest
 
-from climate_engine.services.cmip6_service import _ipcc_deterministic_projection
-from climate_engine.api.physics.koppen import _latitude_only_macro
+from offline_fallbacks import (
+    ipcc_deterministic_projection as _ipcc_deterministic_projection,
+    latitude_only_macro as _latitude_only_macro,
+)
 from climate_engine.services.socioeconomic.population import validate_census_data
 
 
@@ -19,6 +22,7 @@ def test_census_cap_accepts_greater_tokyo():
     assert not validate_census_data(41_000_000, "bad")   # implausibly large
     assert not validate_census_data(4_749, "tiny")        # below 10k floor
 
+
 _BASELINE = {"tx5d_baseline_c": 33.0, "hw_days_baseline": 18.0, "annual_mean_c": 17.0}
 
 
@@ -27,7 +31,6 @@ def test_ipcc_fallback_projection_satisfies_invariants(ssp):
     p2030 = _ipcc_deterministic_projection(_BASELINE, ssp, 2030, 1.3, 0.0)
     p2050 = _ipcc_deterministic_projection(_BASELINE, ssp, 2050, 1.3, 0.0)
     base = _BASELINE["tx5d_baseline_c"]
-    # Never below baseline, monotonic, within IPCC-plausible bounds.
     assert p2030["tx5d_c"] >= base
     assert p2050["tx5d_c"] >= p2030["tx5d_c"] >= base
     assert 0.0 <= (p2050["tx5d_c"] - base) <= 6.0

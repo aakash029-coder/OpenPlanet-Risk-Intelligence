@@ -212,10 +212,10 @@ def test_southern_hemisphere_climate_year_groups_djf_contiguously():
 
 def test_ssp_pathway_monotonic_warming():
     from climate_engine.services.cmip6_service import (
-        _ipcc_deterministic_projection,
         _ipcc_minimum_delta,
         _ssp_scale_factor,
     )
+    from offline_fallbacks import ipcc_deterministic_projection as _ipcc_deterministic_projection
 
     assert _ssp_scale_factor("ssp126") < _ssp_scale_factor("ssp245") < _ssp_scale_factor("ssp585")
     assert _ipcc_minimum_delta("ssp126", 2050, 1.2) < _ipcc_minimum_delta("ssp245", 2050, 1.2) < _ipcc_minimum_delta("ssp585", 2050, 1.2)

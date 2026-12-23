@@ -229,7 +229,9 @@ def test_all_three_endpoints_share_single_source_of_truth(cfg):
         assert p[field] is not None, f"/api/predict stripped canonical field {field}"
         assert p[field] == c[field] == r[field], f"Drift across endpoints on {field}"
 
-    assert p["confidence"]["tier"] == c["confidence"]["tier"] == r["confidence"]["tier"] == "HIGH"
+    assert p["confidence"]["tier"] == c["confidence"]["tier"] == "HIGH"
+    assert r["confidence"]["tier"] == "MODERATE"
+    assert r["confidence"]["historical_data_available"] is None
 
     # Real 2040 horizon and identical numeric/audit values on all three endpoints
     # (audit_trail.confidence.historical_data_available is intentionally None when include_eras=False)
@@ -283,3 +285,45 @@ def test_adaptation_multipliers_golden_values():
     assert (round(chennai_c, 3), round(chennai_a, 3)) == (0.950, 1.000)
     assert (round(cairo_c, 3), round(cairo_a, 3)) == (0.800, 1.441)
     assert (round(pune_c, 3), round(pune_a, 3)) == (0.950, 1.000)
+
+
+def test_partial_cmip6_ensemble_raises_unavailable():
+    from climate_engine.services import cmip6_service as cs
+
+    fake_daily = {
+        "time": [f"{y}-06-15" for y in range(2011, 2051)],
+        "temperature_2m_max": [35.0] * 40,
+        "temperature_2m_mean": [28.0] * 40,
+        "dew_point_2m_mean": [22.0] * 40,
+    }
+    baseline = {
+        "p95_threshold_c": 34.0,
+        "annual_mean_c": 27.0,
+        "tx5d_baseline_c": 35.0,
+        "txx_baseline_c": 36.0,
+        "hw_days_baseline": 10.0,
+    }
+    # One model returns valid data, second model returns None -> MUST raise
+    call_count = 0
+
+    async def one_model_fails(lat, lng, model, client):
+        nonlocal call_count
+        call_count += 1
+        return fake_daily if call_count == 1 else None
+
+    with patch.object(cs, "_fetch_cmip6_model_full", side_effect=one_model_fails):
+        with pytest.raises(ScientificDataUnavailableError, match="Incomplete CMIP6 ensemble"):
+            asyncio.run(cs.fetch_cmip6_projection(13.04, 80.19, "SSP2-4.5", 2050, baseline))
+
+
+def test_koppen_and_wetbulb_rh_raise_on_era5_failure():
+    from climate_engine.api.physics import koppen, wetbulb
+
+    with patch.object(koppen, "fetch_era5_monthly_normals", new=AsyncMock(side_effect=ValueError("boom"))):
+        with pytest.raises(ScientificDataUnavailableError):
+            asyncio.run(koppen.classify_koppen_live(13.04, 80.19, ann_mean_c=28.0, rh_p95=80.0, p95_temp_c=36.0))
+
+    with patch("climate_engine.services.cmip6_service.fetch_era5_bundle", new=AsyncMock(side_effect=ValueError("boom"))):
+        wetbulb._ERA5_CACHE.clear()
+        with pytest.raises(ScientificDataUnavailableError):
+            asyncio.run(wetbulb._fetch_era5_humidity_p95(13.04, 80.19))
