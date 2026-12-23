@@ -57,6 +57,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       lang="en"
       className={`${ibmPlexSans.variable} ${notoSansMono.variable} ${newsreader.variable}`}
     >
+      <head>
+        <link rel="preconnect" href="https://basemaps.cartocdn.com" crossOrigin="anonymous" />
+        <link rel="dns-prefetch" href="https://basemaps.cartocdn.com" />
+      </head>
       <body className="font-sans antialiased min-h-screen overflow-x-hidden selection:bg-white/[0.10]"
             style={{ color: 'var(--text)', background: 'var(--canvas)' }}>
 

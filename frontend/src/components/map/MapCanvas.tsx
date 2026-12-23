@@ -19,8 +19,7 @@ const EMPTY_FC: HexGeoJsonCollection = { type: 'FeatureCollection', features: []
 
 export interface MapCanvasProps {
   mapRef: React.RefObject<MapRef | null>;
-  viewState: ViewState;
-  onMove: (vs: ViewState) => void;
+  initialViewState: ViewState;
   isVisible?: boolean;
   isLoading: boolean;
   isInitialized: boolean;
@@ -43,8 +42,7 @@ export interface MapCanvasProps {
 
 const MapCanvas = React.memo(function MapCanvas({
   mapRef,
-  viewState,
-  onMove,
+  initialViewState,
   isVisible = true,
   isLoading,
   isInitialized,
@@ -200,31 +198,47 @@ const MapCanvas = React.memo(function MapCanvas({
         boundMapRef.current = mlMap;
 
         const onStyleReady = () => syncHexData(mlMap);
+        let hoverRaf = 0;
+        let pendingHover: { object: H3Datum; x: number; y: number } | null = null;
+        let lastHoverHex = '';
+
+        const flushHover = () => {
+          hoverRaf = 0;
+          onHexHoverRef.current(pendingHover);
+        };
 
         const onMouseMove = (e: MapLayerMouseEvent) => {
           const feat = e.features?.[0];
           if (!feat || !feat.properties) {
-            onHexHoverRef.current(null);
+            lastHoverHex = '';
+            pendingHover = null;
+            if (!hoverRaf) hoverRaf = requestAnimationFrame(flushHover);
             return;
           }
           const h3Id = String(feat.properties.h3 ?? '');
           const tempC = Number(feat.properties.temp_c ?? 0);
-          mlMap.getCanvas().style.cursor = 'pointer';
-          try {
-            if (mlMap.getLayer(HEX_HOVER_LAYER_ID)) {
-              mlMap.setFilter(HEX_HOVER_LAYER_ID, ['==', ['get', 'h3'], h3Id]);
+          if (h3Id !== lastHoverHex) {
+            lastHoverHex = h3Id;
+            mlMap.getCanvas().style.cursor = 'pointer';
+            try {
+              if (mlMap.getLayer(HEX_HOVER_LAYER_ID)) {
+                mlMap.setFilter(HEX_HOVER_LAYER_ID, ['==', ['get', 'h3'], h3Id]);
+              }
+            } catch {
+              // Safe guard during style transitions
             }
-          } catch {
-            // Safe guard during style transitions
           }
-          onHexHoverRef.current({
+          pendingHover = {
             object: { hex: h3Id, risk: 0, temp_c: tempC },
             x: e.point.x,
             y: e.point.y,
-          });
+          };
+          if (!hoverRaf) hoverRaf = requestAnimationFrame(flushHover);
         };
 
         const onMouseLeave = () => {
+          lastHoverHex = '';
+          pendingHover = null;
           mlMap.getCanvas().style.cursor = '';
           try {
             if (mlMap.getLayer(HEX_HOVER_LAYER_ID)) {
@@ -233,11 +247,18 @@ const MapCanvas = React.memo(function MapCanvas({
           } catch {
             // Safe guard
           }
-          onHexHoverRef.current(null);
+          if (!hoverRaf) hoverRaf = requestAnimationFrame(flushHover);
+        };
+
+        // Immediately yield scripted fitBounds/flyTo transitions to user gestures
+        const onUserInteract = () => {
+          mlMap.stop();
         };
 
         mlMap.on('load', onStyleReady);
         mlMap.on('style.load', onStyleReady);
+        mlMap.on('dragstart', onUserInteract);
+        mlMap.on('wheel', onUserInteract);
         mlMap.on('mousemove', HEX_FILL_LAYER_ID, onMouseMove);
         mlMap.on('mouseleave', HEX_FILL_LAYER_ID, onMouseLeave);
       }
@@ -344,15 +365,10 @@ const MapCanvas = React.memo(function MapCanvas({
         attributionControl={false}
         canvasContextAttributes={{ preserveDrawingBuffer: true }}
         reuseMaps
-        longitude={viewState.longitude}
-        latitude={viewState.latitude}
-        zoom={viewState.zoom}
-        pitch={viewState.pitch}
-        bearing={viewState.bearing}
+        initialViewState={initialViewState}
         onLoad={(evt) => {
           attachMapListeners(evt.target as unknown as MapLibreMap);
         }}
-        onMove={({ viewState: vs }) => onMove(vs as ViewState)}
         onClick={() => {
           if (attribOpen) setAttribOpen(false);
         }}

@@ -312,7 +312,7 @@ export default function CompareModule({ baseTarget }: { baseTarget: string }) {
     const localMatches = cached ?? searchLocalCities(q, 8);
     setSuggestions2(localMatches);
 
-    if (q.length < 3 || cached) {
+    if (q.length < 2 || cached) {
       setIsSearchingRemote2(false);
       return;
     }
@@ -339,7 +339,7 @@ export default function CompareModule({ baseTarget }: { baseTarget: string }) {
           setIsSearchingRemote2(false);
         }
       }
-    }, 180);
+    }, 150);
 
     return () => {
       clearTimeout(timer);

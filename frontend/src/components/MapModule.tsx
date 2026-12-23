@@ -1,5 +1,6 @@
 'use client';
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import dynamic from 'next/dynamic';
 import { useClimateData, type CityClimateData } from '@/context/ClimateDataContext';
 import { type MapRef } from 'react-map-gl/maplibre';
 import { fmtLoss } from './MapHelpers';
@@ -10,7 +11,11 @@ import MapCanvas from './map/MapCanvas';
 import HistoricalErasPanel from './map/HistoricalErasPanel';
 import CityUrbanProfile from './CityUrbanProfile';
 import type { UrbanProfileData } from '@/types/climate';
-import DerivationModal, { type DerivationSectionData } from './ui/DerivationModal';
+import type { DerivationSectionData } from './ui/DerivationModal';
+
+const DerivationModal = dynamic(() => import('./ui/DerivationModal'), { ssr: false });
+
+const INITIAL_MAP_VIEW_STATE = { longitude: 0, latitude: 20, zoom: 1.8, pitch: 0, bearing: 0 };
 import { buildHexGeoJson, computeColorScaleDomain, type H3Datum } from './map/hexLayer';
 import type { ExportOpenDataPayload } from '@/lib/exportOpenData';
 import { mergeDashboardUrlInPlace, parseDashboardUrlState } from '@/lib/urlState';
@@ -54,7 +59,6 @@ const MapModule = React.memo(function MapModule({
   const remoteAbortRef = useRef<AbortController | null>(null);
   const predictAbortRef = useRef<AbortController | null>(null);
   const activeQueryRef = useRef<string>('');
-  const [viewState, setViewState] = useState<ViewState>({ longitude: 0, latitude: 20, zoom: 1.8, pitch: 0, bearing: 0 });
 
   const [ssp, setSsp] = useState('SSP2-4.5');
   const [year, setYear] = useState('2050');
@@ -311,6 +315,7 @@ const MapModule = React.memo(function MapModule({
       return;
     }
 
+    // Tier 1: 0ms synchronous local suggestions so dropdown responds immediately
     const cached = getCachedSuggestions(q);
     if (cached) {
       setSuggestions(cached);
@@ -318,7 +323,10 @@ const MapModule = React.memo(function MapModule({
       return;
     }
 
-    // Strict 11,117-city GHS-UCDB search via /api/geocode-search -> /api/cities/search
+    const localMatches = searchLocalCities(q, 8);
+    setSuggestions(localMatches);
+
+    // Tier 2: debounced background remote merge from 11,117-city UCDB search
     if (remoteAbortRef.current) {
       remoteAbortRef.current.abort();
     }
@@ -330,19 +338,18 @@ const MapModule = React.memo(function MapModule({
       try {
         const remoteResults = await fetchRemoteGeocodeCandidates(q, controller.signal);
         if (activeQueryRef.current === q && !controller.signal.aborted) {
-          setSuggestions(remoteResults);
-          setCachedSuggestions(q, remoteResults);
+          const merged = mergeSuggestions(localMatches, remoteResults, 8);
+          setSuggestions(merged);
+          setCachedSuggestions(q, merged);
         }
       } catch {
-        if (activeQueryRef.current === q && !controller.signal.aborted) {
-          setSuggestions([]);
-        }
+        // Keep Tier 1 local matches intact on network error/abort
       } finally {
         if (activeQueryRef.current === q) {
           setIsSearchingRemote(false);
         }
       }
-    }, 220);
+    }, 150);
 
     return () => {
       clearTimeout(timer);
@@ -367,7 +374,8 @@ const MapModule = React.memo(function MapModule({
             {
               padding: { top: 88, right: 64, bottom: 112, left: 48 },
               maxZoom: 12,
-              duration: 900,
+              duration: 580,
+              essential: true,
             },
           );
         } catch { /* fitBounds failed */ }
@@ -476,7 +484,7 @@ const MapModule = React.memo(function MapModule({
       setSelectedCity(lockedCity); setSearchQuery(cleanName); writeShareUrl(cleanName, resolvedLat, resolvedLng);
       const hexList = (data.hexGrid as Array<{ hex_id: string; position: [number, number]; risk_weight?: number; temp_c?: number }>) || [];
       if (hexList.length === 0 && resolvedLat !== 0 && resolvedLng !== 0) {
-        mapRef.current?.flyTo({ center: [resolvedLng, resolvedLat], zoom: 10, duration: 1200 });
+        mapRef.current?.flyTo({ center: [resolvedLng, resolvedLat], zoom: 10, duration: 580, essential: true });
       }
       const aiPayload = (data.aiAnalysis as Record<string, string>) ?? null;
       setHexData(hexList); setAuditTrail((data.auditTrail as Record<string, unknown>) ?? null); setAiAnalysis(aiPayload); setPrimaryAiAnalysis(aiPayload);
@@ -806,7 +814,7 @@ const MapModule = React.memo(function MapModule({
         />
         <div className="order-1 lg:order-2 flex-1 flex flex-col min-w-0 min-h-0 w-full h-[52vh] min-h-[340px] lg:h-auto lg:min-h-[600px]">
           <MapCanvas
-            mapRef={mapRef} viewState={viewState} onMove={setViewState}
+            mapRef={mapRef} initialViewState={INITIAL_MAP_VIEW_STATE}
             isVisible={isVisible}
             isLoading={isLoading} isInitialized={isInitialized} isMobile={isMobile}
             mapInteractive={mapInteractive} hexGeoJson={hexGeoJson} onHexHover={setHoveredHex} selectedCity={selectedCity}
@@ -885,23 +893,25 @@ const MapModule = React.memo(function MapModule({
         />
       </div>
 
-      <DerivationModal
-        open={Boolean(auditOpen && (currentProjection?.audit_trail?.[auditKey] ?? auditTrail?.[auditKey]))}
-        onClose={() => setAuditOpen(false)}
-        kind={auditKey}
-        data={(currentProjection?.audit_trail?.[auditKey] ?? auditTrail?.[auditKey] ?? null) as DerivationSectionData | null}
-        cityName={selectedCity?.locationQuery || selectedCity?.name}
-        year={year}
-        ssp={ssp}
-        computedValue={
-          auditKey === 'mortality'
-            ? currentProjection?.attributable_deaths
-            : auditKey === 'economics'
-            ? currentProjection?.economic_decay_usd
-            : currentProjection?.wbt_max_c
-        }
-        scopeOverride={auditKey === 'economics' ? (currentProjection?.loss_scope ?? predictLossMeta?.scope ?? null) : null}
-      />
+      {auditOpen && Boolean(currentProjection?.audit_trail?.[auditKey] ?? auditTrail?.[auditKey]) && (
+        <DerivationModal
+          open={true}
+          onClose={() => setAuditOpen(false)}
+          kind={auditKey}
+          data={(currentProjection?.audit_trail?.[auditKey] ?? auditTrail?.[auditKey] ?? null) as DerivationSectionData | null}
+          cityName={selectedCity?.locationQuery || selectedCity?.name}
+          year={year}
+          ssp={ssp}
+          computedValue={
+            auditKey === 'mortality'
+              ? currentProjection?.attributable_deaths
+              : auditKey === 'economics'
+              ? currentProjection?.economic_decay_usd
+              : currentProjection?.wbt_max_c
+          }
+          scopeOverride={auditKey === 'economics' ? (currentProjection?.loss_scope ?? predictLossMeta?.scope ?? null) : null}
+        />
+      )}
     </div>
   );
 });

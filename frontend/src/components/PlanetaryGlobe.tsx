@@ -55,7 +55,7 @@ export default function PlanetaryGlobe() {
       };
 
       let size = getSize();
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
 
       globe = createGlobe(canvas, {
         devicePixelRatio: dpr,

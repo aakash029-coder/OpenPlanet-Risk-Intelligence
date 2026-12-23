@@ -54,8 +54,9 @@ async def climate_risk(request: Request, req: ClimateRiskRequest, response: Resp
 
 
 @router.get("/api/cities/search", tags=["Geocoding"])
-async def search_ucdb_cities(q: str = "", limit: int = 10):
+async def search_ucdb_cities(response: Response, q: str = "", limit: int = 10):
     """Strict 11,117-city search over GHS-UCDB R2024A (zero external geocoders)."""
+    response.headers["Cache-Control"] = "public, max-age=86400"
     store = get_ucdb_store()
     return {"results": store.search_cities(q, limit=limit)}
 

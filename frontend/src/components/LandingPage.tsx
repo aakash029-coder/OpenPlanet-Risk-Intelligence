@@ -1,10 +1,13 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import dynamic from 'next/dynamic';
 import { ArrowRight } from 'lucide-react';
+
+const ORBITAL_EARTH_BLUR_DATA_URL =
+  'data:image/webp;base64,UklGRmoAAABXRUJQVlA4IF4AAABQAgCdASoQAAwAA4BaJZQCw7EfmqeW05GaLAAA/vb0Kz2yzg0S4hfYsdl7Gr1uqNH9/vxcmuz11BnOOyzHwDSUqlNXOtfbwZ99SbEwJmC84vKlyxT8SEwRCPvGAAAA';
 
 const PlanetaryGlobe = dynamic(() => import('./PlanetaryGlobe'), {
   ssr: false,
@@ -130,6 +133,17 @@ const BACKTEST_EVENTS = [
 ];
 
 export default function LandingPage() {
+  // Fire-and-forget session-scoped warm-up ping so the climate engine wakes up before Analyze City
+  useEffect(() => {
+    try {
+      if (sessionStorage.getItem('op_engine_warmed')) return;
+      sessionStorage.setItem('op_engine_warmed', '1');
+      void fetch('/api/engine?endpoint=/health', { method: 'GET' }).catch(() => {});
+    } catch {
+      /* sessionStorage unavailable */
+    }
+  }, []);
+
   return (
     <div className="w-full bg-[#07090D] text-[#F3F6FA]">
       {/* ── HERO SECTION (Calibrated satellite map strictly inside hero + multi-stop directional scrim) ── */}
@@ -188,6 +202,7 @@ export default function LandingPage() {
               <div className="grid grid-cols-2 sm:inline-flex items-center gap-2.5 sm:gap-3 pt-0.5">
                 <Link
                   href="/dashboard"
+                  prefetch={true}
                   className="h-11 px-3 sm:px-6 rounded-md bg-[#F8FAFC] hover:bg-white text-[#07090D] font-sans font-semibold text-[13px] sm:text-sm inline-flex items-center justify-center gap-1.5 sm:gap-2 whitespace-nowrap transition-colors"
                 >
                   <span>Analyze City</span>
@@ -367,9 +382,17 @@ export default function LandingPage() {
           {/* Left Column: Cropped Edge-to-Edge Orbital Visual + Caption Bar */}
           <div className="rounded-xl border border-white/[0.08] overflow-hidden bg-[#07090D] shadow-2xl flex flex-col">
             <div className="relative overflow-hidden aspect-[16/10] sm:aspect-[4/3] w-full bg-[#07090D]">
-              <img
-                src="/earth-orbital-pipeline.png"
+              <Image
+                src="/earth-orbital-pipeline.webp"
                 alt="Global Earth orbital observation coverage spanning climate biomes"
+                width={960}
+                height={720}
+                quality={80}
+                sizes="(max-width: 1024px) 100vw, 50vw"
+                placeholder="blur"
+                blurDataURL={ORBITAL_EARTH_BLUR_DATA_URL}
+                loading="eager"
+                decoding="async"
                 className="w-full h-full object-cover object-center scale-[1.06] block"
               />
             </div>
@@ -396,7 +419,7 @@ export default function LandingPage() {
                 OpenPlanet is an open-source, edge-computed physical climate risk engine built so urban planners, public health researchers, journalists, and citizens can inspect localized heat exposure across 11,117 verified global urban centres (EC JRC GHS-UCDB R2024A + World Bank WDI Nominal USD)—from dense mega-cities to small coastal municipalities—without institutional subscriptions or proprietary opaque scores.
               </p>
               <p>
-                Every projection runs live against public Copernicus ERA5 archives and CMIP6 ensembles, adapts dynamically to each city&apos;s latitude, elevation, and Köppen climate biome, and exposes its exact epidemiological and economic derivations right inside the interface.
+                Every projection runs live against public Copernicus ERA5 archives and CMIP6 2-model mean, adapts dynamically to each city&apos;s latitude, elevation, and Köppen climate biome, and exposes its exact epidemiological and economic derivations right inside the interface.
               </p>
             </div>
 
@@ -558,6 +581,7 @@ export default function LandingPage() {
           <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2.5 w-full lg:w-auto shrink-0">
             <Link
               href="/dashboard"
+              prefetch={true}
               className="w-full sm:w-auto h-11 px-5 rounded-md bg-[#F8FAFC] hover:bg-white text-[#07090D] font-sans font-semibold text-[13px] inline-flex items-center justify-center gap-2 whitespace-nowrap transition-colors"
             >
               <span>Launch Dashboard</span>
