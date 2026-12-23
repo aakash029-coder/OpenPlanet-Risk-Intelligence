@@ -27,6 +27,7 @@ const jsBody = exportSrc
   .replace(/const metricEntries:\s*Array<\[string,\s*number\s*\|\s*null,\s*string,\s*string\]>\s*=/, 'const metricEntries =')
   .replace(/const rows:\s*string\[\]\s*=/, 'const rows =')
   .replace(/export\s+function\s+buildExportGeoJson\(payload:\s*ExportOpenDataPayload\):\s*string\s*\{/, 'function buildExportGeoJson(payload) {')
+  .replace(/const EXPORT_LICENSE_LABEL =/, 'const EXPORT_LICENSE_LABEL =')
   .replace(/type:\s*'Feature'\s+as\s+const,/g, "type: 'Feature',")
   .replace(/type:\s*'Polygon'\s+as\s+const,/g, "type: 'Polygon',")
   .replace(/export\s+function\s+triggerFileDownload[\s\S]*/, '');
@@ -74,10 +75,13 @@ test('filename builders produce deterministic clean slugs', () => {
   );
 });
 
+const EXPECTED_LICENSE =
+  'MIT (code) / Non-Commercial Research Only (upstream WHO GHO CC BY-NC-SA 3.0 IGO & Open-Meteo free tier; see DATA_LICENSE.md & /terms)';
+
 test('buildExportJson outputs open schema and attribution metadata', () => {
   const parsed = JSON.parse(buildExportJson(SAMPLE_PAYLOAD));
   assert.equal(parsed.schema, 'openplanet-climate-export/v1');
-  assert.equal(parsed.license, 'CC-BY-4.0');
+  assert.equal(parsed.license, EXPECTED_LICENSE);
   assert.equal(parsed.coordinate_reference_system, 'WGS84 (EPSG:4326)');
   assert.equal(parsed.location.city, 'New Delhi, India');
   assert.equal(parsed.hexCells.length, 2);
@@ -89,7 +93,9 @@ test('buildExportCsv produces strictly rectangular RFC 4180 CSV rows', () => {
   const lines = csv.trim().split('\n');
   assert.equal(lines.length, 1 + 1 + 5 + 2); // header + metadata + 5 summary metrics + 2 hex cells
   assert.match(lines[0], /^record_type,city,lat,lng,year,ssp,koppen_code/);
-  assert.match(lines[1], /^metadata,"New Delhi, India",28\.613900,77\.209000,2050,SSP2-4\.5,BSh,15,20,,export_metadata,CC-BY-4\.0,license,"license=CC-BY-4\.0; crs=WGS84; confidence_tier=MODERATE; sources=Copernicus ERA5, CMIP6 WCRP, Uber H3, OpenStreetMap ODbL"$/);
+  assert.ok(lines[1].startsWith('metadata,"New Delhi, India",28.613900,77.209000,2050,SSP2-4.5,BSh,15,20,,export_metadata,'));
+  assert.ok(lines[1].includes('Non-Commercial Research Only (upstream WHO GHO CC BY-NC-SA 3.0 IGO & Open-Meteo free tier'));
+  assert.ok(lines[1].includes('sources=Copernicus ERA5, CMIP6 WCRP, WHO GHO, GHS-UCDB R2024A, Uber H3, OpenStreetMap ODbL'));
   assert.match(lines[2], /^summary,"New Delhi, India",28\.613900,77\.209000,2050,SSP2-4\.5,BSh,15,20,,peak_txx_c,44\.2,degC,/);
   assert.match(lines[lines.length - 1], /^hex_cell,"New Delhi, India".*893da104b03ffff,hex_peak_txx_c,43\.7,degC,risk_weight=0\.74/);
 });
@@ -108,6 +114,7 @@ test('buildExportGeoJson outputs valid RFC 7946 closed Polygon rings from H3 ind
   assert.equal(first.properties.h3_resolution, 8);
   assert.equal(geo.features[1].properties.h3_resolution, 9);
   assert.equal(first.properties.koppen_code, 'BSh');
+  assert.equal(geo.metadata.license, EXPECTED_LICENSE);
 });
 
 test('buildExportGeoJson falls back cleanly to a Point Feature when hexes is empty', () => {
