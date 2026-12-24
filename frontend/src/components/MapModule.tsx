@@ -375,8 +375,8 @@ const MapModule = React.memo(function MapModule({
           mapRef.current?.fitBounds(
             [[minLng, minLat], [maxLng, maxLat]],
             {
-              padding: { top: 88, right: 64, bottom: 112, left: 48 },
-              maxZoom: 12,
+              padding: { top: 28, right: 28, bottom: 76, left: 28 },
+              maxZoom: 12.5,
               duration: 580,
               essential: true,
             },
@@ -487,7 +487,7 @@ const MapModule = React.memo(function MapModule({
       setSelectedCity(lockedCity); setSearchQuery(cleanName); writeShareUrl(cleanName, resolvedLat, resolvedLng);
       const hexList = (data.hexGrid as Array<{ hex_id: string; position: [number, number]; risk_weight?: number; temp_c?: number }>) || [];
       if (hexList.length === 0 && resolvedLat !== 0 && resolvedLng !== 0) {
-        mapRef.current?.flyTo({ center: [resolvedLng, resolvedLat], zoom: 10, duration: 580, essential: true });
+        mapRef.current?.flyTo({ center: [resolvedLng, resolvedLat], zoom: 11, duration: 580, essential: true });
       }
       const aiPayload = (data.aiAnalysis as Record<string, string>) ?? null;
       setHexData(hexList); setAuditTrail((data.auditTrail as Record<string, unknown>) ?? null); setAiAnalysis(aiPayload); setPrimaryAiAnalysis(aiPayload);
@@ -680,12 +680,14 @@ const MapModule = React.memo(function MapModule({
     }));
   }, [hexData, canopy, coolRoof, biomeCoolingParams, activeAdaptationLat, currentProjection, primaryData, predictUrbanProfile]);
 
-  // Fixed to the unmitigated hex temperature domain so baseline and mitigated states remain comparable
+  // Shift legend domain by active adaptation cooling offset so legend ticks match live Peak TXx & hover tooltips
   const colorScaleDomain = useMemo(() => {
     const fallbackTxx = currentProjection?.peak_txx_c ?? currentProjection?.peak_tx5d_c ?? 25.0;
     const baseTemps = hexData.map((d) => (typeof d.temp_c === 'number' ? d.temp_c : fallbackTxx));
-    return computeColorScaleDomain(baseTemps, backendDomain);
-  }, [hexData, backendDomain, currentProjection]);
+    const cooledTemps = h3Data.map((d) => d.temp_c);
+    const activeTemps = cooledTemps.length > 0 ? cooledTemps : baseTemps;
+    return computeColorScaleDomain(activeTemps, backendDomain);
+  }, [hexData, h3Data, backendDomain, currentProjection]);
 
   const hexGeoJson = useMemo(
     () => buildHexGeoJson(h3Data, colorScaleDomain),

@@ -452,7 +452,7 @@ const MapCanvas = React.memo(function MapCanvas({
         <div
           draggable={false}
           onDragStart={(e) => e.preventDefault()}
-          className="absolute bottom-4 left-3 z-[45] bg-[#0B0F17]/95 px-2.5 py-2 md:px-3 md:py-2.5 rounded-[4px] origin-bottom-left scale-90 md:scale-100 border border-white/[0.12] shadow-xl select-none"
+          className="absolute bottom-7 left-3 z-[45] bg-[#0B0F17]/95 px-2.5 py-2 md:px-3 md:py-2.5 pb-2.5 md:pb-3 rounded-[4px] origin-bottom-left scale-90 md:scale-100 border border-white/[0.12] shadow-xl select-none"
         >
           <p className="font-sans font-medium tabular-nums mb-1 text-[11px] text-slate-200">
             Peak TXx (°C) · {year} · {ssp}

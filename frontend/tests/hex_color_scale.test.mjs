@@ -20,6 +20,7 @@ new Function('exports', 'module', 'require', transpiled)(hexMod.exports, hexMod,
 });
 const {
   computeColorScaleDomain,
+  shiftColorScaleDomain,
   tempToRgba,
   tempToCssColor,
   getLegendStops,
@@ -85,9 +86,15 @@ test('scientific 4-stop thermal ramp matches teal-gold-coral-crimson anchors and
   }
 });
 
-test('Phase 2A locks unmitigated legend domain, warm-biome branch prose, and ErrorBoundary exits', () => {
+test('Phase 2A locks legend cooling sync, warm-biome branch prose, and ErrorBoundary exits', () => {
+  const shifted = shiftColorScaleDomain([32.0, 36.0], 0.4);
+  assert.deepEqual(shifted, [31.6, 35.6]);
+  const shiftedStops = getLegendStops(shifted);
+  assert.equal(shiftedStops[0].label, '31.6°');
+  assert.equal(shiftedStops[4].label, '35.6°');
+
   const mapSrc = fs.readFileSync(path.join(srcRoot, 'components/MapModule.tsx'), 'utf-8');
-  assert.ok(!mapSrc.includes('backendDomain[0] - cooling'), 'colorScaleDomain must remain fixed to unmitigated range');
+  assert.ok(mapSrc.includes('const cooledTemps = h3Data.map'), 'colorScaleDomain must track active cooled hex temps');
 
   const cmpSrc = fs.readFileSync(path.join(srcRoot, 'components/dashboard/CompareTable.tsx'), 'utf-8');
   assert.ok(cmpSrc.includes("isWarmBiome ? 'acute-shock' : 'temperate acute-shock'"));

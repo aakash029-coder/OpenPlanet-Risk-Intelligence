@@ -138,7 +138,12 @@ export function formatAdaptationReason(
   const isUnknownWs = waterStressStatus === 'unknown' || waterStressScore == null;
   if (!isUnknownWs) return reason;
   // Defensively remove any legacy "1.5/5" placeholder text coming from older cached parquet rows
+  // and emit clean natural prose when Aqueduct 4.0 coverage is unavailable.
   return reason
+    .replace(
+      /Tree canopy\s*\(([^)]+)\)\s*and\s*(?:baseline\s+)?(?:manageable\s+)?(?:water stress|Aqueduct 4\.0 water-stress coverage).*?\bare\s+relatively\s+balanced\./gi,
+      'Tree canopy is $1 (Aqueduct 4.0 water-stress coverage unavailable).',
+    )
     .replace(
       /\b(?:while|and)\s+(?:baseline\s+)?(?:manageable\s+)?water stress\s+is\s+(?:manageable\s+)?\(?\s*1\.5\/5\s*\)?/gi,
       '; Aqueduct 4.0 water-stress coverage is unavailable for this area',

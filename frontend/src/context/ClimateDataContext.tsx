@@ -335,21 +335,31 @@ export function formatWBT(wbt: number): string {
 }
 
 /**
- * Format economic loss with confidence interval (±8%)
- * Best-practice statistics — not a point estimate.
- * Formats values below $1,000,000 in thousands ($161K – $189K) instead of rounding to $0M – $0M.
- * Leaves everything above $1M unchanged.
+ * Format economic loss with assumed sensitivity band (±8%).
+ * Uses 2 decimals for $B and $M so bands like $2.12M ±8% render "$1.95M – $2.29M"
+ * instead of collapsing to "$2M – $2M", and guards $K bands against identical strings.
  */
 export function formatEconomicRange(usd: number): string {
-  const low  = usd * 0.92;
+  const low = usd * 0.92;
   const high = usd * 1.08;
-  const fmt  = (v: number) => {
+  const fmt = (v: number, kDecimals = 0) => {
     if (v >= 1e9) return `$${(v / 1e9).toFixed(2)}B`;
-    if (v >= 1e6) return `$${(v / 1e6).toFixed(0)}M`;
-    if (v > 0) return `$${(v / 1e3).toFixed(0)}K`;
+    if (v >= 1e6) return `$${(v / 1e6).toFixed(2)}M`;
+    if (v >= 1e3) return `$${(v / 1e3).toFixed(kDecimals)}K`;
+    if (v > 0) return `$${Math.round(v).toLocaleString('en-US')}`;
     return '$0';
   };
-  return `${fmt(low)} – ${fmt(high)}`;
+  let loStr = fmt(low, 0);
+  let hiStr = fmt(high, 0);
+  if (usd > 0 && loStr === hiStr && high < 1e6) {
+    loStr = fmt(low, 1);
+    hiStr = fmt(high, 1);
+    if (loStr === hiStr) {
+      loStr = `$${Math.round(low).toLocaleString('en-US')}`;
+      hiStr = `$${Math.round(high).toLocaleString('en-US')}`;
+    }
+  }
+  return `${loStr} – ${hiStr}`;
 }
 
 /**

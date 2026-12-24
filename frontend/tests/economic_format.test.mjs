@@ -19,7 +19,7 @@ if (!fnMatch) {
 
 const jsCode = fnMatch[0]
   .replace('export function formatEconomicRange(usd: number): string', 'function formatEconomicRange(usd)')
-  .replace('(v: number)', '(v)');
+  .replace('(v: number, kDecimals = 0)', '(v, kDecimals = 0)');
 
 const formatEconomicRange = new Function(`${jsCode}; return formatEconomicRange;`)();
 
@@ -35,20 +35,23 @@ test('formatEconomicRange - values below $1M formatted in thousands ($161K – $
   assert.equal(formatEconomicRange(500000), '$460K – $540K');
 });
 
-test('formatEconomicRange - boundary crossing ($874K – $1M)', () => {
-  // $950,000 -> low: 874000 ($874K), high: 1026000 ($1M)
-  assert.equal(formatEconomicRange(950000), '$874K – $1M');
+test('formatEconomicRange - boundary crossing ($874K – $1.03M)', () => {
+  // $950,000 -> low: 874000 ($874K), high: 1026000 ($1.03M)
+  assert.equal(formatEconomicRange(950000), '$874K – $1.03M');
 });
 
-test('formatEconomicRange - values above $1M remain unchanged in millions ($M) and billions ($B)', () => {
-  // $2.4M (Quito) -> low: $2M, high: $3M
-  assert.equal(formatEconomicRange(2433659), '$2M – $3M');
-
-  // $60M (Bogota) -> low: $55M, high: $65M
-  assert.equal(formatEconomicRange(60000000), '$55M – $65M');
-
-  // $4.94B (Singapore) -> 2-decimal precision matching headline ($4.55B – $5.34B)
+test('formatEconomicRange - values above $1M use 2 decimals so $2.12M ±8% never collapses to $2M – $2M', () => {
+  assert.equal(formatEconomicRange(2120000), '$1.95M – $2.29M');
+  assert.equal(formatEconomicRange(2190000), '$2.01M – $2.37M');
+  assert.equal(formatEconomicRange(2433659), '$2.24M – $2.63M');
+  assert.equal(formatEconomicRange(60000000), '$55.20M – $64.80M');
   assert.equal(formatEconomicRange(4944243439), '$4.55B – $5.34B');
+});
+
+test('formatEconomicRange - small $K bands never collapse to identical low/high strings', () => {
+  const band = formatEconomicRange(4000);
+  const [lo, hi] = band.split(' – ');
+  assert.notEqual(lo, hi, `Expected distinct low/high for $4K, got: ${band}`);
 });
 
 test('formatEconomicRange - handles zero gracefully', () => {

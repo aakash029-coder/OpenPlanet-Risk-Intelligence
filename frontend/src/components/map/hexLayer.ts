@@ -117,6 +117,17 @@ export function tempToCssColor(tempC: number, domain: [number, number]): string 
 }
 
 /**
+ * Shift a thermal color-scale domain by an active adaptation cooling offset (°C).
+ */
+export function shiftColorScaleDomain(
+  domain: [number, number],
+  coolingOffsetC = 0,
+): [number, number] {
+  const c = Number.isFinite(coolingOffsetC) && coolingOffsetC > 0 ? coolingOffsetC : 0;
+  return [Number((domain[0] - c).toFixed(1)), Number((domain[1] - c).toFixed(1))];
+}
+
+/**
  * Generate 5 evenly spaced °C legend ticks matching the active `domain` and
  * colored by the exact `tempToCssColor` function used for hex fills.
  */

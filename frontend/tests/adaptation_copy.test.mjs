@@ -33,6 +33,24 @@ test('unknown water stress never renders 1.5/5 in adaptation recommendation copy
   const cleaned2 = formatAdaptationReason(stale2, null, 'unknown');
   assert.ok(!cleaned2.includes('1.5/5'), `Expected 1.5/5 removed, got: ${cleaned2}`);
 
+  const awkward1 =
+    'Tree canopy (24.5%) and Aqueduct 4.0 water-stress coverage (unavailable) are relatively balanced. Focus on preserving existing green cover and upgrading dark roofs (albedo 0.142) in dense hotspots.';
+  const fixed1 = formatAdaptationReason(awkward1, null, 'unknown');
+  assert.ok(!fixed1.includes('unavailable) are relatively balanced'), `Got awkward copy: ${fixed1}`);
+  assert.equal(
+    fixed1,
+    'Tree canopy is 24.5% (Aqueduct 4.0 water-stress coverage unavailable). Focus on preserving existing green cover and upgrading dark roofs (albedo 0.142) in dense hotspots.',
+  );
+
+  const awkward2 =
+    'Tree canopy (24.5%) and water stress (1.5/5) are relatively balanced. Focus on preserving existing green cover.';
+  const fixed2 = formatAdaptationReason(awkward2, null, 'unknown');
+  assert.ok(!fixed2.includes('1.5/5') && !fixed2.includes('are relatively balanced'), `Got awkward copy: ${fixed2}`);
+  assert.equal(
+    fixed2,
+    'Tree canopy is 24.5% (Aqueduct 4.0 water-stress coverage unavailable). Focus on preserving existing green cover.',
+  );
+
   // When water stress IS known, keep real score untouched
   const real = 'Baseline water stress is high (4.2/5) with low surface albedo.';
   assert.equal(formatAdaptationReason(real, 4.2, 'known'), real);
