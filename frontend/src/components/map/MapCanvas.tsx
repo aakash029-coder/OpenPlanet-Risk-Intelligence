@@ -6,7 +6,12 @@ import type { GeoJSONSource, Map as MapLibreMap, MapLayerMouseEvent } from 'mapl
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { Info } from 'lucide-react';
 import { cartoDarkStyle } from '../MapHelpers';
-import { getLegendStops, type H3Datum, type HexGeoJsonCollection } from './hexLayer';
+import {
+  getLegendStops,
+  THERMAL_GRADIENT_CSS,
+  type H3Datum,
+  type HexGeoJsonCollection,
+} from './hexLayer';
 
 type ViewState = { longitude: number; latitude: number; zoom: number; pitch: number; bearing: number };
 
@@ -117,11 +122,9 @@ const MapCanvas = React.memo(function MapCanvas({
                 'interpolate',
                 ['linear'],
                 ['zoom'],
-                8, 0.52,
-                10, 0.48,
-                11.5, 0.34,
-                13.5, 0.20,
-                15, 0.16,
+                8, 0.64,
+                11, 0.62,
+                14, 0.58,
               ],
             },
           },
@@ -136,14 +139,8 @@ const MapCanvas = React.memo(function MapCanvas({
             type: 'line',
             source: HEX_SOURCE_ID,
             paint: {
-              'line-color': [
-                'interpolate',
-                ['linear'],
-                ['zoom'],
-                10, 'rgba(7, 9, 13, 0.42)',
-                13.5, 'rgba(241, 245, 249, 0.22)',
-              ],
-              'line-width': ['interpolate', ['linear'], ['zoom'], 8, 0.45, 11, 0.85, 14, 0.9],
+              'line-color': 'rgba(255, 255, 255, 0.10)',
+              'line-width': ['interpolate', ['linear'], ['zoom'], 8, 0.45, 11, 0.55, 14, 0.65],
             },
           },
           firstLabelLayerId,
@@ -463,13 +460,19 @@ const MapCanvas = React.memo(function MapCanvas({
           <p className="font-sans mb-1.5 text-[10px] text-[#9AA5B4]">
             City-Scale Modelled Gradient (Not Street-Level LST)
           </p>
-          <div className="flex items-center gap-0">
-            {getLegendStops(colorScaleDomain).map(({ color, label }, idx) => (
-              <div key={`${idx}-${label}`} className="flex flex-col items-center">
-                <div className="w-8 h-2" style={{ background: color }} />
-                <span className="font-sans tabular-nums mt-1 text-[10.5px] text-slate-300">{label}</span>
-              </div>
-            ))}
+          <div className="w-[168px]">
+            <div
+              className="w-full h-2.5 rounded-full"
+              style={{ background: THERMAL_GRADIENT_CSS }}
+              aria-hidden="true"
+            />
+            <div className="flex items-center justify-between mt-1">
+              {getLegendStops(colorScaleDomain).map(({ label }, idx) => (
+                <span key={`${idx}-${label}`} className="font-sans tabular-nums text-[10px] text-slate-300">
+                  {label}
+                </span>
+              ))}
+            </div>
           </div>
           {selectedCity && (
             <p className="font-sans tabular-nums mt-2 pt-1.5 text-[10.5px] text-[#8b95a5] border-t border-[#1f2630]">

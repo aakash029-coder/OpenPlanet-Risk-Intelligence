@@ -310,6 +310,15 @@ class UcdbStore:
                     s = str(v or "").strip()
                     return s or None
 
+                raw_mit_reason = _opt_str("mitigation_reason")
+                if water_stress is None and raw_mit_reason and "1.5/5" in raw_mit_reason:
+                    raw_mit_reason = re.sub(
+                        r"\b(?:while|and|with)\s+(?:baseline\s+)?(?:manageable\s+)?water stress\s+(?:is\s+(?:manageable\s+)?)?\(?\s*1\.5/5\s*\)?",
+                        "— Aqueduct 4.0 water-stress coverage is unavailable for this area",
+                        raw_mit_reason,
+                        flags=re.IGNORECASE,
+                    ).replace("(1.5/5)", "").replace("1.5/5", "unavailable").strip()
+
                 rows.append({
                     "ucdb_id": int(cols["ucdb_id"][i]),
                     "city_name": city_name,
@@ -355,7 +364,7 @@ class UcdbStore:
                     "mitigation_primary_action": _opt_str("mitigation_primary_action"),
                     "mitigation_secondary_action": _opt_str("mitigation_secondary_action"),
                     "mitigation_priority": _opt_str("mitigation_priority"),
-                    "mitigation_reason": _opt_str("mitigation_reason"),
+                    "mitigation_reason": raw_mit_reason,
                     "max_feasible_canopy_increase_pct": _safe_float(cols.get("max_feasible_canopy_increase_pct", [None] * n)[i]),
                     "canopy_water_warning": canopy_warn,
                     "paintable_roof_fraction_cap": _safe_float(cols.get("paintable_roof_fraction_cap", [None] * n)[i]),

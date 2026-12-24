@@ -129,6 +129,70 @@ const AuditButton = ({ label, onClick }: { label: string; onClick: () => void })
   </button>
 );
 
+export function formatAdaptationReason(
+  reason?: string | null,
+  waterStressScore?: number | null,
+  waterStressStatus?: string | null,
+): string | null {
+  if (!reason) return null;
+  const isUnknownWs = waterStressStatus === 'unknown' || waterStressScore == null;
+  if (!isUnknownWs) return reason;
+  // Defensively remove any legacy "1.5/5" placeholder text coming from older cached parquet rows
+  return reason
+    .replace(
+      /\b(?:while|and)\s+(?:baseline\s+)?(?:manageable\s+)?water stress\s+is\s+(?:manageable\s+)?\(?\s*1\.5\/5\s*\)?/gi,
+      '; Aqueduct 4.0 water-stress coverage is unavailable for this area',
+    )
+    .replace(
+      /\b(?:with|and)\s+manageable water stress\s*\(\s*1\.5\/5\s*\)/gi,
+      '— Aqueduct 4.0 water-stress coverage is unavailable for this area',
+    )
+    .replace(
+      /\bwater stress\s*\(\s*1\.5\/5\s*\)/gi,
+      'Aqueduct 4.0 water-stress coverage (unavailable)',
+    )
+    .replace(/\s*\(\s*1\.5\/5\s*\)/g, '')
+    .replace(/\s+([,.;])/g, '$1')
+    .replace(/;\s*;/g, ';')
+    .trim();
+}
+
+export function getCanopyCapCopy(
+  maxCanopyCap: number,
+  urbanProfile?: {
+    water_stress_status?: string | null;
+    water_stress_score?: number | null;
+    canopy_water_warning?: boolean | null;
+  } | null,
+): {
+  badgeSuffix: string;
+  helperText: string | null;
+  helperTone: 'warn' | 'muted' | null;
+} {
+  const isClassDefault = [10, 15, 30].includes(maxCanopyCap);
+  const badgeSuffix = isClassDefault ? ' · class default' : ' · open land';
+  if (urbanProfile?.canopy_water_warning) {
+    return {
+      badgeSuffix,
+      helperText: 'Water-stress constraint: high-irrigation canopy expansion limited.',
+      helperTone: 'warn',
+    };
+  }
+  const isUnknownWs =
+    Boolean(urbanProfile) &&
+    (urbanProfile?.water_stress_status === 'unknown' || urbanProfile?.water_stress_score == null);
+  if (isUnknownWs) {
+    return {
+      badgeSuffix,
+      helperText: isClassDefault
+        ? 'Unknown / No Aqueduct Coverage — using climate-class canopy default.'
+        : 'Unknown / No Aqueduct Coverage — canopy cap reflects open land only.',
+      helperTone: 'muted',
+    };
+  }
+  return { badgeSuffix, helperText: null, helperTone: null };
+}
+
 function compactLossLabel(raw: string): string {
   const low = raw.toLowerCase();
   if (low.includes('outdoor') || low.includes('macro & labor productivity')) return 'Macro & labor productivity loss';
@@ -638,11 +702,18 @@ export const LeftPanel = React.memo(function LeftPanel({
                   <p className="text-[11px] font-sans font-semibold text-[#F3F6FA] leading-snug">
                     {urbanProfile.mitigation_primary_action}
                   </p>
-                  {urbanProfile.mitigation_reason && (
-                    <p className="text-[10.5px] font-sans text-[#9AA5B4] leading-snug mt-0.5">
-                      {urbanProfile.mitigation_reason}
-                    </p>
-                  )}
+                  {(() => {
+                    const cleanReason = formatAdaptationReason(
+                      urbanProfile.mitigation_reason,
+                      urbanProfile.water_stress_score,
+                      urbanProfile.water_stress_status,
+                    );
+                    return cleanReason ? (
+                      <p className="text-[10.5px] font-sans text-[#9AA5B4] leading-snug mt-0.5">
+                        {cleanReason}
+                      </p>
+                    ) : null;
+                  })()}
                 </div>
               )}
               {/* 1-Click Adaptation Presets */}
@@ -689,39 +760,44 @@ export const LeftPanel = React.memo(function LeftPanel({
                 })}
               </div>
               {/* Canopy */}
-              <div className="space-y-1">
-                <div className="flex justify-between items-center">
-                  <label htmlFor="panel-canopy-slider" className="text-[11.5px] font-sans font-medium text-[#CBD5E1]">
-                    Canopy <span className="text-[10px] text-[#8490A1]">(cap {maxCanopyCap}%{[10, 15, 30].includes(maxCanopyCap) ? ' · class default' : ''})</span>
-                  </label>
-                  <span className="text-[11.5px] font-sans font-medium tabular-nums text-[#F3F6FA]">+{Math.min(canopy, maxCanopyCap)}%</span>
-                </div>
-                <div className="relative flex items-center">
-                  <input
-                    id="panel-canopy-slider"
-                    type="range" min="0" max={maxCanopyCap} value={Math.min(canopy, maxCanopyCap)}
-                    aria-label="Urban canopy expansion percentage"
-                    onChange={(e) => handleMitigationChange('canopy', Number(e.target.value))}
-                    className="op-slider"
-                    style={{ touchAction: 'pan-y' }}
-                  />
-                  {canopy > 0 && (
-                    <div
-                      className="absolute left-0 h-1 rounded-l-[2px] pointer-events-none"
-                      style={{ width: `${(Math.min(canopy, maxCanopyCap) / maxCanopyCap) * 100}%`, background: '#34B37E' }}
-                    />
-                  )}
-                </div>
-                {urbanProfile?.canopy_water_warning ? (
-                  <p className="text-[10px] font-sans text-amber-300/90 leading-snug">
-                    Water-stress constraint: high-irrigation canopy expansion limited.
-                  </p>
-                ) : (urbanProfile && (urbanProfile.water_stress_status === 'unknown' || urbanProfile.water_stress_score == null)) ? (
-                  <p className="text-[10px] font-sans text-[#9AA5B4] leading-snug">
-                    Unknown / No Aqueduct Coverage — canopy cap reflects open land only.
-                  </p>
-                ) : null}
-              </div>
+              {(() => {
+                const canopyCopy = getCanopyCapCopy(maxCanopyCap, urbanProfile);
+                return (
+                  <div className="space-y-1">
+                    <div className="flex justify-between items-center">
+                      <label htmlFor="panel-canopy-slider" className="text-[11.5px] font-sans font-medium text-[#CBD5E1]">
+                        Canopy <span className="text-[10px] text-[#8490A1]">(cap {maxCanopyCap}%{canopyCopy.badgeSuffix})</span>
+                      </label>
+                      <span className="text-[11.5px] font-sans font-medium tabular-nums text-[#F3F6FA]">+{Math.min(canopy, maxCanopyCap)}%</span>
+                    </div>
+                    <div className="relative flex items-center">
+                      <input
+                        id="panel-canopy-slider"
+                        type="range" min="0" max={maxCanopyCap} value={Math.min(canopy, maxCanopyCap)}
+                        aria-label="Urban canopy expansion percentage"
+                        onChange={(e) => handleMitigationChange('canopy', Number(e.target.value))}
+                        className="op-slider"
+                        style={{ touchAction: 'pan-y' }}
+                      />
+                      {canopy > 0 && (
+                        <div
+                          className="absolute left-0 h-1 rounded-l-[2px] pointer-events-none"
+                          style={{ width: `${(Math.min(canopy, maxCanopyCap) / maxCanopyCap) * 100}%`, background: '#34B37E' }}
+                        />
+                      )}
+                    </div>
+                    {canopyCopy.helperText && (
+                      <p
+                        className={`text-[10px] font-sans leading-snug ${
+                          canopyCopy.helperTone === 'warn' ? 'text-amber-300/90' : 'text-[#9AA5B4]'
+                        }`}
+                      >
+                        {canopyCopy.helperText}
+                      </p>
+                    )}
+                  </div>
+                );
+              })()}
               {/* Albedo */}
               <div className="space-y-1">
                 <div className="flex justify-between items-center">

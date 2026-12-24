@@ -18,7 +18,14 @@ new Function('exports', 'module', 'require', transpiled)(hexMod.exports, hexMod,
   if (id === 'h3-js') return { cellToBoundary: () => [] };
   throw new Error(`Unexpected import ${id}`);
 });
-const { computeColorScaleDomain, tempToRgba, tempToCssColor, getLegendStops } = hexMod.exports;
+const {
+  computeColorScaleDomain,
+  tempToRgba,
+  tempToCssColor,
+  getLegendStops,
+  THERMAL_STOPS,
+  THERMAL_GRADIENT_CSS,
+} = hexMod.exports;
 
 const ctxSrc = fs.readFileSync(path.join(srcRoot, 'context/ClimateDataContext.tsx'), 'utf-8');
 const biomeFnMatch = ctxSrc.match(/export function getBiomeAdaptationNote[\s\S]*?\n\}/);
@@ -29,48 +36,53 @@ const biomeJs = biomeFnMatch[0].replace(
 );
 const getBiomeAdaptationNote = new Function(`${biomeJs}; return getBiomeAdaptationNote;`)();
 
-test('computeColorScaleDomain brackets cool and hot cities with span divisible by 4', () => {
-  const dublinDomain = computeColorScaleDomain([23.8, 25.1, 27.6]);
-  assert.ok(dublinDomain[0] <= 23.8 && dublinDomain[1] >= 27.6);
-  assert.equal((dublinDomain[1] - dublinDomain[0]) % 4, 0);
+test('computeColorScaleDomain tracks active city hex range with >= 1.5°C minimum span', () => {
+  const istanbulDomain = computeColorScaleDomain([32.4, 33.8, 35.1]);
+  assert.deepEqual(istanbulDomain, [32.4, 35.1]);
 
-  const reykjavikDomain = computeColorScaleDomain([18.4, 19.6, 20.8]);
-  assert.ok(reykjavikDomain[0] <= 18 && reykjavikDomain[1] >= 21 && reykjavikDomain[1] < 34);
-  assert.equal((reykjavikDomain[1] - reykjavikDomain[0]) % 4, 0);
+  // Sub-1.5°C noise gets padded symmetrically to 1.5°C minimum span
+  const flatDomain = computeColorScaleDomain([28.0, 28.4, 28.6]);
+  assert.ok(flatDomain[1] - flatDomain[0] >= 1.5);
+  assert.ok(flatDomain[0] <= 28.0 && flatDomain[1] >= 28.6);
 
   const delhiDomain = computeColorScaleDomain([43.1, 45.4, 47.9]);
-  assert.ok(delhiDomain[0] <= 43.1 && delhiDomain[1] >= 47.9);
-  assert.equal((delhiDomain[1] - delhiDomain[0]) % 4, 0);
+  assert.deepEqual(delhiDomain, [43.1, 47.9]);
 });
 
-test('fixed absolute thermal ramp has zero blue on hot cities (38-42C) and matches exact anchors', () => {
-  const dublinDomain = computeColorScaleDomain([23.0, 25.5, 28.0]);
-  const stops = getLegendStops(dublinDomain);
+test('scientific 4-stop thermal ramp matches teal-gold-coral-crimson anchors and legend sync', () => {
+  assert.deepEqual(
+    THERMAL_STOPS.map((s) => [s.t, s.hex]),
+    [
+      [0.0, '#2DD4BF'],
+      [0.35, '#FACC15'],
+      [0.7, '#FB7185'],
+      [1.0, '#E11D48'],
+    ],
+  );
+  assert.equal(
+    THERMAL_GRADIENT_CSS,
+    'linear-gradient(90deg, #2DD4BF 0%, #FACC15 35%, #FB7185 70%, #E11D48 100%)',
+  );
+
+  const domain = computeColorScaleDomain([30.0, 35.0, 40.0]);
+  assert.equal(tempToCssColor(30.0, domain), 'rgb(45, 212, 191)');   // #2DD4BF (0.00)
+  assert.equal(tempToCssColor(33.5, domain), 'rgb(250, 204, 21)');   // #FACC15 (0.35)
+  assert.equal(tempToCssColor(37.0, domain), 'rgb(251, 113, 133)');  // #FB7185 (0.70)
+  assert.equal(tempToCssColor(40.0, domain), 'rgb(225, 29, 72)');    // #E11D48 (1.00)
+
+  // Alpha sits within 0.58–0.65 (148–166)
+  for (const temp of [30.0, 33.5, 37.0, 40.0]) {
+    const [, , , a] = tempToRgba(temp, domain);
+    assert.ok(a >= 147 && a <= 167, `Expected alpha in [147,167] at ${temp}C, got ${a}`);
+  }
+
+  const stops = getLegendStops(domain);
   assert.equal(stops.length, 5);
-  assert.equal(stops[0].temp, dublinDomain[0]);
-  assert.equal(stops[4].temp, dublinDomain[1]);
-  const step = stops[1].temp - stops[0].temp;
-  assert.ok(step >= 1 && Number.isInteger(step));
-  for (let i = 1; i < stops.length; i++) {
-    assert.equal(stops[i].temp - stops[i - 1].temp, step);
-  }
+  assert.equal(stops[0].temp, 30.0);
+  assert.equal(stops[4].temp, 40.0);
   for (const s of stops) {
-    assert.equal(s.color, tempToCssColor(s.temp, dublinDomain));
+    assert.equal(s.color, tempToCssColor(s.temp, domain));
   }
-
-  // Hot cities (38-42C) must be vivid orange-red / deep crimson with zero dominant blue
-  for (const temp of [38, 39, 40, 41, 42]) {
-    const [r, g, b] = tempToRgba(temp, [38, 42]);
-    assert.ok(r > 180 && r > b * 3, `Expected hot red/orange at ${temp}C, got rgb(${r},${g},${b})`);
-    assert.ok(b < 60, `Hot city at ${temp}C must not carry blue tint, got b=${b}`);
-  }
-
-  // Exact anchor checks
-  assert.equal(tempToCssColor(18, [18, 28]), 'rgb(100, 116, 139)'); // #64748B
-  assert.equal(tempToCssColor(28, [28, 34]), 'rgb(217, 119, 6)');   // #D97706
-  assert.equal(tempToCssColor(34, [34, 40]), 'rgb(234, 88, 12)');   // #EA580C
-  assert.equal(tempToCssColor(40, [40, 46]), 'rgb(185, 28, 28)');   // #B91C1C
-  assert.equal(tempToCssColor(46, [40, 46]), 'rgb(255, 46, 46)');   // #FF2E2E
 });
 
 test('Phase 2A locks unmitigated legend domain, warm-biome branch prose, and ErrorBoundary exits', () => {
