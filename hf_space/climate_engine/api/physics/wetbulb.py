@@ -32,62 +32,79 @@ logger = logging.getLogger(__name__)
 
 async def _fetch_era5_humidity_p95(lat: float, lng: float) -> float:
     """
-    Fetch ERA5 95th-percentile relative humidity from Open-Meteo Archive API.
-    Falls back to latitude-model estimate on failure.
+    Compute warm-season 95th-percentile relative humidity for the 2011–2020
+    reference decade from the shared baseline bundle:
+      - Tier 1: ERA5 daily `relative_humidity_2m_mean` (Open-Meteo archive)
+      - Tier 2: NASA POWER MERRA-2 daily `RH2M` (when ERA5 is rate-limited)
 
-    Humidity P95 is anchored to the same WMO 2011-2020 reference decade used
-    for the temperature baseline so the wet-bulb pair (T, RH) is drawn from
-    one consistent climatology.
+    Never fabricates a synthetic latitude-model RH value. Raises
+    ScientificDataUnavailableError only if both Tier 1 and Tier 2 fail.
     """
-    from climate_engine.services.cmip6_service import _cell_key
+    from climate_engine.services.cmip6_service import (
+        _cell_key,
+        _warm_season_months,
+        fetch_era5_bundle,
+        fetch_nasa_power_bundle,
+    )
+
     cache_key = f"era5_rh_{_cell_key(lat, lng)}"
     cached = _cache_get(_ERA5_CACHE, cache_key)
     if cached is not None:
         return cached
 
-    # Read RH from the shared, disk-cached ERA5 bundle (one archive call per city)
-    # instead of a dedicated request — keeps the engine under the Open-Meteo rate
-    # limit on Hugging Face's shared free-tier IP. Falls back to a latitude model
-    # so a rate-limit or data gap never crashes the request.
-    try:
-        from climate_engine.services.cmip6_service import _warm_season_months, fetch_era5_bundle
-
-        daily = await fetch_era5_bundle(lat, lng)
+    def _p95_from_daily(daily: dict) -> Optional[float]:
         times = daily.get("time", [])
         rh_vals = daily.get("relative_humidity_2m_mean", [])
-
         summer_months = _warm_season_months(lat)
         summer_rh = [
             float(rh)
             for t, rh in zip(times, rh_vals)
             if rh is not None and t and int(t[5:7]) in summer_months
         ]
+        if len(summer_rh) < 10:
+            return None
+        sorted_rh = sorted(summer_rh)
+        p95_idx = min(int(len(sorted_rh) * 0.95), len(sorted_rh) - 1)
+        return round(sorted_rh[p95_idx], 1)
 
-        if len(summer_rh) >= 10:
-            sorted_rh = sorted(summer_rh)
-            p95_idx = min(int(len(sorted_rh) * 0.95), len(sorted_rh) - 1)
-            p95_rh = round(sorted_rh[p95_idx], 1)
+    era5_exc: Optional[Exception] = None
+    try:
+        daily = await fetch_era5_bundle(lat, lng)
+        p95_rh = _p95_from_daily(daily)
+        if p95_rh is not None:
             _cache_set(_ERA5_CACHE, cache_key, p95_rh)
             logger.info("ERA5 P95 RH for (%.2f, %.2f): %.1f%%", lat, lng, p95_rh)
             return p95_rh
     except Exception as exc:
+        era5_exc = exc
         logger.warning(
-            "ERA5 P95 RH via bundle failed for (%.2f, %.2f): %s",
+            "ERA5 P95 RH via bundle failed for (%.2f, %.2f): %s — trying Tier 2 NASA POWER MERRA-2 RH2M",
             lat, lng, exc,
         )
+
+    # Tier 2: reuse shared NASA POWER MERRA-2 RH2M bundle (no duplicate ERA5 call)
+    try:
+        nasa_daily = await fetch_nasa_power_bundle(lat, lng)
+        p95_rh = _p95_from_daily(nasa_daily)
+        if p95_rh is not None:
+            _cache_set(_ERA5_CACHE, cache_key, p95_rh)
+            logger.info("NASA POWER MERRA-2 P95 RH for (%.2f, %.2f): %.1f%%", lat, lng, p95_rh)
+            return p95_rh
+    except Exception as nasa_exc:
         raise ScientificDataUnavailableError(
-            f"ERA5 P95 relative humidity unavailable for ({lat:.2f}, {lng:.2f}): {exc}"
-        ) from exc
+            f"ERA5 and NASA POWER MERRA-2 P95 relative humidity unavailable for ({lat:.2f}, {lng:.2f}): "
+            f"ERA5={era5_exc}; NASA={nasa_exc}"
+        ) from nasa_exc
 
     raise ScientificDataUnavailableError(
-        f"ERA5 P95 relative humidity has insufficient warm-season observations for ({lat:.2f}, {lng:.2f})."
+        f"Warm-season relative humidity has insufficient observations for ({lat:.2f}, {lng:.2f})."
     )
 
 
 async def _fetch_relative_humidity_live(lat: float, lng: float) -> float:
     """
     Fetch current relative humidity from Open-Meteo Forecast API.
-    Falls back to latitude-model estimate on total failure.
+    Raises ScientificDataUnavailableError if unavailable.
     """
     url = (
         f"https://api.open-meteo.com/v1/forecast"

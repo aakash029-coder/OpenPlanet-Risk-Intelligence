@@ -16,6 +16,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import math
+import random
 import threading
 import time
 from collections import OrderedDict
@@ -25,6 +26,7 @@ import httpx
 
 from climate_engine.api.errors import ScientificDataUnavailableError
 from climate_engine.services.disk_cache import disk_get, disk_set
+from climate_engine.services.r2_cache import r2_get_json, r2_schedule_put
 from climate_engine.settings import settings
 
 logger = logging.getLogger(__name__)
@@ -99,6 +101,20 @@ _ERA5_FAIL_CACHE: dict[str, tuple[float, str]] = {}
 _ERA5_FAIL_TTL = 45.0
 _CMIP6_FAIL_CACHE: dict[str, float] = {}
 _CMIP6_FAIL_TTL = 45.0
+_UPSTREAM_SEMS: dict[int, asyncio.Semaphore] = {}
+
+
+def _get_upstream_sem() -> asyncio.Semaphore:
+    """Return a per-event-loop Semaphore(2) capping concurrent Open-Meteo requests."""
+    loop = asyncio.get_running_loop()
+    lid = id(loop)
+    sem = _UPSTREAM_SEMS.get(lid)
+    if sem is None:
+        if len(_UPSTREAM_SEMS) > 32:
+            _UPSTREAM_SEMS.clear()
+        sem = asyncio.Semaphore(2)
+        _UPSTREAM_SEMS[lid] = sem
+    return sem
 
 
 async def _coalesce_async(flight_key: str, coro_fn):
@@ -353,10 +369,12 @@ async def _tunnel_get(
                     last_exc = ValueError("HTTP 429 Too Many Requests")
                     continue
                 retry_after_raw = resp.headers.get("Retry-After")
+                jitter = random.uniform(0.1, 0.55)
                 try:
-                    wait = min(10.0, float(retry_after_raw)) if retry_after_raw else min(8.0, 1.2 * (2 ** (attempt - 1)))
+                    base_wait = float(retry_after_raw) if retry_after_raw else 1.2 * (2 ** (attempt - 1))
                 except ValueError:
-                    wait = min(8.0, 1.2 * (2 ** (attempt - 1)))
+                    base_wait = 1.2 * (2 ** (attempt - 1))
+                wait = min(10.0, base_wait + jitter)
                 logger.warning("API 429 (attempt %d/%d), waiting %.1fs", attempt, max_attempts, wait)
                 await asyncio.sleep(wait)
                 continue
@@ -433,7 +451,9 @@ async def fetch_era5_bundle(lat: float, lng: float) -> dict:
     all read from it instead of issuing their own calls — critical for staying
     under the Open-Meteo rate limit on Hugging Face's shared free-tier IP.
     """
-    key = f"era5_bundle_{_cell_key(lat, lng)}_{ERA5_BASELINE_START}_{ERA5_BASELINE_END}"
+    cell = _cell_key(lat, lng)
+    key = f"era5_bundle_{cell}_{ERA5_BASELINE_START}_{ERA5_BASELINE_END}"
+    r2_key = f"cache/era5_v1/{cell}.json.gz"
     cached = _cache_get(key)
     if cached is not None:
         return cached
@@ -450,16 +470,26 @@ async def fetch_era5_bundle(lat: float, lng: float) -> dict:
         _ERA5_FAIL_CACHE.pop(key, None)
 
     async def _do_fetch() -> dict:
+        # Check optional rebuild-proof R2 cache before touching Open-Meteo
+        from_r2 = await r2_get_json(r2_key)
+        if isinstance(from_r2, dict) and from_r2.get("temperature_2m_max"):
+            _ERA5_FAIL_CACHE.pop(key, None)
+            _cache_set(key, from_r2)
+            disk_set(key, from_r2)
+            return from_r2
+
         try:
-            async with httpx.AsyncClient(headers=HEADERS, trust_env=False) as client:
-                daily = await _fetch_era5_daily(
-                    lat, lng, ERA5_BASELINE_START, ERA5_BASELINE_END, ERA5_BUNDLE_VARS, client
-                )
+            async with _get_upstream_sem():
+                async with httpx.AsyncClient(headers=HEADERS, trust_env=False) as client:
+                    daily = await _fetch_era5_daily(
+                        lat, lng, ERA5_BASELINE_START, ERA5_BASELINE_END, ERA5_BUNDLE_VARS, client
+                    )
             if not daily.get("temperature_2m_max"):
                 raise ValueError(f"ERA5 bundle returned no Tmax for ({lat:.2f}, {lng:.2f})")
             _ERA5_FAIL_CACHE.pop(key, None)
             _cache_set(key, daily)
             disk_set(key, daily)
+            r2_schedule_put(r2_key, daily)
             return daily
         except Exception as exc:
             _ERA5_FAIL_CACHE[key] = (time.time(), str(exc))
@@ -504,6 +534,130 @@ CMIP6_FULL_START = "2011-01-01"
 CMIP6_FULL_END = "2050-12-31"
 
 
+def _split_combined_cmip6_daily(daily: dict, models: List[str]) -> dict[str, dict]:
+    """
+    Split an Open-Meteo multi-model Climate API `daily` dict (keys like
+    `temperature_2m_max_MRI_AGCM3_2_S`) into per-model dicts with standard
+    unsuffixed variable keys (`temperature_2m_max`, `temperature_2m_mean`,
+    `dew_point_2m_mean`). Also supports single-model unsuffixed responses.
+    """
+    times = daily.get("time") or []
+    if not times:
+        return {}
+    out: dict[str, dict] = {}
+    base_vars = ("temperature_2m_max", "temperature_2m_mean", "dew_point_2m_mean")
+    for model in models:
+        m_dict: dict = {"time": times}
+        found_any = False
+        for v in base_vars:
+            suffixed = f"{v}_{model}"
+            if suffixed in daily and daily[suffixed]:
+                m_dict[v] = daily[suffixed]
+                found_any = True
+            elif len(models) == 1 and v in daily and daily[v]:
+                m_dict[v] = daily[v]
+                found_any = True
+        if found_any and m_dict.get("temperature_2m_max"):
+            out[model] = m_dict
+    return out
+
+
+async def _fetch_cmip6_models_combined(
+    lat: float, lng: float, models: List[str], client: httpx.AsyncClient
+) -> dict[str, Optional[dict]]:
+    """
+    Fetch ALL requested CMIP6 models in ONE single Open-Meteo Climate API HTTP
+    request (`models=MRI_AGCM3_2_S,MPI_ESM1_2_XR`), cutting Climate API call
+    volume by 50% and preventing split `1/2 models` 429 failures.
+
+    Checks memory -> disk -> R2 -> combined HTTP request, and falls back only
+    for any model missing from the combined response while preserving strict
+    2-model completeness.
+    """
+    cell = _cell_key(lat, lng)
+    models_key = "_".join(models)
+    bundle_key = f"cmip6_bundle_{cell}_{models_key}_{CMIP6_FULL_START}_{CMIP6_FULL_END}"
+    r2_key = f"cache/cmip6_v1/{cell}.json.gz"
+
+    # 1. Serve from per-model memory/disk caches when all models are already warm
+    result: dict[str, Optional[dict]] = {}
+    for m in models:
+        mk = f"cmip6_full_{cell}_{m}_{CMIP6_FULL_START}_{CMIP6_FULL_END}"
+        hit = _cache_get(mk)
+        if hit is None:
+            hit = disk_get(mk, ttl=_DISK_TTL)
+            if hit is not None:
+                _cache_set(mk, hit)
+        result[m] = hit
+    if all(result.get(m) is not None for m in models):
+        return result
+
+    async def _do_combined() -> dict[str, Optional[dict]]:
+        # 2. Check optional rebuild-proof R2 cache before hitting Open-Meteo
+        from_r2 = await r2_get_json(r2_key)
+        if isinstance(from_r2, dict) and all(isinstance(from_r2.get(m), dict) for m in models):
+            for m in models:
+                mk = f"cmip6_full_{cell}_{m}_{CMIP6_FULL_START}_{CMIP6_FULL_END}"
+                _CMIP6_FAIL_CACHE.pop(mk, None)
+                _cache_set(mk, from_r2[m])
+                disk_set(mk, from_r2[m])
+            return {m: from_r2[m] for m in models}
+
+        missing = [m for m in models if result.get(m) is None]
+        # Respect short cooldown on transient failures without caching 429s as data
+        if any(
+            (ts := _CMIP6_FAIL_CACHE.get(f"cmip6_full_{cell}_{m}_{CMIP6_FULL_START}_{CMIP6_FULL_END}")) is not None
+            and (time.time() - ts) < _CMIP6_FAIL_TTL
+            for m in missing
+        ):
+            # Only short-circuit if ALL missing models are inside cooldown
+            if all(
+                (ts := _CMIP6_FAIL_CACHE.get(f"cmip6_full_{cell}_{m}_{CMIP6_FULL_START}_{CMIP6_FULL_END}")) is not None
+                and (time.time() - ts) < _CMIP6_FAIL_TTL
+                for m in missing
+            ):
+                return result
+
+        # 3. Single combined HTTP request for all missing models
+        models_csv = ",".join(missing)
+        url = (
+            f"https://climate-api.open-meteo.com/v1/climate"
+            f"?latitude={lat}&longitude={lng}"
+            f"&start_date={CMIP6_FULL_START}&end_date={CMIP6_FULL_END}"
+            f"&models={models_csv}"
+            f"&daily=temperature_2m_max,temperature_2m_mean,dew_point_2m_mean"
+            f"&timezone=auto"
+        )
+        try:
+            async with _get_upstream_sem():
+                data = await _tunnel_get(url, client, timeout=22.0, max_attempts=3)
+            daily = data.get("daily") or {}
+            parsed = _split_combined_cmip6_daily(daily, missing)
+            for m, m_daily in parsed.items():
+                mk = f"cmip6_full_{cell}_{m}_{CMIP6_FULL_START}_{CMIP6_FULL_END}"
+                _CMIP6_FAIL_CACHE.pop(mk, None)
+                _cache_set(mk, m_daily)
+                disk_set(mk, m_daily)
+                result[m] = m_daily
+        except Exception as exc:
+            logger.warning("Combined CMIP6 fetch (%s) failed: %s", models_csv, exc)
+
+        # 4. Graceful per-model retry ONLY for any model still missing
+        still_missing = [m for m in models if result.get(m) is None]
+        for m in still_missing:
+            single = await _fetch_cmip6_model_full(lat, lng, m, client)
+            if single is not None:
+                result[m] = single
+
+        # Write full multi-model bundle to R2 only when ALL models succeeded
+        if all(result.get(m) is not None for m in models):
+            r2_schedule_put(r2_key, {m: result[m] for m in models})
+
+        return result
+
+    return await _coalesce_async(f"flight:{bundle_key}", _do_combined)
+
+
 async def _fetch_cmip6_model_full(
     lat: float, lng: float, model: str, client: httpx.AsyncClient
 ) -> Optional[dict]:
@@ -533,7 +687,8 @@ async def _fetch_cmip6_model_full(
             f"&timezone=auto"
         )
         try:
-            data = await _tunnel_get(url, client, timeout=18.0, max_attempts=4)
+            async with _get_upstream_sem():
+                data = await _tunnel_get(url, client, timeout=18.0, max_attempts=3)
             daily = data.get("daily")
             if not daily or not daily.get("time"):
                 logger.warning("CMIP6 %s: no daily data in full series", model)
@@ -629,81 +784,159 @@ def _extract_decade_stats(
     }
 
 
+def _dewpoint_from_t_rh(temp_c: float, rh_pct: float) -> float:
+    """Magnus dew-point approximation (°C) from co-occurring temperature and RH (%)."""
+    rh = max(1.0, min(100.0, rh_pct))
+    gamma = math.log(rh / 100.0) + (17.67 * temp_c) / (243.5 + temp_c)
+    return (243.5 * gamma) / max(0.05, 17.67 - gamma)
+
+
+async def fetch_nasa_power_bundle(lat: float, lng: float) -> dict:
+    """
+    Shared single-flight NASA POWER MERRA-2 daily bundle (2011–2020) fetching
+    T2M, T2M_MAX, and RH2M together. Populates ERA5-compatible daily keys
+    (`temperature_2m_mean`, `temperature_2m_max`, `relative_humidity_2m_mean`,
+    `dew_point_2m_mean`, `wet_bulb_temperature_2m_max`) with `-999` fill values
+    strictly filtered out.
+
+    Provenance is explicitly tagged as `nasa_power_merra2`.
+    """
+    cell = _cell_key(lat, lng)
+    key = f"nasa_power_bundle_v2_{cell}_20110101_20201231"
+    cached = _cache_get(key)
+    if cached is not None:
+        return cached
+    on_disk = disk_get(key, ttl=_DISK_TTL)
+    if on_disk is not None:
+        _cache_set(key, on_disk)
+        return on_disk
+
+    async def _do_nasa() -> dict:
+        url = (
+            f"https://power.larc.nasa.gov/api/temporal/daily/point"
+            f"?parameters=T2M,T2M_MAX,RH2M"
+            f"&community=RE"
+            f"&longitude={lng}"
+            f"&latitude={lat}"
+            f"&start=20110101"
+            f"&end=20201231"
+            f"&format=JSON"
+        )
+        async with httpx.AsyncClient(timeout=45.0, trust_env=False) as client:
+            resp = await client.get(url)
+            resp.raise_for_status()
+            body = resp.json()
+
+        params = body.get("properties", {}).get("parameter", {})
+        t2m = params.get("T2M", {})
+        t2m_max = params.get("T2M_MAX", {})
+        rh2m = params.get("RH2M", {})
+        if not t2m or not t2m_max:
+            raise ValueError(f"NASA POWER returned empty T2M/T2M_MAX data for ({lat}, {lng})")
+
+        def _valid(d: dict, k: str) -> Optional[float]:
+            v = d.get(k)
+            if v is None:
+                return None
+            fv = float(v)
+            return None if fv <= -998.0 else fv
+
+        date_keys = sorted(set(t2m_max.keys()) | set(t2m.keys()))
+        times: list[str] = []
+        tmean_out: list[Optional[float]] = []
+        tmax_out: list[Optional[float]] = []
+        rh_out: list[Optional[float]] = []
+        td_out: list[Optional[float]] = []
+        wb_out: list[Optional[float]] = []
+
+        for k in date_keys:
+            if len(k) != 8:
+                continue
+            tm = _valid(t2m, k)
+            tx = _valid(t2m_max, k)
+            rh = _valid(rh2m, k)
+            rh_clean = max(1.0, min(100.0, rh)) if rh is not None else None
+            times.append(f"{k[:4]}-{k[4:6]}-{k[6:8]}")
+            tmean_out.append(tm)
+            tmax_out.append(tx)
+            rh_out.append(rh_clean)
+            if tm is not None and rh_clean is not None:
+                td_out.append(round(_dewpoint_from_t_rh(tm, rh_clean), 2))
+            else:
+                td_out.append(None)
+            if tx is not None and rh_clean is not None:
+                wb_out.append(round(_stull_raw(tx, rh_clean), 2))
+            else:
+                wb_out.append(None)
+
+        coords_meta = body.get("geometry", {}).get("coordinates", [])
+        grid_elev = float(coords_meta[2]) if len(coords_meta) >= 3 and coords_meta[2] is not None else None
+        bundle = {
+            "time": times,
+            "temperature_2m_mean": tmean_out,
+            "temperature_2m_max": tmax_out,
+            "relative_humidity_2m_mean": rh_out,
+            "dew_point_2m_mean": td_out,
+            "wet_bulb_temperature_2m_max": wb_out,
+            "_grid_elevation_m": grid_elev,
+            "_lineage": "nasa_power_merra2",
+        }
+        _cache_set(key, bundle)
+        disk_set(key, bundle)
+        return bundle
+
+    return await _coalesce_async(f"flight:{key}", _do_nasa)
+
+
 async def _fetch_nasa_power_baseline(
     lat: float, lng: float, target_elevation_m: Optional[float] = None
 ) -> dict:
     """
-    Tier 2 baseline fallback — NASA POWER daily reanalysis (2011–2020).
-
-    Provides the same statistics as ERA5 (annual_mean_c, p95_threshold_c,
-    tx5d_baseline_c, hw_days_baseline) from official NASA/GEWEX surface
-    meteorology data. Free, no API key. NASA POWER fill-value (-999) is
-    filtered before any statistical computation.
+    Tier 2 baseline fallback — NASA POWER MERRA-2 daily reanalysis (2011–2020).
+    Reuses `fetch_nasa_power_bundle()` (T2M, T2M_MAX, RH2M) so humidity P95 and
+    wet-bulb fallback never fire a duplicate HTTP request.
     """
-    url = (
-        f"https://power.larc.nasa.gov/api/temporal/daily/point"
-        f"?parameters=T2M,T2M_MAX"
-        f"&community=RE"
-        f"&longitude={lng}"
-        f"&latitude={lat}"
-        f"&start=20110101"
-        f"&end=20201231"
-        f"&format=JSON"
-    )
-    async with httpx.AsyncClient(timeout=45.0, trust_env=False) as client:
-        resp = await client.get(url)
-        resp.raise_for_status()
-        body   = resp.json()
-        params = body.get("properties", {}).get("parameter", {})
-        t2m     = params.get("T2M", {})
-        t2m_max = params.get("T2M_MAX", {})
+    bundle = await fetch_nasa_power_bundle(lat, lng)
+    times = bundle.get("time", [])
+    t2m_vals = bundle.get("temperature_2m_mean", [])
+    tmax_raw = bundle.get("temperature_2m_max", [])
+    grid_elev = bundle.get("_grid_elevation_m")
 
-    if not t2m:
-        raise ValueError(f"NASA POWER returned empty T2M data for ({lat}, {lng})")
-
-    coords_meta = body.get("geometry", {}).get("coordinates", [])
-    grid_elev = float(coords_meta[2]) if len(coords_meta) >= 3 and coords_meta[2] is not None else None
     lapse_delta = 0.0
     if target_elevation_m is not None and grid_elev is not None:
-        elev_diff = target_elevation_m - grid_elev
+        elev_diff = target_elevation_m - float(grid_elev)
         if abs(elev_diff) > 300.0:
             lapse_delta = max(-18.0, min(10.0, -0.0065 * elev_diff))
 
-    tmean_vals = [float(v) + lapse_delta for v in t2m.values()     if v is not None and float(v) != -999.0]
-    tmax_vals  = [float(v) + lapse_delta for v in t2m_max.values() if v is not None and float(v) != -999.0]
+    tmean_vals = [float(v) + lapse_delta for v in t2m_vals if v is not None]
+    tmax_adj = [(float(v) + lapse_delta if v is not None else None) for v in tmax_raw]
+    tmax_vals = [v for v in tmax_adj if v is not None]
 
     if not tmean_vals or not tmax_vals:
         raise ValueError(f"NASA POWER: insufficient valid data for ({lat}, {lng})")
 
-    # Chronological (date, Tmax) series for a proper consecutive-5-day Tx5d.
-    nasa_times = [f"{k[:4]}-{k[4:6]}-{k[6:8]}" for k in sorted(t2m_max.keys())]
-    nasa_tmax = [
-        (float(t2m_max[k]) + lapse_delta if t2m_max[k] is not None and float(t2m_max[k]) != -999.0 else None)
-        for k in sorted(t2m_max.keys())
-    ]
-
-    annual_mean   = round(sum(tmean_vals) / len(tmean_vals), 2)
+    annual_mean = round(sum(tmean_vals) / len(tmean_vals), 2)
     p95_threshold = round(_percentile(tmax_vals, 95.0), 2)
-    _tx5d = _tx5d_normal(nasa_times, nasa_tmax, lat=lat)
-    _txx = _txx_normal(nasa_times, nasa_tmax, lat=lat)
+    _tx5d = _tx5d_normal(times, tmax_adj, lat=lat)
+    _txx = _txx_normal(times, tmax_adj, lat=lat)
     tx5d_baseline = round(_tx5d if _tx5d is not None else max(tmax_vals), 2)
-    txx_baseline  = round(_txx if _txx is not None else max(tmax_vals), 2)
-    hw_total      = sum(1 for t in tmax_vals if t > p95_threshold)
-    nasa_years    = len({k[:4] for k in t2m.keys()}) or 10
-    hw_baseline   = round(hw_total / nasa_years, 1)
+    txx_baseline = round(_txx if _txx is not None else max(tmax_vals), 2)
+    hw_total = sum(1 for t in tmax_vals if t > p95_threshold)
+    nasa_years = len({d[:4] for d in times if d}) or 10
+    hw_baseline = round(hw_total / nasa_years, 1)
 
     logger.info(
-        "NASA POWER baseline (%.4f, %.4f): mean=%.2f°C | p95=%.2f°C | tx5d=%.2f°C | txx=%.2f°C | hw/yr=%.1f",
+        "NASA POWER MERRA-2 baseline (%.4f, %.4f): mean=%.2f°C | p95=%.2f°C | tx5d=%.2f°C | txx=%.2f°C | hw/yr=%.1f",
         lat, lng, annual_mean, p95_threshold, tx5d_baseline, txx_baseline, hw_baseline,
     )
     return {
-        "annual_mean_c":    annual_mean,
-        "p95_threshold_c":  p95_threshold,
-        "tx5d_baseline_c":  tx5d_baseline,
-        "txx_baseline_c":   txx_baseline,
+        "annual_mean_c": annual_mean,
+        "p95_threshold_c": p95_threshold,
+        "tx5d_baseline_c": tx5d_baseline,
+        "txx_baseline_c": txx_baseline,
         "hw_days_baseline": hw_baseline,
-        "_lineage":         "nasa_power_reanalysis",
-        "_compiled_at":     time.time(),
+        "_lineage": "nasa_power_merra2",
+        "_compiled_at": time.time(),
     }
 
 
@@ -1009,12 +1242,10 @@ async def fetch_cmip6_projection(
     n_models = 0
 
     async with httpx.AsyncClient(headers=HEADERS) as client:
-        fulls = await asyncio.gather(
-            *[_fetch_cmip6_model_full(lat, lng, model, client) for model in models],
-            return_exceptions=True,
-        )
+        combined = await _fetch_cmip6_models_combined(lat, lng, models, client)
+        fulls = [combined.get(model) for model in models]
         for model, full in zip(models, fulls):
-            if isinstance(full, Exception) or not full:
+            if not full:
                 continue
             base_stats = _window_stats(
                 _slice_daily_by_years(full, CMIP6_BASELINE_START_YEAR, CMIP6_BASELINE_END_YEAR),
@@ -1209,8 +1440,14 @@ async def fetch_wetbulb_profile(
 
     summer = _summer_months(lat)
 
-    # ── Baseline: ERA5 observed daily-max wet-bulb + Stull reference ──────────
-    era5 = await fetch_era5_bundle(lat, lng)
+    # ── Baseline: ERA5 observed daily-max wet-bulb (Tier 2: NASA POWER MERRA-2) ──
+    obs_source = "era5_wet_bulb_observed"
+    try:
+        era5 = await fetch_era5_bundle(lat, lng)
+    except Exception as exc:
+        logger.warning("[wetbulb] ERA5 bundle unavailable for (%.2f, %.2f): %s — trying NASA POWER MERRA-2", lat, lng, exc)
+        era5 = await fetch_nasa_power_bundle(lat, lng)
+        obs_source = "nasa_power_merra2_stull"
 
     times = era5.get("time", [])
     wb_obs_vals: List[float] = []
@@ -1223,7 +1460,7 @@ async def fetch_wetbulb_profile(
 
     if len(wb_obs_vals) < 10:
         raise ValueError(
-            f"ERA5 wet_bulb_temperature_2m_max unavailable for ({lat:.2f}, {lng:.2f})"
+            f"Observed wet_bulb_temperature_2m_max unavailable for ({lat:.2f}, {lng:.2f})"
         )
 
     wb_base_obs = round(_percentile(wb_obs_vals, 95.0), 2)
@@ -1236,16 +1473,13 @@ async def fetch_wetbulb_profile(
     fut_y0 = max(2015, target_year - window)
     fut_y1 = min(2050, target_year + window - 1)
 
-    # Reuses the SAME cached full CMIP6 series as fetch_cmip6_projection (same cache
-    # key), so the wet-bulb profile adds no extra CMIP6 requests.
+    # Reuses the SAME cached combined CMIP6 bundle as fetch_cmip6_projection
     fut_stull_vals: List[float] = []
     async with httpx.AsyncClient(headers=HEADERS) as client:
-        fulls = await asyncio.gather(
-            *[_fetch_cmip6_model_full(lat, lng, model, client) for model in models],
-            return_exceptions=True,
-        )
-        for model, full in zip(models, fulls):
-            if isinstance(full, Exception) or not full:
+        combined = await _fetch_cmip6_models_combined(lat, lng, models, client)
+        for model in models:
+            full = combined.get(model)
+            if not full:
                 logger.warning("[wetbulb] CMIP6 model %s unavailable", model)
                 continue
             daily = _slice_daily_by_years(full, fut_y0, fut_y1)
@@ -1253,7 +1487,7 @@ async def fetch_wetbulb_profile(
             if p is not None:
                 fut_stull_vals.append(p)
 
-    # ── Combine: anchor to ERA5 observed, add full-ensemble CMIP6 warming delta ──
+    # ── Combine: anchor to observed baseline, add full-ensemble CMIP6 delta ──
     ssp_scale = _ssp_scale_factor(ssp_param)
     if len(fut_stull_vals) < len(models) or wb_base_stull is None:
         raise ScientificDataUnavailableError(
@@ -1272,7 +1506,7 @@ async def fetch_wetbulb_profile(
         "projected_wb_c": round(projected, 2),
         "delta_c": round(delta, 2),
         "capped": capped,
-        "source": "era5_wet_bulb_observed + cmip6_stull_delta",
+        "source": f"{obs_source} + cmip6_stull_delta",
     }
     _cache_set(cache_key, result)
     logger.info(

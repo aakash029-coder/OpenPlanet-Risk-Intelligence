@@ -329,15 +329,11 @@ def test_partial_cmip6_ensemble_raises_unavailable():
         "txx_baseline_c": 36.0,
         "hw_days_baseline": 10.0,
     }
-    # One model returns valid data, second model returns None -> MUST raise
-    call_count = 0
+    # Combined CMIP6 fetch returns only 1 of 2 models -> MUST still raise
+    async def one_model_fails(lat, lng, models, client):
+        return {models[0]: fake_daily, models[1]: None}
 
-    async def one_model_fails(lat, lng, model, client):
-        nonlocal call_count
-        call_count += 1
-        return fake_daily if call_count == 1 else None
-
-    with patch.object(cs, "_fetch_cmip6_model_full", side_effect=one_model_fails):
+    with patch.object(cs, "_fetch_cmip6_models_combined", side_effect=one_model_fails):
         with pytest.raises(ScientificDataUnavailableError, match="Incomplete CMIP6 ensemble"):
             asyncio.run(cs.fetch_cmip6_projection(13.04, 80.19, "SSP2-4.5", 2050, baseline))
 
@@ -349,7 +345,10 @@ def test_koppen_and_wetbulb_rh_raise_on_era5_failure():
         with pytest.raises(ScientificDataUnavailableError):
             asyncio.run(koppen.classify_koppen_live(13.04, 80.19, ann_mean_c=28.0, rh_p95=80.0, p95_temp_c=36.0))
 
-    with patch("climate_engine.services.cmip6_service.fetch_era5_bundle", new=AsyncMock(side_effect=ValueError("boom"))):
+    with (
+        patch("climate_engine.services.cmip6_service.fetch_era5_bundle", new=AsyncMock(side_effect=ValueError("boom"))),
+        patch("climate_engine.services.cmip6_service.fetch_nasa_power_bundle", new=AsyncMock(side_effect=ValueError("nasa down"))),
+    ):
         wetbulb._ERA5_CACHE.clear()
         with pytest.raises(ScientificDataUnavailableError):
             asyncio.run(wetbulb._fetch_era5_humidity_p95(13.04, 80.19))

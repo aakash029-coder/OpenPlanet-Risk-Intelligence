@@ -172,7 +172,7 @@ PROMPT_VERSION = "v2.0"
 _DEFAULT_GEMINI_ANALYST_MODEL = "gemini-3.5-flash-lite"
 _DEFAULT_GROQ_ANALYST_MODEL = "openai/gpt-oss-120b"
 _NUMBER_PATTERN = re.compile(
-    r"(?<![\w.])[-+]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?(?:[eE][-+]?\d+)?%?(?![\w.])"
+    r"(?<![\w.])[-+]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?(?:[eE][-+]?\d+)?%?(?=(?:[KMBTkmbt]\b)?(?![\w.]))"
 )
 _SNAKE_CASE_PATTERN = re.compile(r"\b[a-z][a-z0-9]*(?:_[a-z0-9]+)+\b")
 
@@ -417,10 +417,15 @@ def _allowed_analyst_numbers(payload: Dict[str, Any]) -> set[Decimal]:
             Decimal("6"),
             Decimal("100"),
             Decimal("30"),
+            Decimal("2025"),
             Decimal("2024"),
             Decimal("2022"),
+            Decimal("2020"),
+            Decimal("2015"),
             Decimal("1995"),
+            Decimal("1990"),
             Decimal("1973"),
+            Decimal("1970"),
             Decimal("2017"),
             Decimal("2018"),
             Decimal("2019"),
@@ -429,6 +434,22 @@ def _allowed_analyst_numbers(payload: Dict[str, Any]) -> set[Decimal]:
             Decimal("1982"),
         }
     )
+    # Include scaled display variants ($T, $B, $M, $K rounded to 0–3 decimals) so truthful
+    # summaries like "$3.83B" for "$3,825,232,667" pass strict hallucination checks.
+    scaled_extras: set[Decimal] = set()
+    for value in tuple(allowed):
+        abs_v = abs(value)
+        if abs_v >= Decimal("1000"):
+            for divisor in (Decimal("1000"), Decimal("1000000"), Decimal("1000000000"), Decimal("1000000000000")):
+                if abs_v >= divisor:
+                    scaled = value / divisor
+                    for dp in range(4):
+                        q = Decimal(1).scaleb(-dp)
+                        try:
+                            scaled_extras.add(scaled.quantize(q, rounding=ROUND_HALF_UP))
+                        except InvalidOperation:
+                            continue
+    allowed |= scaled_extras
     for value in tuple(allowed):
         for decimal_places in range(4):
             quantum = Decimal(1).scaleb(-decimal_places)
