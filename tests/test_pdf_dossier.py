@@ -22,10 +22,16 @@ from unittest.mock import AsyncMock, patch
 
 import pytest
 from fastapi.testclient import TestClient
+from PIL import Image
 from pypdf import PdfReader
 
 from climate_engine.api.main import app
 from climate_engine.reporting.pdf_service import generate_dossier_pdf
+
+
+async def _mock_basemap(min_lng: float, min_lat: float, max_lng: float, max_lat: float):
+    img = Image.new("RGBA", (1200, 750), (242, 241, 237, 255))
+    return img, 12, 0.0, 0.0
 
 
 def _tokyo_mock(ssp: str = "SSP2-4.5") -> dict:
@@ -104,6 +110,15 @@ def _tokyo_mock(ssp: str = "SSP2-4.5") -> dict:
             "data_lineage": "empirical_api",
             "color_scale_domain": [36.2, 39.2 + dt_shift],
         },
+        "hexGrid": [
+            {"hex_id": "882f5a3615fffff", "position": [139.6506, 35.6690], "temp_c": 37.5},
+            {"hex_id": "882f5a3617fffff", "position": [139.6413, 35.6696], "temp_c": 37.9},
+            {"hex_id": "882f5a3631fffff", "position": [139.6515, 35.6833], "temp_c": 38.3},
+            {"hex_id": "882f5a3633fffff", "position": [139.6421, 35.6839], "temp_c": 38.7},
+            {"hex_id": "882f5a3639fffff", "position": [139.6557, 35.6758], "temp_c": 39.1},
+            {"hex_id": "882f5a363bfffff", "position": [139.6464, 35.6764], "temp_c": 39.5},
+            {"hex_id": "882f5a36edfffff", "position": [139.6370, 35.6770], "temp_c": 39.9},
+        ],
         "projections": [
             {
                 "year": 2030,
@@ -187,9 +202,20 @@ def _tokyo_mock(ssp: str = "SSP2-4.5") -> dict:
     }
 
 
-def _extract_text(pdf_bytes: bytes) -> tuple[int, str]:
+def _extract_pdf_audit(pdf_bytes: bytes) -> tuple[int, str, list[int], set[str]]:
     reader = PdfReader(io.BytesIO(pdf_bytes))
-    return len(reader.pages), "\n".join(page.extract_text() or "" for page in reader.pages)
+    texts = [page.extract_text() or "" for page in reader.pages]
+    img_counts = [len(page.images) for page in reader.pages]
+    fonts: set[str] = set()
+    for page in reader.pages:
+        res = page.get("/Resources")
+        if res and "/Font" in res:
+            font_dict = res["/Font"].get_object()
+            for fobj in font_dict.values():
+                bf = fobj.get_object().get("/BaseFont")
+                if bf:
+                    fonts.add(str(bf))
+    return len(reader.pages), "\n".join(texts), img_counts, fonts
 
 
 async def _mock_compute(**kwargs):
@@ -198,9 +224,15 @@ async def _mock_compute(**kwargs):
 
 @pytest.mark.parametrize("adapted", [False, True])
 def test_tokyo_academic_weasyprint_dossier(adapted: bool):
-    with patch(
-        "climate_engine.reporting.pdf_service.compute_city_projection",
-        new=AsyncMock(side_effect=_mock_compute),
+    with (
+        patch(
+            "climate_engine.reporting.pdf_service.compute_city_projection",
+            new=AsyncMock(side_effect=_mock_compute),
+        ),
+        patch(
+            "climate_engine.reporting.map_fallback._stitch_basemap",
+            new=AsyncMock(side_effect=_mock_basemap),
+        ),
     ):
         pdf_bytes, filename = asyncio.run(
             generate_dossier_pdf(
@@ -221,11 +253,18 @@ def test_tokyo_academic_weasyprint_dossier(adapted: bool):
     assert len(pdf_bytes) > 40_000
     assert filename.startswith("OpenPlanet_Dossier_JPN_Tokyo_SSP2-4.5_2050_")
 
-    pages, text = _extract_text(pdf_bytes)
-    assert 10 <= pages <= 12, f"Expected academic 10-12 pages, got {pages}"
+    pages, text, img_counts, fonts = _extract_pdf_audit(pdf_bytes)
+    assert 6 <= pages <= 12, f"Expected continuous academic 6-12 pages, got {pages}"
+    assert img_counts[0] >= 1, "Cover page must embed clean study-area map image"
+    assert sum(img_counts) >= 2, f"Expected at least 2 embedded maps (Cover + H3), got {img_counts}"
 
-    # Zero raw HTML entities, zero AI-dashboard pills, zero Jinja leaks
-    for bad in ("&minus;", "&amp;", "&lt;", "BASELINE 0/0", "AI-GENERATED", "— / —", "{{", "}}"):
+    # Typography audit: STIX Two embedded, zero IBM Plex Mono / DejaVuSansMono
+    assert any("STIX" in f and "Two" in f for f in fonts), f"Expected STIX Two font embedded, got {sorted(fonts)}"
+    for banned_font in ("IBMPlexMono", "IBM-Plex-Mono", "DejaVuSansMono", "DejaVu-Sans-Mono"):
+        assert not any(banned_font in f for f in fonts), f"Banned font {banned_font} embedded: {sorted(fonts)}"
+
+    # Zero raw HTML entities, zero AI-dashboard pills, zero Jinja/TODO leaks
+    for bad in ("&minus;", "&amp;", "&lt;", "BASELINE 0/0", "AI-GENERATED", "— / —", "{{", "}}", "TODO(science)", "not attached"):
         assert bad not in text, f"Forbidden artifact '{bad}' leaked into PDF"
 
     # Trillion-dollar formatting check
@@ -247,9 +286,15 @@ def test_tokyo_academic_weasyprint_dossier(adapted: bool):
 
 def test_post_export_pdf_endpoint_streams_bytes():
     client = TestClient(app)
-    with patch(
-        "climate_engine.reporting.pdf_service.compute_city_projection",
-        new=AsyncMock(side_effect=_mock_compute),
+    with (
+        patch(
+            "climate_engine.reporting.pdf_service.compute_city_projection",
+            new=AsyncMock(side_effect=_mock_compute),
+        ),
+        patch(
+            "climate_engine.reporting.map_fallback._stitch_basemap",
+            new=AsyncMock(side_effect=_mock_basemap),
+        ),
     ):
         resp = client.post(
             "/api/export/pdf",

@@ -32,6 +32,8 @@ class PdfDossierRequest(BaseModel):
     canopy_pct: float = Field(0.0, ge=0.0, le=100.0)
     cool_roof_pct: float = Field(0.0, ge=0.0, le=100.0)
     discount_rate: int = Field(0, ge=0, le=10)
+    cover_map_data_url: Optional[str] = Field(None, max_length=12_000_000)
+    h3_map_data_url: Optional[str] = Field(None, max_length=12_000_000)
     map_image_data_url: Optional[str] = Field(None, max_length=12_000_000)
     share_url: Optional[str] = Field(None, max_length=1000)
     h3_resolution: Optional[int] = Field(None, ge=0, le=15)
@@ -55,6 +57,8 @@ async def export_pdf_dossier(
             canopy_pct=req.canopy_pct,
             cool_roof_pct=req.cool_roof_pct,
             discount_rate=req.discount_rate,
+            cover_map_data_url=req.cover_map_data_url,
+            h3_map_data_url=req.h3_map_data_url,
             map_image_data_url=req.map_image_data_url,
             share_url=req.share_url,
             h3_resolution=req.h3_resolution,

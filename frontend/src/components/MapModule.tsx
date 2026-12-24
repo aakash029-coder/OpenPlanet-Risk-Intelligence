@@ -6,7 +6,7 @@ import { type MapRef } from 'react-map-gl/maplibre';
 import { fmtLoss } from './MapHelpers';
 import { LeftPanel, RightPanel, type SuggestionCity, type PanelSelectedCity, type MitigatedData } from './MapPanels';
 import { AnalyticsSection } from './MapCharts';
-import { captureLightModePdfMap, detectH3Resolution } from './pdf/mapCapture';
+import { captureDualLightModePdfMaps, detectH3Resolution } from './pdf/mapCapture';
 import MapCanvas from './map/MapCanvas';
 import HistoricalErasPanel from './map/HistoricalErasPanel';
 import CityUrbanProfile from './CityUrbanProfile';
@@ -707,8 +707,8 @@ const MapModule = React.memo(function MapModule({
       const origin = typeof window !== 'undefined' ? window.location.origin : 'https://openplanetrisk.com';
       const shareUrl = `${origin}/dashboard?${params.toString()}`;
 
-      // Dedicated hidden offscreen light-mode MapLibre capture (never flickers live dark map)
-      const mapImage = await captureLightModePdfMap(h3Data, 12000);
+      // Dedicated hidden light-mode MapLibre dual capture (cover without hexes + H3 plate)
+      const { coverMapDataUrl, h3MapDataUrl } = await captureDualLightModePdfMaps(h3Data, { lat, lng }, 9000);
       const h3Resolution = detectH3Resolution(h3Data);
 
       const res = await fetch('/api/export/pdf', {
@@ -723,7 +723,8 @@ const MapModule = React.memo(function MapModule({
           canopy_pct: effCanopy,
           cool_roof_pct: effAlbedo,
           discount_rate: 0,
-          map_image_data_url: mapImage,
+          cover_map_data_url: coverMapDataUrl,
+          h3_map_data_url: h3MapDataUrl,
           share_url: shareUrl,
           h3_resolution: h3Resolution,
           h3_cell_count: h3Data.length,

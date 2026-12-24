@@ -1,28 +1,37 @@
-/* OpenPlanet Urban Climate Risk Assessment — JMLR / LaTeX / UNEP Academic Monograph */
+/* OpenPlanet Urban Climate Risk Assessment — Authentic JMLR / LaTeX Monograph
+ * Typography: STIX Two Text + STIX Two Math (clean open oval 0, zero dotted zeros).
+ * Zero IBM Plex Mono, zero DejaVu fallback, zero forced gaps between sections.
+ */
 
 @font-face {
-  font-family: "Source Serif 4";
-  src: url("{{ font_dir }}/SourceSerif4-Regular.ttf") format("truetype");
+  font-family: "STIX Two Text";
+  src: url("{{ font_dir }}/STIXTwoText-Regular.ttf") format("truetype");
   font-weight: 400;
   font-style: normal;
 }
 @font-face {
-  font-family: "Source Serif 4";
-  src: url("{{ font_dir }}/SourceSerif4-SemiBold.ttf") format("truetype");
+  font-family: "STIX Two Text";
+  src: url("{{ font_dir }}/STIXTwoText-SemiBold.ttf") format("truetype");
   font-weight: 600;
   font-style: normal;
 }
 @font-face {
-  font-family: "Source Serif 4";
-  src: url("{{ font_dir }}/SourceSerif4-Bold.ttf") format("truetype");
+  font-family: "STIX Two Text";
+  src: url("{{ font_dir }}/STIXTwoText-Bold.ttf") format("truetype");
   font-weight: 700;
   font-style: normal;
 }
 @font-face {
-  font-family: "Source Serif 4";
-  src: url("{{ font_dir }}/SourceSerif4-Italic.ttf") format("truetype");
+  font-family: "STIX Two Text";
+  src: url("{{ font_dir }}/STIXTwoText-Italic.ttf") format("truetype");
   font-weight: 400;
   font-style: italic;
+}
+@font-face {
+  font-family: "STIX Two Math";
+  src: url("{{ font_dir }}/STIXTwoMath-Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
 }
 @font-face {
   font-family: "Source Sans 3";
@@ -42,70 +51,59 @@
   font-weight: 400;
   font-style: italic;
 }
-@font-face {
-  font-family: "IBM Plex Mono";
-  src: url("{{ font_dir }}/IBMPlexMono-Regular.ttf") format("truetype");
-  font-weight: 400;
-  font-style: normal;
-}
-@font-face {
-  font-family: "IBM Plex Mono";
-  src: url("{{ font_dir }}/IBMPlexMono-Medium.ttf") format("truetype");
-  font-weight: 500;
-  font-style: normal;
-}
 
 * { box-sizing: border-box; }
 
 @page {
   size: A4 portrait;
-  margin: 16mm 15mm 15mm 15mm;
+  margin: 21mm 22mm 21mm 22mm;
   @top-left {
     content: "OpenPlanet Risk Intelligence  ·  Urban Climate Risk Assessment";
-    font-family: "Source Sans 3", sans-serif;
-    font-size: 7.5pt;
-    color: #5F6368;
+    font-family: "STIX Two Text", serif;
+    font-size: 8pt;
+    color: #555A60;
     border-bottom: 0.5pt solid #DADDE1;
-    padding-bottom: 3.5pt;
+    padding-bottom: 3pt;
     margin-bottom: 6pt;
     vertical-align: bottom;
     width: 100%;
   }
   @top-right {
     content: "{{ header_city }}";
-    font-family: "Source Sans 3", sans-serif;
-    font-size: 7.5pt;
+    font-family: "STIX Two Text", serif;
+    font-size: 8pt;
     font-style: italic;
-    color: #5F6368;
+    color: #555A60;
     border-bottom: 0.5pt solid #DADDE1;
-    padding-bottom: 3.5pt;
+    padding-bottom: 3pt;
     margin-bottom: 6pt;
     vertical-align: bottom;
     white-space: nowrap;
   }
   @bottom-left {
-    content: "{{ report_id }}  ·  {{ engine_version }}";
-    font-family: "IBM Plex Mono", monospace;
-    font-size: 6.8pt;
-    color: #5F6368;
+    content: "{{ report_id }}";
+    font-family: "Source Sans 3", sans-serif;
+    font-size: 7.5pt;
+    color: #555A60;
     border-top: 0.5pt solid #DADDE1;
-    padding-top: 3.5pt;
+    padding-top: 3pt;
     vertical-align: top;
+    white-space: nowrap;
   }
   @bottom-right {
     content: "Page " counter(page) " of " counter(pages);
-    font-family: "Source Sans 3", sans-serif;
-    font-size: 7.5pt;
-    color: #202124;
+    font-family: "STIX Two Text", serif;
+    font-size: 8pt;
+    color: #1A1A1A;
     border-top: 0.5pt solid #DADDE1;
-    padding-top: 3.5pt;
+    padding-top: 3pt;
     vertical-align: top;
     white-space: nowrap;
   }
 }
 
 @page :first {
-  margin: 18mm 16mm 15mm 16mm;
+  margin: 21mm 22mm 19mm 22mm;
   @top-left { content: none; border: none; }
   @top-right { content: none; border: none; }
   @bottom-left { content: none; border: none; }
@@ -116,19 +114,19 @@ html, body {
   margin: 0;
   padding: 0;
   background: #FFFFFF;
-  color: #202124;
-  font-family: "Source Sans 3", sans-serif;
-  font-size: 9.4pt;
-  line-height: 1.46;
-  font-variant-numeric: tabular-nums;
+  color: #1A1A1A;
+  font-family: "STIX Two Text", "STIX Two Math", serif;
+  font-size: 9.8pt;
+  line-height: 1.40;
+  font-variant-numeric: lining-nums tabular-nums;
 }
 
-/* ── Academic Cover Page (Pure White, Restrained Monograph Layout) ──────── */
+/* ── Page 1 Academic Cover (Clean Study-Area Map, NO Hexes) ─────────────── */
 .cover {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  min-height: 263mm;
+  min-height: 256mm;
   page-break-after: always;
 }
 
@@ -138,38 +136,37 @@ html, body {
   font-weight: 600;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: #202124;
+  color: #111111;
   padding-bottom: 5pt;
-  border-bottom: 1pt solid #202124;
+  border-bottom: 1pt solid #1A1A1A;
   margin-bottom: 18pt;
 }
 
 .cover-doc-type {
   font-family: "Source Sans 3", sans-serif;
-  font-size: 11pt;
-  color: #5F6368;
+  font-size: 10.5pt;
+  color: #555A60;
   margin: 0 0 4pt 0;
 }
 
-.cover-city-title {
-  font-family: "Source Serif 4", serif;
-  font-size: 24pt;
+.cover-title {
+  font-family: "STIX Two Text", serif;
+  font-size: 20pt;
   font-weight: 700;
-  color: #202124;
-  line-height: 1.15;
-  margin: 0 0 10pt 0;
-  letter-spacing: -0.01em;
+  line-height: 1.18;
+  color: #111111;
+  margin: 0 0 9pt 0;
 }
 
 .cover-meta {
   font-size: 9.2pt;
-  color: #5F6368;
-  line-height: 1.5;
+  line-height: 1.48;
+  color: #555A60;
   margin: 0;
 }
 
 .cover-meta strong {
-  color: #202124;
+  color: #1A1A1A;
   font-weight: 600;
 }
 
@@ -179,17 +176,11 @@ html, body {
 
 .map-frame {
   width: 100%;
-  height: 114mm;
-  border: 0.75pt solid #DADDE1;
+  height: 108mm;
+  border: 0.6pt solid #CBD5E1;
   background: #F8F9FA;
   overflow: hidden;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.map-frame.large {
-  height: 120mm;
+  display: block;
 }
 
 .map-frame img {
@@ -199,187 +190,203 @@ html, body {
   display: block;
 }
 
-.map-empty {
-  font-size: 9pt;
-  color: #5F6368;
-  text-align: center;
-  padding: 20pt;
-}
-
-.legend-bar {
-  margin-top: 6pt;
-  padding-top: 4pt;
-  border-top: 0.4pt solid #E5E7EB;
-}
-
-.caption {
-  font-family: "Source Sans 3", sans-serif;
-  font-size: 8.3pt;
-  line-height: 1.38;
-  color: #5F6368;
-  margin: 4pt 0 0 0;
-}
-
-.caption strong {
-  color: #202124;
-  font-weight: 600;
-}
-
 .cover-bottom {
-  border-top: 0.75pt solid #202124;
+  border-top: 0.8pt solid #1A1A1A;
   padding-top: 8pt;
-  font-size: 7.7pt;
-  color: #5F6368;
-  line-height: 1.45;
+  font-size: 7.8pt;
+  color: #555A60;
+  line-height: 1.44;
 }
 
 .cover-bottom-grid {
   display: flex;
   justify-content: space-between;
-  gap: 14pt;
-  margin-bottom: 5pt;
+  gap: 12pt;
+  margin-bottom: 4pt;
 }
 
-.cover-bottom-grid > div {
-  flex: 1;
-}
+.nowrap { white-space: nowrap; }
 
 .cover-bottom strong {
-  color: #202124;
+  color: #1A1A1A;
   font-weight: 600;
 }
 
-/* ── Section Headings & Prose ───────────────────────────────────────────── */
-.page-break { page-break-before: always; }
+/* ── Continuous JMLR Headings, Prose & Abstract ─────────────────────────── */
 .avoid-break { break-inside: avoid; page-break-inside: avoid; }
 
 h1.sec {
-  font-family: "Source Serif 4", serif;
-  font-size: 14pt;
+  font-family: "STIX Two Text", serif;
+  font-size: 12pt;
   font-weight: 700;
-  color: #202124;
-  margin: 0 0 7pt 0;
-  padding-bottom: 3pt;
-  border-bottom: 0.75pt solid #202124;
+  color: #111111;
+  margin: 16pt 0 5pt 0;
+  padding-bottom: 2.5pt;
+  border-bottom: 0.6pt solid #1A1A1A;
   break-after: avoid;
 }
 
+h1.sec.first-sec {
+  margin-top: 0;
+}
+
 h2.subsec {
-  font-family: "Source Serif 4", serif;
-  font-size: 10.6pt;
-  font-weight: 600;
-  color: #202124;
-  margin: 12pt 0 4pt 0;
+  font-family: "STIX Two Text", serif;
+  font-size: 10.5pt;
+  font-weight: 700;
+  color: #111111;
+  margin: 11pt 0 4pt 0;
   break-after: avoid;
 }
 
 p.prose {
-  font-size: 9.3pt;
-  line-height: 1.48;
-  color: #202124;
-  margin: 0 0 6.5pt 0;
+  font-size: 9.6pt;
+  line-height: 1.40;
+  color: #1A1A1A;
+  margin: 0 0 6pt 0;
   text-align: justify;
   hyphens: auto;
 }
 
 p.note {
-  font-size: 8.2pt;
-  line-height: 1.4;
-  color: #5F6368;
-  margin: 4pt 0 7pt 0;
-}
-
-.abstract-block {
-  border-left: 1.5pt solid #DADDE1;
-  padding: 2pt 0 2pt 12pt;
-  margin: 8pt 0 14pt 0;
+  font-size: 8.3pt;
+  line-height: 1.38;
+  color: #555A60;
+  margin: 3pt 0 8pt 0;
+  text-align: left;
 }
 
 .abstract-title {
-  font-family: "Source Serif 4", serif;
+  font-family: "STIX Two Text", serif;
   font-size: 10.5pt;
   font-weight: 700;
-  color: #202124;
-  margin: 0 0 4pt 0;
+  text-align: center;
+  color: #111111;
+  margin: 8pt 0 5pt 0;
+}
+
+.abstract-body {
+  font-size: 9.5pt;
+  line-height: 1.40;
+  text-align: justify;
+  hyphens: auto;
+  margin: 0 22pt 12pt 22pt;
+  color: #1A1A1A;
 }
 
 .findings-list {
-  margin: 5pt 0 0 0;
+  margin: 4pt 0 10pt 0;
   padding-left: 16pt;
 }
 
 .findings-list li {
-  font-size: 9.2pt;
-  line-height: 1.46;
-  margin-bottom: 5.5pt;
-  color: #202124;
+  font-size: 9.4pt;
+  line-height: 1.40;
+  margin-bottom: 4.5pt;
+  color: #1A1A1A;
 }
 
-.mono {
-  font-family: "IBM Plex Mono", monospace;
-  font-size: 8.2pt;
-  font-variant-numeric: tabular-nums;
+/* ── Real Typeset Mathematical Equations (STIX Two Text + Math) ─────────── */
+.eq-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 8pt 0 8pt 0;
+  break-inside: avoid;
 }
 
-.equation {
-  font-family: "IBM Plex Mono", monospace;
-  font-size: 7.8pt;
-  color: #202124;
+.eq-main {
+  flex: 1;
   text-align: center;
-  padding: 5.5pt 8pt;
-  margin: 5pt 0 7pt 0;
-  border-top: 0.4pt solid #DADDE1;
-  border-bottom: 0.4pt solid #DADDE1;
+  font-family: "STIX Two Text", "STIX Two Math", serif;
+  font-size: 9.4pt;
+  line-height: 1.35;
+  color: #1A1A1A;
 }
 
-/* ── LaTeX Booktabs Tables (Zero Filled Navy Headers) ───────────────────── */
-.table-caption {
-  font-family: "Source Sans 3", sans-serif;
+.eq-num {
+  width: 26pt;
+  text-align: right;
+  font-family: "STIX Two Text", serif;
+  font-size: 9pt;
+  color: #1A1A1A;
+  flex-shrink: 0;
+}
+
+/* ── Figures & Captions (exact JMLR spacing) ────────────────────────────── */
+.figure {
+  margin: 12pt 0 14pt 0;
+  break-inside: avoid;
+}
+
+.legend-bar {
+  margin-top: 5pt;
+  padding-top: 4pt;
+  border-top: 0.4pt solid #DADDE1;
+}
+
+.caption {
+  font-family: "STIX Two Text", serif;
   font-size: 8.5pt;
-  line-height: 1.35;
-  color: #202124;
-  margin: 10pt 0 3.5pt 0;
+  line-height: 1.36;
+  color: #33373C;
+  margin: 6pt 0 0 0;
+  text-align: left;
+}
+
+.caption strong {
+  color: #111111;
+  font-weight: 700;
+}
+
+/* ── LaTeX Booktabs Tables (Caption ABOVE, STIX Two Lining Numerals) ────── */
+.table-caption {
+  font-family: "STIX Two Text", serif;
+  font-size: 8.5pt;
+  line-height: 1.34;
+  color: #1A1A1A;
+  margin: 12pt 0 5pt 0;
   break-after: avoid;
 }
 
 .table-caption strong {
-  font-weight: 600;
+  font-weight: 700;
 }
 
 table.booktabs {
   width: 100%;
   border-collapse: collapse;
-  border-top: 1.2pt solid #202124;
-  border-bottom: 1.2pt solid #202124;
-  margin: 0 0 6pt 0;
-  font-size: 8.2pt;
+  border-top: 1.1pt solid #1A1A1A;
+  border-bottom: 1.1pt solid #1A1A1A;
+  margin: 0 0 13pt 0;
+  font-family: "STIX Two Text", serif;
+  font-size: 8.4pt;
+  font-variant-numeric: lining-nums tabular-nums;
 }
 
 table.booktabs thead th {
   background: transparent;
-  color: #202124;
-  font-family: "Source Sans 3", sans-serif;
-  font-size: 7.8pt;
-  font-weight: 600;
-  padding: 4.5pt 5pt;
+  color: #111111;
+  font-weight: 700;
+  font-size: 8.1pt;
+  padding: 4pt 4.5pt;
   text-align: left;
-  border-bottom: 0.65pt solid #202124;
+  border-bottom: 0.55pt solid #1A1A1A;
   vertical-align: bottom;
 }
 
 table.booktabs thead th.num,
 table.booktabs tbody td.num {
   text-align: right;
-  font-family: "IBM Plex Mono", monospace;
-  font-size: 7.6pt;
+  font-variant-numeric: lining-nums tabular-nums;
 }
 
 table.booktabs tbody td {
-  padding: 3.4pt 5pt;
-  border-bottom: 0.35pt solid #E5E7EB;
-  color: #202124;
+  padding: 3.1pt 4.5pt;
+  border-bottom: 0.3pt solid #E5E7EB;
+  color: #1A1A1A;
   vertical-align: top;
-  line-height: 1.3;
+  line-height: 1.28;
 }
 
 table.booktabs tbody tr:last-child td {
@@ -388,114 +395,68 @@ table.booktabs tbody tr:last-child td {
 
 table.booktabs tbody tr.active-row td {
   font-weight: 600;
-  background: #F8F9FA;
+  background: #F6F7F8;
 }
 
 table.booktabs.compact {
-  font-size: 6.9pt;
+  font-size: 7.7pt;
 }
 
 table.booktabs.compact thead th {
-  font-size: 6.6pt;
-  padding: 3.2pt 4pt;
+  font-size: 7.6pt;
+  padding: 3pt 3.5pt;
 }
 
 table.booktabs.compact tbody td {
-  padding: 2.3pt 4pt;
+  padding: 2.4pt 3.5pt;
   line-height: 1.25;
 }
 
-table.booktabs.compact tbody td.num {
-  font-size: 6.5pt;
-}
-
-/* ── Figures ────────────────────────────────────────────────────────────── */
-.figure {
-  margin: 6pt 0 7pt 0;
-}
-
-.figure-inner {
-  padding: 2pt 0 1pt 0;
-}
-
-.figure-inner svg {
-  max-height: 44mm;
-  width: 100%;
-  height: auto;
-}
-
-/* ── Two-Column Academic Journal Layout (Methodology & References) ──────── */
-.two-col-prose {
-  column-count: 2;
-  column-gap: 16pt;
-  column-rule: 0.4pt solid #E5E7EB;
-  margin-top: 6pt;
-}
-
-.two-col-prose .meth-block {
-  break-inside: avoid;
-  margin-bottom: 9pt;
-}
-
-.meth-heading {
-  font-family: "Source Serif 4", serif;
-  font-size: 9.4pt;
-  font-weight: 700;
-  color: #202124;
-  margin: 0 0 3pt 0;
-}
-
-.two-col-prose p.prose {
-  font-size: 7.75pt;
-  line-height: 1.4;
-  margin-bottom: 4pt;
-}
-
-.two-col-prose .equation {
-  font-size: 6.1pt;
-  padding: 3.5pt 4pt;
-  margin: 3.5pt 0;
-  word-break: normal;
-  overflow-wrap: anywhere;
-}
-
+/* ── Two-Column Hanging-Indent JMLR Bibliography ────────────────────────── */
 .ref-cols {
   column-count: 2;
-  column-gap: 16pt;
-  margin-top: 4pt;
+  column-gap: 18pt;
+  margin-top: 6pt;
 }
 
 .ref-item {
   display: flex;
   gap: 5pt;
-  font-size: 7.2pt;
-  line-height: 1.35;
-  color: #202124;
-  margin-bottom: 4pt;
+  font-size: 7.6pt;
+  line-height: 1.34;
+  color: #1A1A1A;
+  margin-bottom: 4.5pt;
   break-inside: avoid;
 }
 
 .ref-idx {
-  font-family: "IBM Plex Mono", monospace;
-  font-size: 6.8pt;
-  color: #5F6368;
-  width: 18pt;
+  width: 17pt;
   flex-shrink: 0;
+  color: #555A60;
 }
 
 .repro-strip {
   margin-top: 14pt;
-  border-top: 0.75pt solid #202124;
-  border-bottom: 0.75pt solid #202124;
-  padding: 9pt 0;
+  border-top: 0.75pt solid #1A1A1A;
+  border-bottom: 0.75pt solid #1A1A1A;
+  padding: 8pt 0;
   display: flex;
   gap: 14pt;
   align-items: center;
+  break-inside: avoid;
 }
 
 .qr-box {
   flex-shrink: 0;
-  border: 0.5pt solid #DADDE1;
+  border: 0.45pt solid #DADDE1;
   padding: 2pt;
   background: #FFFFFF;
+}
+
+.id-text {
+  font-family: "Source Sans 3", sans-serif;
+  font-size: 7.6pt;
+  color: #555A60;
+  overflow-wrap: break-word;
+  word-break: break-all;
 }

@@ -9,6 +9,7 @@ counterpart SSPs and all simulated adaptation portfolios.
 from __future__ import annotations
 
 import asyncio
+import copy
 import datetime as dt
 import hashlib
 import json
@@ -28,6 +29,7 @@ from climate_engine.api.physics.climate_intelligence import (
 )
 from climate_engine.api.physics.economics import compute_hybrid_economic_breakdown
 from climate_engine.api.physics.mortality import _gasparrini_mortality
+from climate_engine.reporting.map_fallback import render_fallback_maps
 from climate_engine.reporting.svg_charts import (
     fmt_usd_compact,
     render_adaptation_comparison_svg,
@@ -67,6 +69,43 @@ def load_canonical_methodology() -> dict[str, Any]:
     if _CANONICAL_METHODOLOGY_CACHE is None:
         _CANONICAL_METHODOLOGY_CACHE = json.loads(_METHODOLOGY_PATH.read_text(encoding="utf-8"))
     return _CANONICAL_METHODOLOGY_CACHE
+
+
+def _sanitize_methodology_for_pdf(methodology: dict[str, Any]) -> dict[str, Any]:
+    """Deep-copy methodology and replace internal TODO(science) markers with reader-facing prose."""
+    cleaned = copy.deepcopy(methodology)
+    for row in cleaned.get("model_parameters") or []:
+        status = str(row.get("status") or "")
+        if "TODO(science)" in status:
+            tail = status.replace("assumed · TODO(science)", "").replace("TODO(science)", "").strip(" ·—-")
+            row["status"] = (
+                f"Assumed parameter (calibration pending — {tail})"
+                if tail
+                else "Assumed parameter (calibration pending)"
+            )
+    return cleaned
+
+
+def _valid_png_data_url(val: Optional[str]) -> Optional[str]:
+    if isinstance(val, str) and val.startswith("data:image/png;base64,") and len(val) > 1000:
+        return val
+    return None
+
+
+def _infer_hex_meta(hex_grid: list[dict[str, Any]]) -> tuple[Optional[int], Optional[int]]:
+    if not hex_grid:
+        return None, None
+    count = len(hex_grid)
+    res: Optional[int] = None
+    first_id = hex_grid[0].get("hex_id") or hex_grid[0].get("hex")
+    if isinstance(first_id, str) and first_id:
+        try:
+            import h3
+
+            res = int(h3.get_resolution(first_id))
+        except Exception:
+            res = None
+    return res, count
 
 
 def _fmt_usd_short(v: Optional[float]) -> str:
@@ -393,18 +432,24 @@ async def generate_dossier_pdf(
     canopy_pct: float = 0.0,
     cool_roof_pct: float = 0.0,
     discount_rate: int = 0,
+    cover_map_data_url: Optional[str] = None,
+    h3_map_data_url: Optional[str] = None,
     map_image_data_url: Optional[str] = None,
     share_url: Optional[str] = None,
     h3_resolution: Optional[int] = None,
     h3_cell_count: Optional[int] = None,
 ) -> tuple[bytes, str]:
     """Generate the JMLR / LaTeX / UNEP academic PDF dossier and filename."""
-    methodology = load_canonical_methodology()
+    methodology = _sanitize_methodology_for_pdf(load_canonical_methodology())
     comp_ssp = "SSP2-4.5" if "5-8.5" in ssp else "SSP5-8.5"
+
+    valid_cover = _valid_png_data_url(cover_map_data_url)
+    valid_h3 = _valid_png_data_url(h3_map_data_url) or _valid_png_data_url(map_image_data_url)
+    need_fallback = not (valid_cover and valid_h3)
 
     primary_task = compute_city_projection(
         city=city, lat=lat, lng=lng, ssp=ssp, year=year,
-        canopy=0.0, cool_roof=0.0, include_hex=False, include_ai=False,
+        canopy=0.0, cool_roof=0.0, include_hex=need_fallback, include_ai=False,
         include_eras=True, strict_coords=True,
     )
     comp_task = compute_city_projection(
@@ -600,11 +645,24 @@ async def generate_dossier_pdf(
         ),
     ]
 
-    safe_map_url = (
-        map_image_data_url
-        if isinstance(map_image_data_url, str) and map_image_data_url.startswith("data:image/png;base64,")
-        else None
-    )
+    hex_grid = primary.get("hexGrid") or []
+    if h3_resolution is None or h3_cell_count is None:
+        inferred_res, inferred_count = _infer_hex_meta(hex_grid)
+        h3_resolution = h3_resolution if h3_resolution is not None else inferred_res
+        h3_cell_count = h3_cell_count if h3_cell_count is not None else inferred_count
+
+    if need_fallback:
+        fb_cover, fb_h3 = await render_fallback_maps(
+            lat=lat,
+            lng=lng,
+            city_label=short_city,
+            hex_grid=hex_grid,
+            cooling_c=active_sc["cooling_c"] if is_adapted else 0.0,
+            need_cover=valid_cover is None,
+            need_h3=valid_h3 is None,
+        )
+        valid_cover = valid_cover or fb_cover
+        valid_h3 = valid_h3 or fb_h3
 
     now_iso = dt.datetime.now(dt.timezone.utc).isoformat()
     report_id = _make_report_id(short_city, int(year), ssp, now_iso)
@@ -704,7 +762,9 @@ async def generate_dossier_pdf(
         "roi_target_label": f"active portfolio (+{eff_c}% canopy, +{eff_r}% cool roofs)" if is_adapted else f"maximum feasible portfolio (+{max_c}% canopy, +{max_r}% cool roofs)",
         "roi_rows": roi_rows,
         "methodology": methodology,
-        "map_image_data_url": safe_map_url,
+        "cover_map_data_url": valid_cover,
+        "h3_map_data_url": valid_h3,
+        "map_image_data_url": valid_h3,
         "share_url": resolved_share,
         # Pure academic inline SVGs (NO world locator!)
         "global_legend_svg": render_global_h3_legend_svg(),

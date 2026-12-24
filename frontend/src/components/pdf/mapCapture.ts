@@ -1,26 +1,21 @@
 /**
- * components/pdf/mapCapture.ts — Dedicated hidden offscreen light-mode cartographic
- * MapLibre capture for the academic PDF dossier.
+ * components/pdf/mapCapture.ts — Dual light-mode cartographic capture for the
+ * JMLR / UNEP academic PDF monograph.
  *
- * - NEVER touches, moves, or flickers the user's live dark dashboard map.
- * - Uses CARTO Positron (with OpenFreeMap Positron fallback), styled for crisp
- *   academic print cartography: off-white land (#F8F9FA), pale blue water (#CFE2F3),
- *   thin light-grey roads (#E2E8F0), dark-grey labels (#374151) with white halo,
- *   and a thin charcoal city boundary (#1F2937, 1.4px).
- * - Colors H3 hexagons with one FIXED GLOBAL 5-tier ColorBrewer YlOrRd scale
- *   so risk intensity is directly comparable across all 11,117 cities.
+ * Key reliability fixes:
+ * - Mounts the temporary MapLibre container INSIDE the viewport behind the UI
+ *   (`top: 0; left: 0; opacity: 0.01; z-index: -9999`) so browsers never skip WebGL.
+ * - Uses fast, 100% CORS-safe CARTO Positron @2x raster tiles inside a minimal
+ *   MapLibre style JSON (zero vector-glyph/sprite failures, loads in <1s).
+ * - From ONE loaded map instance, captures TWO distinct plates:
+ *     1. `coverMapDataUrl`: clean light-mode study-area map WITHOUT hexes
+ *        (thin charcoal boundary + subtle 6% fill + clear crimson centroid marker).
+ *     2. `h3MapDataUrl`: identical framing WITH fixed global 5-tier ColorBrewer
+ *        YlOrRd H3 hexagons (`fill-opacity: 0.78`, `0.3px` white cell borders).
  */
 
 import { cellToBoundary, cellsToMultiPolygon, getResolution } from 'h3-js';
 import type { H3Datum } from '@/components/map/hexLayer';
-
-export const GLOBAL_H3_TIERS = [
-  { maxC: 28.0, color: '#FEF0D9', label: 'Low' },
-  { maxC: 32.0, color: '#FDCC8A', label: 'Moderate' },
-  { maxC: 36.0, color: '#FC8D59', label: 'High' },
-  { maxC: 40.0, color: '#E34A33', label: 'Very High' },
-  { maxC: Infinity, color: '#B30000', label: 'Extreme' },
-] as const;
 
 export function tempToGlobalYlOrRd(tempC: number): string {
   if (!Number.isFinite(tempC) || tempC < 28.0) return '#FEF0D9';
@@ -36,7 +31,7 @@ export function computeHexBounds(positions: ReadonlyArray<[number, number]>): Ma
   let minLng = Infinity;
   let maxLng = -Infinity;
   let minLat = Infinity;
-  let maxLat = Infinity;
+  let maxLat = -Infinity;
   for (const [lng, lat] of positions) {
     if (!Number.isFinite(lng) || !Number.isFinite(lat)) continue;
     if (lng < minLng) minLng = lng;
@@ -61,18 +56,36 @@ export function detectH3Resolution(hexes: ReadonlyArray<H3Datum>): number | null
   }
 }
 
-interface PdfHexFeature {
-  type: 'Feature';
-  properties: { fillColor: string; temp_c: number };
-  geometry: { type: 'Polygon'; coordinates: [Array<[number, number]>] };
+export interface DualPdfMaps {
+  coverMapDataUrl: string | null;
+  h3MapDataUrl: string | null;
 }
 
-function buildGlobalH3GeoJson(hexes: ReadonlyArray<H3Datum>): {
-  features: PdfHexFeature[];
-  bounds: MapBounds | null;
-  boundaryGeoJson: { type: 'FeatureCollection'; features: Array<{ type: 'Feature'; properties: Record<string, never>; geometry: { type: 'MultiPolygon'; coordinates: number[][][][] } }> };
-} {
-  const features: PdfHexFeature[] = [];
+const RASTER_LIGHT_STYLE: import('maplibre-gl').StyleSpecification = {
+  version: 8,
+  sources: {
+    'carto-light': {
+      type: 'raster',
+      tiles: [
+        'https://a.basemaps.cartocdn.com/light_all/{z}/{x}/{y}@2x.png',
+        'https://b.basemaps.cartocdn.com/light_all/{z}/{x}/{y}@2x.png',
+        'https://c.basemaps.cartocdn.com/light_all/{z}/{x}/{y}@2x.png',
+      ],
+      tileSize: 256,
+    },
+  },
+  layers: [
+    { id: 'bg', type: 'background', paint: { 'background-color': '#F8F9FA' } },
+    { id: 'carto-light-layer', type: 'raster', source: 'carto-light' },
+  ],
+};
+
+function buildGeoJson(hexes: ReadonlyArray<H3Datum>) {
+  const hexFeatures: Array<{
+    type: 'Feature';
+    properties: { fillColor: string; temp_c: number };
+    geometry: { type: 'Polygon'; coordinates: [Array<[number, number]>] };
+  }> = [];
   const allPts: Array<[number, number]> = [];
   const hexIds: string[] = [];
 
@@ -86,16 +99,13 @@ function buildGlobalH3GeoJson(hexes: ReadonlyArray<H3Datum>): {
       const last = boundary[boundary.length - 1];
       const ring = first[0] === last[0] && first[1] === last[1] ? boundary : [...boundary, first];
       hexIds.push(d.hex);
-      features.push({
+      hexFeatures.push({
         type: 'Feature',
-        properties: {
-          fillColor: tempToGlobalYlOrRd(d.temp_c),
-          temp_c: d.temp_c,
-        },
+        properties: { fillColor: tempToGlobalYlOrRd(d.temp_c), temp_c: d.temp_c },
         geometry: { type: 'Polygon', coordinates: [ring] },
       });
     } catch {
-      // skip malformed cell ID
+      // skip invalid cell
     }
   }
 
@@ -109,81 +119,58 @@ function buildGlobalH3GeoJson(hexes: ReadonlyArray<H3Datum>): {
   }
 
   return {
-    features,
+    hexFeatures,
     bounds: computeHexBounds(allPts),
-    boundaryGeoJson: {
-      type: 'FeatureCollection',
-      features: multiCoords.length
-        ? [{ type: 'Feature', properties: {}, geometry: { type: 'MultiPolygon', coordinates: multiCoords } }]
-        : [],
-    },
+    boundaryFeatures: multiCoords.length
+      ? [{ type: 'Feature' as const, properties: {}, geometry: { type: 'MultiPolygon' as const, coordinates: multiCoords } }]
+      : [],
   };
 }
 
-const LIGHT_BASEMAP_STYLES = [
-  'https://basemaps.cartocdn.com/gl/positron-gl-style/style.json',
-  'https://tiles.openfreemap.org/styles/positron',
-];
-
-function applyPrintCartography(map: import('maplibre-gl').Map): string | undefined {
-  const style = map.getStyle();
-  const layers = style?.layers ?? [];
-  let firstSymbolId: string | undefined;
-
-  for (const layer of layers) {
-    const id = layer.id.toLowerCase();
-    try {
-      if (layer.type === 'symbol' && !firstSymbolId) {
-        firstSymbolId = layer.id;
-      }
-      if (layer.type === 'background') {
-        map.setPaintProperty(layer.id, 'background-color', '#F8F9FA');
-      } else if (layer.type === 'fill' && (id.includes('water') || id.includes('ocean') || id.includes('river'))) {
-        map.setPaintProperty(layer.id, 'fill-color', '#CFE2F3');
-      } else if (layer.type === 'fill' && (id.includes('land') || id.includes('park') || id.includes('earth'))) {
-        map.setPaintProperty(layer.id, 'fill-color', id.includes('park') ? '#EDF2EE' : '#F8F9FA');
-      } else if (layer.type === 'line' && (id.includes('road') || id.includes('street') || id.includes('highway') || id.includes('transport'))) {
-        map.setPaintProperty(layer.id, 'line-color', '#E2E8F0');
-      } else if (layer.type === 'line' && (id.includes('waterway') || id.includes('river'))) {
-        map.setPaintProperty(layer.id, 'line-color', '#CFE2F3');
-      } else if (layer.type === 'symbol') {
-        map.setPaintProperty(layer.id, 'text-color', '#374151');
-        map.setPaintProperty(layer.id, 'text-halo-color', '#FFFFFF');
-        map.setPaintProperty(layer.id, 'text-halo-width', 1.2);
-      }
-    } catch {
-      // ignore style-specific layers without matching paint property
-    }
-  }
-  return firstSymbolId;
+function waitFrames(count = 2): Promise<void> {
+  return new Promise((resolve) => {
+    let left = count;
+    const step = () => {
+      if (--left <= 0) resolve();
+      else requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  });
 }
 
-/**
- * Render an isolated offscreen 1400×900 (2× DPI) light-mode cartographic PNG
- * for the PDF dossier without touching the user's visible dark map.
- */
-export async function captureLightModePdfMap(
-  hexes: ReadonlyArray<H3Datum>,
-  timeoutMs = 12000,
-): Promise<string | null> {
-  if (typeof document === 'undefined' || !hexes.length) return null;
+function grabPng(map: import('maplibre-gl').Map): string | null {
+  try {
+    const url = map.getCanvas()?.toDataURL('image/png') ?? null;
+    return url && url.length > 5000 ? url : null;
+  } catch {
+    return null;
+  }
+}
 
-  const { features, bounds, boundaryGeoJson } = buildGlobalH3GeoJson(hexes);
-  if (!features.length || !bounds) return null;
+export async function captureDualLightModePdfMaps(
+  hexes: ReadonlyArray<H3Datum>,
+  centroid: { lat: number; lng: number },
+  timeoutMs = 9000,
+): Promise<DualPdfMaps> {
+  if (typeof document === 'undefined') return { coverMapDataUrl: null, h3MapDataUrl: null };
+  const { hexFeatures, bounds, boundaryFeatures } = buildGeoJson(hexes);
 
   const maplibregl = (await import('maplibre-gl')).default;
 
+  // Mount INSIDE the viewport behind UI so Chromium/Safari never skip WebGL frames
   const container = document.createElement('div');
   container.style.position = 'fixed';
-  container.style.left = '-9999px';
   container.style.top = '0';
-  container.style.width = '1400px';
-  container.style.height = '900px';
+  container.style.left = '0';
+  container.style.width = '1200px';
+  container.style.height = '750px';
+  container.style.opacity = '0.01';
   container.style.pointerEvents = 'none';
-  container.style.visibility = 'hidden';
+  container.style.zIndex = '-9999';
   document.body.appendChild(container);
 
-  const cleanup = (map?: import('maplibre-gl').Map) => {
+  let map: import('maplibre-gl').Map | undefined;
+  const cleanup = () => {
     try {
       map?.remove();
     } catch {
@@ -196,125 +183,130 @@ export async function captureLightModePdfMap(
     }
   };
 
-  const renderWithStyle = (styleUrl: string): Promise<string | null> =>
-    new Promise<string | null>((resolve) => {
-      let settled = false;
-      let map: import('maplibre-gl').Map | undefined;
-      const timer = window.setTimeout(() => done(null), timeoutMs);
+  return new Promise<DualPdfMaps>((resolve) => {
+    let settled = false;
+    const finish = (res: DualPdfMaps) => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timer);
+      cleanup();
+      resolve(res);
+    };
+    const timer = window.setTimeout(() => finish({ coverMapDataUrl: null, h3MapDataUrl: null }), timeoutMs);
 
-      const done = (png: string | null) => {
-        if (settled) return;
-        settled = true;
-        window.clearTimeout(timer);
-        cleanup(map);
-        resolve(png);
-      };
-
-      try {
-        map = new maplibregl.Map({
-          container,
-          style: styleUrl,
-          interactive: false,
-          attributionControl: false,
-          pixelRatio: 2,
-          fadeDuration: 0,
-          canvasContextAttributes: { preserveDrawingBuffer: true },
-          bounds,
-          fitBoundsOptions: { padding: 36, maxZoom: 12.8 },
-        });
-      } catch {
-        done(null);
-        return;
-      }
-
-      map.on('error', () => {
-        // Ignore single tile errors; style load failure falls back cleanly via timeout or empty load
+    try {
+      map = new maplibregl.Map({
+        container,
+        style: RASTER_LIGHT_STYLE,
+        interactive: false,
+        attributionControl: false,
+        pixelRatio: 2,
+        fadeDuration: 0,
+        canvasContextAttributes: { preserveDrawingBuffer: true },
+        center: [centroid.lng, centroid.lat],
+        zoom: 10.5,
       });
+    } catch {
+      finish({ coverMapDataUrl: null, h3MapDataUrl: null });
+      return;
+    }
 
-      map.once('load', () => {
-        if (!map || settled) return;
-        try {
-          const beforeSymbol = applyPrintCartography(map);
-
+    map.once('load', () => {
+      if (!map || settled) return;
+      try {
+        // H3 layer (initially hidden for Cover plate!)
+        if (hexFeatures.length > 0) {
           map.addSource('pdf-h3', {
             type: 'geojson',
-            data: { type: 'FeatureCollection', features },
+            data: { type: 'FeatureCollection', features: hexFeatures },
           });
-          map.addLayer(
-            {
-              id: 'pdf-h3-fill',
-              type: 'fill',
-              source: 'pdf-h3',
-              paint: {
-                'fill-color': ['get', 'fillColor'],
-                'fill-opacity': 0.78,
-              },
-            },
-            beforeSymbol,
-          );
-          map.addLayer(
-            {
-              id: 'pdf-h3-border',
-              type: 'line',
-              source: 'pdf-h3',
-              paint: {
-                'line-color': '#FFFFFF',
-                'line-width': 0.35,
-                'line-opacity': 0.9,
-              },
-            },
-            beforeSymbol,
-          );
-
-          if (boundaryGeoJson.features.length > 0) {
-            map.addSource('pdf-city-boundary', {
-              type: 'geojson',
-              data: boundaryGeoJson,
-            });
-            map.addLayer({
-              id: 'pdf-city-boundary-line',
-              type: 'line',
-              source: 'pdf-city-boundary',
-              paint: {
-                'line-color': '#1F2937',
-                'line-width': 1.4,
-                'line-opacity': 0.95,
-              },
-            });
-          }
-
-          map.fitBounds(bounds, { padding: 36, maxZoom: 12.8, duration: 0, animate: false });
-
-          const capture = () => {
-            if (!map || settled) return;
-            try {
-              const canvas = map.getCanvas();
-              const png = canvas?.toDataURL('image/png') ?? null;
-              done(png && png.length > 8000 ? png : null);
-            } catch {
-              done(null);
-            }
-          };
-
-          map.once('idle', () => {
-            map?.triggerRepaint();
-            window.setTimeout(capture, 180);
+          map.addLayer({
+            id: 'pdf-h3-fill',
+            type: 'fill',
+            source: 'pdf-h3',
+            layout: { visibility: 'none' },
+            paint: { 'fill-color': ['get', 'fillColor'], 'fill-opacity': 0.78 },
           });
-        } catch {
-          done(null);
+          map.addLayer({
+            id: 'pdf-h3-border',
+            type: 'line',
+            source: 'pdf-h3',
+            layout: { visibility: 'none' },
+            paint: { 'line-color': '#FFFFFF', 'line-width': 0.35, 'line-opacity': 0.9 },
+          });
         }
-      });
-    });
 
-  // Try CARTO Positron first, fall back to OpenFreeMap Positron if unreachable
-  for (const styleUrl of LIGHT_BASEMAP_STYLES) {
-    const result = await renderWithStyle(styleUrl);
-    if (result) return result;
-    // Recreate detached container if retrying fallback style
-    if (!container.isConnected) {
-      document.body.appendChild(container);
-    }
-  }
-  cleanup();
-  return null;
+        // Crisp charcoal boundary outline + subtle 6% neutral fill (for Cover)
+        if (boundaryFeatures.length > 0) {
+          map.addSource('pdf-boundary', {
+            type: 'geojson',
+            data: { type: 'FeatureCollection', features: boundaryFeatures },
+          });
+          map.addLayer({
+            id: 'pdf-boundary-fill',
+            type: 'fill',
+            source: 'pdf-boundary',
+            paint: { 'fill-color': '#1F2937', 'fill-opacity': 0.06 },
+          });
+          map.addLayer({
+            id: 'pdf-boundary-line',
+            type: 'line',
+            source: 'pdf-boundary',
+            paint: { 'line-color': '#1F2937', 'line-width': 1.8, 'line-opacity': 0.95 },
+          });
+        }
+
+        // City centroid marker pin/ring (visible on Cover only)
+        map.addSource('pdf-centroid', {
+          type: 'geojson',
+          data: {
+            type: 'FeatureCollection',
+            features: [{ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: [centroid.lng, centroid.lat] } }],
+          },
+        });
+        map.addLayer({
+          id: 'pdf-centroid-halo',
+          type: 'circle',
+          source: 'pdf-centroid',
+          paint: { 'circle-radius': 10, 'circle-color': '#B91C1C', 'circle-opacity': 0.18, 'circle-stroke-width': 1.2, 'circle-stroke-color': '#B91C1C' },
+        });
+        map.addLayer({
+          id: 'pdf-centroid-dot',
+          type: 'circle',
+          source: 'pdf-centroid',
+          paint: { 'circle-radius': 4, 'circle-color': '#B91C1C', 'circle-stroke-width': 1.5, 'circle-stroke-color': '#FFFFFF' },
+        });
+
+        if (bounds) {
+          map.fitBounds(bounds, { padding: 40, maxZoom: 12.6, duration: 0, animate: false });
+        }
+
+        map.once('idle', async () => {
+          if (!map || settled) return;
+          map.triggerRepaint();
+          await waitFrames(3);
+          const coverMapDataUrl = grabPng(map);
+
+          let h3MapDataUrl: string | null = null;
+          if (hexFeatures.length > 0) {
+            try {
+              map.setLayoutProperty('pdf-h3-fill', 'visibility', 'visible');
+              map.setLayoutProperty('pdf-h3-border', 'visibility', 'visible');
+              if (map.getLayer('pdf-boundary-fill')) map.setLayoutProperty('pdf-boundary-fill', 'visibility', 'none');
+              map.setLayoutProperty('pdf-centroid-halo', 'visibility', 'none');
+              map.setLayoutProperty('pdf-centroid-dot', 'visibility', 'none');
+              map.triggerRepaint();
+              await waitFrames(3);
+              h3MapDataUrl = grabPng(map);
+            } catch {
+              h3MapDataUrl = null;
+            }
+          }
+          finish({ coverMapDataUrl, h3MapDataUrl });
+        });
+      } catch {
+        finish({ coverMapDataUrl: null, h3MapDataUrl: null });
+      }
+    });
+  });
 }
