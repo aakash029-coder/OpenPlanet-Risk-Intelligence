@@ -21,7 +21,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-ALLOWED_SUFFIXES = {".py", ".json", ".parquet"}
+ALLOWED_SUFFIXES = {".py", ".json", ".parquet", ".html", ".css", ".ttf", ".woff2"}
 EXCLUDED_PARTS = {"__pycache__", "cache"}
 EXCLUDED_FILES = {"cities_11k.parquet"}
 

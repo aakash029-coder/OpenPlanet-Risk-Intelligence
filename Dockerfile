@@ -1,11 +1,12 @@
-# 1. Base Image: Lightweight Python environment
-FROM python:3.11-slim
+# 1. Base Image: Lightweight Python 3.13 environment
+FROM python:3.13-slim
 
-# 2. Install System Dependencies (Crucial for PostGIS and GeoPandas math)
-RUN apt-get update && apt-get install -y \
-    gcc \
-    libgdal-dev \
-    g++ \
+# 2. Install System Dependencies (WeasyPrint Pango/HarfBuzz/Fontconfig runtime)
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    libpango-1.0-0 \
+    libpangoft2-1.0-0 \
+    libharfbuzz-subset0 \
+    fontconfig \
     && rm -rf /var/lib/apt/lists/*
 
 # 3. Set Working Directory

@@ -1,0 +1,772 @@
+/* OpenPlanet City Climate Risk Dossier — CSS Paged Media (WeasyPrint)
+ * World Bank / IPCC / Swiss Re print-ready white editorial aesthetic.
+ */
+
+@font-face {
+  font-family: "Newsreader";
+  src: url("{{ font_dir }}/Newsreader-Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+}
+@font-face {
+  font-family: "Newsreader";
+  src: url("{{ font_dir }}/Newsreader-Bold.ttf") format("truetype");
+  font-weight: 700;
+  font-style: normal;
+}
+@font-face {
+  font-family: "Newsreader";
+  src: url("{{ font_dir }}/Newsreader-Italic.ttf") format("truetype");
+  font-weight: 400;
+  font-style: italic;
+}
+@font-face {
+  font-family: "Inter";
+  src: url("{{ font_dir }}/Inter-Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+}
+@font-face {
+  font-family: "Inter";
+  src: url("{{ font_dir }}/Inter-Medium.ttf") format("truetype");
+  font-weight: 500;
+  font-style: normal;
+}
+@font-face {
+  font-family: "Inter";
+  src: url("{{ font_dir }}/Inter-SemiBold.ttf") format("truetype");
+  font-weight: 600;
+  font-style: normal;
+}
+@font-face {
+  font-family: "Inter";
+  src: url("{{ font_dir }}/Inter-Bold.ttf") format("truetype");
+  font-weight: 700;
+  font-style: normal;
+}
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url("{{ font_dir }}/JetBrainsMono-Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+}
+@font-face {
+  font-family: "JetBrains Mono";
+  src: url("{{ font_dir }}/JetBrainsMono-Medium.ttf") format("truetype");
+  font-weight: 500;
+  font-style: normal;
+}
+
+:root {
+  --navy: #0F172A;
+  --ink: #1E293B;
+  --body: #334155;
+  --muted: #64748B;
+  --rule: #CBD5E1;
+  --rule-soft: #E2E8F0;
+  --surface: #F8FAFC;
+  --surface-alt: #F1F5F9;
+  --crimson: #E11D48;
+  --crimson-soft: #FFF1F2;
+  --teal: #0D9488;
+  --teal-soft: #F0FDFA;
+  --amber: #D97706;
+  --amber-soft: #FFFBEB;
+  --sky: #0284C7;
+  --sky-soft: #F0F9FF;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+@page {
+  size: A4 portrait;
+  margin: 15mm 13mm 14mm 13mm;
+  @top-left {
+    content: "OPENPLANET RISK INTELLIGENCE  ·  {{ header_city }}  ·  {{ ssp }}  ·  {{ year }}";
+    font-family: "Inter", sans-serif;
+    font-size: 6.8pt;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    color: #64748B;
+    border-bottom: 0.6pt solid #CBD5E1;
+    padding-bottom: 4pt;
+    width: 100%;
+    vertical-align: bottom;
+    margin-bottom: 6pt;
+  }
+  @top-right {
+    content: "{{ active_scenario_short }}";
+    font-family: "JetBrains Mono", monospace;
+    font-size: 6.5pt;
+    color: #0F172A;
+    border-bottom: 0.6pt solid #CBD5E1;
+    padding-bottom: 4pt;
+    vertical-align: bottom;
+    margin-bottom: 6pt;
+    white-space: nowrap;
+  }
+  @bottom-left {
+    content: "{{ report_id }}  ·  {{ engine_version }}  ·  Directional screening proxy — not certified forecast or underwriting advice.";
+    font-family: "Inter", sans-serif;
+    font-size: 6.2pt;
+    color: #64748B;
+    border-top: 0.6pt solid #CBD5E1;
+    padding-top: 4pt;
+    vertical-align: top;
+    margin-top: 4pt;
+  }
+  @bottom-right {
+    content: "Page " counter(page) " of " counter(pages);
+    font-family: "JetBrains Mono", monospace;
+    font-size: 6.6pt;
+    font-weight: 500;
+    color: #0F172A;
+    border-top: 0.6pt solid #CBD5E1;
+    padding-top: 4pt;
+    vertical-align: top;
+    margin-top: 4pt;
+    white-space: nowrap;
+  }
+}
+
+@page :first {
+  margin: 0;
+  @top-left { content: none; border: none; }
+  @top-right { content: none; border: none; }
+  @bottom-left { content: none; border: none; }
+  @bottom-right { content: none; border: none; }
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  background: #FFFFFF;
+  color: var(--ink);
+  font-family: "Inter", sans-serif;
+  font-size: 8.6pt;
+  line-height: 1.44;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── Cover Page (Crisp Print-Ready White, 44pt Navy Masthead) ───────────── */
+.cover {
+  width: 210mm;
+  height: 297mm;
+  background: #FFFFFF;
+  display: flex;
+  flex-direction: column;
+  page-break-after: always;
+}
+
+.cover-masthead {
+  height: 44pt;
+  background: var(--navy);
+  color: #FFFFFF;
+  padding: 0 14mm;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.masthead-brand {
+  display: flex;
+  align-items: center;
+  gap: 8pt;
+}
+
+.masthead-brand-title {
+  font-family: "Inter", sans-serif;
+  font-size: 9pt;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #FFFFFF;
+}
+
+.masthead-sub {
+  font-size: 6.6pt;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+  color: #94A3B8;
+  margin-top: 1pt;
+}
+
+.masthead-right {
+  text-align: right;
+  font-family: "JetBrains Mono", monospace;
+  font-size: 6.8pt;
+  color: #CBD5E1;
+}
+
+.cover-body {
+  padding: 13mm 14mm 10mm 14mm;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  justify-content: space-between;
+}
+
+.cover-hero-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 14pt;
+  border-bottom: 1.2pt solid var(--navy);
+  padding-bottom: 11pt;
+}
+
+.cover-kicker {
+  font-size: 7.4pt;
+  font-weight: 700;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  color: var(--teal);
+  margin-bottom: 4pt;
+}
+
+.cover-title {
+  font-family: "Newsreader", serif;
+  font-size: 36pt;
+  font-weight: 700;
+  line-height: 1.03;
+  letter-spacing: -0.02em;
+  color: var(--navy);
+  margin: 0;
+}
+
+.cover-subtitle {
+  font-size: 10.4pt;
+  font-weight: 500;
+  color: var(--body);
+  margin-top: 5pt;
+}
+
+.pill-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5pt;
+  margin-top: 9pt;
+}
+
+.pill {
+  font-size: 6.9pt;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  padding: 2.5pt 7pt;
+  border-radius: 3pt;
+  border: 0.7pt solid var(--rule);
+  background: var(--surface);
+  color: var(--navy);
+  white-space: nowrap;
+}
+
+.pill-ssp {
+  background: var(--sky-soft);
+  border-color: #BAE6FD;
+  color: #0369A1;
+}
+
+.pill-adapted {
+  background: var(--teal-soft);
+  border-color: #5EEAD4;
+  color: #0F766E;
+}
+
+.pill-warn {
+  background: var(--amber-soft);
+  border-color: #FCD34D;
+  color: #92400E;
+}
+
+.locator-box {
+  flex-shrink: 0;
+  border: 0.6pt solid var(--rule);
+  border-radius: 4pt;
+  padding: 4pt;
+  background: #FFFFFF;
+  text-align: center;
+}
+
+.locator-caption {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 6pt;
+  color: var(--muted);
+  margin-top: 2pt;
+}
+
+/* Tight centered City H3 Map Hero (~42% cover height) */
+.cover-map-card {
+  margin: 11pt 0 9pt 0;
+  border: 0.8pt solid var(--rule);
+  border-radius: 4pt;
+  padding: 8pt;
+  background: #FFFFFF;
+}
+
+.cover-map-frame {
+  width: 100%;
+  height: 112mm;
+  background: #0F172A;
+  border-radius: 2.5pt;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.cover-map-frame img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.cover-map-placeholder {
+  color: #CBD5E1;
+  text-align: center;
+  padding: 20pt;
+}
+
+.cover-map-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 5pt;
+  font-size: 6.9pt;
+  color: var(--muted);
+}
+
+.cover-kpi-grid {
+  display: flex;
+  gap: 7pt;
+  margin-top: 6pt;
+}
+
+.cover-kpi {
+  flex: 1;
+  border: 0.7pt solid var(--rule);
+  border-top: 2.4pt solid var(--crimson);
+  border-radius: 3pt;
+  padding: 7pt 8pt;
+  background: #FFFFFF;
+}
+
+.cover-kpi.adapted {
+  border-top-color: var(--teal);
+}
+
+.cover-kpi-label {
+  font-size: 6.4pt;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.cover-kpi-value {
+  font-family: "Inter", sans-serif;
+  font-size: 16pt;
+  font-weight: 700;
+  color: var(--navy);
+  margin-top: 2pt;
+  line-height: 1.1;
+}
+
+.cover-kpi-sub {
+  font-size: 6.6pt;
+  color: var(--muted);
+  margin-top: 2pt;
+}
+
+.cover-footer-bar {
+  margin-top: 10pt;
+  border: 0.6pt solid var(--rule-soft);
+  background: var(--surface);
+  border-radius: 3pt;
+  padding: 7pt 10pt;
+}
+
+.cover-meta-row {
+  display: flex;
+  gap: 12pt;
+  font-size: 6.7pt;
+}
+
+.cover-meta-row > div {
+  flex: 1;
+}
+
+.meta-k {
+  font-size: 5.9pt;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--muted);
+}
+
+.meta-v {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 6.8pt;
+  color: var(--navy);
+  margin-top: 1pt;
+}
+
+.cover-disclaimer {
+  font-size: 6.2pt;
+  color: var(--muted);
+  margin-top: 5pt;
+  padding-top: 5pt;
+  border-top: 0.5pt solid var(--rule-soft);
+  line-height: 1.35;
+}
+
+/* ── Editorial Interior Typography & Flow ───────────────────────────────── */
+.chapter {
+  margin-bottom: 13pt;
+}
+
+.page-break {
+  page-break-before: always;
+}
+
+.chapter-eyebrow {
+  font-size: 6.8pt;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--teal);
+  margin: 0 0 2pt 0;
+}
+
+h1.chapter-title {
+  font-family: "Newsreader", serif;
+  font-size: 19pt;
+  font-weight: 700;
+  color: var(--navy);
+  line-height: 1.12;
+  margin: 0 0 3pt 0;
+  padding-bottom: 5pt;
+  border-bottom: 1.1pt solid var(--navy);
+}
+
+h2.sec-title {
+  font-family: "Inter", sans-serif;
+  font-size: 8.6pt;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--navy);
+  margin: 10pt 0 4pt 0;
+  border-bottom: 0.6pt solid var(--rule-soft);
+  padding-bottom: 2.5pt;
+  break-after: avoid;
+}
+
+p.lead {
+  font-size: 8.4pt;
+  color: var(--muted);
+  margin: 0 0 7pt 0;
+  line-height: 1.4;
+}
+
+p.body {
+  font-size: 8.1pt;
+  color: var(--body);
+  margin: 0 0 4.5pt 0;
+  line-height: 1.42;
+}
+
+.mono {
+  font-family: "JetBrains Mono", monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── Cards, Grids & Callouts (avoid awkward splits) ─────────────────────── */
+.avoid-break {
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+
+.kpi-grid {
+  display: flex;
+  gap: 7pt;
+  margin: 5pt 0 8pt 0;
+}
+
+.kpi-card {
+  flex: 1;
+  border: 0.6pt solid var(--rule);
+  border-top: 2.2pt solid var(--navy);
+  border-radius: 3pt;
+  padding: 6.5pt 7.5pt;
+  background: #FFFFFF;
+}
+
+.kpi-card.risk { border-top-color: var(--crimson); }
+.kpi-card.adapt { border-top-color: var(--teal); }
+.kpi-card.warn { border-top-color: var(--amber); }
+
+.kpi-label {
+  font-size: 6.2pt;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+}
+
+.kpi-val {
+  font-size: 14pt;
+  font-weight: 700;
+  color: var(--navy);
+  margin-top: 1.5pt;
+  line-height: 1.15;
+}
+
+.kpi-sub {
+  font-size: 6.4pt;
+  color: var(--muted);
+  margin-top: 2pt;
+  line-height: 1.28;
+}
+
+.callout {
+  border: 0.6pt solid var(--rule);
+  border-left: 2.8pt solid var(--navy);
+  border-radius: 2.5pt;
+  background: var(--surface);
+  padding: 6.5pt 8.5pt;
+  margin: 6pt 0;
+  font-size: 7.5pt;
+  line-height: 1.38;
+}
+
+.callout-teal { background: var(--teal-soft); border-color: #99F6E4; border-left-color: var(--teal); }
+.callout-amber { background: var(--amber-soft); border-color: #FDE68A; border-left-color: var(--amber); }
+.callout-sky { background: var(--sky-soft); border-color: #BAE6FD; border-left-color: var(--sky); }
+
+.callout-title {
+  font-size: 6.9pt;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--navy);
+  margin-bottom: 2pt;
+}
+
+.eq-box {
+  background: var(--surface);
+  border: 0.6pt solid var(--rule);
+  border-left: 2.2pt solid var(--sky);
+  border-radius: 2pt;
+  padding: 4.5pt 7pt;
+  font-family: "JetBrains Mono", monospace;
+  font-size: 6.9pt;
+  color: var(--navy);
+  margin: 4pt 0 6pt 0;
+}
+
+.two-col {
+  display: flex;
+  gap: 10pt;
+  align-items: stretch;
+}
+
+.two-col > .col {
+  flex: 1;
+  min-width: 0;
+}
+
+.chart-card {
+  border: 0.6pt solid var(--rule);
+  border-radius: 3pt;
+  padding: 5pt 7pt;
+  margin: 4pt 0 5pt 0;
+  background: #FFFFFF;
+}
+
+.chart-card svg {
+  max-height: 46mm;
+  width: 100%;
+  height: auto;
+}
+
+.chart-caption {
+  font-size: 6.6pt;
+  color: var(--muted);
+  margin-top: 4pt;
+  line-height: 1.32;
+}
+
+/* ── Tables ─────────────────────────────────────────────────────────────── */
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 4pt 0 6pt 0;
+  border: 0.6pt solid var(--rule);
+  font-size: 7.2pt;
+}
+
+thead th {
+  background: var(--navy);
+  color: #FFFFFF;
+  font-size: 6.2pt;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 4pt 5pt;
+  text-align: left;
+}
+
+thead th.num, tbody td.num {
+  text-align: right;
+  font-family: "JetBrains Mono", monospace;
+}
+
+tbody td {
+  padding: 2.7pt 4.5pt;
+  border-top: 0.45pt solid var(--rule-soft);
+  color: var(--ink);
+  vertical-align: top;
+  line-height: 1.26;
+}
+
+tbody tr:nth-child(even) {
+  background: var(--surface);
+}
+
+tbody td.k {
+  font-weight: 600;
+  color: var(--muted);
+  width: 42%;
+}
+
+tbody tr.active-tier {
+  background: var(--crimson-soft) !important;
+  outline: 0.8pt solid var(--crimson);
+}
+
+.tag {
+  display: inline-block;
+  font-size: 5.8pt;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 1.4pt 4pt;
+  border-radius: 2pt;
+  border: 0.5pt solid var(--rule);
+  white-space: nowrap;
+}
+.tag-city { background: var(--teal-soft); color: #0F766E; border-color: #5EEAD4; }
+.tag-mod { background: var(--sky-soft); color: #0369A1; border-color: #7DD3FC; }
+.tag-nat { background: var(--amber-soft); color: #92400E; border-color: #FCD34D; }
+.tag-na { background: var(--surface-alt); color: var(--muted); border-color: var(--rule); }
+
+.finding-list {
+  margin: 4pt 0 7pt 0;
+  padding: 0;
+  list-style: none;
+  border: 0.6pt solid var(--rule);
+  border-radius: 3pt;
+}
+
+.finding-list li {
+  display: flex;
+  gap: 8pt;
+  padding: 5pt 8pt;
+  border-top: 0.45pt solid var(--rule-soft);
+  font-size: 7.7pt;
+  line-height: 1.38;
+}
+
+.finding-list li:first-child {
+  border-top: none;
+}
+
+.finding-num {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 7.2pt;
+  font-weight: 600;
+  color: var(--teal);
+  flex-shrink: 0;
+}
+
+/* ── Spatial page map & methodology compact styling ─────────────────────── */
+.meth-section {
+  margin-bottom: 7.5pt;
+}
+
+.meth-head {
+  font-size: 8.6pt;
+  font-weight: 700;
+  color: var(--navy);
+  border-bottom: 0.6pt solid var(--rule);
+  padding-bottom: 2pt;
+  margin: 0 0 3pt 0;
+}
+
+.meth-num {
+  font-family: "JetBrains Mono", monospace;
+  color: var(--teal);
+  margin-right: 5pt;
+}
+
+.compact-table {
+  font-size: 6.2pt;
+}
+
+.compact-table thead th {
+  font-size: 5.7pt;
+  padding: 3pt 4pt;
+}
+
+.compact-table tbody td {
+  padding: 2.2pt 4pt;
+  line-height: 1.24;
+}
+
+.ref-list {
+  margin: 3pt 0 0 0;
+  padding: 0;
+  list-style: none;
+  border: 0.6pt solid var(--rule);
+  border-radius: 2.5pt;
+  padding: 5pt 8pt;
+}
+
+.ref-list li {
+  display: flex;
+  gap: 6pt;
+  font-size: 6.2pt;
+  line-height: 1.32;
+  color: var(--body);
+  margin-bottom: 2.2pt;
+}
+
+.ref-num {
+  font-family: "JetBrains Mono", monospace;
+  font-weight: 600;
+  color: var(--navy);
+  width: 17pt;
+  flex-shrink: 0;
+}
+
+.repro-card {
+  margin-top: 8pt;
+  border: 0.9pt solid var(--navy);
+  border-radius: 4pt;
+  padding: 8pt 10pt;
+  background: var(--surface);
+  display: flex;
+  gap: 12pt;
+  align-items: center;
+}
+
+.qr-frame {
+  flex-shrink: 0;
+  border: 0.6pt solid var(--rule);
+  background: #FFFFFF;
+  padding: 3pt;
+  border-radius: 3pt;
+}

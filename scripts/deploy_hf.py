@@ -32,6 +32,7 @@ except ImportError:
 
 
 EXTRA_ROOT_FILES: tuple[str, ...] = (
+    "Dockerfile",
     "requirements.txt",
     ".dockerignore",
 )

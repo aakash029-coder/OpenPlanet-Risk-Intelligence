@@ -32,6 +32,11 @@ pycountry==26.2.16
 cachetools>=5.3.0
 tenacity==9.1.4
 
+# ── Publication-Grade PDF Risk Dossier (WeasyPrint + Jinja2 + Vector QR) ──────
+weasyprint>=63.0
+jinja2>=3.1.4
+segno>=1.6.1
+
 # ── Agentverse / uAgents (hosted agent) ───────────────────────────────────────
 uagents==0.25.2
 uagents-core==0.4.6

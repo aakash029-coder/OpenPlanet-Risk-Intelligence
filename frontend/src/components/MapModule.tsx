@@ -6,9 +6,7 @@ import { type MapRef } from 'react-map-gl/maplibre';
 import { fmtLoss } from './MapHelpers';
 import { LeftPanel, RightPanel, type SuggestionCity, type PanelSelectedCity, type MitigatedData } from './MapPanels';
 import { AnalyticsSection } from './MapCharts';
-import { buildReportModel } from '@/lib/reportData';
-import { captureMapLibrePng } from './pdf/mapCapture';
-import { getResolution } from 'h3-js';
+import { captureMapLibrePng, computeHexBounds } from './pdf/mapCapture';
 import MapCanvas from './map/MapCanvas';
 import HistoricalErasPanel from './map/HistoricalErasPanel';
 import CityUrbanProfile from './CityUrbanProfile';
@@ -36,7 +34,6 @@ type SelectedCity = PanelSelectedCity;
 type ViewState = { longitude: number; latitude: number; zoom: number; pitch: number; bearing: number };
 
 const PREDICT_CACHE = new Map<string, Record<string, unknown>>();
-const COUNTERPART_SSP_CACHE = new Map<string, CityClimateData>();
 const MAX_PREDICT_CACHE = 40;
 
 const MapModule = React.memo(function MapModule({
@@ -686,73 +683,18 @@ const MapModule = React.memo(function MapModule({
     [h3Data, colorScaleDomain],
   );
 
-  // Full 13-page A4 City Climate Risk Dossier exporter (parallel map capture + counterpart SSP fetch)
+  // Server-side WeasyPrint A4 City Climate Risk Dossier exporter (Dashboard === Excel === PDF)
   handleDownloadPdfRef.current = async () => {
     if (pdfBusy || !primaryData || !currentProjection) return;
     setPdfBusy(true);
     try {
       const lat = selectedCity?.lat ?? selectedCity?.latitude ?? primaryData.lat;
       const lng = selectedCity?.lng ?? selectedCity?.longitude ?? primaryData.lng;
-      const counterpartSsp = ssp.includes('5-8.5') ? 'SSP2-4.5' : 'SSP5-8.5';
-      const compCacheKey = `${primaryData.city_name.toLowerCase()}_${lat.toFixed(2)}_${lng.toFixed(2)}_${year}_${counterpartSsp}`;
-
-      const fetchCounterpart = async (): Promise<{ data: CityClimateData | null; failed: boolean }> => {
-        const cached = COUNTERPART_SSP_CACHE.get(compCacheKey);
-        if (cached) return { data: cached, failed: false };
-        const controller = new AbortController();
-        const timer = window.setTimeout(() => controller.abort(), 8000);
-        try {
-          const res = await fetch('/api/engine', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            signal: controller.signal,
-            body: JSON.stringify({
-              endpoint: '/api/compute',
-              payload: { city: primaryData.city_name, lat, lng, ssp: counterpartSsp, year, canopy: 0, coolRoof: 0 },
-            }),
-          });
-          if (!res.ok) return { data: null, failed: true };
-          const json = (await res.json()) as Record<string, unknown>;
-          if (!Array.isArray(json.projections) || json.projections.length === 0) return { data: null, failed: true };
-          const compData: CityClimateData = {
-            ...(primaryData as CityClimateData),
-            ssp: counterpartSsp,
-            projections: json.projections as CityClimateData['projections'],
-            canopy_offset_pct: 0,
-            albedo_offset_pct: 0,
-          };
-          COUNTERPART_SSP_CACHE.set(compCacheKey, compData);
-          return { data: compData, failed: false };
-        } catch {
-          return { data: null, failed: true };
-        } finally {
-          window.clearTimeout(timer);
-        }
-      };
-
-      const mlMap = mapRef.current?.getMap?.();
-      const [mapImage, compResult] = await Promise.all([
-        captureMapLibrePng(mlMap, 1500),
-        fetchCounterpart(),
-      ]);
-
-      const fallbackTxx = currentProjection.peak_txx_c ?? currentProjection.peak_tx5d_c ?? 25.0;
-      const baseTemps = hexData.map((d) => (typeof d.temp_c === 'number' ? d.temp_c : fallbackTxx));
-      const baseColorDomain = computeColorScaleDomain(baseTemps, backendDomain);
-      let h3Resolution: number | null = null;
-      const sampleHex = h3Data[0]?.hex ?? hexData[0]?.hex_id;
-      if (sampleHex) {
-        try {
-          h3Resolution = getResolution(sampleHex);
-        } catch {
-          h3Resolution = sampleHex.length === 15 ? parseInt(sampleHex[1], 16) : null;
-        }
-      }
-
       const activeProfile = primaryData.urban_profile ?? predictUrbanProfile;
       const { maxCanopyCap, maxRoofCap } = resolveCityMitigationCaps(activeProfile);
       const effCanopy = Math.min(canopy, maxCanopyCap);
       const effAlbedo = Math.min(coolRoof, maxRoofCap);
+
       const params = new URLSearchParams({
         city: primaryData.city_name,
         lat: lat.toFixed(4),
@@ -763,35 +705,46 @@ const MapModule = React.memo(function MapModule({
         coolRoof: String(effAlbedo),
       });
       const origin = typeof window !== 'undefined' ? window.location.origin : 'https://openplanetrisk.com';
-      const deepLinkUrl = `${origin}/dashboard?${params.toString()}`;
+      const shareUrl = `${origin}/dashboard?${params.toString()}`;
 
-      const model = buildReportModel(
-        {
-          ...primaryData,
-          urban_profile: activeProfile ?? primaryData.urban_profile,
-          climateIntelligence: primaryData.climateIntelligence ?? predictClimateIntel,
-        },
-        Number(year),
-        {
-          canopyPct: effCanopy,
-          albedoPct: effAlbedo,
-          comparisonData: compResult.data,
-          comparisonFailed: compResult.failed,
-          deepLinkUrl,
-          colorScaleDomain: baseColorDomain,
-          h3Resolution,
-          confidence: predictConfidence as Record<string, unknown> | null,
-          auditTrail: (currentProjection.audit_trail ?? auditTrail) as Record<string, unknown> | null,
-          historicalEras,
-          hexes: h3Data,
-        },
-      );
-      if (!model) return;
-      const { downloadClimateReport } = await import('./ClimateReportPDF');
-      await downloadClimateReport(model, mapImage, {
-        aiAnalysis: aiAnalysis ?? undefined,
-        historicalEras: historicalEras ?? undefined,
+      // Tight symmetrical H3 framing before 16:10 2x DPI capture (camera restores immediately)
+      const mlMap = mapRef.current?.getMap?.();
+      const hexBounds = computeHexBounds(hexData.map((h) => h.position));
+      const mapImage = await captureMapLibrePng(mlMap, 1800, hexBounds);
+
+      const res = await fetch('/api/export/pdf', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          city: primaryData.city_name,
+          lat,
+          lng,
+          year: Number(year),
+          ssp,
+          canopy_pct: effCanopy,
+          cool_roof_pct: effAlbedo,
+          discount_rate: 0,
+          map_image_data_url: mapImage,
+          share_url: shareUrl,
+        }),
       });
+      if (!res.ok) {
+        throw new Error(`PDF export failed (${res.status})`);
+      }
+
+      const blob = await res.blob();
+      const cd = res.headers.get('content-disposition') ?? '';
+      const fnameMatch = cd.match(/filename="?([^";]+)"?/i);
+      const fallbackName = `OpenPlanet_Dossier_${primaryData.city_name.replace(/[^a-z0-9]+/gi, '_')}_${ssp}_${year}.pdf`;
+      const filename = fnameMatch?.[1] || fallbackName;
+      const objUrl = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = objUrl;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      window.setTimeout(() => URL.revokeObjectURL(objUrl), 1500);
     } finally {
       setPdfBusy(false);
     }

@@ -1,0 +1,802 @@
+"""
+climate_engine/reporting/pdf_service.py
+Canonical WeasyPrint + Jinja2 PDF Dossier Generator.
+
+Guarantees Dashboard === Excel === PDF parity by calling `compute_city_projection()`
+and the exact same backend mortality/economics/biome-cooling functions for:
+  - Active SSP + counterpart SSP (dual-scenario comparison)
+  - Baseline (0/0), Active User Adaptation, Partial, and Max Feasible scenarios
+  - 30-year NPV ROI sensitivity (0% / 3% / 5% discount rates)
+
+Runs WeasyPrint HTML->PDF rendering in a threadpool so FastAPI stays responsive.
+"""
+from __future__ import annotations
+
+import asyncio
+import datetime as dt
+import hashlib
+import json
+import logging
+import math
+import os
+import re
+from pathlib import Path
+from typing import Any, Optional
+
+from jinja2 import Environment, FileSystemLoader, select_autoescape
+
+from climate_engine.api.compute import compute_city_projection
+from climate_engine.api.physics.climate_intelligence import (
+    classify_climate_intelligence,
+    compute_biome_cooling,
+)
+from climate_engine.api.physics.economics import compute_hybrid_economic_breakdown
+from climate_engine.api.physics.mortality import _gasparrini_mortality
+from climate_engine.reporting.svg_charts import (
+    render_adaptation_comparison_svg,
+    render_dual_ssp_svg,
+    render_historical_eras_svg,
+    render_mortality_economic_svg,
+    render_qr_svg,
+    render_thermal_colorbar_svg,
+    render_wbt_ladder_svg,
+    render_world_locator_svg,
+)
+
+logger = logging.getLogger(__name__)
+
+_REPORTING_DIR = Path(__file__).resolve().parent
+_TEMPLATE_DIR = _REPORTING_DIR / "templates"
+_FONT_DIR = _REPORTING_DIR / "fonts"
+_METHODOLOGY_PATH = _REPORTING_DIR / "methodology_canonical.json"
+
+_JINJA_ENV = Environment(
+    loader=FileSystemLoader(str(_TEMPLATE_DIR)),
+    autoescape=select_autoescape(["html", "xml"]),
+)
+
+_CANONICAL_METHODOLOGY_CACHE: Optional[dict[str, Any]] = None
+
+# Ensure macOS Homebrew dynamic libraries resolve cleanly when running locally
+if os.name == "posix" and Path("/opt/homebrew/lib/libpango-1.0.0.dylib").exists():
+    cur_dyld = os.environ.get("DYLD_FALLBACK_LIBRARY_PATH", "")
+    if "/opt/homebrew/lib" not in cur_dyld:
+        os.environ["DYLD_FALLBACK_LIBRARY_PATH"] = (
+            f"/opt/homebrew/lib:{cur_dyld}" if cur_dyld else "/opt/homebrew/lib"
+        )
+
+
+def load_canonical_methodology() -> dict[str, Any]:
+    global _CANONICAL_METHODOLOGY_CACHE
+    if _CANONICAL_METHODOLOGY_CACHE is None:
+        _CANONICAL_METHODOLOGY_CACHE = json.loads(_METHODOLOGY_PATH.read_text(encoding="utf-8"))
+    return _CANONICAL_METHODOLOGY_CACHE
+
+
+def _fmt_usd_short(v: Optional[float]) -> str:
+    if v is None or not math.isfinite(v):
+        return "N/A"
+    if v >= 1e9:
+        return f"${v / 1e9:.2f}B"
+    if v >= 1e6:
+        return f"${v / 1e6:.2f}M"
+    if v >= 1e3:
+        return f"${v / 1e3:.1f}K"
+    return f"${round(v):,}"
+
+
+def _fmt_usd_range(v: float) -> str:
+    lo, hi = v * 0.92, v * 1.08
+
+    def _f(x: float, k_dec: int = 0) -> str:
+        if x >= 1e9:
+            return f"${x / 1e9:.2f}B"
+        if x >= 1e6:
+            return f"${x / 1e6:.2f}M"
+        if x >= 1e3:
+            return f"${x / 1e3:.{k_dec}f}K"
+        return f"${round(x):,}" if x > 0 else "$0"
+
+    lo_s, hi_s = _f(lo, 0), _f(hi, 0)
+    if v > 0 and lo_s == hi_s and hi < 1e6:
+        lo_s, hi_s = _f(lo, 1), _f(hi, 1)
+        if lo_s == hi_s:
+            lo_s, hi_s = f"${round(lo):,}", f"${round(hi):,}"
+    return f"{lo_s} – {hi_s}"
+
+
+def _fmt_coord(lat: float, lng: float) -> str:
+    return f"{abs(lat):.4f}° {'N' if lat >= 0 else 'S'}, {abs(lng):.4f}° {'E' if lng >= 0 else 'W'}"
+
+
+def _sanitize_reason(reason: Optional[str], ws_score: Optional[float], ws_status: Optional[str]) -> Optional[str]:
+    if not reason:
+        return None
+    if ws_status != "unknown" and ws_score is not None:
+        return reason
+    cleaned = re.sub(
+        r"Tree canopy\s*\(([^)]+)\)\s*and\s*(?:baseline\s+)?(?:manageable\s+)?(?:water stress|Aqueduct 4\.0 water-stress coverage).*?\bare\s+relatively\s+balanced\.",
+        r"Tree canopy is \1 (Aqueduct 4.0 water-stress coverage unavailable).",
+        reason,
+        flags=re.IGNORECASE,
+    )
+    cleaned = re.sub(r"\s*\(\s*1\.5/5\s*\)", "", cleaned)
+    cleaned = re.sub(r"\b1\.5/5\b", "unavailable", cleaned)
+    return re.sub(r"\s+([,.;])", r"\1", cleaned).strip()
+
+
+def _resolve_caps(up: dict[str, Any]) -> tuple[int, int]:
+    raw_c = up.get("max_feasible_canopy_increase_pct")
+    max_c = min(50, max(0, round(float(raw_c)))) if isinstance(raw_c, (int, float)) else 50
+    raw_r = up.get("paintable_roof_fraction_cap")
+    if isinstance(raw_r, (int, float)):
+        val = float(raw_r) * 100.0 if float(raw_r) <= 1.0 else float(raw_r)
+        max_r = min(100, max(0, round(val)))
+    else:
+        max_r = 100
+    return max_c, max_r
+
+
+def _detect_preset(c: int, r: int, max_c: int, max_r: int) -> str:
+    if c == 0 and r == 0:
+        return "Baseline"
+    pc = max(1, round(max_c * 0.5)) if max_c > 0 else 0
+    pr = max(1, round(max_r * 0.5)) if max_r > 0 else 0
+    if c == pc and r == pr:
+        return "Partial"
+    if c == max_c and r == max_r:
+        return "Max Feasible"
+    return "Custom"
+
+
+def _classify_wbt_tier(wbt_c: float, ladder: list[dict[str, Any]]) -> dict[str, Any]:
+    for row in ladder:
+        lo = row.get("min_c")
+        hi = row.get("max_c")
+        lo_ok = True if lo is None else wbt_c >= float(lo)
+        hi_ok = True if hi is None else wbt_c < float(hi)
+        if lo_ok and hi_ok:
+            return row
+    return ladder[-1]
+
+
+def _compute_scenario(
+    *,
+    label: str,
+    short_label: str,
+    canopy_pct: int,
+    albedo_pct: int,
+    base_proj: dict[str, Any],
+    p95: float,
+    pop: int,
+    death_rate: float,
+    vuln: float,
+    gdp: float,
+    koppen: str,
+    rh_p95: float,
+    built_pct: Optional[float],
+    up: dict[str, Any],
+    is_baseline: bool = False,
+    is_active: bool = False,
+) -> dict[str, Any]:
+    ci_obj = classify_climate_intelligence(
+        float(up.get("lat") or 0.0),
+        float(base_proj.get("mean_temp_c") or 20.0),
+        rh_p95,
+        p95,
+    )
+    bc = compute_biome_cooling(
+        ci_obj,
+        float(canopy_pct),
+        float(albedo_pct),
+        rh_p95=rh_p95,
+        max_feasible_canopy_increase_pct=up.get("max_feasible_canopy_increase_pct"),
+        paintable_roof_fraction_cap=up.get("paintable_roof_fraction_cap"),
+        water_stress_score=up.get("water_stress_score"),
+        precise_koppen_code=koppen,
+        lat=float(up.get("lat") or 0.0),
+    )
+    dry_cool = float(bc.get("dry_cooling_c", 0.0))
+    wbt_cool = float(bc.get("wbt_cooling_c", 0.0))
+
+    base_txx = float(base_proj.get("peak_txx_c") or base_proj.get("peak_tx5d_c") or 0.0)
+    base_tx5d = float(base_proj.get("peak_tx5d_c") or base_txx)
+    base_tmean = float(base_proj.get("mean_temp_c") or 0.0)
+    base_hw = float(base_proj.get("heatwave_days_exact") or base_proj.get("heatwave_days") or 0.0)
+    base_wbt = float(base_proj.get("wbt_max_c") or 0.0)
+    base_deaths = int(base_proj.get("attributable_deaths") or 0)
+    base_loss = float(base_proj.get("economic_decay_usd") or 0.0)
+
+    mit_txx = max(0.0, base_txx - dry_cool)
+    mit_tx5d = max(0.0, base_tx5d - dry_cool)
+    mit_tmean = base_tmean - dry_cool
+    mit_hw = max(0.0, base_hw - dry_cool * 3.5)
+    mit_wbt = min(35.0, min(mit_txx, max(0.0, base_wbt - wbt_cool)))
+
+    if dry_cool <= 0.0:
+        mit_deaths = base_deaths
+        mit_loss = base_loss
+    else:
+        mort_base = float(
+            _gasparrini_mortality(
+                pop=pop,
+                baseline_death_rate_per1000=death_rate,
+                temp_excess_c=max(0.0, base_tx5d - p95),
+                hw_days=base_hw,
+                vulnerability_multiplier=vuln,
+            )
+        )
+        mort_mit = float(
+            _gasparrini_mortality(
+                pop=pop,
+                baseline_death_rate_per1000=death_rate,
+                temp_excess_c=max(0.0, mit_tx5d - p95),
+                hw_days=mit_hw,
+                vulnerability_multiplier=vuln,
+            )
+        )
+        mort_ratio = max(0.0, min(1.0, mort_mit / mort_base)) if mort_base > 0 else 1.0
+        mit_deaths = round(base_deaths * mort_ratio)
+        econ_base = compute_hybrid_economic_breakdown(
+            gdp, base_tmean, base_tx5d, base_hw, gdp / max(1, pop), base_wbt, koppen, built_pct
+        )["total_loss_usd"]
+        econ_mit = compute_hybrid_economic_breakdown(
+            gdp, mit_tmean, mit_tx5d, mit_hw, gdp / max(1, pop), mit_wbt, koppen, built_pct
+        )["total_loss_usd"]
+        ratio = max(0.0, min(1.0, econ_mit / econ_base)) if econ_base > 0 else 1.0
+        mit_loss = base_loss * ratio
+
+    saved_deaths = max(0, base_deaths - mit_deaths)
+    saved_loss = max(0.0, base_loss - mit_loss)
+    deaths_pct = ((mit_deaths - base_deaths) / base_deaths * 100.0) if base_deaths > 0 else 0.0
+    loss_pct = ((mit_loss - base_loss) / base_loss * 100.0) if base_loss > 0 else 0.0
+
+    return {
+        "label": label,
+        "short_label": short_label,
+        "canopy_pct": canopy_pct,
+        "albedo_pct": albedo_pct,
+        "cooling_c": dry_cool,
+        "cooling_c_str": f"{dry_cool:.2f}",
+        "wbt_cooling_c": wbt_cool,
+        "wbt_cooling_c_str": f"{wbt_cool:.2f}",
+        "mit_txx_num": mit_txx,
+        "mit_wbt_num": mit_wbt,
+        "mit_deaths_num": mit_deaths,
+        "loss_usd": mit_loss,
+        "loss_pct_change_num": loss_pct,
+        "saved_deaths_num": saved_deaths,
+        "saved_loss_num": saved_loss,
+        "peak_txx": f"{mit_txx:.1f}°C",
+        "peak_tx5d": f"{mit_tx5d:.1f}°C",
+        "wbt": f"{mit_wbt:.1f}°C",
+        "hw_days": f"{round(mit_hw):,}",
+        "deaths": f"{mit_deaths:,}",
+        "deaths_range": f"{math.floor(mit_deaths * 0.85):,} – {math.ceil(mit_deaths * 1.15):,}",
+        "deaths_str": f"{mit_deaths:,}" if is_baseline or saved_deaths == 0 else f"{mit_deaths:,} ({deaths_pct:+.1f}%)",
+        "saved_deaths": f"{saved_deaths:,}",
+        "deaths_pct_change": f"{deaths_pct:+.1f}%",
+        "loss_short": _fmt_usd_short(mit_loss),
+        "saved_loss_short": _fmt_usd_short(saved_loss),
+        "loss_pct_change": f"{loss_pct:+.1f}%",
+        "loss_str": _fmt_usd_short(mit_loss) if is_baseline or saved_loss <= 0 else f"{_fmt_usd_short(mit_loss)} ({loss_pct:+.1f}%)",
+        "econ_range": _fmt_usd_range(mit_loss),
+        "is_baseline": is_baseline,
+        "is_active": is_active,
+    }
+
+
+def _make_report_id(short_city: str, year: int, ssp: str, now_iso: str) -> str:
+    clean = re.sub(r"[^A-Z0-9]", "", short_city.upper())[:6] or "CITY"
+    ssp_tag = "585" if "5-8.5" in ssp else "245"
+    date_tag = now_iso[:10].replace("-", "")
+    digest = hashlib.sha256(f"{clean}-{year}-{ssp_tag}-{now_iso}".encode()).hexdigest()[:4].upper()
+    return f"OP-{clean}-{year}-{ssp_tag}-{date_tag}-{digest}"
+
+
+def build_dossier_filename(short_city: str, iso3: Optional[str], ssp: str, year: int, is_adapted: bool, canopy_pct: int, albedo_pct: int) -> str:
+    safe_city = re.sub(r"[^a-zA-Z0-9]+", "_", short_city).strip("_") or "City"
+    iso_part = f"{iso3.upper()}_" if iso3 else ""
+    ssp_part = re.sub(r"[^0-9A-Za-z.-]", "", ssp)
+    scen = f"Adapted_C{canopy_pct}_A{albedo_pct}" if is_adapted else "Baseline"
+    return f"OpenPlanet_Dossier_{iso_part}{safe_city}_{ssp_part}_{year}_{scen}.pdf"
+
+
+def _render_pdf_sync(html_str: str) -> bytes:
+    from weasyprint import HTML
+
+    return HTML(string=html_str, base_url=str(_TEMPLATE_DIR)).write_pdf()
+
+
+def _format_audit_tables(
+    *,
+    base_proj: dict[str, Any],
+    pop: int,
+    gdp: float,
+    death_rate: float,
+    p95: float,
+    koppen: str,
+    built_pct: Optional[float],
+    rh_p95: float,
+) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any]]:
+    at = base_proj.get("audit_trail") or {}
+    m = at.get("mortality") or {}
+    mv = m.get("variables") or {}
+    vc = mv.get("V_components") or {}
+
+    mort_rows: list[tuple[str, str]] = [
+        ("Population (P)", f"{pop:,}"),
+        ("Crude Death Rate (DR / 1,000)", f"{float(mv.get('DR', death_rate)):.3f}"),
+        ("Heatwave Days (HW exact)", f"{float(base_proj.get('heatwave_days_exact') or mv.get('HW') or base_proj.get('heatwave_days') or 0):.2f} d/yr"),
+        ("Raw Excess ΔT", f"{float(mv.get('temp_excess_c', max(0.0, float(base_proj.get('peak_tx5d_c', 0)) - p95))):.2f} °C"),
+        ("Saturated ΔT_eff (S = 6.0°C)", f"{float(mv.get('temp_excess_effective_c', 0)):.3f} °C"),
+        ("Relative Risk (RR, β = 0.0801)", f"{float(mv.get('RR', 1.0)):.4f}"),
+        ("Attributable Fraction (AF)", f"{float(mv.get('AF', 0.0)):.4f} ({float(mv.get('AF', 0.0)) * 100:.2f}%)"),
+        ("Composite Vulnerability (V)", f"{float(mv.get('V', 1.0)):.4f}"),
+    ]
+    if mv.get("regime_acclim_mult") is not None:
+        mort_rows.append(("Regime Acclimatization Mult.", f"{float(mv['regime_acclim_mult']):.3f}×"))
+    if mv.get("hdi_capacity_mult") is not None:
+        mort_rows.append(("HDI Capacity Modifier", f"{float(mv['hdi_capacity_mult']):.3f}×"))
+    if vc.get("gdp_ac_factor") is not None:
+        mort_rows.append(("V Component: AC / Wealth", f"{float(vc['gdp_ac_factor']):.3f}"))
+    if vc.get("demographic_elderly_factor") is not None:
+        mort_rows.append(("V Component: Elderly Share", f"{float(vc['demographic_elderly_factor']):.3f}"))
+    if vc.get("healthcare_capacity_factor") is not None:
+        mort_rows.append(("V Component: Healthcare", f"{float(vc['healthcare_capacity_factor']):.3f}"))
+    if mv.get("pct_over65_source"):
+        mort_rows.append(("Age-65+ Source", str(mv["pct_over65_source"])))
+    mort_rows.append(("Engine Attributable Deaths", f"{int(m.get('result', base_proj.get('attributable_deaths', 0))):,} / yr"))
+
+    # Compute exact full economics breakdown so ZERO rows are ever blank
+    t_mean = float(base_proj.get("mean_temp_c") or 0.0)
+    tx5d = float(base_proj.get("peak_tx5d_c") or 0.0)
+    hw_exact = float(base_proj.get("heatwave_days_exact") or base_proj.get("heatwave_days") or 0.0)
+    wbt_c = float(base_proj.get("wbt_max_c") or 0.0)
+    gdp_pc = gdp / max(1, pop)
+    eb = compute_hybrid_economic_breakdown(gdp, t_mean, tx5d, hw_exact, gdp_pc, wbt_c, koppen, built_pct)
+    branch_raw = str(eb.get("branch", "science_v2_hybrid"))
+    if branch_raw == "temperate_acute_shock" and koppen.upper().startswith(("A", "B")):
+        branch_lbl = "Acute-shock proxy (Burke + WBGT)"
+    elif branch_raw == "temperate_acute_shock":
+        branch_lbl = "Temperate acute-shock (Burke + WBGT)"
+    elif branch_raw == "cool_anomaly_floor":
+        branch_lbl = "Cool-anomaly disruption floor"
+    else:
+        branch_lbl = "Science v2 hybrid (Burke + WBGT)"
+
+    econ_rows: list[tuple[str, str]] = [
+        ("Active Economic Branch", branch_lbl),
+        ("Climate Regime", str(eb.get("regime", "TEMPERATE"))),
+        ("L_macro (Burke 2018 proxy)", f"${round(float(eb['l_macro_usd'])):,}"),
+        ("L_acute (WBGT / Infra max)", f"${round(float(eb['l_acute_raw_usd'])):,}"),
+        ("L_labor (Dunne/Kjellstrom)", f"${round(float(eb['l_labor_usd'])):,}"),
+        ("Infra Shock Sub-term", f"${round(float(eb['l_infra_usd'])):,}"),
+        ("Blend Weight (w, assumed)", f"{float(eb['blend_weight']):.2f}"),
+        ("Blended Total Loss (USD/yr)", f"${round(float(base_proj.get('economic_decay_usd') or eb['total_loss_usd'])):,}"),
+        ("Share of City GDP", f"{float(eb['total_pct_gdp']):.3f}%"),
+        ("Shaded WBGT (0.7·Tw + 0.3·Ta)", f"{float(eb['wbgt_shade_c']):.2f} °C"),
+        ("Kjellstrom Loss (H / M / L)", f"{eb['heavy_loss_pct']:.1f}% / {eb['moderate_loss_pct']:.1f}% / {eb['light_loss_pct']:.1f}%"),
+        ("AC Shield / Outdoor Share", f"{float(eb['ac_shield']) * 100:.1f}% / {float(eb['s_outdoor']) * 100:.1f}%"),
+        ("GDP per Capita Basis", f"${round(gdp_pc):,}"),
+    ]
+
+    wb = at.get("wetbulb") or {}
+    wbv = wb.get("variables") or {}
+    wb_rows: list[tuple[str, str]] = []
+    if wbv.get("wbt_baseline_p95_c") is not None:
+        wb_rows.append(("ERA5 Baseline WBT (P95 co-occurring)", f"{float(wbv['wbt_baseline_p95_c']):.2f} °C"))
+    if wbv.get("wbt_warming_delta_c") is not None:
+        wb_rows.append(("CMIP6 ΔWBT Warming Delta", f"{float(wbv['wbt_warming_delta_c']):+.2f} °C"))
+    wb_rows.extend([
+        ("Projected Tx5d Reference", f"{float(wbv.get('tx5d_c', tx5d)):.2f} °C"),
+        ("ERA5 P95 RH (Context Only)", f"{float(wbv.get('rh_p95_context_pct', rh_p95)):.1f}% (not paired directly with Tx5d)"),
+        ("Survivability Cap Status", f"Capped at 35.0°C: {'YES' if wb.get('capped') else 'NO'}"),
+    ])
+    if wb.get("computation"):
+        wb_rows.append(("Audit Equation", str(wb["computation"])))
+
+    return (
+        {"rows": mort_rows, "eb": eb},
+        {"rows": econ_rows, "eb": eb},
+        {"formula": str(wb.get("formula") or "WBT = ERA5_WBT_p95 (co-occurring Stull 2011) + CMIP6_ΔWBT"), "rows": wb_rows},
+    )
+
+
+async def generate_dossier_pdf(
+    *,
+    city: str,
+    lat: float,
+    lng: float,
+    ssp: str = "SSP2-4.5",
+    year: int = 2050,
+    canopy_pct: float = 0.0,
+    cool_roof_pct: float = 0.0,
+    discount_rate: int = 0,
+    map_image_data_url: Optional[str] = None,
+    share_url: Optional[str] = None,
+) -> tuple[bytes, str]:
+    """
+    Generate the complete publication-grade A4 PDF dossier for a city.
+    Returns `(pdf_bytes, filename)`.
+    """
+    methodology = load_canonical_methodology()
+    comp_ssp = "SSP2-4.5" if "5-8.5" in ssp else "SSP5-8.5"
+
+    # Fetch BOTH active SSP & counterpart SSP from the canonical backend engine (baseline 0/0)
+    # so dual-SSP charts and unmitigated/mitigated tables share 100% parity with Dashboard & Excel.
+    primary_task = compute_city_projection(
+        city=city,
+        lat=lat,
+        lng=lng,
+        ssp=ssp,
+        year=year,
+        canopy=0.0,
+        cool_roof=0.0,
+        include_hex=False,
+        include_ai=False,
+        include_eras=True,
+        strict_coords=True,
+    )
+    comp_task = compute_city_projection(
+        city=city,
+        lat=lat,
+        lng=lng,
+        ssp=comp_ssp,
+        year=year,
+        canopy=0.0,
+        cool_roof=0.0,
+        include_hex=False,
+        include_ai=False,
+        include_eras=False,
+        strict_coords=True,
+    )
+    results = await asyncio.gather(primary_task, comp_task, return_exceptions=True)
+    if isinstance(results[0], Exception):
+        raise results[0]
+    primary: dict[str, Any] = results[0]
+    comp: Optional[dict[str, Any]] = None if isinstance(results[1], Exception) else results[1]
+
+    up = primary.get("urban_profile") or {}
+    ci = primary.get("climateIntelligence") or {}
+    projections = sorted(primary.get("projections") or [], key=lambda r: int(r["year"]))
+    base_proj = next((r for r in projections if int(r["year"]) == int(year)), projections[-1])
+
+    short_city = str(up.get("city_name") or city.split(",")[0].strip() or city)
+    country_name = str(up.get("country_name") or (city.split(",", 1)[1].strip() if "," in city else "Global"))
+    iso3 = str(up.get("iso3")).upper() if up.get("iso3") else None
+    pop = int(primary.get("population") or up.get("pop_2025") or 1_000_000)
+    gdp = float(primary.get("gdp_usd") or up.get("gdp_nominal_usd") or 10e9)
+    death_rate = float(primary.get("death_rate") or 7.5)
+    p95 = float(primary.get("threshold_c") or 30.0)
+    rh_p95 = float(primary.get("era5_humidity_p95") or 65.0)
+    koppen_code = str(up.get("koppen_code") or ci.get("koppen_class") or "").strip()
+    koppen_label = str(up.get("koppen_label") or ci.get("koppen_label") or "")
+    built_pct = float(up["built_pct"]) if up.get("built_pct") is not None else None
+    vuln = float(((base_proj.get("audit_trail") or {}).get("mortality") or {}).get("variables", {}).get("V", 1.0))
+
+    max_c, max_r = _resolve_caps(up)
+    eff_c = min(max_c, max(0, round(float(canopy_pct))))
+    eff_r = min(max_r, max(0, round(float(cool_roof_pct))))
+    is_adapted = eff_c > 0 or eff_r > 0
+    preset_name = _detect_preset(eff_c, eff_r, max_c, max_r)
+    part_c = max(1, round(max_c * 0.5)) if max_c > 0 else 0
+    part_r = max(1, round(max_r * 0.5)) if max_r > 0 else 0
+
+    sc_common = dict(
+        base_proj=base_proj, p95=p95, pop=pop, death_rate=death_rate, vuln=vuln,
+        gdp=gdp, koppen=koppen_code or "Cfb", rh_p95=rh_p95, built_pct=built_pct, up=up,
+    )
+    baseline_sc = _compute_scenario(label="Baseline (0% / 0%)", short_label="Baseline (0/0)", canopy_pct=0, albedo_pct=0, is_baseline=True, **sc_common)
+    active_sc = _compute_scenario(
+        label=f"Active (+{eff_c}% / +{eff_r}% · {preset_name})" if is_adapted else "Baseline (0% / 0%)",
+        short_label=f"Active (+{eff_c}/+{eff_r}%)" if is_adapted else "Baseline (0/0)",
+        canopy_pct=eff_c, albedo_pct=eff_r, is_active=is_adapted, **sc_common,
+    )
+    partial_sc = _compute_scenario(label=f"Partial (+{part_c}% / +{part_r}%)", short_label=f"Partial (+{part_c}/+{part_r}%)", canopy_pct=part_c, albedo_pct=part_r, **sc_common)
+    max_sc = _compute_scenario(label=f"Max Feasible (+{max_c}% / +{max_r}%)", short_label=f"Max (+{max_c}/+{max_r}%)", canopy_pct=max_c, albedo_pct=max_r, **sc_common)
+
+    scenarios = [baseline_sc]
+    seen = {baseline_sc["label"]}
+    for cand in (active_sc, partial_sc, max_sc):
+        if cand["label"] not in seen:
+            scenarios.append(cand)
+            seen.add(cand["label"])
+
+    disp_sc = active_sc if is_adapted else baseline_sc
+
+    # 30-Year ROI Sensitivity (0% / 3% / 5% discount rates)
+    roi_target = active_sc if is_adapted else max_sc
+    capex_usd = roi_target["canopy_pct"] * pop * 2.5 * 0.5 + (roi_target["albedo_pct"] / 100.0) * gdp * 0.08 * 0.3
+    ann_avoided = float(roi_target["saved_loss_num"])
+    ann_lives = float(roi_target["saved_deaths_num"])
+    sel_rate = discount_rate if discount_rate in (0, 3, 5) else 0
+    roi_rows = []
+    for r in (0, 3, 5):
+        pvf = 30.0 if r == 0 else (1.0 - (1.0 + r / 100.0) ** -30.0) / (r / 100.0)
+        pv_avoid = ann_avoided * pvf
+        net = pv_avoid - capex_usd
+        roi_pct = f"{(net / capex_usd) * 100.0:.0f}%" if capex_usd > 0 else "N/A"
+        cpl = _fmt_usd_short(capex_usd / (ann_lives * 30.0)) if ann_lives > 0 and capex_usd > 0 else "N/A"
+        roi_rows.append({
+            "rate_pct": r,
+            "selected": r == sel_rate,
+            "pvf": f"{pvf:.2f}×",
+            "capex": _fmt_usd_short(capex_usd),
+            "pv_avoided": _fmt_usd_short(pv_avoid),
+            "net_benefit": _fmt_usd_short(net),
+            "net_pos": net >= 0,
+            "roi_pct": roi_pct,
+            "cost_per_life": cpl,
+        })
+
+    # Confidence (two-axis)
+    conf_raw = primary.get("confidence") or {}
+    n_models = int(conf_raw.get("n_models") or base_proj.get("n_models") or 2)
+    confidence = {
+        "input_data_quality": conf_raw.get("input_data_quality") or ("Verified" if up else "Partial"),
+        "ensemble_tier": "HIGH" if n_models >= 5 else "MODERATE",
+        "ensemble_label": conf_raw.get("ensemble_label") or f"Moderate — {n_models}-Model HighResMIP Subset",
+        "n_models": n_models,
+        "input_note": (
+            "GHS-UCDB R2024A + World Bank nominal GDP + observed ERA5 reanalysis."
+            if up else "Regional socioeconomic fallback paired with observed ERA5 reanalysis."
+        ),
+    }
+
+    # Audit tables (zero empty rows)
+    mort_audit, econ_audit, wb_audit = _format_audit_tables(
+        base_proj=base_proj, pop=pop, gdp=gdp, death_rate=death_rate,
+        p95=p95, koppen=koppen_code or "Cfb", built_pct=built_pct, rh_p95=rh_p95,
+    )
+
+    # Historical eras
+    raw_eras = primary.get("historicalEras") or {}
+    eras = []
+    for k in ("era1", "era2", "era3"):
+        e = raw_eras.get(k)
+        if not isinstance(e, dict):
+            continue
+        p_val = float(e["peak_temp"]) if e.get("peak_temp") not in (None, "") else None
+        m_val = float(e["avg_mean_temp"]) if e.get("avg_mean_temp") not in (None, "") else None
+        if p_val is not None or m_val is not None:
+            eras.append({"label": e.get("label") or k.upper(), "peak": p_val, "mean": m_val})
+
+    # Projection rows & dual-SSP alignment
+    def _proj_row(r: dict[str, Any]) -> dict[str, Any]:
+        st = str(r.get("survivability_status") or "STABLE").upper()
+        return {
+            "year": int(r["year"]),
+            "txx": f"{float(r.get('peak_txx_c') or r.get('peak_tx5d_c') or 0):.1f}°C",
+            "tx5d": f"{float(r.get('peak_tx5d_c') or 0):.1f}°C",
+            "tmean": f"{float(r.get('mean_temp_c') or 0):.1f}°C",
+            "hw": f"{round(float(r.get('heatwave_days') or 0)):,}",
+            "wbt": f"{float(r.get('wbt_max_c') or 0):.1f}°C",
+            "deaths": f"{int(r.get('attributable_deaths') or 0):,}",
+            "loss_short": _fmt_usd_short(float(r.get("economic_decay_usd") or 0)),
+            "status": st,
+            "status_class": "tag-city" if st == "STABLE" else ("tag-nat" if st == "DANGER" else "tag-na"),
+        }
+
+    primary_rows = [_proj_row(r) for r in projections]
+    comp_projs = sorted((comp or {}).get("projections") or [], key=lambda r: int(r["year"]))
+    comp_map = {int(r["year"]): r for r in comp_projs}
+    years_list = [int(r["year"]) for r in projections]
+    dual_compare_rows = []
+    for r in projections:
+        yr = int(r["year"])
+        cr = comp_map.get(yr)
+        dual_compare_rows.append({
+            "year": yr,
+            "p_txx": f"{float(r.get('peak_txx_c') or r.get('peak_tx5d_c') or 0):.1f}°C",
+            "c_txx": f"{float(cr.get('peak_txx_c') or cr.get('peak_tx5d_c') or 0):.1f}°C" if cr else "N/A",
+            "p_deaths": f"{int(r.get('attributable_deaths') or 0):,}",
+            "c_deaths": f"{int(cr.get('attributable_deaths') or 0):,}" if cr else "N/A",
+            "p_loss": _fmt_usd_short(float(r.get("economic_decay_usd") or 0)),
+            "c_loss": _fmt_usd_short(float(cr.get("economic_decay_usd") or 0)) if cr else "N/A",
+        })
+
+    # Active WBT ladder tier
+    wbt_ladder = []
+    active_tier = _classify_wbt_tier(disp_sc["mit_wbt_num"], methodology["wbt_threshold_ladder"])
+    for t in methodology["wbt_threshold_ladder"]:
+        wbt_ladder.append({**t, "is_active": t["tier"] == active_tier["tier"]})
+
+    # Synced thermal legend domain
+    raw_meta = primary.get("metadata") or {}
+    dom = raw_meta.get("color_scale_domain") or [disp_sc["mit_txx_num"] - 2.0, disp_sc["mit_txx_num"]]
+    d_min = float(dom[0]) - (disp_sc["cooling_c"] if is_adapted else 0.0)
+    d_max = float(dom[1]) - (disp_sc["cooling_c"] if is_adapted else 0.0)
+    if d_max - d_min < 1.5:
+        mid = (d_min + d_max) / 2.0
+        d_min, d_max = mid - 0.75, mid + 0.75
+
+    # Data coverage matrix (honest tags, zero 1.5/5 leak)
+    ws_score = up.get("water_stress_score")
+    ws_status = up.get("water_stress_status")
+    ws_unknown = ws_status == "unknown" or ws_score is None
+    data_coverage = [
+        {"metric": "Population (2025)", "value": f"{pop:,}", "source": "EC JRC GHS-UCDB R2024A" if up else "Regional fallback", "tag": "City-Specific" if up else "National Proxy", "tag_class": "tag-city" if up else "tag-nat"},
+        {"metric": "Built-Up Area Fraction", "value": f"{built_pct:.1f}%" if built_pct is not None else "Unavailable", "source": "EC JRC GHS-UCDB R2024A", "tag": "City-Specific" if built_pct is not None else "Unavailable", "tag_class": "tag-city" if built_pct is not None else "tag-na"},
+        {"metric": "Total City-Allocated GDP", "value": _fmt_usd_short(gdp), "source": "GHS-UCDB 2020 PPP × WB Nominal Ratio", "tag": "Modelled", "tag_class": "tag-mod"},
+        {"metric": "Crude Death Rate", "value": f"{death_rate:.2f} / 1,000", "source": "World Bank SP.DYN.CDRT.IN", "tag": "National Proxy", "tag_class": "tag-nat"},
+        {"metric": "HDI (2020)", "value": f"{float(up['hdi_2020']):.3f}" if up.get("hdi_2020") is not None else "Unavailable", "source": "UNDP / GHS-UCDB", "tag": "National Proxy" if up.get("hdi_2020") is not None else "Unavailable", "tag_class": "tag-nat" if up.get("hdi_2020") is not None else "tag-na"},
+        {"metric": "Baseline Water Stress", "value": "Unknown / No Aqueduct Coverage" if ws_unknown else f"{float(ws_score):.2f} / 5 ({up.get('water_stress_label') or 'Reported'})", "source": "WRI Aqueduct 4.0", "tag": "Unavailable" if ws_unknown else "City-Specific", "tag_class": "tag-na" if ws_unknown else "tag-city"},
+        {"metric": "Climate Projections", "value": f"{n_models}-model HighResMIP subset", "source": "MRI-AGCM3-2-S & MPI-ESM1-2-XR", "tag": "Modelled", "tag_class": "tag-mod"},
+    ]
+
+    # Deterministic full-sentence executive takeaways (ZERO AI-generated fluff, ZERO truncation)
+    comp_focus = comp_map.get(int(year))
+    key_findings = [
+        (
+            f"Under {ssp} in {year}, unmitigated peak annual daily-max heat (Peak TXx) reaches {baseline_sc['peak_txx']} "
+            f"({baseline_sc['peak_tx5d']} 5-day mean) with {baseline_sc['hw_days']} heatwave days/yr exceeding the local ERA5 P95 threshold "
+            f"({p95:.1f}°C), placing peak wet-bulb ({disp_sc['wbt']}) in the \"{active_tier['tier']}\" operational band."
+        ),
+        (
+            f"Active Dashboard adaptation (+{eff_c}% canopy, +{eff_r}% reflective cool roofs) delivers −{active_sc['cooling_c_str']}°C city-scale "
+            f"dry-bulb cooling, avoiding {active_sc['saved_deaths']} attributable deaths/yr ({active_sc['deaths_pct_change']}) and "
+            f"{active_sc['saved_loss_short']}/yr in direct labor and macro loss ({active_sc['loss_pct_change']})."
+            if is_adapted
+            else f"Without intervention, {year} risk stands at {baseline_sc['deaths']} attributable deaths/yr (assumed ±15%: {baseline_sc['deaths_range']}) "
+            f"and {baseline_sc['loss_short']}/yr in direct labor and macro loss (assumed ±8%: {baseline_sc['econ_range']}). "
+            f"Max Feasible adaptation (+{max_c}% / +{max_r}%) avoids {max_sc['saved_deaths']} deaths/yr and {max_sc['saved_loss_short']}/yr."
+        ),
+        (
+            f"Pathway divergence: shifting to {comp_ssp} alters {year} Peak TXx to {float(comp_focus.get('peak_txx_c') or comp_focus.get('peak_tx5d_c') or 0):.1f}°C "
+            f"and attributable deaths to {int(comp_focus.get('attributable_deaths') or 0):,}/yr, demonstrating the combined leverage of global decarbonization and local cooling."
+            if comp_focus
+            else f"Local urban morphology and water-stress constraints cap feasible dry-bulb cooling at −{max_sc['cooling_c_str']}°C under full canopy and cool-roof deployment."
+        ),
+    ]
+
+    # Validate optional map image data URL
+    safe_map_url = (
+        map_image_data_url
+        if isinstance(map_image_data_url, str) and map_image_data_url.startswith("data:image/png;base64,")
+        else None
+    )
+
+    now_iso = dt.datetime.now(dt.timezone.utc).isoformat()
+    report_id = _make_report_id(short_city, int(year), ssp, now_iso)
+    issued_date = dt.datetime.now(dt.timezone.utc).strftime("%b %d, %Y")
+    resolved_share = share_url or (
+        f"https://openplanetrisk.com/dashboard?city={short_city}&lat={lat:.4f}&lng={lng:.4f}"
+        f"&year={year}&ssp={ssp}&canopy={eff_c}&coolRoof={eff_r}"
+    )
+
+    utci_summary = None
+    if up.get("utci_hot_days_2020") is not None:
+        delta = up.get("utci_hot_days_delta_50yr")
+        d_txt = f" ({int(round(delta)):+d} days since 1970)" if isinstance(delta, (int, float)) else ""
+        utci_summary = f"{int(round(up['utci_hot_days_2020']))} days/yr in 2020{d_txt}"
+
+    canopy_cap_note = None
+    if up.get("canopy_water_warning"):
+        canopy_cap_note = f"High-irrigation canopy expansion limited due to Aqueduct water stress. Feasible caps: +{max_c}% canopy, +{max_r}% cool roofs."
+    elif ws_unknown:
+        canopy_cap_note = f"Unknown / No Aqueduct Coverage — canopy cap (+{max_c}%) reflects {'climate-class default' if max_c in (10, 15, 30) else 'open land only'}; cool roofs capped at +{max_r}%."
+
+    # Build inline SVGs
+    eb = econ_audit["eb"]
+    active_scenario_short = f"ADAPT +{eff_c}%/+{eff_r}%" if is_adapted else "BASELINE 0/0"
+    header_city = f"{short_city.upper()}, {country_name.upper()}"
+    css_rendered = _JINJA_ENV.from_string((_TEMPLATE_DIR / "dossier.css").read_text(encoding="utf-8")).render(
+        font_dir=_FONT_DIR.resolve().as_uri(),
+        header_city=header_city,
+        ssp=ssp,
+        year=int(year),
+        active_scenario_short=active_scenario_short,
+        report_id=report_id,
+        engine_version=methodology["version"]["engine"],
+    )
+
+    context: dict[str, Any] = {
+        "css_content": css_rendered,
+        "report_id": report_id,
+        "issued_date": issued_date,
+        "engine_version": methodology["version"]["engine"],
+        "header_city": header_city,
+        "short_city": short_city,
+        "country_name": country_name,
+        "iso3": iso3,
+        "ucdb_id": up.get("ucdb_id"),
+        "coords_label": _fmt_coord(lat, lng),
+        "coords_short": f"{lat:.2f}°, {lng:.2f}°",
+        "elevation_label": f"{round(float(primary['resolvedLocation']['elevation']))} m" if (primary.get("resolvedLocation") or {}).get("elevation") is not None else "Unavailable",
+        "koppen_code": koppen_code or None,
+        "koppen_label": koppen_label,
+        "koppen_2070_label": (
+            f"SSP2-4.5: {up.get('koppen_ssp245_2070') or 'N/A'} · SSP5-8.5: {up.get('koppen_ssp585_2070') or 'N/A'}"
+            if (up.get("koppen_ssp245_2070") or up.get("koppen_ssp585_2070")) else None
+        ),
+        "lcz_label": up.get("lcz_label") or "Urban Core",
+        "population_str": f"{pop:,}",
+        "pop_density_str": f"{round(float(up['pop_density_per_km2'])):,} /km² (Rank #{up.get('global_pop_rank')})" if up.get("pop_density_per_km2") is not None else "Unavailable",
+        "gdp_str": _fmt_usd_short(gdp),
+        "gdp_pc_str": f"${round(gdp / max(1, pop)):,}",
+        "built_pct_str": f"{built_pct:.1f}%" if built_pct is not None else "Unavailable",
+        "height_str": f"{float(up['building_height_avg_m']):.1f} m" if up.get("building_height_avg_m") is not None else "Unavailable",
+        "canopy_albedo_str": (
+            f"{float(up['current_tree_canopy_pct']):.1f}% / {float(up.get('current_surface_albedo') or 0):.2f}"
+            if up.get("current_tree_canopy_pct") is not None else "Unavailable"
+        ),
+        "ssp": ssp,
+        "comp_ssp": comp_ssp,
+        "year": int(year),
+        "is_adapted": is_adapted,
+        "active_canopy_pct": eff_c,
+        "active_albedo_pct": eff_r,
+        "preset_name": preset_name,
+        "active_scenario_short": f"ADAPT +{eff_c}%/+{eff_r}%" if is_adapted else "BASELINE 0/0",
+        "confidence": confidence,
+        "base": baseline_sc,
+        "active": active_sc,
+        "disp": disp_sc,
+        "key_findings": key_findings,
+        "data_coverage": data_coverage,
+        "baseline_mean_str": f"{float((primary.get('baseline') or {}).get('baseline_mean_c') or 0):.1f}°C",
+        "era5_p95_str": f"{p95:.1f}°C",
+        "tx5d_base_str": f"{float(primary.get('tx5d_baseline_c') or 0):.1f}°C",
+        "txx_base_str": f"{float(primary.get('txx_baseline_c') or primary.get('tx5d_baseline_c') or 0):.1f}°C",
+        "rh_p95_str": f"{rh_p95:.0f}%",
+        "eras": eras,
+        "utci_summary": utci_summary,
+        "primary_rows": primary_rows,
+        "comp_rows": bool(comp_projs),
+        "dual_compare_rows": dual_compare_rows,
+        "wbt_tier": active_tier,
+        "wbt_ladder": wbt_ladder,
+        "grid_stress_str": f"{round(float(base_proj.get('grid_stress_factor') or 0)):,}",
+        "uhi_str": f"+{float(base_proj.get('uhi_intensity_c') or 0):.1f} °C",
+        "h3_resolution_label": f"r{up.get('h3_res', 8)}" if up.get("h3_res") else "r7–r9 Adaptive",
+        "domain_min": f"{d_min:.1f}",
+        "domain_max": f"{d_max:.1f}",
+        "thermal_stops_label": "Teal → Gold → Coral → Crimson",
+        "wb_audit": wb_audit,
+        "mort_audit": mort_audit,
+        "econ_audit": econ_audit,
+        "adaptation_primary": up.get("mitigation_primary_action") or "Urban Tree Canopy + High-Albedo Reflective Roofs",
+        "adaptation_reason": _sanitize_reason(up.get("mitigation_reason"), ws_score, ws_status),
+        "canopy_cap_note": canopy_cap_note,
+        "scenarios": scenarios,
+        "roi_target_label": f"Active +{eff_c}%/+{eff_r}%" if is_adapted else f"Max Feasible +{max_c}%/+{max_r}%",
+        "roi_rows": roi_rows,
+        "methodology": methodology,
+        "map_image_data_url": safe_map_url,
+        "share_url": resolved_share,
+        # Pure vector SVGs
+        "world_locator_svg": render_world_locator_svg(lat, lng),
+        "thermal_colorbar_svg": render_thermal_colorbar_svg(d_min, d_max),
+        "historical_eras_svg": render_historical_eras_svg(eras) if eras else "",
+        "dual_ssp_svg": render_dual_ssp_svg(
+            years_list,
+            [float(r.get("peak_txx_c") or r.get("peak_tx5d_c") or 0) for r in projections],
+            [float(comp_map[y].get("peak_txx_c") or comp_map[y].get("peak_tx5d_c") or 0) if y in comp_map else None for y in years_list],
+            f"{ssp} (Active)",
+            f"{comp_ssp} (Comparison)",
+        ),
+        "wbt_ladder_svg": render_wbt_ladder_svg(
+            years_list,
+            [float(r.get("wbt_max_c") or 0) for r in projections],
+            [float(comp_map[y].get("wbt_max_c") or 0) if y in comp_map else None for y in years_list],
+            f"{ssp} WBT",
+            f"{comp_ssp} WBT",
+        ),
+        "mortality_econ_svg": render_mortality_economic_svg(
+            years_list,
+            [float(r.get("attributable_deaths") or 0) for r in projections],
+            float(eb["l_macro_usd"]),
+            float(eb["l_acute_raw_usd"]),
+            float(base_proj.get("economic_decay_usd") or eb["total_loss_usd"]),
+            int(year),
+            float(active_sc["mit_deaths_num"]) if is_adapted else None,
+        ),
+        "adaptation_svg": render_adaptation_comparison_svg(scenarios),
+        "qr_svg": render_qr_svg(resolved_share),
+    }
+
+    html_str = _JINJA_ENV.get_template("dossier.html").render(**context)
+    pdf_bytes = await asyncio.to_thread(_render_pdf_sync, html_str)
+    filename = build_dossier_filename(short_city, iso3, ssp, int(year), is_adapted, eff_c, eff_r)
+    return pdf_bytes, filename

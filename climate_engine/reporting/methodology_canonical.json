@@ -1,0 +1,350 @@
+{
+  "version": {
+    "engine": "OpenPlanet Science v2.4",
+    "dataset": "GHS-UCDB R2024A + ERA5 2011–2020 + CMIP6 HighResMIP",
+    "template": "Dossier A4 v2.0"
+  },
+  "model_parameters": [
+    {
+      "param": "Dose-response slope (β)",
+      "value": "0.0801",
+      "status": "Peer-Reviewed (Gasparrini 2017)",
+      "sensitivity": "High (~40%/°C deaths)",
+      "scope": "Mortality"
+    },
+    {
+      "param": "Excess-heat asymptote (S)",
+      "value": "6.0 °C",
+      "status": "assumed · TODO(science)",
+      "sensitivity": "High at >6°C ΔT",
+      "scope": "Mortality"
+    },
+    {
+      "param": "AF safety cap",
+      "value": "0.35 (35%)",
+      "status": "assumed · TODO(science)",
+      "sensitivity": "Binds >13.6°C raw excess",
+      "scope": "Mortality"
+    },
+    {
+      "param": "Regime acclimatization",
+      "value": "0.85–1.15×",
+      "status": "assumed · TODO(science)",
+      "sensitivity": "Linear (±15%)",
+      "scope": "Mortality (Arid–Temp)"
+    },
+    {
+      "param": "HDI composite capacity modifier",
+      "value": "0.80–1.25×",
+      "status": "assumed · TODO(science) collinearity w/ physicians/1k",
+      "sensitivity": "Linear (1.25−0.45·HDI)",
+      "scope": "Mortality"
+    },
+    {
+      "param": "Macro/acute blend weight",
+      "value": "0.35",
+      "status": "assumed · TODO(science)",
+      "sensitivity": "Moderate (secondary term)",
+      "scope": "Economics"
+    },
+    {
+      "param": "AC shield ceiling by regime",
+      "value": "30%–72%",
+      "status": "assumed · TODO(science)",
+      "sensitivity": "High in wealthy hot cities",
+      "scope": "Economics"
+    },
+    {
+      "param": "AC shield GDP midpoint",
+      "value": "$18k–$40k",
+      "status": "assumed · TODO(science)",
+      "sensitivity": "Moderate (logistic inflection)",
+      "scope": "Economics"
+    },
+    {
+      "param": "Chronic / labor AC weights",
+      "value": "0.65× / 0.50×",
+      "status": "assumed · TODO(science)",
+      "sensitivity": "Moderate",
+      "scope": "Economics"
+    },
+    {
+      "param": "Acute infra threshold (T_adapt)",
+      "value": "min(34, max(26, T_mean + 8°C))",
+      "status": "assumed · TODO(science)",
+      "sensitivity": "High near threshold",
+      "scope": "Economics"
+    },
+    {
+      "param": "HW reduction per °C cooling",
+      "value": "3.5 d/°C",
+      "status": "assumed · TODO(science)",
+      "sensitivity": "Linear",
+      "scope": "Mitigation"
+    },
+    {
+      "param": "ROI canopy / albedo scaling",
+      "value": "0.50× / 0.30×",
+      "status": "assumed · TODO(science)",
+      "sensitivity": "Linear on capex",
+      "scope": "ROI Engine"
+    },
+    {
+      "param": "WBT Danger / Critical / Cap",
+      "value": "28 / 31 / 35 °C",
+      "status": "28°C assumed buffer · ≥31°C Vecellio 2022 · 35°C Sherwood & Huber 2010 / Raymond 2020",
+      "sensitivity": "Badge classification",
+      "scope": "Wet-Bulb"
+    },
+    {
+      "param": "Mortality display band",
+      "value": "±15%",
+      "status": "assumed · TODO(science)",
+      "sensitivity": "Flat band (~40%/°C unprop.)",
+      "scope": "UI Display Band"
+    },
+    {
+      "param": "Economic display band",
+      "value": "±8%",
+      "status": "assumed · TODO(science)",
+      "sensitivity": "Flat band",
+      "scope": "UI Display Band"
+    },
+    {
+      "param": "Heatwave / TXx display bands",
+      "value": "±18% / ±0.8°C",
+      "status": "assumed · TODO(science)",
+      "sensitivity": "Flat band",
+      "scope": "UI Display Band"
+    }
+  ],
+  "backtests": [
+    {
+      "event": "Andhra Pradesh, India",
+      "year": "2015",
+      "duration": "12 days",
+      "observed": "4,620",
+      "unsat": "5,075",
+      "unsatErr": 9.8,
+      "prod": "3,533",
+      "prodErr": -23.5,
+      "sciV2": "3,075",
+      "sciV2Err": -33.4
+    },
+    {
+      "event": "England, United Kingdom",
+      "year": "2022",
+      "duration": "5 days",
+      "observed": "3,271",
+      "unsat": "2,725",
+      "unsatErr": -16.7,
+      "prod": "1,788",
+      "prodErr": -45.3,
+      "sciV2": "1,701",
+      "sciV2Err": -48
+    },
+    {
+      "event": "Moscow, Russia",
+      "year": "2010",
+      "duration": "44 days",
+      "observed": "11,300",
+      "unsat": "8,104",
+      "unsatErr": -28.3,
+      "prod": "5,105",
+      "prodErr": -54.8,
+      "sciV2": "5,275",
+      "sciV2Err": -53.3
+    },
+    {
+      "event": "Paris, France",
+      "year": "2003",
+      "duration": "9 days",
+      "observed": "4,500",
+      "unsat": "1,196",
+      "unsatErr": -73.4,
+      "prod": "680",
+      "prodErr": -84.9,
+      "sciV2": "676",
+      "sciV2Err": -85
+    },
+    {
+      "event": "Chicago, United States",
+      "year": "1995",
+      "duration": "5 days",
+      "observed": "739",
+      "unsat": "184",
+      "unsatErr": -75.1,
+      "prod": "126",
+      "prodErr": -82.9,
+      "sciV2": "124",
+      "sciV2Err": -83.2
+    }
+  ],
+  "wbt_threshold_ladder": [
+    {
+      "range": "< 26.0 °C",
+      "tier": "Stable",
+      "color": "#0D9488",
+      "description": "Evaporative cooling effective for healthy adults at rest and moderate work.",
+      "min_c": null,
+      "max_c": 26
+    },
+    {
+      "range": "26.0 – 27.9 °C",
+      "tier": "Caution",
+      "color": "#CA8A04",
+      "description": "Elevated thermal load during sustained outdoor exertion; hydration and rest cycles advised.",
+      "min_c": 26,
+      "max_c": 28
+    },
+    {
+      "range": "28.0 – 30.9 °C",
+      "tier": "Danger — Severe Outdoor Labor Stress",
+      "color": "#EA580C",
+      "description": "Sharp loss in heavy/moderate work capacity (assumed operational buffer before empirical uncompensable limit).",
+      "min_c": 28,
+      "max_c": 31
+    },
+    {
+      "range": "31.0 – 34.9 °C",
+      "tier": "Lethal Risk Threshold",
+      "color": "#E11D48",
+      "description": "Empirical uncompensable heat-stress onset for young, healthy adults (Vecellio et al. 2022, PSU HEAT).",
+      "min_c": 31,
+      "max_c": 35
+    },
+    {
+      "range": "≥ 35.0 °C",
+      "tier": "Sherwood–Huber Theoretical Limit",
+      "color": "#7F1D1D",
+      "description": "Theoretical physiological ceiling of human thermoregulation; sustained exposure is fatal even in shade.",
+      "min_c": 35,
+      "max_c": null
+    }
+  ],
+  "sections": [
+    {
+      "num": "01",
+      "title": "Climate Data Sources & ERA5 / CMIP6 Baseline",
+      "paragraphs": [
+        "Analytical temperature baselines, P95 heatwave thresholds, and annual means anchor to the Copernicus C3S ERA5 reanalysis (2011–2020 window, 0.25° grid via Open-Meteo). Historical Climate Record cards separately summarize three observed decades (1995–2024).",
+        "Future projections for SSP2-4.5 and SSP5-8.5 use a paired CMIP6 HighResMIP 2-model subset (MRI-AGCM3-2-S and MPI-ESM1-2-XR). Because HighResMIP runs near SSP5-8.5 forcing, SSP2-4.5 deltas are pattern-scaled relative to 2011–2020 by the global warming ratio ΔT_SSP / ΔT_SSP5-8.5. This 2-model subset represents Moderate ensemble spread—not a full multi-model distribution.",
+        "Urban morphology, population, and built-area fractions come from EC JRC GHS-UCDB R2024A (11,117 verified urban centres). Baseline water stress and flood exposure come from WRI Aqueduct 4.0. Missing Aqueduct coverage is flagged honestly as \"unknown\" (never imputed as 1.5/5)."
+      ],
+      "equation": "ΔT_SSP(y) = ΔT_HighResMIP(y) × (ΔT_global,SSP / ΔT_global,SSP5-8.5)"
+    },
+    {
+      "num": "02",
+      "title": "Heatwave-Attributable Mortality (>P95 Days)",
+      "paragraphs": [
+        "OpenPlanet uses a reduced-form acute heatwave approximation (>P95 days, saturating ΔT asymptote 6°C, AF cap 0.35) parameterized from Gasparrini et al. (2017, Lancet Planetary Health)—not a full DLNM epidemiological reproduction. Restricting exposure to >P95 days yields a conservative acute-heatwave subset rather than all-summer heat mortality.",
+        "Composite vulnerability V combines AC/wealth, age structure (real socio_vault.json pct_over65 when available, explicitly flagged fallback_estimated otherwise), and physicians/1k as a geometric mean, multiplied by climate-regime acclimatization (0.85–1.15×) and HDI capacity modulation (clamp(1.25 − 0.45·HDI, 0.80, 1.25)).",
+        "Assumed ±15% mortality screening bands are flat planning ranges—not statistically derived confidence intervals. Unrounded engine floats compute headline figures; intermediate table cells are rounded for readability."
+      ],
+      "equation": "D = Pop × (DR/1000) × (HW/365) × min((e^(0.0801·6(1−e^(−ΔT/6)))−1)/RR, 0.35) × V"
+    },
+    {
+      "num": "03",
+      "title": "Hybrid Bipartite Economic & Labor Productivity Model",
+      "paragraphs": [
+        "Direct damages combine a reduced-form Burke et al. (2018) macroeconomic proxy (optimum T* = 13°C, applied to non-heatwave days when T_mean > 13°C) with acute shaded-WBGT labor productivity losses (Dunne et al. 2013: WBGT_shade = 0.7·Tw + 0.3·Ta; Kjellstrom et al. 2018 / Parsons et al. 2021 cumulative normal erf curves for Heavy 400W, Moderate 300W, and Light 200W sectors).",
+        "Both channels are combined via the anti-double-counting blend L = max(L_macro, L_acute) + 0.35·min(L_macro, L_acute), where w = 0.35 is a calibrated assumption. Cool/high-altitude cities (Tx5d < 26°C) apply a bounded P95 anomaly disruption floor. Total City-Allocated GDP derives from GHS-UCDB R2024A Kummu 2020 PPP × (wb_nom_gdp_usd / wb_ppp_2020_2017int); GDP per capita divides that total by pop_2025.",
+        "Economic totals capture direct labor productivity and reduced-form macro drag only—excluding insured infrastructure damage, supply-chain cascades, and public healthcare outlays. Assumed ±8% bands are distinct from CMIP6 2-model climate spread."
+      ],
+      "equation": "L = max(L_macro, L_acute) + 0.35 × min(L_macro, L_acute)"
+    },
+    {
+      "num": "04",
+      "title": "Wet-Bulb Thermodynamics (Stull 2011)",
+      "paragraphs": [
+        "Primary wet-bulb projections pair co-occurring ERA5 daily-max wet-bulb (P95) with CMIP6 warming delta ΔWBT—avoiding artificial pairing of peak Tmax with non-co-occurring peak RH. ERA5 P95 RH is shown strictly as seasonal humidity context. Where co-occurring profiles are unavailable, the Stull (2011) empirical equation is used as fallback.",
+        "Outputs follow the 4-tier operational ladder: <26.0°C Stable, 26.0–27.9°C Caution, 28.0–30.9°C Danger (severe outdoor labor stress), ≥31.0°C Lethal Risk Threshold (Vecellio et al. 2022), and ≥35.0°C Sherwood–Huber Theoretical Limit (hard physiological cap)."
+      ],
+      "equation": "Tw = T·atan(0.151977√(RH+8.313659)) + atan(T+RH) − atan(RH−1.676331) + 0.00391838·RH^1.5·atan(0.023101·RH) − 4.686035"
+    },
+    {
+      "num": "05",
+      "title": "Urban Heat Island, H3 Spatial Decay & Adaptation Physics",
+      "paragraphs": [
+        "Intra-city heat gradients map onto adaptive Uber H3 hexagonal grids (r7/r8/r9 scaled by urban footprint) clipped to OpenStreetMap administrative boundaries with coastal land-masking. Surface UHI intensity represents morphological/satellite surface delta (Oke 1973, 1982)—not 2 m weather-station air temperature delta—and is a city-scale modelled gradient, not street-level LST.",
+        "Adaptation cooling sliders (tree canopy per Bowler et al. 2010; reflective cool roofs per Santamouris 2015) apply biome-gated dry-bulb cooling directly to temperature inputs (TXx, Tx5d, T_mean, HW_days) and humidity-dampened cooling to wet-bulb, then re-evaluate Gasparrini mortality and Burke/WBGT economics. Sliders respect city open-land and paintable-roof caps; 30-year ROI defaults to 0% discount rate (undiscounted nominal) with 3% (19.60×) and 5% (15.37×) PV toggles."
+      ]
+    },
+    {
+      "num": "06",
+      "title": "Validation Benchmarks, Proxy Disclosures & Known Limitations",
+      "paragraphs": [
+        "Reproducible 5-event historical backtests (scripts/backtest_production_model.py → docs/production_backtest_report.json) show unsaturated acute β MAPE = 40.7% (bias −36.7%, 3/5 within 2×), production saturated (6°C asymptote, 0.35 AF cap) MAPE = 58.3% (bias −58.3%, 2/5 within 2×), and Science v2 (regime + HDI) MAPE = 60.6% (bias −60.6%, 2/5 within 2×). Short acute events (<10 days) are systematically undershot because β = 0.0801 is a chronic seasonal slope.",
+        "Limitations: projections are strictly capped at 2050 (no post-2050 extrapolation); coarse ERA5 (0.25°) and CMIP6 (~20–50 km) cells do not resolve individual street canyons; nocturnal T_min shock and institutional care-system failures are unmodelled; outputs are directional research/screening proxies, not certified forecasts, actuarial ratings, or engineering filings."
+      ]
+    }
+  ],
+  "upstream_datasets": [
+    {
+      "dataset": "Copernicus C3S ERA5 Reanalysis",
+      "version": "2011–2020 baseline; 1995–2024 eras",
+      "scope": "0.25° daily Tmax/Tmean/RH/WBT",
+      "url": "https://cds.climate.copernicus.eu/",
+      "license": "Copernicus License (free & open)"
+    },
+    {
+      "dataset": "Open-Meteo Weather & Climate API",
+      "version": "CMIP6 HighResMIP (MRI-AGCM3-2-S, MPI-ESM1-2-XR)",
+      "scope": "2-model bias-corrected 2030/2040/2050",
+      "url": "https://open-meteo.com/en/docs/climate-api",
+      "license": "Non-Commercial Free Tier (CC BY 4.0 data)"
+    },
+    {
+      "dataset": "EC JRC GHS-UCDB R2024A",
+      "version": "R2024A (11,117 verified centres)",
+      "scope": "Urban pop, footprint, built %, LCZ, Köppen, HDI",
+      "url": "https://human-settlement.emergency.copernicus.eu/",
+      "license": "CC BY 4.0 (European Commission JRC)"
+    },
+    {
+      "dataset": "World Bank WDI",
+      "version": "Latest nominal USD & SP.DYN.CDRT.IN",
+      "scope": "National GDP, GDP/capita, crude death rate",
+      "url": "https://data.worldbank.org/",
+      "license": "CC BY 4.0"
+    },
+    {
+      "dataset": "WHO GHO / UN WPP 2022",
+      "version": "Age-specific mortality schedules",
+      "scope": "National baseline mortality & demographic proxy",
+      "url": "https://www.who.int/data/gho",
+      "license": "CC BY-NC-SA 3.0 IGO (non-commercial)"
+    },
+    {
+      "dataset": "WRI Aqueduct 4.0",
+      "version": "v4.0 (2023)",
+      "scope": "Baseline water stress, drought & flood indices",
+      "url": "https://www.wri.org/aqueduct",
+      "license": "CC BY 4.0"
+    },
+    {
+      "dataset": "OpenStreetMap & Uber H3",
+      "version": "ODbL 1.0 / H3 v4.x (r7–r9)",
+      "scope": "Admin boundaries, basemap & hex spatial index",
+      "url": "https://www.openstreetmap.org/copyright",
+      "license": "ODbL 1.0 (OSM) / Apache-2.0 (H3)"
+    }
+  ],
+  "references": [
+    "Gasparrini A. et al. (2017). Projections of temperature-related excess mortality under climate change scenarios. The Lancet Planetary Health 1(9): e360–e367. doi:10.1016/S2542-5196(17)30156-0.",
+    "Burke M., Davis W.M., Diffenbaugh N.S. (2018). Large potential reduction in economic damages under UN mitigation targets. Nature 557: 549–553. doi:10.1038/s41586-018-0071-9.",
+    "Dunne J.P., Stouffer R.J., John J.G. (2013). Reductions in labour capacity from heat stress under climate warming. Nature Climate Change 3: 563–566. doi:10.1038/nclimate1827.",
+    "Kjellstrom T. et al. (2018). Estimating population heat exposure and impacts on working people in conjunction with climate change. Int. J. Biometeorology 62: 291–306. doi:10.1007/s00484-017-1407-0.",
+    "Parsons L.A. et al. (2021). Global labor loss due to humid heat exposure underestimated for outdoor workers. Environ. Res. Lett. 16: 064035. doi:10.1088/1748-9326/abf8f6.",
+    "Stull R. (2011). Wet-Bulb Temperature from Relative Humidity and Air Temperature. J. Applied Meteorology and Climatology 50(11): 2267–2269. doi:10.1175/JAMC-D-11-0143.1.",
+    "Sherwood S.C., Huber M. (2010). An adaptability limit to climate change due to heat stress. PNAS 107(21): 9552–9555. doi:10.1073/pnas.0913352107.",
+    "Vecellio D.J. et al. (2022). Evaluating the 35°C wet-bulb temperature adaptability threshold for young, healthy subjects (PSU HEAT Project). J. Appl. Physiol. 132(2): 340–345. doi:10.1152/japplphysiol.00738.2021.",
+    "Raymond C., Matthews T., Horton R.M. (2020). The emergence of heat and humidity too severe for human tolerance. Sci. Adv. 6(19): eaaw1838. doi:10.1126/sciadv.aaw1838.",
+    "Bowler D.E. et al. (2010). Urban greening to cool towns and cities: A systematic review of the empirical evidence. Landscape and Urban Planning 97(3): 147–155. doi:10.1016/j.landurbplan.2010.05.006.",
+    "Santamouris M. (2015). Regulating the damaged thermostat of the cities. Energy and Buildings 91: 43–56. doi:10.1016/j.enbuild.2015.01.027.",
+    "Oke T.R. (1982). The energetic basis of the urban heat island. Q. J. R. Meteorol. Soc. 108(455): 1–24. doi:10.1002/qj.49710845502.",
+    "Hersbach H. et al. (2020). The ERA5 global reanalysis. Q. J. R. Meteorol. Soc. 146(730): 1999–2049. doi:10.1002/qj.3803.",
+    "Zippenfenig P. (2023). Open-Meteo.com Weather API. Zenodo. Concept doi:10.5281/zenodo.7970649 (v14582479).",
+    "IPCC (2021). Climate Change 2021: The Physical Science Basis (AR6 WG1). Cambridge University Press."
+  ]
+}

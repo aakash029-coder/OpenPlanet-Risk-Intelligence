@@ -1,0 +1,75 @@
+"""
+climate_engine/api/routers/export.py — POST /api/export/pdf (WeasyPrint Risk Dossier).
+
+Streams a publication-grade A4 PDF computed strictly from the canonical backend
+physics engine (Dashboard === Excel === PDF parity).
+"""
+from __future__ import annotations
+
+import logging
+from typing import Optional
+
+from fastapi import HTTPException, Request, Response
+from fastapi.routing import APIRouter
+from pydantic import BaseModel, Field
+
+from climate_engine.api._helpers import _data_unavailable
+from climate_engine.api.errors import ScientificDataUnavailableError
+from climate_engine.api.security import get_rate_limit_string, limiter
+from climate_engine.reporting import generate_dossier_pdf
+
+logger = logging.getLogger(__name__)
+router = APIRouter()
+_rate_limit = get_rate_limit_string()
+
+
+class PdfDossierRequest(BaseModel):
+    city: str = Field(..., min_length=1, max_length=200)
+    lat: float = Field(..., ge=-90.0, le=90.0)
+    lng: float = Field(..., ge=-180.0, le=180.0)
+    year: int = Field(2050, ge=2025, le=2050)
+    ssp: str = Field("SSP2-4.5", min_length=4, max_length=20)
+    canopy_pct: float = Field(0.0, ge=0.0, le=100.0)
+    cool_roof_pct: float = Field(0.0, ge=0.0, le=100.0)
+    discount_rate: int = Field(0, ge=0, le=10)
+    map_image_data_url: Optional[str] = Field(None, max_length=8_000_000)
+    share_url: Optional[str] = Field(None, max_length=1000)
+
+
+@router.post("/api/export/pdf", tags=["Export"])
+@limiter.limit(_rate_limit)
+async def export_pdf_dossier(
+    request: Request,
+    req: PdfDossierRequest,
+    response: Response,
+):
+    try:
+        pdf_bytes, filename = await generate_dossier_pdf(
+            city=req.city,
+            lat=req.lat,
+            lng=req.lng,
+            ssp=req.ssp,
+            year=req.year,
+            canopy_pct=req.canopy_pct,
+            cool_roof_pct=req.cool_roof_pct,
+            discount_rate=req.discount_rate,
+            map_image_data_url=req.map_image_data_url,
+            share_url=req.share_url,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except ScientificDataUnavailableError as exc:
+        raise _data_unavailable(str(exc)) from exc
+    except Exception as exc:
+        logger.exception("[export/pdf] WeasyPrint dossier generation failed: %s", exc)
+        raise HTTPException(status_code=500, detail="PDF dossier generation failed.") from exc
+
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": f'attachment; filename="{filename}"',
+            "Cache-Control": "no-store",
+            "X-Content-Type-Options": "nosniff",
+        },
+    )

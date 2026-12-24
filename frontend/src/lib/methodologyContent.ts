@@ -93,7 +93,7 @@ export const CANONICAL_METHODOLOGY_SECTIONS: ReadonlyArray<CanonicalMethodologyS
     title: 'Hybrid Bipartite Economic & Labor Productivity Model',
     paragraphs: [
       'Direct damages combine a reduced-form Burke et al. (2018) macroeconomic proxy (optimum T* = 13°C, applied to non-heatwave days when T_mean > 13°C) with acute shaded-WBGT labor productivity losses (Dunne et al. 2013: WBGT_shade = 0.7·Tw + 0.3·Ta; Kjellstrom et al. 2018 / Parsons et al. 2021 cumulative normal erf curves for Heavy 400W, Moderate 300W, and Light 200W sectors).',
-      'Both channels are combined via the anti-double-counting blend L = max(L_macro, L_acute) + 0.35·min(L_macro, L_acute), where w = 0.35 is a calibrated assumption. Cool/high-altitude cities (Tx5d < 26°C) apply a bounded P95 anomaly disruption floor. City-allocated GDP derives from GHS-UCDB R2024A Kummu 2020 PPP × (wb_nom_gdp_usd / wb_ppp_2020_2017int) ÷ pop_2025.',
+      'Both channels are combined via the anti-double-counting blend L = max(L_macro, L_acute) + 0.35·min(L_macro, L_acute), where w = 0.35 is a calibrated assumption. Cool/high-altitude cities (Tx5d < 26°C) apply a bounded P95 anomaly disruption floor. Total City-Allocated GDP derives from GHS-UCDB R2024A Kummu 2020 PPP × (wb_nom_gdp_usd / wb_ppp_2020_2017int); GDP per capita divides that total by pop_2025.',
       'Economic totals capture direct labor productivity and reduced-form macro drag only—excluding insured infrastructure damage, supply-chain cascades, and public healthcare outlays. Assumed ±8% bands are distinct from CMIP6 2-model climate spread.',
     ],
     equation: 'L = max(L_macro, L_acute) + 0.35 × min(L_macro, L_acute)',

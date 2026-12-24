@@ -28,6 +28,7 @@ from slowapi.middleware import SlowAPIMiddleware
 from climate_engine.api.routers.analysis import router as analysis_router
 from climate_engine.api.routers.asi import router as asi_router
 from climate_engine.api.routers.climate import router as climate_router
+from climate_engine.api.routers.export import router as export_router
 
 # Route sub-modules
 from climate_engine.api.routers.predict import router as predict_router
@@ -191,6 +192,7 @@ def create_app() -> FastAPI:
     app.include_router(climate_router)
     app.include_router(analysis_router)
     app.include_router(asi_router)
+    app.include_router(export_router)
 
     return app
 

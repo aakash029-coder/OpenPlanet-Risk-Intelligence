@@ -182,8 +182,8 @@ function ExportDataMenu({
                 disabled={pdfGenerating}
                 className="w-full text-left px-3.5 py-2 text-xs font-sans text-[#5EEAD4] font-medium hover:bg-white/[0.06] flex items-center justify-between border-b border-white/[0.08]"
               >
-                <span>{pdfGenerating ? 'Generating PDF…' : 'Risk Dossier (13p)'}</span>
-                <span className="text-[11px] text-[#5EEAD4]/80">.pdf</span>
+                <span>{pdfGenerating ? 'Generating Dossier...' : 'Risk Dossier (.pdf)'}</span>
+                <span className="text-[11px] text-[#5EEAD4]/80">{pdfGenerating ? '' : 'A4'}</span>
               </button>
             )}
             <button
@@ -246,7 +246,7 @@ function ExportDataMenu({
           <polyline points="7 10 12 15 17 10" />
           <line x1="12" y1="15" x2="12" y2="3" />
         </svg>
-        {pdfGenerating ? 'Generating PDF…' : exportedFmt ? `Exported ${exportedFmt}` : 'Export data'}
+        {pdfGenerating ? 'Generating Dossier...' : exportedFmt ? `Exported ${exportedFmt}` : 'Export data'}
         <svg width={10} height={10} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
           <polyline points="6 9 12 15 18 9" />
         </svg>
