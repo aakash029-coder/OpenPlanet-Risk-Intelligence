@@ -1,101 +1,42 @@
 /**
- * components/pdf/mapCapture.ts — Tightly framed 2× DPI 16:10 MapLibre H3 capture.
+ * components/pdf/mapCapture.ts — Dedicated hidden offscreen light-mode cartographic
+ * MapLibre capture for the academic PDF dossier.
  *
- * Temporarily fits the camera symmetrically around the active H3 cluster bounds
- * (`padding: 20` on all 4 sides) so NO North/South city edge is clipped and no
- * wasted ocean surrounds the city, waits for `idle`/`render`, captures a crisp
- * 16:10 PNG data URL at 2× DPI (up to 1600×1000), and immediately restores the
- * user's exact previous camera (`center`, `zoom`, `bearing`, `pitch`).
+ * - NEVER touches, moves, or flickers the user's live dark dashboard map.
+ * - Uses CARTO Positron (with OpenFreeMap Positron fallback), styled for crisp
+ *   academic print cartography: off-white land (#F8F9FA), pale blue water (#CFE2F3),
+ *   thin light-grey roads (#E2E8F0), dark-grey labels (#374151) with white halo,
+ *   and a thin charcoal city boundary (#1F2937, 1.4px).
+ * - Colors H3 hexagons with one FIXED GLOBAL 5-tier ColorBrewer YlOrRd scale
+ *   so risk intensity is directly comparable across all 11,117 cities.
  */
+
+import { cellToBoundary, cellsToMultiPolygon, getResolution } from 'h3-js';
+import type { H3Datum } from '@/components/map/hexLayer';
+
+export const GLOBAL_H3_TIERS = [
+  { maxC: 28.0, color: '#FEF0D9', label: 'Low' },
+  { maxC: 32.0, color: '#FDCC8A', label: 'Moderate' },
+  { maxC: 36.0, color: '#FC8D59', label: 'High' },
+  { maxC: 40.0, color: '#E34A33', label: 'Very High' },
+  { maxC: Infinity, color: '#B30000', label: 'Extreme' },
+] as const;
+
+export function tempToGlobalYlOrRd(tempC: number): string {
+  if (!Number.isFinite(tempC) || tempC < 28.0) return '#FEF0D9';
+  if (tempC < 32.0) return '#FDCC8A';
+  if (tempC < 36.0) return '#FC8D59';
+  if (tempC < 40.0) return '#E34A33';
+  return '#B30000';
+}
 
 export type MapBounds = [[number, number], [number, number]];
-
-export interface CapturableMapLibre {
-  getCenter?: () => { lng: number; lat: number };
-  getZoom?: () => number;
-  getBearing?: () => number;
-  getPitch?: () => number;
-  fitBounds?: (bounds: MapBounds, opts?: Record<string, unknown>) => void;
-  jumpTo?: (opts: Record<string, unknown>) => void;
-  triggerRepaint?: () => void;
-  redraw?: () => void;
-  once?: (event: string, cb: () => void) => void;
-  off?: (event: string, cb: () => void) => void;
-  getCanvas?: () => HTMLCanvasElement | null;
-}
-
-function isCanvasNonBlank(canvas: HTMLCanvasElement): boolean {
-  try {
-    const sampleSize = 24;
-    const probe = document.createElement('canvas');
-    probe.width = sampleSize;
-    probe.height = sampleSize;
-    const ctx = probe.getContext('2d');
-    if (!ctx) return true;
-    ctx.drawImage(canvas, 0, 0, sampleSize, sampleSize);
-    const data = ctx.getImageData(0, 0, sampleSize, sampleSize).data;
-    let nonZeroAlpha = 0;
-    let brightPixels = 0;
-    for (let i = 0; i < data.length; i += 4) {
-      if (data[i + 3] > 0) nonZeroAlpha++;
-      if (data[i] + data[i + 1] + data[i + 2] > 24) brightPixels++;
-    }
-    return nonZeroAlpha > sampleSize && brightPixels > 2;
-  } catch {
-    return true;
-  }
-}
-
-/**
- * Center-crop & scale the captured WebGL canvas to a crisp 16:10 landscape PNG
- * (1600×1000 max) matching the PDF cover hero frame cleanly.
- */
-function toLandscape16x10Png(canvas: HTMLCanvasElement, targetWidth = 1600): string | null {
-  try {
-    const sw = canvas.width;
-    const sh = canvas.height;
-    if (!sw || !sh) return null;
-    if (!isCanvasNonBlank(canvas)) return null;
-
-    const targetAspect = 16 / 10;
-    const srcAspect = sw / sh;
-    let sx = 0;
-    let sy = 0;
-    let cropW = sw;
-    let cropH = sh;
-    if (srcAspect > targetAspect) {
-      cropW = Math.round(sh * targetAspect);
-      sx = Math.round((sw - cropW) / 2);
-    } else if (srcAspect < targetAspect) {
-      cropH = Math.round(sw / targetAspect);
-      sy = Math.round((sh - cropH) / 2);
-    }
-
-    const outW = Math.min(targetWidth, Math.max(960, Math.round(cropW * 2)));
-    const outH = Math.round(outW / targetAspect);
-    const out = document.createElement('canvas');
-    out.width = outW;
-    out.height = outH;
-    const ctx = out.getContext('2d');
-    if (!ctx) {
-      const raw = canvas.toDataURL('image/png');
-      return raw && raw.length > 5000 ? raw : null;
-    }
-    ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(canvas, sx, sy, cropW, cropH, 0, 0, outW, outH);
-    const dataUrl = out.toDataURL('image/png');
-    return dataUrl && dataUrl.length > 5000 ? dataUrl : null;
-  } catch {
-    return null;
-  }
-}
 
 export function computeHexBounds(positions: ReadonlyArray<[number, number]>): MapBounds | null {
   let minLng = Infinity;
   let maxLng = -Infinity;
   let minLat = Infinity;
-  let maxLat = -Infinity;
+  let maxLat = Infinity;
   for (const [lng, lat] of positions) {
     if (!Number.isFinite(lng) || !Number.isFinite(lat)) continue;
     if (lng < minLng) minLng = lng;
@@ -110,101 +51,270 @@ export function computeHexBounds(positions: ReadonlyArray<[number, number]>): Ma
   ];
 }
 
-export async function captureMapLibrePng(
-  mlMap: CapturableMapLibre | null | undefined,
-  timeoutMs = 1800,
-  bounds?: MapBounds | null,
-): Promise<string | null> {
-  if (!mlMap || typeof mlMap.getCanvas !== 'function') return null;
+export function detectH3Resolution(hexes: ReadonlyArray<H3Datum>): number | null {
+  const sample = hexes[0]?.hex;
+  if (!sample) return null;
+  try {
+    return getResolution(sample);
+  } catch {
+    return sample.length === 15 ? parseInt(sample[1], 16) : null;
+  }
+}
 
-  const prevCamera =
-    bounds && mlMap.getCenter && mlMap.getZoom && mlMap.jumpTo && mlMap.fitBounds
-      ? {
-          center: mlMap.getCenter(),
-          zoom: mlMap.getZoom(),
-          bearing: mlMap.getBearing?.() ?? 0,
-          pitch: mlMap.getPitch?.() ?? 0,
-        }
-      : null;
+interface PdfHexFeature {
+  type: 'Feature';
+  properties: { fillColor: string; temp_c: number };
+  geometry: { type: 'Polygon'; coordinates: [Array<[number, number]>] };
+}
 
-  const restoreCamera = () => {
-    if (prevCamera && mlMap.jumpTo) {
-      try {
-        mlMap.jumpTo({
-          center: prevCamera.center,
-          zoom: prevCamera.zoom,
-          bearing: prevCamera.bearing,
-          pitch: prevCamera.pitch,
-          animate: false,
-        });
-      } catch {
-        // ignore restore errors
-      }
-    }
-  };
+function buildGlobalH3GeoJson(hexes: ReadonlyArray<H3Datum>): {
+  features: PdfHexFeature[];
+  bounds: MapBounds | null;
+  boundaryGeoJson: { type: 'FeatureCollection'; features: Array<{ type: 'Feature'; properties: Record<string, never>; geometry: { type: 'MultiPolygon'; coordinates: number[][][][] } }> };
+} {
+  const features: PdfHexFeature[] = [];
+  const allPts: Array<[number, number]> = [];
+  const hexIds: string[] = [];
 
-  if (bounds && mlMap.fitBounds) {
+  for (const d of hexes) {
+    if (!d.hex) continue;
     try {
-      mlMap.fitBounds(bounds, {
-        padding: { top: 20, right: 20, bottom: 20, left: 20 },
-        duration: 0,
-        animate: false,
-        bearing: 0,
-        pitch: 0,
-        maxZoom: 13.0,
+      const boundary = cellToBoundary(d.hex, true) as Array<[number, number]>;
+      if (!boundary || boundary.length < 3) continue;
+      for (const pt of boundary) allPts.push(pt);
+      const first = boundary[0];
+      const last = boundary[boundary.length - 1];
+      const ring = first[0] === last[0] && first[1] === last[1] ? boundary : [...boundary, first];
+      hexIds.push(d.hex);
+      features.push({
+        type: 'Feature',
+        properties: {
+          fillColor: tempToGlobalYlOrRd(d.temp_c),
+          temp_c: d.temp_c,
+        },
+        geometry: { type: 'Polygon', coordinates: [ring] },
       });
     } catch {
-      // proceed with existing framing if fitBounds throws
+      // skip malformed cell ID
     }
   }
 
-  return new Promise<string | null>((resolve) => {
-    let settled = false;
-    let timer: ReturnType<typeof setTimeout> | null = null;
-
-    const finish = () => {
-      if (settled) return;
-      settled = true;
-      if (timer) clearTimeout(timer);
-      if (mlMap.off) {
-        try {
-          mlMap.off('idle', finish);
-          mlMap.off('render', onRender);
-        } catch {
-          // ignore cleanup errors
-        }
-      }
-      const canvas = mlMap.getCanvas?.() ?? null;
-      const png = canvas ? toLandscape16x10Png(canvas) : null;
-      restoreCamera();
-      resolve(png);
-    };
-
-    const onRender = () => {
-      // Allow tiles one brief frame after initial fitBounds jump
-      window.setTimeout(finish, 90);
-    };
-
-    if (typeof mlMap.once === 'function') {
-      try {
-        mlMap.once('idle', finish);
-        mlMap.once('render', onRender);
-      } catch {
-        // fall through
-      }
-    }
-
-    timer = setTimeout(finish, timeoutMs);
-
+  let multiCoords: number[][][][] = [];
+  if (hexIds.length > 0) {
     try {
-      mlMap.triggerRepaint?.();
-      mlMap.redraw?.();
+      multiCoords = cellsToMultiPolygon(hexIds, true) as number[][][][];
     } catch {
-      finish();
+      multiCoords = [];
     }
+  }
 
-    if (typeof mlMap.once !== 'function') {
-      finish();
+  return {
+    features,
+    bounds: computeHexBounds(allPts),
+    boundaryGeoJson: {
+      type: 'FeatureCollection',
+      features: multiCoords.length
+        ? [{ type: 'Feature', properties: {}, geometry: { type: 'MultiPolygon', coordinates: multiCoords } }]
+        : [],
+    },
+  };
+}
+
+const LIGHT_BASEMAP_STYLES = [
+  'https://basemaps.cartocdn.com/gl/positron-gl-style/style.json',
+  'https://tiles.openfreemap.org/styles/positron',
+];
+
+function applyPrintCartography(map: import('maplibre-gl').Map): string | undefined {
+  const style = map.getStyle();
+  const layers = style?.layers ?? [];
+  let firstSymbolId: string | undefined;
+
+  for (const layer of layers) {
+    const id = layer.id.toLowerCase();
+    try {
+      if (layer.type === 'symbol' && !firstSymbolId) {
+        firstSymbolId = layer.id;
+      }
+      if (layer.type === 'background') {
+        map.setPaintProperty(layer.id, 'background-color', '#F8F9FA');
+      } else if (layer.type === 'fill' && (id.includes('water') || id.includes('ocean') || id.includes('river'))) {
+        map.setPaintProperty(layer.id, 'fill-color', '#CFE2F3');
+      } else if (layer.type === 'fill' && (id.includes('land') || id.includes('park') || id.includes('earth'))) {
+        map.setPaintProperty(layer.id, 'fill-color', id.includes('park') ? '#EDF2EE' : '#F8F9FA');
+      } else if (layer.type === 'line' && (id.includes('road') || id.includes('street') || id.includes('highway') || id.includes('transport'))) {
+        map.setPaintProperty(layer.id, 'line-color', '#E2E8F0');
+      } else if (layer.type === 'line' && (id.includes('waterway') || id.includes('river'))) {
+        map.setPaintProperty(layer.id, 'line-color', '#CFE2F3');
+      } else if (layer.type === 'symbol') {
+        map.setPaintProperty(layer.id, 'text-color', '#374151');
+        map.setPaintProperty(layer.id, 'text-halo-color', '#FFFFFF');
+        map.setPaintProperty(layer.id, 'text-halo-width', 1.2);
+      }
+    } catch {
+      // ignore style-specific layers without matching paint property
     }
-  });
+  }
+  return firstSymbolId;
+}
+
+/**
+ * Render an isolated offscreen 1400×900 (2× DPI) light-mode cartographic PNG
+ * for the PDF dossier without touching the user's visible dark map.
+ */
+export async function captureLightModePdfMap(
+  hexes: ReadonlyArray<H3Datum>,
+  timeoutMs = 12000,
+): Promise<string | null> {
+  if (typeof document === 'undefined' || !hexes.length) return null;
+
+  const { features, bounds, boundaryGeoJson } = buildGlobalH3GeoJson(hexes);
+  if (!features.length || !bounds) return null;
+
+  const maplibregl = (await import('maplibre-gl')).default;
+
+  const container = document.createElement('div');
+  container.style.position = 'fixed';
+  container.style.left = '-9999px';
+  container.style.top = '0';
+  container.style.width = '1400px';
+  container.style.height = '900px';
+  container.style.pointerEvents = 'none';
+  container.style.visibility = 'hidden';
+  document.body.appendChild(container);
+
+  const cleanup = (map?: import('maplibre-gl').Map) => {
+    try {
+      map?.remove();
+    } catch {
+      // ignore teardown errors
+    }
+    try {
+      container.remove();
+    } catch {
+      // ignore
+    }
+  };
+
+  const renderWithStyle = (styleUrl: string): Promise<string | null> =>
+    new Promise<string | null>((resolve) => {
+      let settled = false;
+      let map: import('maplibre-gl').Map | undefined;
+      const timer = window.setTimeout(() => done(null), timeoutMs);
+
+      const done = (png: string | null) => {
+        if (settled) return;
+        settled = true;
+        window.clearTimeout(timer);
+        cleanup(map);
+        resolve(png);
+      };
+
+      try {
+        map = new maplibregl.Map({
+          container,
+          style: styleUrl,
+          interactive: false,
+          attributionControl: false,
+          pixelRatio: 2,
+          fadeDuration: 0,
+          canvasContextAttributes: { preserveDrawingBuffer: true },
+          bounds,
+          fitBoundsOptions: { padding: 36, maxZoom: 12.8 },
+        });
+      } catch {
+        done(null);
+        return;
+      }
+
+      map.on('error', () => {
+        // Ignore single tile errors; style load failure falls back cleanly via timeout or empty load
+      });
+
+      map.once('load', () => {
+        if (!map || settled) return;
+        try {
+          const beforeSymbol = applyPrintCartography(map);
+
+          map.addSource('pdf-h3', {
+            type: 'geojson',
+            data: { type: 'FeatureCollection', features },
+          });
+          map.addLayer(
+            {
+              id: 'pdf-h3-fill',
+              type: 'fill',
+              source: 'pdf-h3',
+              paint: {
+                'fill-color': ['get', 'fillColor'],
+                'fill-opacity': 0.78,
+              },
+            },
+            beforeSymbol,
+          );
+          map.addLayer(
+            {
+              id: 'pdf-h3-border',
+              type: 'line',
+              source: 'pdf-h3',
+              paint: {
+                'line-color': '#FFFFFF',
+                'line-width': 0.35,
+                'line-opacity': 0.9,
+              },
+            },
+            beforeSymbol,
+          );
+
+          if (boundaryGeoJson.features.length > 0) {
+            map.addSource('pdf-city-boundary', {
+              type: 'geojson',
+              data: boundaryGeoJson,
+            });
+            map.addLayer({
+              id: 'pdf-city-boundary-line',
+              type: 'line',
+              source: 'pdf-city-boundary',
+              paint: {
+                'line-color': '#1F2937',
+                'line-width': 1.4,
+                'line-opacity': 0.95,
+              },
+            });
+          }
+
+          map.fitBounds(bounds, { padding: 36, maxZoom: 12.8, duration: 0, animate: false });
+
+          const capture = () => {
+            if (!map || settled) return;
+            try {
+              const canvas = map.getCanvas();
+              const png = canvas?.toDataURL('image/png') ?? null;
+              done(png && png.length > 8000 ? png : null);
+            } catch {
+              done(null);
+            }
+          };
+
+          map.once('idle', () => {
+            map?.triggerRepaint();
+            window.setTimeout(capture, 180);
+          });
+        } catch {
+          done(null);
+        }
+      });
+    });
+
+  // Try CARTO Positron first, fall back to OpenFreeMap Positron if unreachable
+  for (const styleUrl of LIGHT_BASEMAP_STYLES) {
+    const result = await renderWithStyle(styleUrl);
+    if (result) return result;
+    // Recreate detached container if retrying fallback style
+    if (!container.isConnected) {
+      document.body.appendChild(container);
+    }
+  }
+  cleanup();
+  return null;
 }

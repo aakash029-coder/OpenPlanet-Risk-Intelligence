@@ -32,8 +32,10 @@ class PdfDossierRequest(BaseModel):
     canopy_pct: float = Field(0.0, ge=0.0, le=100.0)
     cool_roof_pct: float = Field(0.0, ge=0.0, le=100.0)
     discount_rate: int = Field(0, ge=0, le=10)
-    map_image_data_url: Optional[str] = Field(None, max_length=8_000_000)
+    map_image_data_url: Optional[str] = Field(None, max_length=12_000_000)
     share_url: Optional[str] = Field(None, max_length=1000)
+    h3_resolution: Optional[int] = Field(None, ge=0, le=15)
+    h3_cell_count: Optional[int] = Field(None, ge=0, le=100_000)
 
 
 @router.post("/api/export/pdf", tags=["Export"])
@@ -55,6 +57,8 @@ async def export_pdf_dossier(
             discount_rate=req.discount_rate,
             map_image_data_url=req.map_image_data_url,
             share_url=req.share_url,
+            h3_resolution=req.h3_resolution,
+            h3_cell_count=req.h3_cell_count,
         )
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
