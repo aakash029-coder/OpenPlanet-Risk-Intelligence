@@ -334,33 +334,7 @@ export function formatWBT(wbt: number): string {
   return `${wbt.toFixed(1)}°C`;
 }
 
-/**
- * Format economic loss with assumed sensitivity band (±8%).
- * Uses 2 decimals for $B and $M so bands like $2.12M ±8% render "$1.95M – $2.29M"
- * instead of collapsing to "$2M – $2M", and guards $K bands against identical strings.
- */
-export function formatEconomicRange(usd: number): string {
-  const low = usd * 0.92;
-  const high = usd * 1.08;
-  const fmt = (v: number, kDecimals = 0) => {
-    if (v >= 1e9) return `$${(v / 1e9).toFixed(2)}B`;
-    if (v >= 1e6) return `$${(v / 1e6).toFixed(2)}M`;
-    if (v >= 1e3) return `$${(v / 1e3).toFixed(kDecimals)}K`;
-    if (v > 0) return `$${Math.round(v).toLocaleString('en-US')}`;
-    return '$0';
-  };
-  let loStr = fmt(low, 0);
-  let hiStr = fmt(high, 0);
-  if (usd > 0 && loStr === hiStr && high < 1e6) {
-    loStr = fmt(low, 1);
-    hiStr = fmt(high, 1);
-    if (loStr === hiStr) {
-      loStr = `$${Math.round(low).toLocaleString('en-US')}`;
-      hiStr = `$${Math.round(high).toLocaleString('en-US')}`;
-    }
-  }
-  return `${loStr} – ${hiStr}`;
-}
+export { formatEconomicRange } from '@/lib/formatters';
 
 /**
  * Format deaths with model variance sensitivity bounds (±15% scaling constant)

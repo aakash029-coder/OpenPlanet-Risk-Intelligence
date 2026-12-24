@@ -229,7 +229,10 @@ def test_all_three_endpoints_share_single_source_of_truth(cfg):
         assert p[field] is not None, f"/api/predict stripped canonical field {field}"
         assert p[field] == c[field] == r[field], f"Drift across endpoints on {field}"
 
-    assert p["confidence"]["tier"] == c["confidence"]["tier"] == "HIGH"
+    assert p["confidence"]["tier"] == c["confidence"]["tier"] == "MODERATE"
+    assert p["confidence"]["input_data_quality"] == c["confidence"]["input_data_quality"] == "Verified"
+    assert p["confidence"]["ensemble_tier"] == c["confidence"]["ensemble_tier"] == "MODERATE"
+    assert p["confidence"]["ensemble_label"] == "Moderate — 2-Model HighResMIP Subset"
     assert r["confidence"]["tier"] == "MODERATE"
     assert r["confidence"]["historical_data_available"] is None
 

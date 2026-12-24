@@ -7,9 +7,16 @@ import { fileURLToPath } from 'node:url';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-// Read formatEconomicRange implementation directly from ClimateDataContext.tsx
+// Read formatEconomicRange implementation from shared pure lib/formatters.ts
+const formattersPath = path.resolve(__dirname, '../src/lib/formatters.ts');
+const fileContent = fs.readFileSync(formattersPath, 'utf-8');
+
+// Confirm ClimateDataContext re-exports formatEconomicRange
 const contextPath = path.resolve(__dirname, '../src/context/ClimateDataContext.tsx');
-const fileContent = fs.readFileSync(contextPath, 'utf-8');
+assert.ok(
+  fs.readFileSync(contextPath, 'utf-8').includes("export { formatEconomicRange } from '@/lib/formatters'"),
+  'ClimateDataContext must re-export formatEconomicRange',
+);
 
 // Extract and strip TypeScript annotations for Node test runner
 const fnMatch = fileContent.match(/export function formatEconomicRange[\s\S]*?\n\}/);

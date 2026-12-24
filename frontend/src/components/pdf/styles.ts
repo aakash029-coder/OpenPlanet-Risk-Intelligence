@@ -1,151 +1,340 @@
 /**
- * pdf/styles.ts — Palette constants and StyleSheet for the PDF report.
+ * pdf/styles.ts — Editorial institutional palette & StyleSheet for the
+ * 12-page A4 OpenPlanet City Climate Risk Dossier.
  *
- * Extracted from ClimateReportPDF.tsx so the main document file stays focused
- * on layout/content. Import from here, not directly from ClimateReportPDF.tsx.
+ * Cover: dark navy (#0B1220) full-bleed with teal/crimson accents.
+ * Interior pages: crisp white (#FFFFFF), high-contrast slate typography
+ * (#0F172A navy, #334155 body, #64748B muted), crimson (#E11D48) for risk,
+ * teal (#0D9488) for adaptation/savings.
  */
 
 import { StyleSheet } from '@react-pdf/renderer';
 
-// ── Palette (light / printable academic) ──────────────────────────────────────
-export const INK  = '#14181f';
-export const NAVY = '#14213d';
-export const GREY = '#5b6470';
-export const RULE = '#c9ccd2';
-export const FILL = '#f2f3f5';
-export const GOLD = '#8a6d3f';
-export const HEAT = ['#2F6F8F', '#B79237', '#BE6A2E', '#A23A30'];
+export const COVER_BG = '#0B1220';
+export const COVER_CARD = '#111B2E';
+export const COVER_BORDER = '#1E2D4A';
+export const NAVY = '#0F172A';
+export const INK = '#1E293B';
+export const BODY = '#334155';
+export const MUTED = '#64748B';
+export const RULE = '#E2E8F0';
+export const RULE_DARK = '#CBD5E1';
+export const FILL = '#F8FAFC';
+export const FILL_ALT = '#F1F5F9';
+export const CRIMSON = '#E11D48';
+export const CRIMSON_SOFT = '#FFF1F2';
+export const CRIMSON_BORDER = '#FECDD3';
+export const AMBER = '#D97706';
+export const AMBER_SOFT = '#FFFBEB';
+export const AMBER_BORDER = '#FDE68A';
+export const TEAL = '#0D9488';
+export const TEAL_SOFT = '#F0FDFA';
+export const TEAL_BORDER = '#99F6E4';
+export const SKY = '#0284C7';
+export const SKY_SOFT = '#F0F9FF';
+export const SKY_BORDER = '#BAE6FD';
+export const HEAT = ['#2DD4BF', '#FACC15', '#FB7185', '#E11D48'] as const;
+
+export const PAGE_W = 595.28;
+export const PAGE_H = 841.89;
+export const PAD_X = 36;
+export const CONTENT_W = PAGE_W - PAD_X * 2; // 523.28 pt
 
 export const s = StyleSheet.create({
+  // ── Cover Page (dark full-bleed) ──
+  coverPage: {
+    backgroundColor: COVER_BG,
+    color: '#F8FAFC',
+    fontFamily: 'Helvetica',
+    padding: 0,
+    position: 'relative',
+  },
+  coverInner: {
+    paddingTop: 34,
+    paddingBottom: 32,
+    paddingHorizontal: 38,
+    flex: 1,
+    justifyContent: 'space-between',
+  },
+  coverTopRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    borderBottomWidth: 0.75,
+    borderBottomColor: COVER_BORDER,
+    paddingBottom: 12,
+  },
+  coverBrand: {
+    fontFamily: 'Helvetica-Bold',
+    fontSize: 9,
+    letterSpacing: 1.8,
+    color: '#F8FAFC',
+    textTransform: 'uppercase',
+  },
+  coverBrandSub: {
+    fontSize: 7,
+    letterSpacing: 1.2,
+    color: '#94A3B8',
+    textTransform: 'uppercase',
+    marginTop: 2,
+  },
+  coverBadgeRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 5,
+    marginTop: 14,
+  },
+  coverPill: {
+    fontSize: 7.2,
+    fontFamily: 'Helvetica-Bold',
+    letterSpacing: 0.6,
+    textTransform: 'uppercase',
+    paddingVertical: 3,
+    paddingHorizontal: 7,
+    borderRadius: 3,
+    borderWidth: 0.6,
+  },
+  coverTitle: {
+    fontFamily: 'Times-Bold',
+    fontSize: 34,
+    color: '#FFFFFF',
+    lineHeight: 1.08,
+    marginTop: 8,
+  },
+  coverCountry: {
+    fontSize: 13,
+    color: '#CBD5E1',
+    marginTop: 4,
+  },
+  coverMetaGrid: {
+    flexDirection: 'row',
+    borderTopWidth: 0.75,
+    borderTopColor: COVER_BORDER,
+    paddingTop: 10,
+    gap: 12,
+  },
+  coverMetaItem: {
+    flex: 1,
+  },
+  coverMetaLabel: {
+    fontSize: 6.5,
+    color: '#64748B',
+    textTransform: 'uppercase',
+    letterSpacing: 0.8,
+    fontFamily: 'Helvetica-Bold',
+  },
+  coverMetaValue: {
+    fontSize: 8.2,
+    color: '#E2E8F0',
+    marginTop: 2,
+    fontFamily: 'Courier',
+  },
+
+  // ── Interior Pages (crisp white A4) ──
   page: {
-    paddingTop: 54,
-    paddingBottom: 56,
-    paddingHorizontal: 50,
-    fontFamily: 'Times-Roman',
-    fontSize: 10.5,
+    backgroundColor: '#FFFFFF',
+    paddingTop: 46,
+    paddingBottom: 42,
+    paddingHorizontal: PAD_X,
+    fontFamily: 'Helvetica',
+    fontSize: 8.6,
     color: INK,
-    lineHeight: 1.45,
+    lineHeight: 1.38,
   },
   runHeader: {
     position: 'absolute',
-    top: 24,
-    left: 50,
-    right: 50,
+    top: 18,
+    left: PAD_X,
+    right: PAD_X,
     flexDirection: 'row',
     justifyContent: 'space-between',
-    fontSize: 7.5,
+    alignItems: 'center',
+    fontSize: 6.8,
     fontFamily: 'Helvetica',
-    color: GREY,
-    textTransform: 'uppercase',
-    letterSpacing: 1.2,
-    borderBottomWidth: 0.5,
+    color: MUTED,
+    borderBottomWidth: 0.6,
     borderBottomColor: RULE,
-    paddingBottom: 4,
+    paddingBottom: 5,
   },
   runFooter: {
     position: 'absolute',
-    bottom: 28,
-    left: 50,
-    right: 50,
+    bottom: 18,
+    left: PAD_X,
+    right: PAD_X,
     flexDirection: 'row',
     justifyContent: 'space-between',
-    fontSize: 7.5,
+    alignItems: 'center',
+    fontSize: 6.6,
     fontFamily: 'Helvetica',
-    color: GREY,
-    borderTopWidth: 0.5,
+    color: MUTED,
+    borderTopWidth: 0.6,
     borderTopColor: RULE,
     paddingTop: 5,
   },
   eyebrow: {
     fontFamily: 'Helvetica-Bold',
-    fontSize: 8,
-    color: GOLD,
+    fontSize: 7,
+    color: TEAL,
     textTransform: 'uppercase',
-    letterSpacing: 2,
-    marginBottom: 6,
+    letterSpacing: 1.4,
+    marginBottom: 3,
   },
-  title: {
+  pageTitle: {
     fontFamily: 'Times-Bold',
-    fontSize: 22,
+    fontSize: 18,
     color: NAVY,
     lineHeight: 1.15,
   },
-  subtitle: { fontSize: 11, color: GREY, marginTop: 6 },
-  hr: { borderBottomWidth: 1, borderBottomColor: NAVY, marginVertical: 12 },
-  hrThin: { borderBottomWidth: 0.5, borderBottomColor: RULE, marginVertical: 9 },
+  pageLead: {
+    fontSize: 8.4,
+    color: MUTED,
+    marginTop: 3,
+    lineHeight: 1.36,
+  },
+  hr: { borderBottomWidth: 1, borderBottomColor: NAVY, marginTop: 7, marginBottom: 10 },
+  hrThin: { borderBottomWidth: 0.6, borderBottomColor: RULE, marginVertical: 7 },
   sectionH: {
-    fontFamily: 'Times-Bold',
-    fontSize: 13,
-    color: NAVY,
-    marginTop: 16,
-    marginBottom: 6,
-  },
-  abstractBox: {
-    backgroundColor: FILL,
-    borderLeftWidth: 2,
-    borderLeftColor: GOLD,
-    padding: 10,
-    marginTop: 10,
-  },
-  abstractLabel: {
     fontFamily: 'Helvetica-Bold',
-    fontSize: 8,
+    fontSize: 9.2,
     color: NAVY,
     textTransform: 'uppercase',
-    letterSpacing: 1.5,
+    letterSpacing: 0.6,
+    marginTop: 10,
     marginBottom: 4,
   },
-  p: { marginBottom: 6, textAlign: 'justify' },
-  small: { fontSize: 8.5, color: GREY },
-  caption: { fontSize: 8, color: GREY, fontFamily: 'Helvetica', marginTop: 4 },
-  // tables
-  tRow: { flexDirection: 'row', borderBottomWidth: 0.5, borderBottomColor: RULE },
-  tHead: { flexDirection: 'row', backgroundColor: NAVY },
-  th: {
-    color: '#fff',
+  subH: {
     fontFamily: 'Helvetica-Bold',
-    fontSize: 8,
-    padding: 5,
+    fontSize: 8.2,
+    color: INK,
+    marginTop: 7,
+    marginBottom: 3,
+  },
+  p: { fontSize: 8.1, color: BODY, lineHeight: 1.4, marginBottom: 4 },
+  small: { fontSize: 7.2, color: MUTED, lineHeight: 1.32 },
+  caption: { fontSize: 6.8, color: MUTED, marginTop: 3, lineHeight: 1.28 },
+  mono: { fontFamily: 'Courier', fontSize: 7.4, color: NAVY },
+
+  // ── Callout / Banner ──
+  callout: {
+    borderLeftWidth: 2.5,
+    borderLeftColor: NAVY,
+    backgroundColor: FILL,
+    paddingVertical: 7,
+    paddingHorizontal: 9,
+    marginVertical: 5,
+    borderRadius: 2,
+  },
+  eqBox: {
+    backgroundColor: '#F8FAFC',
+    borderWidth: 0.6,
+    borderColor: RULE_DARK,
+    borderLeftWidth: 2,
+    borderLeftColor: SKY,
+    paddingVertical: 4,
+    paddingHorizontal: 7,
+    marginVertical: 3,
+    fontFamily: 'Courier',
+    fontSize: 6.9,
+    color: NAVY,
+  },
+
+  // ── KPI Grid ──
+  kpiRow: {
+    flexDirection: 'row',
+    gap: 7,
+    marginVertical: 5,
+  },
+  kpiCard: {
+    flex: 1,
+    borderWidth: 0.6,
+    borderColor: RULE_DARK,
+    borderRadius: 3,
+    paddingVertical: 7,
+    paddingHorizontal: 8,
+    backgroundColor: '#FFFFFF',
+  },
+  kpiLabel: {
+    fontSize: 6.5,
+    fontFamily: 'Helvetica-Bold',
+    color: MUTED,
     textTransform: 'uppercase',
     letterSpacing: 0.5,
   },
-  td: { padding: 5, fontSize: 9.5 },
-  tdMono: { padding: 5, fontSize: 9, fontFamily: 'Courier' },
-  banner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: 7,
-    marginTop: 12,
-    borderWidth: 0.5,
+  kpiValue: {
+    fontSize: 15,
+    fontFamily: 'Helvetica-Bold',
+    color: NAVY,
+    marginTop: 2,
   },
-  bannerDot: { width: 6, height: 6, borderRadius: 3, marginRight: 7 },
-  refItem: { flexDirection: 'row', marginBottom: 4 },
-  refNum: { width: 18, fontFamily: 'Helvetica-Bold', fontSize: 8.5, color: NAVY },
-  refText: { flex: 1, fontSize: 8.5 },
+  kpiSub: {
+    fontSize: 6.6,
+    color: MUTED,
+    marginTop: 2,
+    lineHeight: 1.25,
+  },
+
+  // ── Tables ──
+  table: {
+    borderWidth: 0.5,
+    borderColor: RULE_DARK,
+    borderRadius: 2,
+    overflow: 'hidden',
+    marginVertical: 4,
+  },
+  tHead: {
+    flexDirection: 'row',
+    backgroundColor: NAVY,
+  },
+  th: {
+    color: '#FFFFFF',
+    fontFamily: 'Helvetica-Bold',
+    fontSize: 6.6,
+    paddingVertical: 4,
+    paddingHorizontal: 5,
+    textTransform: 'uppercase',
+    letterSpacing: 0.35,
+  },
+  tRow: {
+    flexDirection: 'row',
+    borderTopWidth: 0.5,
+    borderTopColor: RULE,
+    alignItems: 'center',
+  },
+  tRowAlt: {
+    flexDirection: 'row',
+    borderTopWidth: 0.5,
+    borderTopColor: RULE,
+    backgroundColor: FILL,
+    alignItems: 'center',
+  },
+  td: {
+    paddingVertical: 3.6,
+    paddingHorizontal: 5,
+    fontSize: 7.4,
+    color: INK,
+    lineHeight: 1.28,
+  },
+  tdMono: {
+    paddingVertical: 3.6,
+    paddingHorizontal: 5,
+    fontSize: 7,
+    fontFamily: 'Courier',
+    color: NAVY,
+  },
+  badge: {
+    fontSize: 6.2,
+    fontFamily: 'Helvetica-Bold',
+    textTransform: 'uppercase',
+    letterSpacing: 0.35,
+    paddingVertical: 1.5,
+    paddingHorizontal: 4,
+    borderRadius: 2,
+  },
+  twoCol: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  col: {
+    flex: 1,
+  },
 });
-
-// ── Sources (verified, fixed bibliography) ────────────────────────────────────
-export const REFERENCES = [
-  'Gasparrini A. et al. (2017). Projections of temperature-related excess mortality under climate change scenarios. The Lancet Planetary Health 1(9): e360-e367.',
-  'Burke M., Davis W.M., Diffenbaugh N.S. (2018). Large potential reduction in economic damages under UN mitigation targets. Nature 557: 549-553.',
-  'International Labour Organization (2019). Working on a Warmer Planet: The impact of heat stress on labour productivity. ILO, Geneva.',
-  'Stull R. (2011). Wet-Bulb Temperature from Relative Humidity and Air Temperature. J. Applied Meteorology and Climatology 50(11): 2267-2269.',
-  'Sherwood S.C., Huber M. (2010). An adaptability limit to climate change due to heat stress. PNAS 107(21): 9552-9555.',
-  'Vecellio D.J. et al. (2022). PSU HEAT Project uncompensable wet-bulb limits. J. Appl. Physiol. 132(2): 340-345.',
-  'Raymond C., Matthews T., Horton R.M. (2020). Emergence of heat and humidity too severe for human tolerance. Sci. Adv. 6(19): eaaw1838.',
-  'Santamouris M. (2015). Regulating the damaged thermostat of cities. Energy and Buildings 91: 43-56. DOI: 10.1016/j.enbuild.2015.01.027.',
-  'Oke T.R. (1982). The energetic basis of the urban heat island. Q. J. R. Meteorol. Soc. 108(455): 1-24. DOI: 10.1002/qj.49710845502.',
-  'Hersbach H. et al. (2020). The ERA5 global reanalysis. Q. J. R. Meteorol. Soc. 146: 1999-2049.',
-  'Zippenfenig P. (2023). Open-Meteo.com Weather API. Zenodo. Concept DOI: 10.5281/zenodo.7970649 (v14582479).',
-  'IPCC (2021). Climate Change 2021: The Physical Science Basis (AR6 WG1). Cambridge University Press.',
-];
-
-export const SOURCE_ROWS: [string, string][] = [
-  ['Baseline climatology', 'Copernicus C3S ERA5 reanalysis (2011-2020) via Open-Meteo'],
-  ['Forward projections', 'CMIP6 MRI-AGCM3-2-S / MPI-ESM1-2-XR ensemble; IPCC AR6 deltas post-2050'],
-  ['Mortality model', 'Gasparrini et al. (2017), beta = 0.0801; saturating delta-T, AF cap 0.35'],
-  ['Economic model', 'Burke et al. (2018) T_opt 13 deg-C + Dunne (2013)/Kjellstrom (2018) WBGT'],
-  ['Wet-bulb model', 'Stull (2011); >=31C Vecellio 2022; 35C cap Sherwood & Huber 2010 / Raymond 2020'],
-  ['Socioeconomic data', 'World Bank WDI (CC BY 4.0); UN WPP; WHO GHO (CC BY-NC-SA 3.0 IGO)'],
-  ['Licensing & tier', 'CC-BY-4.0 (non-commercial / research tier); Open-Meteo free API; OSM ODbL 1.0'],
-];

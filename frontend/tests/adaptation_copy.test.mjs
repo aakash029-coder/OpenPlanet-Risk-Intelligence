@@ -9,13 +9,14 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const srcRoot = path.resolve(__dirname, '../src');
 
+const formattersSrc = fs.readFileSync(path.join(srcRoot, 'lib/formatters.ts'), 'utf-8');
 const panelsSrc = fs.readFileSync(path.join(srcRoot, 'components/MapPanels.tsx'), 'utf-8');
-const fn1 = panelsSrc.match(/export function formatAdaptationReason\([\s\S]*?(?=\nexport function getCanopyCapCopy\()/);
-const fn2 = panelsSrc.match(/export function getCanopyCapCopy\([\s\S]*?(?=\nfunction compactLossLabel\()/);
-assert.ok(fn1 && fn2, 'MapPanels copy helpers must be exported');
+assert.ok(
+  panelsSrc.includes('formatAdaptationReason') && panelsSrc.includes('getCanopyCapCopy'),
+  'MapPanels must re-export copy helpers from lib/formatters.ts',
+);
 
-const combinedTs = `${fn1[0]}\n${fn2[0]}`;
-const transpiled = ts.transpileModule(combinedTs, {
+const transpiled = ts.transpileModule(formattersSrc, {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
 }).outputText;
 const mod = { exports: {} };

@@ -6,6 +6,7 @@ import { ExcelExportFullButton, type ExcelExportData } from '@/components/ExcelE
 import { resolveCityMitigationCaps } from '@/lib/adaptationPhysics';
 import { useClimateData } from '@/context/ClimateDataContext';
 import { ASSUMED_BANDS } from '@/lib/assumedBands';
+import { MODEL_PARAMETERS, BACKTESTS } from '@/lib/methodologyContent';
 
 // ── KaTeX renderers ──────────────────────────────────────────────────────────
 function Eq({ math, display = false }: { math: string; display?: boolean }) {
@@ -125,33 +126,6 @@ const TOC_ITEMS = [
   { id: 'standards', num: '07', label: 'Open Standards & Licensing' },
   { id: 'references', num: '08', label: 'References' },
   { id: 'downstream', num: '09', label: 'Downstream Modules' },
-] as const;
-
-const MODEL_PARAMETERS = [
-  { param: 'Dose-response slope (β)', value: '0.0801', status: 'Peer-Reviewed (Gasparrini 2017)', sensitivity: 'High (~40%/°C deaths)', scope: 'Mortality' },
-  { param: 'Excess-heat asymptote (S)', value: `${ASSUMED_BANDS.mortality_dt_saturation_c.toFixed(1)} °C`, status: 'assumed · TODO(science)', sensitivity: 'High at >6°C ΔT', scope: 'Mortality' },
-  { param: 'AF safety cap', value: `${ASSUMED_BANDS.mortality_af_cap.toFixed(2)} (${Math.round(ASSUMED_BANDS.mortality_af_cap * 100)}%)`, status: 'assumed · TODO(science)', sensitivity: 'Binds >13.6°C raw excess', scope: 'Mortality' },
-  { param: 'Regime acclimatization', value: '0.85–1.15×', status: 'assumed · TODO(science)', sensitivity: 'Linear (±15%)', scope: 'Mortality (Arid–Temp)' },
-  { param: 'HDI composite capacity modifier', value: '0.80–1.25×', status: 'assumed · TODO(science) collinearity w/ physicians/1k', sensitivity: 'Linear (1.25−0.45·HDI)', scope: 'Mortality' },
-  { param: 'Macro/acute blend weight', value: `${ASSUMED_BANDS.economics_macro_acute_blend_weight.toFixed(2)}`, status: 'assumed · TODO(science)', sensitivity: 'Moderate (secondary term)', scope: 'Economics' },
-  { param: 'AC shield ceiling by regime', value: '30%–72%', status: 'assumed · TODO(science)', sensitivity: 'High in wealthy hot cities', scope: 'Economics' },
-  { param: 'AC shield GDP midpoint', value: '$18k–$40k', status: 'assumed · TODO(science)', sensitivity: 'Moderate (logistic inflection)', scope: 'Economics' },
-  { param: 'Chronic / labor AC weights', value: '0.65× / 0.50×', status: 'assumed · TODO(science)', sensitivity: 'Moderate', scope: 'Economics' },
-  { param: 'Acute infra threshold (T_adapt)', value: 'min(34, max(26, T_mean + 8°C))', status: 'assumed · TODO(science)', sensitivity: 'High near threshold', scope: 'Economics' },
-  { param: 'HW reduction per °C cooling', value: `${ASSUMED_BANDS.hw_days_per_cooling_c.toFixed(1)} d/°C`, status: 'assumed · TODO(science)', sensitivity: 'Linear', scope: 'Mitigation' },
-  { param: 'ROI canopy / albedo scaling', value: '0.50× / 0.30×', status: 'assumed · TODO(science)', sensitivity: 'Linear on capex', scope: 'ROI Engine' },
-  { param: 'WBT Danger / Critical / Cap', value: `${ASSUMED_BANDS.wbt_danger_threshold_c.toFixed(0)} / ${ASSUMED_BANDS.wbt_critical_threshold_c.toFixed(0)} / ${ASSUMED_BANDS.wbt_survivability_cap_c.toFixed(0)} °C`, status: '28°C assumed buffer · ≥31°C Vecellio 2022 · 35°C Sherwood & Huber 2010 / Raymond 2020', sensitivity: 'Badge classification', scope: 'Wet-Bulb' },
-  { param: 'Mortality display band', value: `±${ASSUMED_BANDS.mortality_display_band_pct}%`, status: 'assumed · TODO(science)', sensitivity: 'Flat band (~40%/°C unprop.)', scope: 'UI Display Band' },
-  { param: 'Economic display band', value: `±${ASSUMED_BANDS.economic_display_band_pct}%`, status: 'assumed · TODO(science)', sensitivity: 'Flat band', scope: 'UI Display Band' },
-  { param: 'Heatwave / TXx display bands', value: `±${ASSUMED_BANDS.heatwave_days_display_band_pct}% / ±${ASSUMED_BANDS.peak_txx_display_band_c.toFixed(1)}°C`, status: 'assumed · TODO(science)', sensitivity: 'Flat band', scope: 'UI Display Band' },
-] as const;
-
-const BACKTESTS = [
-  { event: 'Andhra Pradesh, India', year: '2015', duration: '12 days', observed: '4,620', unsat: '5,075', unsatErr: 9.8, prod: '3,533', prodErr: -23.5 },
-  { event: 'England, United Kingdom', year: '2022', duration: '5 days', observed: '3,271', unsat: '2,725', unsatErr: -16.7, prod: '1,788', prodErr: -45.3 },
-  { event: 'Moscow, Russia', year: '2010', duration: '44 days', observed: '11,300', unsat: '8,104', unsatErr: -28.3, prod: '5,105', prodErr: -54.8 },
-  { event: 'Paris, France', year: '2003', duration: '9 days', observed: '4,500', unsat: '1,196', unsatErr: -73.4, prod: '680', prodErr: -84.9 },
-  { event: 'Chicago, United States', year: '1995', duration: '5 days', observed: '739', unsat: '184', unsatErr: -75.1, prod: '126', prodErr: -82.9 },
 ] as const;
 
 function backtestValidationStatus(prodErr: number): string {

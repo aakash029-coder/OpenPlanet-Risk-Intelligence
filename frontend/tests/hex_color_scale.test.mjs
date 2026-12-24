@@ -103,7 +103,8 @@ test('Phase 2A locks legend cooling sync, warm-biome branch prose, and ErrorBoun
   assert.ok(ebSrc.includes('Go Home') && ebSrc.includes('Open Methodology'));
 
   const panelSrc = fs.readFileSync(path.join(srcRoot, 'components/MapPanels.tsx'), 'utf-8');
-  assert.ok(panelSrc.includes('class default'));
+  const formattersSrc = fs.readFileSync(path.join(srcRoot, 'lib/formatters.ts'), 'utf-8');
+  assert.ok(panelSrc.includes('getCanopyCapCopy') && formattersSrc.includes('class default'));
 });
 
 test('getBiomeAdaptationNote returns biome-specific text with zero Mumbai/Chennai hardcoding', () => {

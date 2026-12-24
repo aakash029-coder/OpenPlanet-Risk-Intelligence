@@ -72,13 +72,16 @@ function CopyLinkLabel({ copied, iconSize = 12 }: { copied: boolean; iconSize?: 
 
 function ExportDataMenu({
   payload,
+  onDownloadPdf,
   fullWidth = false,
 }: {
   payload: ExportOpenDataPayload | null;
+  onDownloadPdf?: (() => Promise<void>) | null;
   fullWidth?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [exportedFmt, setExportedFmt] = useState<string | null>(null);
+  const [pdfGenerating, setPdfGenerating] = useState(false);
   const [menuCoords, setMenuCoords] = useState<{ top: number; bottom: number; left: number; right: number; width: number } | null>(null);
   const buttonRef = useRef<HTMLButtonElement | null>(null);
   const portalMenuRef = useRef<HTMLDivElement | null>(null);
@@ -136,6 +139,19 @@ function ExportDataMenu({
     window.setTimeout(() => setExportedFmt(null), 2000);
   };
 
+  const handlePdfExport = async () => {
+    if (!onDownloadPdf || pdfGenerating) return;
+    setPdfGenerating(true);
+    setOpen(false);
+    try {
+      await onDownloadPdf();
+      setExportedFmt('PDF');
+      window.setTimeout(() => setExportedFmt(null), 2000);
+    } finally {
+      setPdfGenerating(false);
+    }
+  };
+
   const menuContent =
     open && menuCoords && typeof document !== 'undefined'
       ? createPortal(
@@ -154,10 +170,22 @@ function ExportDataMenu({
                 : {
                     top: menuCoords.bottom + 6,
                     right: Math.max(8, window.innerWidth - menuCoords.right),
-                    width: 192,
+                    width: 212,
                   }
             }
           >
+            {onDownloadPdf && (
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => void handlePdfExport()}
+                disabled={pdfGenerating}
+                className="w-full text-left px-3.5 py-2 text-xs font-sans text-[#5EEAD4] font-medium hover:bg-white/[0.06] flex items-center justify-between border-b border-white/[0.08]"
+              >
+                <span>{pdfGenerating ? 'Generating PDF…' : 'Risk Dossier (13p)'}</span>
+                <span className="text-[11px] text-[#5EEAD4]/80">.pdf</span>
+              </button>
+            )}
             <button
               type="button"
               role="menuitem"
@@ -218,7 +246,7 @@ function ExportDataMenu({
           <polyline points="7 10 12 15 17 10" />
           <line x1="12" y1="15" x2="12" y2="3" />
         </svg>
-        {exportedFmt ? `Exported ${exportedFmt}` : 'Export data'}
+        {pdfGenerating ? 'Generating PDF…' : exportedFmt ? `Exported ${exportedFmt}` : 'Export data'}
         <svg width={10} height={10} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
           <polyline points="6 9 12 15 18 9" />
         </svg>
@@ -234,6 +262,10 @@ function DashboardPageInner() {
   const [activeTab, setActiveTab]     = useState<Tab>('Dashboard');
   const [targetCity, setTargetCity]   = useState<string | null>(null);
   const [exportPayload, setExportPayload] = useState<ExportOpenDataPayload | null>(null);
+  const [pdfExporter, setPdfExporter] = useState<(() => Promise<void>) | null>(null);
+  const handleRegisterPdfExporter = useCallback((fn: (() => Promise<void>) | null) => {
+    setPdfExporter(() => fn);
+  }, []);
   const [visitedTabs, setVisitedTabs] = useState<Set<Tab>>(() => new Set(['Dashboard']));
   const pendingUrlTabRef = useRef<Tab | null>(null);
   const [showWarningModal, setShowWarningModal] = useState(false);
@@ -430,7 +462,7 @@ function DashboardPageInner() {
               >
                 <CopyLinkLabel copied={linkCopied} iconSize={11} />
               </button>
-              <ExportDataMenu payload={exportPayload} />
+              <ExportDataMenu payload={exportPayload} onDownloadPdf={pdfExporter} />
             </div>
           )}
         </div>
@@ -443,6 +475,7 @@ function DashboardPageInner() {
             <MapModule
               onTargetLocked={handleTargetLocked}
               onExportDataReady={setExportPayload}
+              onRegisterPdfExporter={handleRegisterPdfExporter}
               onOpenDeepDive={() => handleTabSelect('Deep Dive')}
               isVisible={activeTab === 'Dashboard'}
             />
@@ -506,7 +539,7 @@ function DashboardPageInner() {
             </button>
 
             <div className="block md:hidden">
-              <ExportDataMenu payload={exportPayload} fullWidth />
+              <ExportDataMenu payload={exportPayload} onDownloadPdf={pdfExporter} fullWidth />
             </div>
           </div>
         )}

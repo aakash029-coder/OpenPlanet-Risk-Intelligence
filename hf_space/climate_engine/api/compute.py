@@ -610,6 +610,9 @@ async def compute_city_projection(
         )
     ):
         conf_tier = "LOW_PROXY"
+        input_quality = "Partial" if has_urban_profile and not any_fallback else "Proxy"
+        ensemble_tier = "MODERATE" if n_models >= 2 else "LIMITED"
+        ensemble_label = f"Moderate — {n_models}-Model HighResMIP Subset" if n_models < 5 else f"High — {n_models}-Model Ensemble"
         conf_label = "Low Confidence · Proxy Baseline"
         conf_note = (
             "Coordinate is outside curated GHS-UCDB urban centres, lacks reported nominal GDP, "
@@ -621,13 +624,24 @@ async def compute_city_projection(
         and verification.get("status") == "verified"
         and n_models >= 2
     ):
-        conf_tier = "HIGH"
-        conf_label = "Model 2-Model Mean"
+        # A 2-model CMIP6 HighResMIP subset cannot be labelled HIGH ensemble confidence.
+        input_quality = "Verified"
+        ensemble_tier = "HIGH" if n_models >= 5 else "MODERATE"
+        ensemble_label = (
+            f"High — {n_models}-Model Ensemble"
+            if n_models >= 5
+            else f"Moderate — {n_models}-Model HighResMIP Subset"
+        )
+        conf_tier = "HIGH" if n_models >= 5 else "MODERATE"
+        conf_label = f"Verified Inputs · {n_models}-Model Subset" if n_models < 5 else f"Verified · {n_models}-Model Ensemble"
         conf_note = (
-            f"GHS-UCDB R2024A + World Bank nominal GDP + observed ERA5 baseline + CMIP6 "
-            f"({n_models} model(s)); accuracy guard status={verification.get('status')}."
+            f"Input Data Quality: Verified (GHS-UCDB R2024A + World Bank nominal GDP + observed ERA5). "
+            f"Climate Model Ensemble Spread: {ensemble_label} (accuracy guard status={verification.get('status')})."
         )
     else:
+        input_quality = "Verified" if (has_urban_profile and not gdp_is_proxy and not any_fallback) else "Partial"
+        ensemble_tier = "MODERATE" if n_models >= 2 else "LIMITED"
+        ensemble_label = f"Moderate — {n_models}-Model HighResMIP Subset" if n_models < 5 else f"High — {n_models}-Model Ensemble"
         conf_tier = "MODERATE"
         conf_label = "Moderate · Historical Eras Not Fetched" if historical_data_available is None else "Regional Proxy Estimate"
         conf_note = (
@@ -638,6 +652,10 @@ async def compute_city_projection(
     confidence_obj = {
         "tier": conf_tier,
         "label": conf_label,
+        "input_data_quality": input_quality,
+        "ensemble_tier": ensemble_tier,
+        "ensemble_label": ensemble_label,
+        "n_models": n_models,
         "uncertainty_note": conf_note,
         "historical_data_available": historical_data_available,
     }
