@@ -420,6 +420,9 @@ async def compute_city_projection(
             if total_cooling > 0
             else loss_mit_yr
         )
+        # Strict physical monotonicity: added cooling cannot increase direct loss across 26°C branch boundaries
+        if total_cooling > 0:
+            loss_mit_yr = min(loss_mit_yr, loss_unmit_yr)
         econ_scope_yr = describe_economic_scope(t_mean=mean_yr, tx5d=tx5d_yr, gdp_per_capita=gdp_pc)
         wbt_result_yr: WetBulbResult = _stull_wetbulb(temp_c=tx5d_yr, rh_pct=rh_p95, zone=zone_yr.zone)
         if wbt_eff_yr is not None:

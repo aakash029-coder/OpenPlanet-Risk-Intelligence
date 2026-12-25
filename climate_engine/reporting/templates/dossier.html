@@ -25,7 +25,7 @@
           <img src="{{ cover_map_data_url }}" alt="Study area map of {{ short_city }}, {{ country_name }}" />
         </div>
         <p class="caption">
-          <strong>Figure 1.</strong> Study area and urban boundary of {{ short_city }}, {{ country_name }} (WGS84 centroid {{ coords_label }}; GHS-UCDB R2024A urban centre). Basemap: OpenStreetMap contributors (ODbL 1.0) / OpenFreeMap / OpenTopoMap (CC-BY-SA).
+          <strong>Figure 1.</strong> Unified light-mode study-area map of {{ short_city }}, {{ country_name }} (WGS84 centroid {{ coords_label }}; GHS-UCDB R2024A urban centre) with bottom-right 5-class H3 thermal footprint inset. Basemap: OpenStreetMap contributors (ODbL 1.0); grid: Uber H3 (Apache-2.0).
         </p>
       </div>
     </div>
@@ -93,11 +93,11 @@
         <td>Days/yr above {{ era5_p95_str }}</td>
       </tr>
       <tr>
-        <td>Heatwave-attributable mortality</td>
+        <td>Heatwave-attributable mortality <em>(screening)</em></td>
         <td class="num">{{ base.deaths }}</td>
         {% if is_adapted %}<td class="num">{{ active.deaths }}</td>{% endif %}
         <td class="num">{{ disp.deaths_range }}</td>
-        <td>Deaths/yr (±15% band)</td>
+        <td>Exploratory deaths/yr (±15% band)</td>
       </tr>
       <tr>
         <td>Direct labor &amp; macro economic loss</td>
@@ -263,7 +263,7 @@
 
   <h1 class="sec">5. Spatial Heat-Risk Surface</h1>
   <p class="prose intro-prose">
-    Intra-city thermal exposure is mapped across an adaptive Uber H3 hexagonal grid scaled by urban footprint and clipped to the city boundary. Figure 4 applies the OpenPlanet 4-stop scientific thermal ramp (Teal → Yellow → Coral → Crimson) stretched across the active city's modelled domain ({{ thermal_domain_str }}) to reveal local UHI structure across all thermal regimes (from cool oceanic to extreme arid climates); absolute temperature magnitude is reported in Table 1 and the colorbar ticks below.
+    Intra-city thermal exposure is mapped across an adaptive Uber H3 hexagonal grid scaled by urban footprint and clipped to the city boundary. Figure 4 groups cells into five equal-interval discrete academic risk classes (Very low to Very high) anchored to Table 1 Peak TXx ({{ thermal_domain_str }}) so intra-city UHI structure remains legible across all thermal regimes (from cool oceanic to extreme arid climates).
   </p>
 
   <div class="figure">
@@ -272,7 +272,7 @@
     </div>
     <div class="legend-bar">{{ thermal_legend_svg | safe }}</div>
     <p class="caption">
-      <strong>Figure 4.</strong> Modelled intra-city Peak TXx gradient ({{ year }}, {{ ssp }}{% if is_adapted %}, active adaptation −{{ active.cooling_c_str }} °C applied{% endif %}; domain {{ thermal_domain_str }}) over {{ short_city }}, {{ country_name }}. Cells show relative city-scale modelled gradients anchored to Peak TXx, not street-level station measurements. Basemap: OpenStreetMap contributors (ODbL 1.0) / OpenFreeMap; grid: Uber H3 (Apache-2.0).
+      <strong>Figure 4.</strong> Five equal-interval intra-city Peak TXx risk classes ({{ year }}, {{ ssp }}{% if is_adapted %}, active adaptation −{{ active.cooling_c_str }} °C applied{% endif %}; domain {{ thermal_domain_str }}) over {{ short_city }}, {{ country_name }}. Anchored to Table 1 Peak TXx; cells represent city-scale modelled gradients, not street-level station readings. Basemap: OpenStreetMap contributors (ODbL 1.0); grid: Uber H3 (Apache-2.0).
     </p>
   </div>
 
@@ -289,7 +289,7 @@
       <tr><td>Rendered Cell Count</td><td>{{ h3_cell_count_str }}</td></tr>
       <tr><td>Coordinate Reference System</td><td>WGS84 (EPSG:4326) · RFC 7946 GeoJSON</td></tr>
       <tr><td>Surface UHI Intensity</td><td>{{ uhi_str }} (morphological/satellite surface delta, Oke 1973/1982)</td></tr>
-      <tr><td>Thermal Color Scale</td><td>OpenPlanet 4-stop continuous ramp (#2DD4BF → #E11D48), active domain {{ thermal_domain_str }}</td></tr>
+      <tr><td>Thermal Color Scale</td><td>5 discrete equal-interval classes (#D8EDE7 → #B94748), domain {{ thermal_domain_str }}</td></tr>
     </tbody>
   </table>
 
@@ -348,9 +348,9 @@
     </tbody>
   </table>
 
-  <h1 class="sec">7. Health Impacts: Heatwave-Attributable Mortality</h1>
-  <p class="prose">
-    Mortality estimates use an OpenPlanet reduced-form acute heatwave approximation (&gt;P95 days, saturating excess-heat asymptote <i>S</i> = 6.0 °C, attributable-fraction cap <i>AF</i><sub>max</sub> = 0.35) parameterized from Gasparrini et al. (2017, <i>The Lancet Planetary Health</i>) — not a full distributed-lag non-linear model (DLNM) reproduction:
+  <h1 class="sec">7. Health Impacts: Heatwave-Attributable Mortality (Exploratory Screening)</h1>
+  <p class="prose intro-prose">
+    Mortality figures are <strong>exploratory screening estimates</strong>—not validated epidemiological forecasts—produced by a reduced-form acute heatwave approximation (&gt;P95 days, saturating excess-heat asymptote <i>S</i> = 6.0 °C, attributable-fraction cap <i>AF</i><sub>max</sub> = 0.35) parameterized from Gasparrini et al. (2017, <i>The Lancet Planetary Health</i>), carrying a disclosed 58.3% five-event backtest MAPE:
   </p>
   <div class="eq-row">
     <div class="eq-main">
@@ -456,7 +456,10 @@
     </p>
   </div>
 
-  <p class="table-caption"><strong>Table 11.</strong> 30-year present-value return-on-investment sensitivity for {{ roi_target_label }}.</p>
+  <p class="table-caption"><strong>Table 11.</strong> Illustrative 30-Year Scenario Economics for {{ roi_target_label }}.</p>
+  <p class="note" style="margin:0 0 3pt 0;">
+    <em>Illustrative scenario only (not an established investment return).</em> Figures apply assumed unit Capex scaling (~$2.50/person × 0.50 per +1% canopy; ~0.08% city GDP × 0.30 per +1% cool roof) and exclude ongoing operations &amp; maintenance and canopy maturation lag.
+  </p>
   <table class="booktabs avoid-break">
     <thead>
       <tr>
@@ -483,9 +486,6 @@
       {% endfor %}
     </tbody>
   </table>
-  <p class="note">
-    Planning-cost assumptions: urban canopy ~$2.50/person × 0.50 scaling (assumed) per +1%; reflective cool roofs ~0.08% city GDP × 0.30 scaling (assumed) per +1% paintable roof area (C40 Cities 2021; Levinson LBNL 2018). Excludes canopy maturation lag and ongoing operations and maintenance.
-  </p>
 
   {% set has_cmp = comparison_rows | length > 0 %}
   {% set meth_sec = 11 if has_cmp else 10 %}
@@ -533,13 +533,13 @@
   {% endif %}
 
   <h1 class="sec">{{ meth_sec }}. Methodology, Validation Backtests, and Limitations</h1>
-  <p class="note">
+  <p class="note meth-intro">
     Typeset verbatim in single-column JMLR format from the canonical specification shared with the OpenPlanet web platform.
   </p>
 
   {% for sec in methodology.sections %}
     <div class="meth-sec">
-      <h2 class="subsec">§{{ meth_sec }}.{{ loop.index }} {{ sec.title }}</h2>
+      <h2 class="subsec">{{ meth_sec }}.{{ loop.index }} {{ sec.title }}</h2>
       {% for p in sec.paragraphs %}
         <p class="prose">{{ p | safe }}</p>
       {% endfor %}
@@ -605,29 +605,31 @@
     </tbody>
   </table>
 
-  <h1 class="sec">{{ lineage_sec }}. Upstream Data Lineage, References, and Reproducibility</h1>
+  <div class="avoid-break">
+    <h1 class="sec">{{ lineage_sec }}. Upstream Data Lineage, References, and Reproducibility</h1>
 
-  <p class="table-caption"><strong>Table {{ t_lineage }}.</strong> Upstream scientific datasets, versions, coverage, and governing licenses.</p>
-  <table class="booktabs compact tight-rows t14">
-    <thead>
-      <tr>
-        <th style="width:20%;">Dataset</th>
-        <th style="width:26%;">Version / Models</th>
-        <th style="width:30%;">Coverage</th>
-        <th style="width:24%;">License</th>
-      </tr>
-    </thead>
-    <tbody>
-      {% for ds in methodology.upstream_datasets %}
+    <p class="table-caption"><strong>Table {{ t_lineage }}.</strong> Upstream scientific datasets, versions, coverage, and governing licenses.</p>
+    <table class="booktabs compact tight-rows t14">
+      <thead>
         <tr>
-          <td><strong>{{ ds.dataset }}</strong></td>
-          <td>{{ ds.version }}</td>
-          <td>{{ ds.scope }}</td>
-          <td>{{ ds.license }}</td>
+          <th style="width:20%;">Dataset</th>
+          <th style="width:26%;">Version / Models</th>
+          <th style="width:30%;">Coverage</th>
+          <th style="width:24%;">License</th>
         </tr>
-      {% endfor %}
-    </tbody>
-  </table>
+      </thead>
+      <tbody>
+        {% for ds in methodology.upstream_datasets %}
+          <tr>
+            <td><strong>{{ ds.dataset }}</strong></td>
+            <td>{{ ds.version }}</td>
+            <td>{{ ds.scope }}</td>
+            <td>{{ ds.license }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
 
   <div class="ref-block">
     <h2 class="subsec" style="margin-top:9pt;">References</h2>

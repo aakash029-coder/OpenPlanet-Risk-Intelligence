@@ -37,15 +37,20 @@ from climate_engine.reporting.map_fallback import (
     compute_h3_temp_domain,
     render_fallback_maps,
 )
-from climate_engine.reporting.pdf_service import generate_dossier_pdf
+from climate_engine.reporting.pdf_service import (
+    _classify_wbt_tier,
+    _compute_scenario,
+    _wbt_short_status,
+    generate_dossier_pdf,
+    load_canonical_methodology,
+)
 from scripts.qa_pdf_gate import audit_pdf_bytes
 
 
 async def _mock_basemap(min_lng: float, min_lat: float, max_lng: float, max_lat: float, provider: str = "osm"):
-    pad_frac = 0.14 if provider == "opentopo" else 0.10
-    z = _choose_zoom(min_lng, min_lat, max_lng, max_lat, pad_frac=pad_frac, max_zoom=13 if provider == "opentopo" else 14)
+    z = _choose_zoom(min_lng, min_lat, max_lng, max_lat, pad_frac=0.10, max_zoom=14)
     cx, cy = _lnglat_to_world_px((min_lng + max_lng) / 2.0, (min_lat + max_lat) / 2.0, z)
-    img = Image.new("RGBA", (_OUT_W, _OUT_H), (242, 241, 237, 255))
+    img = Image.new("RGBA", (_OUT_W, _OUT_H), (246, 247, 248, 255))
     return img, z, cx - _OUT_W / 2.0, cy - _OUT_H / 2.0
 
 
@@ -269,11 +274,11 @@ def test_fallback_h3_map_actually_paints_vibrant_4stop_pixels():
 
     h3_raw = base64.b64decode(h3_url.split(",", 1)[1])
     h3_img = Image.open(io.BytesIO(h3_raw)).convert("RGB")
-    vibrant_pixels = 0
+    palette_pixels = 0
     for r, g, b in h3_img.get_flattened_data():
-        if (max(r, g, b) - min(r, g, b)) >= 45:
-            vibrant_pixels += 1
-    assert vibrant_pixels > 50_000, f"Expected vibrant 4-stop H3 pixels even for cool city, found {vibrant_pixels}"
+        if (max(r, g, b) - min(r, g, b)) >= 16:
+            palette_pixels += 1
+    assert palette_pixels > 50_000, f"Expected 5-class academic H3 pixels even for cool city, found {palette_pixels}"
 
 
 @pytest.mark.parametrize("adapted", [False, True])
@@ -336,9 +341,12 @@ def test_tokyo_academic_weasyprint_dossier(adapted: bool):
     assert "$1.37T" in text, "Expected Tokyo GDP formatted as $1.37T"
     assert "$1365.67B" not in text
 
-    # Formal academic numbering & canonical methodology
-    for label in ("Figure 1.", "Table 1.", "Table 14.", "Abstract", "§10.1", "§10.6", "[15]"):
+    # Formal academic numbering & canonical methodology (no § prefix)
+    for label in ("Figure 1.", "Table 1.", "Table 14.", "Abstract", "10.1", "10.6", "[15]"):
         assert label in text, f"Missing academic element '{label}'"
+    assert "§" not in text, "Subsection headings must not contain '§' prefix"
+    assert "exploratory screening" in text.lower()
+    assert "Illustrative 30-Year Scenario Economics" in text
     assert "Resolution 8" in text and "412" in text
     assert "MRI-AGCM3-2-S" in text and "MPI-ESM1-2-XR" in text
 
@@ -529,3 +537,47 @@ def test_auckland_negative_net_benefit_and_single_aqueduct_note():
     assert text.count("Aqueduct 4.0 water-stress coverage is unavailable") == 1
     assert "−$" in text, "Expected Unicode minus on negative Net Benefit in Table 11"
     assert "−" in text and "%" in text
+
+
+def test_wbt_rounding_boundary_and_table3_status():
+    ladder = load_canonical_methodology()["wbt_threshold_ladder"]
+    # 27.96 rounds to 28.0 °C -> must classify as Danger, never Caution
+    tier = _classify_wbt_tier(27.96, ladder)
+    assert "Danger" in tier["tier"]
+    assert _wbt_short_status(27.96, ladder) == "Danger"
+    assert _wbt_short_status(27.6, ladder) == "Caution"
+    assert _wbt_short_status(27.9, ladder) == "Caution"
+    assert _wbt_short_status(25.9, ladder) == "Stable"
+    assert _wbt_short_status(31.0, ladder) == "Lethal"
+    assert _wbt_short_status(35.0, ladder) == "Extreme"
+
+
+@pytest.mark.parametrize(
+    "koppen,lat,tmean,p95,tx5d,hw,wbt,deaths,loss,rh",
+    [
+        ("Am", 19.07, 29.0, 34.2, 36.8, 34.0, 30.4, 1240, 4.2e9, 90.0),   # tropical
+        ("BWh", 25.20, 30.5, 41.0, 44.5, 40.0, 26.8, 620, 3.8e9, 55.0),   # arid
+        ("Cfb", 51.50, 14.5, 27.0, 30.2, 18.0, 21.4, 210, 420e6, 76.0),   # temperate
+        ("Dfb", 59.33, 11.0, 24.8, 26.1, 15.0, 19.0, 42, 85e6, 78.0),     # cool near 26°C edge
+    ],
+)
+def test_adaptation_monotonicity_across_regimes(koppen, lat, tmean, p95, tx5d, hw, wbt, deaths, loss, rh):
+    base_proj = {
+        "peak_txx_c": tx5d + 1.8,
+        "peak_tx5d_c": tx5d,
+        "mean_temp_c": tmean,
+        "heatwave_days_exact": hw,
+        "heatwave_days": round(hw),
+        "wbt_max_c": wbt,
+        "attributable_deaths": deaths,
+        "economic_decay_usd": loss,
+    }
+    up = {"max_feasible_canopy_increase_pct": 20, "paintable_roof_fraction_cap": 0.30, "water_stress_score": 1.8}
+    kw = dict(base_proj=base_proj, p95=p95, pop=5_000_000, death_rate=7.5, vuln=1.0, gdp=150e9, koppen=koppen, rh_p95=rh, built_pct=60.0, lat=lat, up=up)
+    b = _compute_scenario(label="Base", short_label="B", canopy_pct=0, albedo_pct=0, is_baseline=True, **kw)
+    p = _compute_scenario(label="Part", short_label="P", canopy_pct=10, albedo_pct=15, **kw)
+    m = _compute_scenario(label="Max", short_label="M", canopy_pct=20, albedo_pct=30, **kw)
+    assert m["mit_deaths_num"] <= p["mit_deaths_num"] <= b["mit_deaths_num"]
+    assert m["loss_usd"] <= p["loss_usd"] <= b["loss_usd"]
+    assert m["mit_txx_num"] <= p["mit_txx_num"] <= b["mit_txx_num"]
+    assert m["mit_wbt_num"] <= p["mit_wbt_num"] <= b["mit_wbt_num"]

@@ -1,19 +1,19 @@
 """
 climate_engine/reporting/map_fallback.py
-Zero-API-key server-side raster map renderer for the two-map PDF monograph.
+Zero-API-key server-side raster map renderer for the unified academic PDF plates.
 
-Two distinct plates at 1100×680 with persistent local disk caching (`/tmp/tile_cache/`):
-  1. Figure 1 (Cover — Physical/Geographic Map, NO H3 hexes):
-     OpenTopoMap physical/topographic tiles (`tile.opentopomap.org`) with
-     automatic fallback to OpenStreetMap Standard (`tile.openstreetmap.org`),
-     ~10% white wash + crisp charcoal urban boundary (#1F2937) + crimson
-     centroid ring/marker + haloed city label.
-  2. Figure 4 (Section 5 — Spatial Heat-Risk Surface, WITH H3 hexes):
-     Lightly desaturated OSM Standard tiles (soft off-white land, pale blue
-     water) overlaid with the OpenPlanet signature 4-stop scientific thermal
-     ramp (#2DD4BF → #FACC15 → #FB7185 → #E11D48) interpolated smoothly across
-     the active city's live [min, max] domain (tight 10–12% framing, RGBA
-     alpha=210 ≈ 0.82, crisp white cell borders + 1.5px charcoal outline).
+Both plates share ONE restrained research-publication cartographic identity
+(lightly desaturated OSM Standard basemap: off-white land, pale blue water,
+muted grey roads/labels, crisp #1F2937 urban boundary outline):
+  1. Figure 1 (Cover — Unified Light Study-Area Map + H3 Inset):
+     Clean light basemap + urban boundary + crimson centroid + city label, with
+     a sleek bottom-right miniature H3 risk-map inset (~26% width, white frame +
+     #CBD5E1 border) previewing the 5-class thermal footprint at a glance.
+  2. Figure 4 (Section 5 — 5-Class Discrete Academic H3 Heat-Risk Map):
+     Identical light basemap overlaid with five equal-interval intra-city classes
+     anchored to Table 1 Peak TXx:
+       Very low (#D8EDE7) · Low (#A9D7C9) · Moderate (#F3D77B) ·
+       High (#E99463) · Very high (#B94748)
 """
 from __future__ import annotations
 
@@ -38,9 +38,18 @@ _TILE_CACHE_DIR = Path(os.environ.get("OPENPLANET_TILE_CACHE_DIR", "/tmp/tile_ca
 _HEADERS = {"User-Agent": "OpenPlanetRiskIntelligence/2.4 (+https://openplanetrisk.com)"}
 _OUT_W = 1100
 _OUT_H = 680
-_TILE_PX = 256  # Standard OSM & OpenTopoMap raster tiles are 256×256 px
+_TILE_PX = 256
 _TILE_TIMEOUT_S = 2.5
 _MIN_DOMAIN_SPAN_C = 1.5
+
+# Restrained 5-class academic thermal palette (equal-interval intra-city bins)
+DISCRETE_5CLASS_PALETTE: tuple[tuple[str, str, tuple[int, int, int]], ...] = (
+    ("Very low",  "#D8EDE7", (216, 237, 231)),  # Pale Mint Green
+    ("Low",       "#A9D7C9", (169, 215, 201)),  # Soft Sage Green
+    ("Moderate",  "#F3D77B", (243, 215, 123)),  # Muted Golden Yellow
+    ("High",      "#E99463", (233, 148, 99)),   # Soft Terracotta
+    ("Very high", "#B94748", (185, 71, 72)),    # Muted Brick Red
+)
 
 _TILE_MEM_CACHE: "OrderedDict[str, bytes]" = OrderedDict()
 _TILE_MEM_CACHE_MAX = 256
@@ -62,13 +71,6 @@ def _get_tile_client() -> httpx.AsyncClient:
         _SHARED_TILE_LOOP_ID = loop_id
     return _SHARED_TILE_CLIENT
 
-THERMAL_4STOP: tuple[tuple[float, tuple[int, int, int]], ...] = (
-    (0.00, (45, 212, 191)),   # #2DD4BF Teal
-    (0.33, (250, 204, 21)),   # #FACC15 Yellow
-    (0.66, (251, 113, 133)),  # #FB7185 Coral
-    (1.00, (225, 29, 72)),    # #E11D48 Crimson
-)
-
 
 def _extract_hex_id(item: dict[str, Any]) -> Optional[str]:
     hx = item.get("hex_id") or item.get("hex")
@@ -89,11 +91,7 @@ def compute_h3_temp_domain(
     fallback_peak_c: float = 30.0,
     anchor_max_c: Optional[float] = None,
 ) -> tuple[float, float]:
-    """Return active [min_c, max_c] intra-city domain shifted by cooling (>=1.5°C span).
-
-    When `anchor_max_c` is provided (e.g. Table 1 active Peak TXx), shift the domain
-    so its upper bound matches Table 1 with zero 0.1 °C rounding drift.
-    """
+    """Return active [min_c, max_c] intra-city domain anchored to Table 1 Peak TXx."""
     cool = max(0.0, float(cooling_c))
     vals = [t - cool for item in hex_grid if (t := _extract_hex_temp(item)) is not None]
     if not vals:
@@ -109,26 +107,28 @@ def compute_h3_temp_domain(
     return (lo, hi)
 
 
+def classify_5class_rgba(
+    temp_c: float,
+    min_c: float,
+    max_c: float,
+    alpha: int = 215,
+) -> tuple[int, int, int, int]:
+    """Map temperature into one of 5 equal-interval academic thermal classes."""
+    span = max(_MIN_DOMAIN_SPAN_C, max_c - min_c)
+    frac = max(0.0, min(0.999999, (temp_c - min_c) / span))
+    idx = min(4, int(frac * 5.0))
+    r, g, b = DISCRETE_5CLASS_PALETTE[idx][2]
+    return (r, g, b, alpha)
+
+
 def temp_to_thermal_rgba(
     temp_c: float,
     min_c: float,
     max_c: float,
-    alpha: int = 210,
+    alpha: int = 215,
 ) -> tuple[int, int, int, int]:
-    """Smoothly interpolate OpenPlanet 4-stop scientific thermal ramp."""
-    span = max(_MIN_DOMAIN_SPAN_C, max_c - min_c)
-    t = max(0.0, min(1.0, (temp_c - min_c) / span))
-    for i in range(len(THERMAL_4STOP) - 1):
-        t0, c0 = THERMAL_4STOP[i]
-        t1, c1 = THERMAL_4STOP[i + 1]
-        if t <= t1:
-            k = (t - t0) / max(1e-6, t1 - t0)
-            r = round(c0[0] + (c1[0] - c0[0]) * k)
-            g = round(c0[1] + (c1[1] - c0[1]) * k)
-            b = round(c0[2] + (c1[2] - c0[2]) * k)
-            return (r, g, b, alpha)
-    r, g, b = THERMAL_4STOP[-1][1]
-    return (r, g, b, alpha)
+    """Alias for backward compatibility — delegates to 5-class academic palette."""
+    return classify_5class_rgba(temp_c, min_c, max_c, alpha=alpha)
 
 
 def _lnglat_to_world_px(lng: float, lat: float, zoom: int) -> tuple[float, float]:
@@ -148,7 +148,6 @@ def _choose_zoom(
     pad_frac: float = 0.11,
     max_zoom: int = 14,
 ) -> int:
-    """Choose tightest integer zoom where H3 bbox fits cleanly with ~10–12% padding."""
     avail_w = _OUT_W * (1.0 - 2.0 * pad_frac)
     avail_h = _OUT_H * (1.0 - 2.0 * pad_frac)
     for z in range(max_zoom, 7, -1):
@@ -239,14 +238,7 @@ async def _fetch_single_tile(
     if y < 0 or y >= n:
         return None
     x_wrap = x % n
-    if provider == "opentopo":
-        topo_url = f"https://tile.opentopomap.org/{z}/{x_wrap}/{y}.png"
-        img = await _fetch_tile_from_url(client, "otm", topo_url, z, x_wrap, y)
-        if img is not None:
-            return img
-        osm_url = f"https://tile.openstreetmap.org/{z}/{x_wrap}/{y}.png"
-        return await _fetch_tile_from_url(client, "osm", osm_url, z, x_wrap, y)
-
+    _ = provider
     osm_url = f"https://tile.openstreetmap.org/{z}/{x_wrap}/{y}.png"
     return await _fetch_tile_from_url(client, "osm", osm_url, z, x_wrap, y)
 
@@ -259,8 +251,7 @@ async def _stitch_basemap(
     provider: str = "osm",
 ) -> tuple[Image.Image, int, float, float]:
     """Return (RGBA canvas 1100x680, zoom, top_left_world_x, top_left_world_y)."""
-    pad_frac = 0.14 if provider == "opentopo" else 0.10
-    z = _choose_zoom(min_lng, min_lat, max_lng, max_lat, pad_frac=pad_frac, max_zoom=13 if provider == "opentopo" else 14)
+    z = _choose_zoom(min_lng, min_lat, max_lng, max_lat, pad_frac=0.10, max_zoom=14)
     cx, cy = _lnglat_to_world_px((min_lng + max_lng) / 2.0, (min_lat + max_lat) / 2.0, z)
     tl_x = cx - _OUT_W / 2.0
     tl_y = cy - _OUT_H / 2.0
@@ -270,7 +261,7 @@ async def _stitch_basemap(
     ty0 = math.floor(tl_y / _TILE_PX)
     ty1 = math.floor((tl_y + _OUT_H) / _TILE_PX)
 
-    canvas = Image.new("RGBA", (_OUT_W, _OUT_H), (244, 245, 242, 255))
+    canvas = Image.new("RGBA", (_OUT_W, _OUT_H), (246, 247, 248, 255))
     coords = [(tx, ty) for tx in range(tx0, tx1 + 1) for ty in range(ty0, ty1 + 1)][:25]
 
     tiles: list[Optional[Image.Image]] = [None] * len(coords)
@@ -294,28 +285,20 @@ async def _stitch_basemap(
     if not any_tile:
         draw = ImageDraw.Draw(canvas)
         for gx in range(0, _OUT_W, 110):
-            draw.line([(gx, 0), (gx, _OUT_H)], fill=(224, 229, 235, 255), width=1)
+            draw.line([(gx, 0), (gx, _OUT_H)], fill=(228, 232, 236, 255), width=1)
         for gy in range(0, _OUT_H, 110):
-            draw.line([(0, gy), (_OUT_W, gy)], fill=(224, 229, 235, 255), width=1)
+            draw.line([(0, gy), (_OUT_W, gy)], fill=(228, 232, 236, 255), width=1)
 
     return canvas, z, tl_x, tl_y
 
 
-def _soften_cover_atlas(img: Image.Image) -> Image.Image:
-    """~10% white wash so dark charcoal boundary & crimson centroid pop like a printed atlas."""
-    rgb = img.convert("RGB")
-    rgb = ImageEnhance.Color(rgb).enhance(0.90)
-    wash = Image.new("RGB", rgb.size, (255, 255, 255))
-    return Image.blend(rgb, wash, 0.10).convert("RGBA")
-
-
 def _soften_light_neutral(img: Image.Image) -> Image.Image:
-    """Lightly desaturate OSM standard tiles so rivers stay pale blue and land off-white."""
+    """Restrained light academic basemap: off-white land, pale blue water, muted roads."""
     rgb = img.convert("RGB")
-    rgb = ImageEnhance.Color(rgb).enhance(0.32)
-    rgb = ImageEnhance.Brightness(rgb).enhance(1.06)
+    rgb = ImageEnhance.Color(rgb).enhance(0.28)
+    rgb = ImageEnhance.Brightness(rgb).enhance(1.07)
     wash = Image.new("RGB", rgb.size, (252, 252, 252))
-    return Image.blend(rgb, wash, 0.16).convert("RGBA")
+    return Image.blend(rgb, wash, 0.20).convert("RGBA")
 
 
 def _load_label_font(size: int = 22) -> ImageFont.ImageFont | ImageFont.FreeTypeFont:
@@ -349,7 +332,6 @@ def _extract_boundary_rings(hex_grid: list[dict[str, Any]]) -> list[list[tuple[f
         pass
     if rings:
         return rings
-    # Fallback convex hull from cell vertices if multi-polygon coastal union fails
     try:
         pts: list[tuple[float, float]] = []
         for hx in hex_ids:
@@ -389,10 +371,6 @@ def _crop_and_fit_tight(
     tl_y: float,
     pad_frac: float = 0.11,
 ) -> tuple[Image.Image, Any]:
-    """
-    Fine-zoom crop around the H3 bbox with symmetric 10–12% margin (preserving
-    exact 1100:680 aspect ratio) so the city hex cluster fills ~65–75% of Figure 4.
-    """
     x0 = _lnglat_to_world_px(min_lng, max_lat, z)[0] - tl_x
     x1 = _lnglat_to_world_px(max_lng, min_lat, z)[0] - tl_x
     y0 = _lnglat_to_world_px(min_lng, max_lat, z)[1] - tl_y
@@ -408,7 +386,6 @@ def _crop_and_fit_tight(
     else:
         target_h = target_w / aspect
 
-    # Only zoom in when bbox is significantly smaller than the canvas
     if target_w < _OUT_W * 0.85:
         cx = (x0 + x1) / 2.0
         cy = (y0 + y1) / 2.0
@@ -441,36 +418,7 @@ def _to_jpeg_data_url(img: Image.Image, quality: int = 90) -> str:
 
 def _draw_frame(canvas: Image.Image) -> None:
     draw = ImageDraw.Draw(canvas)
-    draw.rectangle([(0, 0), (_OUT_W - 1, _OUT_H - 1)], outline=(148, 163, 184, 255), width=2)
-
-
-def _render_cover_overlay(
-    base: Image.Image,
-    *,
-    boundary_rings: list[list[tuple[float, float]]],
-    lng: float,
-    lat: float,
-    city_label: str,
-    proj,
-) -> Image.Image:
-    cov = _soften_cover_atlas(base)
-    overlay = Image.new("RGBA", cov.size, (0, 0, 0, 0))
-    odraw = ImageDraw.Draw(overlay)
-    for ring in boundary_rings:
-        pts = [proj(pl, pa) for pl, pa in ring]
-        if len(pts) >= 3:
-            odraw.polygon(pts, fill=(31, 41, 55, 13), outline=(31, 41, 55, 240), width=3)
-    cx, cy = proj(lng, lat)
-    odraw.ellipse([(cx - 13, cy - 13), (cx + 13, cy + 13)], fill=(185, 28, 28, 45), outline=(185, 28, 28, 210), width=2)
-    odraw.ellipse([(cx - 5, cy - 5), (cx + 5, cy + 5)], fill=(185, 28, 28, 255), outline=(255, 255, 255, 255), width=2)
-    font = _load_label_font(22)
-    tx, ty = cx + 17, cy - 14
-    for dx, dy in ((-2, 0), (2, 0), (0, -2), (0, 2), (-1, -1), (1, 1), (-1, 1), (1, -1)):
-        odraw.text((tx + dx, ty + dy), city_label, font=font, fill=(255, 255, 255, 240))
-    odraw.text((tx, ty), city_label, font=font, fill=(26, 26, 26, 255))
-    cov = Image.alpha_composite(cov, overlay)
-    _draw_frame(cov)
-    return cov
+    draw.rectangle([(0, 0), (_OUT_W - 1, _OUT_H - 1)], outline=(203, 213, 225, 255), width=2)
 
 
 def _render_h3_overlay(
@@ -481,9 +429,10 @@ def _render_h3_overlay(
     cooling_c: float,
     domain_min: float,
     domain_max: float,
+    temp_shift: float = 0.0,
     proj,
 ) -> Image.Image:
-    hmap = _soften_light_neutral(base)
+    hmap = base.copy()
     overlay = Image.new("RGBA", hmap.size, (0, 0, 0, 0))
     odraw = ImageDraw.Draw(overlay)
     for item in hex_grid:
@@ -493,14 +442,14 @@ def _render_h3_overlay(
         raw_temp = _extract_hex_temp(item)
         if raw_temp is None:
             continue
-        temp = raw_temp - max(0.0, cooling_c)
+        temp = raw_temp - max(0.0, cooling_c) + temp_shift
         try:
             pts = [proj(float(b_lng), float(b_lat)) for b_lat, b_lng in h3.cell_to_boundary(hx)]
             if len(pts) >= 3:
                 odraw.polygon(
                     pts,
-                    fill=temp_to_thermal_rgba(temp, domain_min, domain_max, alpha=210),
-                    outline=(255, 255, 255, 225),
+                    fill=classify_5class_rgba(temp, domain_min, domain_max, alpha=215),
+                    outline=(255, 255, 255, 230),
                     width=1,
                 )
         except Exception:
@@ -512,6 +461,64 @@ def _render_h3_overlay(
     hmap = Image.alpha_composite(hmap, overlay)
     _draw_frame(hmap)
     return hmap
+
+
+def _render_cover_with_inset(
+    light_base: Image.Image,
+    h3_plate: Image.Image,
+    *,
+    boundary_rings: list[list[tuple[float, float]]],
+    lng: float,
+    lat: float,
+    city_label: str,
+    proj,
+) -> Image.Image:
+    """Unified light academic cover plate + sleek bottom-right H3 risk-map inset."""
+    cov = light_base.copy()
+    overlay = Image.new("RGBA", cov.size, (0, 0, 0, 0))
+    odraw = ImageDraw.Draw(overlay)
+    for ring in boundary_rings:
+        pts = [proj(pl, pa) for pl, pa in ring]
+        if len(pts) >= 3:
+            odraw.polygon(pts, fill=(31, 41, 55, 14), outline=(31, 41, 55, 240), width=3)
+    cx, cy = proj(lng, lat)
+    odraw.ellipse([(cx - 12, cy - 12), (cx + 12, cy + 12)], fill=(185, 71, 72, 48), outline=(185, 71, 72, 220), width=2)
+    odraw.ellipse([(cx - 4.8, cy - 4.8), (cx + 4.8, cy + 4.8)], fill=(185, 71, 72, 255), outline=(255, 255, 255, 255), width=2)
+    font = _load_label_font(22)
+    tx, ty = cx + 17, cy - 14
+    for dx, dy in ((-2, 0), (2, 0), (0, -2), (0, 2), (-1, -1), (1, 1), (-1, 1), (1, -1)):
+        odraw.text((tx + dx, ty + dy), city_label, font=font, fill=(255, 255, 255, 245))
+    odraw.text((tx, ty), city_label, font=font, fill=(26, 26, 26, 255))
+    cov = Image.alpha_composite(cov, overlay)
+
+    # Bottom-right miniature H3 risk-map inset (~26% width, white mat + #CBD5E1 border)
+    inset_w = round(_OUT_W * 0.26)
+    inset_h = round(_OUT_H * 0.26)
+    header_h = 20
+    pad = 4
+    margin = 16
+    ix = _OUT_W - inset_w - pad * 2 - margin
+    iy = _OUT_H - inset_h - header_h - pad * 2 - margin
+
+    box = ImageDraw.Draw(cov)
+    box.rectangle(
+        [(ix, iy), (ix + inset_w + pad * 2, iy + inset_h + header_h + pad * 2)],
+        fill=(255, 255, 255, 245),
+        outline=(203, 213, 225, 255),
+        width=2,
+    )
+    mini_font = _load_label_font(12)
+    box.text((ix + pad + 4, iy + 5), "H3 Thermal Footprint (5-Class)", font=mini_font, fill=(55, 65, 81, 255))
+    thumb = h3_plate.convert("RGBA").resize((inset_w, inset_h), Image.Resampling.LANCZOS)
+    cov.paste(thumb, (ix + pad, iy + header_h + pad))
+    box.rectangle(
+        [(ix + pad, iy + header_h + pad), (ix + pad + inset_w, iy + header_h + pad + inset_h)],
+        outline=(203, 213, 225, 255),
+        width=1,
+    )
+
+    _draw_frame(cov)
+    return cov
 
 
 async def render_fallback_maps(
@@ -527,8 +534,9 @@ async def render_fallback_maps(
     need_h3: bool = True,
 ) -> tuple[Optional[str], Optional[str]]:
     """
-    Concurrently stitch OpenTopoMap (cover, no hexes) and OSM Standard (H3
-    4-stop OpenPlanet thermal ramp, tight framing) JPEG data URLs via Pillow.
+    Generate ONE unified light OSM canvas and render both:
+      - Figure 1: light academic study-area map + bottom-right H3 inset
+      - Figure 4: 5-class discrete academic H3 heat-risk map
     """
     if not need_cover and not need_h3:
         return None, None
@@ -536,50 +544,38 @@ async def render_fallback_maps(
     min_lng, min_lat, max_lng, max_lat = _hex_bounds(hex_grid, lat, lng)
     boundary_rings = _extract_boundary_rings(hex_grid)
     domain_min, domain_max = compute_h3_temp_domain(hex_grid, cooling_c, fallback_peak_c, anchor_max_c=anchor_max_c)
+    raw_vals = [t - max(0.0, cooling_c) for item in hex_grid if (t := _extract_hex_temp(item)) is not None]
+    temp_shift = (float(anchor_max_c) - max(raw_vals)) if (raw_vals and anchor_max_c is not None and math.isfinite(float(anchor_max_c))) else 0.0
 
-    tasks: list[Any] = []
-    if need_cover:
-        tasks.append(_stitch_basemap(min_lng, min_lat, max_lng, max_lat, provider="opentopo"))
-    if need_h3:
-        tasks.append(_stitch_basemap(min_lng, min_lat, max_lng, max_lat, provider="osm"))
-    results = await asyncio.gather(*tasks)
+    raw_base, z, tl_x, tl_y = await _stitch_basemap(min_lng, min_lat, max_lng, max_lat, provider="osm")
+    tight_raw, proj = _crop_and_fit_tight(raw_base, min_lng, min_lat, max_lng, max_lat, z, tl_x, tl_y, pad_frac=0.11)
+    light_base = _soften_light_neutral(tight_raw)
 
-    idx = 0
+    h3_img = _render_h3_overlay(
+        light_base,
+        hex_grid=hex_grid,
+        boundary_rings=boundary_rings,
+        cooling_c=cooling_c,
+        domain_min=domain_min,
+        domain_max=domain_max,
+        temp_shift=temp_shift,
+        proj=proj,
+    )
+
     cover_url: Optional[str] = None
     h3_url: Optional[str] = None
-
     if need_cover:
-        base_c, z_c, tl_xc, tl_yc = results[idx]
-        idx += 1
-
-        def proj_c(p_lng: float, p_lat: float, _z: int = z_c, _x: float = tl_xc, _y: float = tl_yc) -> tuple[float, float]:
-            wx, wy = _lnglat_to_world_px(p_lng, p_lat, _z)
-            return (wx - _x, wy - _y)
-
-        cov_img = _render_cover_overlay(
-            base_c,
+        cov_img = _render_cover_with_inset(
+            light_base,
+            h3_img,
             boundary_rings=boundary_rings,
             lng=lng,
             lat=lat,
             city_label=city_label,
-            proj=proj_c,
+            proj=proj,
         )
         cover_url = _to_jpeg_data_url(cov_img)
-
     if need_h3:
-        base_h, z_h, tl_xh, tl_yh = results[idx]
-        tight_base, proj_h = _crop_and_fit_tight(
-            base_h, min_lng, min_lat, max_lng, max_lat, z_h, tl_xh, tl_yh, pad_frac=0.11
-        )
-        h3_img = _render_h3_overlay(
-            tight_base,
-            hex_grid=hex_grid,
-            boundary_rings=boundary_rings,
-            cooling_c=cooling_c,
-            domain_min=domain_min,
-            domain_max=domain_max,
-            proj=proj_h,
-        )
         h3_url = _to_jpeg_data_url(h3_img)
 
     return cover_url, h3_url

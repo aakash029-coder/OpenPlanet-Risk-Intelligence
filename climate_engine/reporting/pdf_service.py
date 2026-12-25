@@ -124,35 +124,35 @@ def _build_dynamic_page_css(header_city: str, report_id: str) -> str:
     return (
         "@page {"
         "  size: A4 portrait;"
-        "  margin: 21mm 22mm 21mm 22mm;"
+        "  margin: 17mm 19mm 17mm 19mm;"
         "  @top-left {"
         '    content: "OpenPlanet Risk Intelligence  ·  Urban Climate Risk Assessment";'
         '    font-family: "STIX Two Text", "STIX Two Math", serif;'
-        "    font-size: 8pt; color: #555A60; border-bottom: 0.5pt solid #DADDE1;"
-        "    padding-bottom: 3pt; margin-bottom: 6pt; vertical-align: bottom; width: 100%;"
+        "    font-size: 7.8pt; color: #555A60; border-bottom: 0.5pt solid #DADDE1;"
+        "    padding-bottom: 2.5pt; margin-bottom: 5pt; vertical-align: bottom; width: 100%;"
         "  }"
         "  @top-right {"
         f'    content: "{esc_city}";'
         '    font-family: "STIX Two Text", "STIX Two Math", serif;'
-        "    font-size: 8pt; font-style: italic; color: #555A60;"
-        "    border-bottom: 0.5pt solid #DADDE1; padding-bottom: 3pt;"
-        "    margin-bottom: 6pt; vertical-align: bottom; white-space: nowrap;"
+        "    font-size: 7.8pt; font-style: italic; color: #555A60;"
+        "    border-bottom: 0.5pt solid #DADDE1; padding-bottom: 2.5pt;"
+        "    margin-bottom: 5pt; vertical-align: bottom; white-space: nowrap;"
         "  }"
         "  @bottom-left {"
         f'    content: "{esc_id}";'
         '    font-family: "STIX Two Text", "Source Sans 3", sans-serif;'
-        "    font-size: 7.5pt; color: #555A60; border-top: 0.5pt solid #DADDE1;"
-        "    padding-top: 3pt; vertical-align: top; white-space: nowrap;"
+        "    font-size: 7.4pt; color: #555A60; border-top: 0.5pt solid #DADDE1;"
+        "    padding-top: 2.5pt; vertical-align: top; white-space: nowrap;"
         "  }"
         "  @bottom-right {"
         '    content: "Page " counter(page) " of " counter(pages);'
         '    font-family: "STIX Two Text", "STIX Two Math", serif;'
-        "    font-size: 8pt; color: #1A1A1A; border-top: 0.5pt solid #DADDE1;"
-        "    padding-top: 3pt; vertical-align: top; white-space: nowrap;"
+        "    font-size: 7.8pt; color: #1A1A1A; border-top: 0.5pt solid #DADDE1;"
+        "    padding-top: 2.5pt; vertical-align: top; white-space: nowrap;"
         "  }"
         "}"
         "@page :first {"
-        "  margin: 21mm 22mm 19mm 22mm;"
+        "  margin: 17mm 19mm 16mm 19mm;"
         "  @top-left { content: none; border: none; }"
         "  @top-right { content: none; border: none; }"
         "  @bottom-left { content: none; border: none; }"
@@ -451,11 +451,26 @@ def _detect_preset(c: int, r: int, max_c: int, max_r: int) -> str:
 
 
 def _classify_wbt_tier(wbt_c: float, ladder: list[dict[str, Any]]) -> dict[str, Any]:
+    """Classify strictly from 1-decimal rounded WBT matching Tables 1, 3, and 6."""
+    wbt_r = round(float(wbt_c), 1)
     for row in ladder:
         lo, hi = row.get("min_c"), row.get("max_c")
-        if (lo is None or wbt_c >= float(lo)) and (hi is None or wbt_c < float(hi)):
+        if (lo is None or wbt_r >= float(lo)) and (hi is None or wbt_r < float(hi)):
             return row
     return ladder[-1]
+
+
+def _wbt_short_status(wbt_c: float, ladder: list[dict[str, Any]]) -> str:
+    tier_name = str(_classify_wbt_tier(wbt_c, ladder).get("tier") or "Stable")
+    if "Sherwood" in tier_name or "Extreme" in tier_name:
+        return "Extreme"
+    if "Lethal" in tier_name:
+        return "Lethal"
+    if "Danger" in tier_name:
+        return "Danger"
+    if "Caution" in tier_name:
+        return "Caution"
+    return "Stable"
 
 
 def _compute_scenario(
@@ -843,10 +858,40 @@ async def generate_dossier_pdf(
 
     scenarios = [baseline_sc]
     seen = {baseline_sc["label"]}
-    for cand in (active_sc, partial_sc, max_sc):
+    for cand in sorted((active_sc, partial_sc, max_sc), key=lambda s: float(s["cooling_c"])):
         if cand["label"] not in seen:
             scenarios.append(cand)
             seen.add(cand["label"])
+
+    # Strict monotonicity guard: increasing cooling never increases TXx, WBT, HW days, deaths, or loss
+    base_d_val = int(baseline_sc["mit_deaths_num"])
+    base_l_val = float(baseline_sc["loss_usd"])
+    prev_d, prev_l, prev_txx, prev_wbt = base_d_val, base_l_val, float(baseline_sc["mit_txx_num"]), float(baseline_sc["mit_wbt_num"])
+    for sc in scenarios[1:]:
+        if sc["mit_txx_num"] > prev_txx:
+            sc["mit_txx_num"] = prev_txx
+            sc["peak_txx"] = f"{prev_txx:.1f} °C"
+        if sc["mit_wbt_num"] > prev_wbt:
+            sc["mit_wbt_num"] = prev_wbt
+            sc["wbt"] = f"{prev_wbt:.1f} °C"
+        if sc["mit_deaths_num"] > prev_d:
+            sc["mit_deaths_num"] = prev_d
+            sc["saved_deaths_num"] = max(0, base_d_val - prev_d)
+            sc["saved_deaths"] = f"{sc['saved_deaths_num']:,}"
+            dp = ((prev_d - base_d_val) / base_d_val * 100.0) if base_d_val > 0 else 0.0
+            sc["deaths_pct_change"] = _fmt_pct_signed(dp, 1)
+            sc["deaths"] = f"{prev_d:,}"
+            sc["deaths_str"] = f"{prev_d:,}" if sc["saved_deaths_num"] == 0 else f"{prev_d:,} ({sc['deaths_pct_change']})"
+        if sc["loss_usd"] > prev_l:
+            sc["loss_usd"] = prev_l
+            sc["saved_loss_num"] = max(0.0, base_l_val - prev_l)
+            sc["saved_loss_short"] = _fmt_usd_short(sc["saved_loss_num"])
+            lp = ((prev_l - base_l_val) / base_l_val * 100.0) if base_l_val > 0 else 0.0
+            sc["loss_pct_change_num"] = lp
+            sc["loss_pct_change"] = _fmt_pct_signed(lp, 1)
+            sc["loss_short"] = _fmt_usd_short(prev_l)
+            sc["loss_str"] = sc["loss_short"] if sc["saved_loss_num"] <= 0 else f"{sc['loss_short']} ({sc['loss_pct_change']})"
+        prev_d, prev_l, prev_txx, prev_wbt = int(sc["mit_deaths_num"]), float(sc["loss_usd"]), float(sc["mit_txx_num"]), float(sc["mit_wbt_num"])
 
     disp_sc = active_sc if is_adapted else baseline_sc
 
@@ -909,14 +954,15 @@ async def generate_dossier_pdf(
                 eras.append({"label": e.get("label") or k.upper(), "peak": pv, "mean": mv})
 
     def _proj_row(r: dict[str, Any]) -> dict[str, Any]:
-        st = str(r.get("survivability_status") or "STABLE").capitalize()
+        wbt_val = float(r.get("wbt_max_c") or 0)
+        st = _wbt_short_status(wbt_val, methodology["wbt_threshold_ladder"])
         return {
             "year": int(r["year"]),
             "txx": f"{float(r.get('peak_txx_c') or r.get('peak_tx5d_c') or 0):.1f} °C",
             "tx5d": f"{float(r.get('peak_tx5d_c') or 0):.1f} °C",
             "tmean": f"{float(r.get('mean_temp_c') or 0):.1f} °C",
             "hw": f"{round(float(r.get('heatwave_days') or 0)):,}",
-            "wbt": f"{float(r.get('wbt_max_c') or 0):.1f} °C",
+            "wbt": f"{wbt_val:.1f} °C",
             "deaths": f"{int(r.get('attributable_deaths') or 0):,}",
             "loss_short": _fmt_usd_short(float(r.get("economic_decay_usd") or 0)),
             "status_title": st,
@@ -939,6 +985,7 @@ async def generate_dossier_pdf(
         for r in projections
     ]
 
+    base_wbt_tier = _classify_wbt_tier(baseline_sc["mit_wbt_num"], methodology["wbt_threshold_ladder"])
     active_tier = _classify_wbt_tier(disp_sc["mit_wbt_num"], methodology["wbt_threshold_ladder"])
     wbt_ladder = [{**t, "is_active": t["tier"] == active_tier["tier"]} for t in methodology["wbt_threshold_ladder"]]
 
@@ -952,7 +999,8 @@ async def generate_dossier_pdf(
         f"({_fmt_coord(lat, lng)}) over 2030–2050 relative to the Copernicus ERA5 2011–2020 baseline. "
         f"Under {ssp} by {year}, unmitigated peak annual daily maximum temperature (TXx) reaches "
         f"{baseline_sc['peak_txx']} ({baseline_sc['peak_tx5d']} five-day mean), generating {baseline_sc['hw_days']} "
-        f"heatwave days per year, {baseline_sc['deaths']} attributable deaths per year, and {baseline_sc['loss_short']} "
+        f"heatwave days per year, {baseline_sc['deaths']} exploratory screening attributable deaths per year "
+        f"(five-event backtest MAPE 58.3%), and {baseline_sc['loss_short']} "
         f"in annual direct labor and reduced-form macroeconomic loss. "
         + (
             f"With active adaptation (+{eff_c}% canopy, +{eff_r}% cool roofs), peak TXx declines by "
@@ -960,7 +1008,7 @@ async def generate_dossier_pdf(
             f"({active_sc['deaths_pct_change']}) and {active_sc['saved_loss_short']}/yr ({active_sc['loss_pct_change']}). "
             if is_adapted
             else f"Maximum physically feasible local adaptation (+{max_c}% canopy, +{max_r}% cool roofs) avoids "
-            f"{max_sc['saved_deaths']} deaths/yr and {max_sc['saved_loss_short']}/yr. "
+            f"{max_sc['saved_deaths']} deaths/yr and {max_sc['saved_loss_short']}/yr in screening mode. "
         )
         + f"Input data quality is {confidence['input_data_quality'].lower()}, paired with a {n_models}-model CMIP6 HighResMIP subset."
     )
@@ -969,16 +1017,17 @@ async def generate_dossier_pdf(
         (
             f"Extreme-heat trajectory: By {year} under {ssp}, unmitigated Peak TXx reaches {baseline_sc['peak_txx']} "
             f"with {baseline_sc['hw_days']} heatwave days/yr above the local ERA5 P95 threshold ({p95:.1f} °C), placing "
-            f"peak wet-bulb ({disp_sc['wbt']}) in the “{active_tier['tier']}” tier."
+            f"baseline peak wet-bulb ({baseline_sc['wbt']}) in the “{base_wbt_tier['tier']}” tier."
         ),
         (
             f"Local adaptation effect: Active cooling (+{eff_c}% canopy, +{eff_r}% cool roofs) reduces Peak TXx by "
-            f"{active_sc['cooling_display']} and wet-bulb by −{active_sc['wbt_cooling_c_str']} °C, lowering projected mortality "
-            f"to {active_sc['deaths']}/yr ({active_sc['deaths_pct_change']}) and direct economic loss to {active_sc['loss_short']}/yr "
+            f"{active_sc['cooling_display']} and wet-bulb by \u2212{active_sc['wbt_cooling_c_str']} °C (active tier: "
+            f"“{active_tier['tier']}”), shifting exploratory screening mortality to {active_sc['deaths']}/yr "
+            f"({active_sc['deaths_pct_change']}) and direct economic loss to {active_sc['loss_short']}/yr "
             f"({active_sc['loss_pct_change']})."
             if is_adapted
-            else f"Baseline burden and ceiling: Unmitigated {year} impacts stand at {baseline_sc['deaths']} deaths/yr "
-            f"({baseline_sc['deaths_range']}, assumed ±15%) and {baseline_sc['loss_short']}/yr ({baseline_sc['econ_range']}, assumed ±8%). "
+            else f"Baseline screening burden and ceiling: Unmitigated {year} estimates stand at {baseline_sc['deaths']} deaths/yr "
+            f"({baseline_sc['deaths_range']}, exploratory ±15% band) and {baseline_sc['loss_short']}/yr ({baseline_sc['econ_range']}, ±8% band). "
             f"Local feasibility caps permit up to {max_sc['cooling_display']} dry-bulb cooling."
         ),
         (
@@ -1067,15 +1116,35 @@ async def generate_dossier_pdf(
         most_humid = max(comparison_rows, key=lambda r: r["wbt_num"])
         costliest = max(comparison_rows, key=lambda r: r["loss_num"])
         n_tot = len(comparison_rows)
-        loss_rank = sorted(comparison_rows, key=lambda r: r["loss_num"], reverse=True).index(comparison_rows[0]) + 1
-        death_rank = sorted(comparison_rows, key=lambda r: r["deaths_num"], reverse=True).index(comparison_rows[0]) + 1
-        comparison_insight = (
-            f"Across the {n_tot} compared urban centres under {ssp} ({year}, unmitigated baseline), "
-            f"{hottest['city']} records the highest peak dry-bulb heat ({hottest['txx_str']}), "
-            f"{most_humid['city']} exhibits the highest wet-bulb stress ({most_humid['wbt_str']}), and "
-            f"{costliest['city']} incurs the largest annual direct economic loss ({costliest['loss_str']}). "
-            f"{short_city} ranks #{death_rank} of {n_tot} in annual attributable mortality and #{loss_rank} of {n_tot} in direct economic exposure."
-        )
+
+        if hottest["city"] == most_humid["city"] == costliest["city"]:
+            lead_sentence = (
+                f"Across the {n_tot} compared urban centres under {ssp} ({year}, unmitigated baseline), "
+                f"{hottest['city']} leads all three headline indicators with Peak TXx {hottest['txx_str']}, "
+                f"Peak WBT {hottest['wbt_str']}, and annual direct economic loss of {hottest['loss_str']}."
+            )
+        else:
+            lead_sentence = (
+                f"Across the {n_tot} compared urban centres under {ssp} ({year}, unmitigated baseline), "
+                f"{hottest['city']} records the highest Peak TXx ({hottest['txx_str']}), "
+                f"{most_humid['city']} exhibits the highest Peak WBT ({most_humid['wbt_str']}), and "
+                f"{costliest['city']} incurs the largest annual direct economic loss ({costliest['loss_str']})."
+            )
+
+        if n_tot >= 4:
+            loss_rank = sorted(comparison_rows, key=lambda r: r["loss_num"], reverse=True).index(comparison_rows[0]) + 1
+            death_rank = sorted(comparison_rows, key=lambda r: r["deaths_num"], reverse=True).index(comparison_rows[0]) + 1
+            tail_sentence = (
+                f" {short_city} ranks #{death_rank} of {n_tot} in exploratory screening mortality "
+                f"and #{loss_rank} of {n_tot} in direct economic exposure."
+            )
+        else:
+            prim_row = comparison_rows[0]
+            tail_sentence = (
+                f" {short_city} registers {prim_row['deaths_str']} exploratory screening deaths/yr "
+                f"and {prim_row['loss_str']} in direct economic exposure on the shared baseline."
+            )
+        comparison_insight = lead_sentence + tail_sentence
 
     now_iso = dt.datetime.now(dt.timezone.utc).isoformat()
     report_id = _make_report_id(short_city, int(year), ssp, now_iso)

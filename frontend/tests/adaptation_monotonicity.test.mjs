@@ -1,0 +1,42 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { computeMitigatedImpacts } from '../src/lib/adaptationPhysics.ts';
+
+const REGIMES = [
+  { name: 'Tropical (Mumbai Am)', koppen: 'Am', lat: 19.07, tmean: 29.0, p95: 34.2, tx5d: 36.8, hw: 34, wbt: 30.4, deaths: 1240, loss: 4.2e9, rh: 90 },
+  { name: 'Arid (Dubai BWh)', koppen: 'BWh', lat: 25.20, tmean: 30.5, p95: 41.0, tx5d: 44.5, hw: 40, wbt: 26.8, deaths: 620, loss: 3.8e9, rh: 55 },
+  { name: 'Temperate (London Cfb)', koppen: 'Cfb', lat: 51.50, tmean: 14.5, p95: 27.0, tx5d: 30.2, hw: 18, wbt: 21.4, deaths: 210, loss: 420e6, rh: 76 },
+  { name: 'Cool (Stockholm Dfb near 26C edge)', koppen: 'Dfb', lat: 59.33, tmean: 11.0, p95: 24.8, tx5d: 26.1, hw: 15, wbt: 19.0, deaths: 42, loss: 85e6, rh: 78 },
+];
+
+for (const r of REGIMES) {
+  test(`adaptation monotonicity holds for ${r.name}`, () => {
+    const common = {
+      canopyMax: 1.2,
+      albedoMax: 0.9,
+      lat: r.lat,
+      koppen: r.koppen,
+      rhP95: r.rh,
+      baseTxx: r.tx5d + 1.8,
+      baseTx5d: r.tx5d,
+      baseTmean: r.tmean,
+      baseP95: r.p95,
+      baseHwDays: r.hw,
+      baseWbt: r.wbt,
+      baseDeaths: r.deaths,
+      baseLossUsd: r.loss,
+      gdpUsd: 150e9,
+      population: 5e6,
+      builtUpPct: 60,
+    };
+    const base = computeMitigatedImpacts({ ...common, canopy: 0, albedo: 0 });
+    const part = computeMitigatedImpacts({ ...common, canopy: 10, albedo: 15 });
+    const max = computeMitigatedImpacts({ ...common, canopy: 20, albedo: 30 });
+
+    assert.ok(max.mitDeaths <= part.mitDeaths && part.mitDeaths <= base.mitDeaths, `deaths non-monotonic for ${r.name}`);
+    assert.ok(max.mitLossUsd <= part.mitLossUsd && part.mitLossUsd <= base.mitLossUsd, `loss non-monotonic for ${r.name}`);
+    assert.ok(max.mitTxx <= part.mitTxx && part.mitTxx <= base.mitTxx, `txx non-monotonic for ${r.name}`);
+    assert.ok(max.mitHwDays <= part.mitHwDays && part.mitHwDays <= base.mitHwDays, `hw non-monotonic for ${r.name}`);
+    assert.ok(max.mitWbt <= part.mitWbt && part.mitWbt <= base.mitWbt, `wbt non-monotonic for ${r.name}`);
+  });
+}

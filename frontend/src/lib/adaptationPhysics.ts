@@ -356,8 +356,9 @@ export function computeMitigatedImpacts(input: PhysicsMitigationInputs): Physics
     koppen: input.koppen,
     builtUpPct: input.builtUpPct,
   });
-  const econRatio = econBase > 0 ? Math.max(0, Math.min(1, econMit / econBase)) : hwRatio;
-  const mitLossUsd = input.baseLossUsd * econRatio;
+  // Strictly enforce non-increasing economic loss when cooling crosses the 26°C cool-anomaly branch
+  const econRatio = econBase > 0 ? Math.max(0, Math.min(1, econMit / econBase)) : Math.min(1, hwRatio);
+  const mitLossUsd = Math.min(input.baseLossUsd, input.baseLossUsd * econRatio);
   const savedLossUsd = Math.max(0, input.baseLossUsd - mitLossUsd);
 
   return {

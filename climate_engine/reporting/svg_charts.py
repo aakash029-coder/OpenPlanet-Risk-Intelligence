@@ -28,10 +28,11 @@ LIMIT_DARK = "#7F1D1D"
 COL_W = 468.0  # Exact printable text width (166 mm) in pt
 
 GLOBAL_H3_TIERS: tuple[tuple[str, str, str], ...] = (
-    ("#2DD4BF", "Coolest", "0%"),
-    ("#FACC15", "Moderate", "33%"),
-    ("#FB7185", "Elevated", "66%"),
-    ("#E11D48", "Peak Core", "100%"),
+    ("#D8EDE7", "Very low", "Bin 1"),
+    ("#A9D7C9", "Low", "Bin 2"),
+    ("#F3D77B", "Moderate", "Bin 3"),
+    ("#E99463", "High", "Bin 4"),
+    ("#B94748", "Very high", "Bin 5"),
 )
 
 
@@ -77,44 +78,39 @@ def render_thermal_colorbar_svg(
     width: float = COL_W,
     height: float = 34.0,
 ) -> str:
-    """Continuous 4-stop OpenPlanet scientific thermal colorbar (#2DD4BF→#FACC15→#FB7185→#E11D48)."""
+    """5-swatch discrete academic legend with exact equal-interval °C bounds."""
     span = max(1.5, max_c - min_c)
-    hi_c = min_c + span
-    bar_x = 8.0
-    bar_w = width - 196.0
-    bar_y = 6.0
-    bar_h = 10.0
-    parts: list[str] = [
-        '<defs><linearGradient id="op-thermal-4stop" x1="0%" y1="0%" x2="100%" y2="0%">'
-        '<stop offset="0%" stop-color="#2DD4BF"/>'
-        '<stop offset="33%" stop-color="#FACC15"/>'
-        '<stop offset="66%" stop-color="#FB7185"/>'
-        '<stop offset="100%" stop-color="#E11D48"/>'
-        '</linearGradient></defs>',
-        f'<rect x="{bar_x:.1f}" y="{bar_y:.1f}" width="{bar_w:.1f}" height="{bar_h:.1f}" '
-        f'fill="url(#op-thermal-4stop)" stroke="#374151" stroke-width="0.5"/>',
-    ]
-    for i in range(5):
-        frac = i / 4.0
-        tx = bar_x + frac * bar_w
-        tv = min_c + frac * span
-        anchor = "start" if i == 0 else ("end" if i == 4 else "middle")
-        parts.append(f'<line x1="{tx:.1f}" y1="{bar_y + bar_h:.1f}" x2="{tx:.1f}" y2="{bar_y + bar_h + 3:.1f}" stroke="{INK}" stroke-width="0.55"/>')
+    step = span / 5.0
+    t1 = min_c + step
+    t2 = min_c + 2.0 * step
+    t3 = min_c + 3.0 * step
+    t4 = min_c + 4.0 * step
+
+    bins = (
+        ("#D8EDE7", "Very low",  f"<{t1:.1f}\u00a0°C"),
+        ("#A9D7C9", "Low",       f"{t1:.1f}–{t2:.1f}\u00a0°C"),
+        ("#F3D77B", "Moderate",  f"{t2:.1f}–{t3:.1f}\u00a0°C"),
+        ("#E99463", "High",      f"{t3:.1f}–{t4:.1f}\u00a0°C"),
+        ("#B94748", "Very high", f"≥{t4:.1f}\u00a0°C"),
+    )
+    slot = width / 5.0
+    sw = 14.0
+    parts: list[str] = []
+    for i, (color, label, rng) in enumerate(bins):
+        x = i * slot + 2.0
         parts.append(
-            f'<text x="{tx:.1f}" y="{bar_y + bar_h + 12:.1f}" font-size="7.8" '
-            f'font-family="\'STIX Two Text\',serif" fill="{INK}" text-anchor="{anchor}">{tv:.1f}°C</text>'
+            f'<rect x="{x:.1f}" y="6" width="{sw:.1f}" height="10" fill="{color}" '
+            f'stroke="#4B5563" stroke-width="0.5"/>'
         )
-    parts.append(
-        f'<text x="{width - 2:.1f}" y="13.5" font-size="8.0" font-weight="600" '
-        f'font-family="\'STIX Two Text\',\'STIX Two Math\',serif" fill="{INK}" text-anchor="end">'
-        f'Intra-city domain: {min_c:.1f}\u00a0°C – {hi_c:.1f}\u00a0°C</text>'
-    )
-    parts.append(
-        f'<text x="{width - 2:.1f}" y="26.0" font-size="7.2" '
-        f'font-family="\'STIX Two Text\',serif" fill="{MUTED}" text-anchor="end">'
-        f'OpenPlanet 4-stop ramp (relative urban gradient)</text>'
-    )
-    return _wrap_svg(width, height, "".join(parts), "OpenPlanet 4-stop intra-city thermal legend")
+        parts.append(
+            f'<text x="{x + sw + 5:.1f}" y="14" font-size="8.0" font-weight="600" '
+            f'font-family="\'STIX Two Text\',\'STIX Two Math\',serif" fill="{INK}">{_esc(label)}</text>'
+        )
+        parts.append(
+            f'<text x="{x + sw + 5:.1f}" y="25" font-size="7.4" '
+            f'font-family="\'STIX Two Text\',\'STIX Two Math\',serif" fill="{MUTED}">{_esc(rng)}</text>'
+        )
+    return _wrap_svg(width, height, "".join(parts), "5-class discrete academic H3 thermal legend")
 
 
 def render_global_h3_legend_svg(width: float = COL_W, height: float = 34.0) -> str:

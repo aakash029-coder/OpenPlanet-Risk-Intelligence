@@ -58,13 +58,11 @@ from climate_engine.reporting.pdf_service import generate_dossier_pdf  # noqa: E
 FORBIDDEN_FONTS = ("DejaVu", "IBM-Plex", "IBMPlex", "Helvetica")
 
 THERMAL_SAMPLES: tuple[tuple[int, int, int], ...] = (
-    (45, 212, 191),   # #2DD4BF Teal
-    (148, 208, 106),  # mid teal->yellow
-    (250, 204, 21),   # #FACC15 Yellow
-    (251, 159, 77),   # mid yellow->coral
-    (251, 113, 133),  # #FB7185 Coral
-    (238, 71, 103),   # mid coral->crimson
-    (225, 29, 72),    # #E11D48 Crimson
+    (216, 237, 231),  # #D8EDE7 Very low (Pale Mint Green)
+    (169, 215, 201),  # #A9D7C9 Low (Soft Sage Green)
+    (243, 215, 123),  # #F3D77B Moderate (Muted Golden Yellow)
+    (233, 148, 99),   # #E99463 High (Soft Terracotta)
+    (185, 71, 72),    # #B94748 Very high (Muted Brick Red)
 )
 
 
@@ -308,7 +306,8 @@ def _check_thermal_h3_image(img: Image.Image) -> tuple[bool, float, str]:
             if in_center:
                 center_total += 1
             sat = max(r, g, b) - min(r, g, b)
-            is_thermal = sat >= 45 and any(_color_distance_sq((r, g, b), ref) <= 68 ** 2 for ref in THERMAL_SAMPLES)
+            # Tolerance 45 accounts for alpha=215 compositing over light off-white basemap
+            is_thermal = sat >= 14 and any(_color_distance_sq((r, g, b), ref) <= 45 ** 2 for ref in THERMAL_SAMPLES)
             if is_thermal:
                 thermal += 1
                 if in_center:
@@ -316,7 +315,7 @@ def _check_thermal_h3_image(img: Image.Image) -> tuple[bool, float, str]:
     frac = thermal / max(1, total)
     c_frac = center_thermal / max(1, center_total)
     if frac < 0.06 or c_frac < 0.10:
-        return False, frac, f"insufficient OpenPlanet 4-stop thermal coverage (total={frac:.1%}, center={c_frac:.1%})"
+        return False, frac, f"insufficient 5-class academic H3 coverage (total={frac:.1%}, center={c_frac:.1%})"
     return True, frac, f"OK ({w}×{h}, thermal={frac:.1%}, center={c_frac:.1%})"
 
 
@@ -415,9 +414,9 @@ def audit_pdf_bytes(
             if overlaps > 0:
                 errors.append(f"[Check 2: Collision] Page {idx} has {overlaps} overlapping label(s): {', '.join(overlap_samples)}")
 
-            # Check 3: pagination & dead-space audit (exact 21mm = 59.5pt @page margins)
-            body_top_lim = 60.0
-            body_bot_lim = ph - 62.0
+            # Check 3: pagination & dead-space audit (exact 17mm = 48.2pt @page margins)
+            body_top_lim = 48.0
+            body_bot_lim = ph - 48.0
             usable_h = body_bot_lim - body_top_lim
             body_boxes = [
                 (float(w["top"]), float(w["bottom"]), w.get("text", ""))
@@ -456,6 +455,9 @@ def audit_pdf_bytes(
                             errors.append(f"[Check 3: OrphanHeading] Page {idx} has numbered heading near bottom ({top_y:.0f}pt)")
                             break
 
+    if n_pages > 12:
+        errors.append(f"[Check 3: PageBudget] Expected <= 12 pages, got {n_pages}")
+
     full_text = "\n".join(full_text_pages)
 
     # Check 4: offline grammar, punctuation & code-leak linter
@@ -470,6 +472,10 @@ def audit_pdf_bytes(
             errors.append(f"[Check 4: TextLeak] Forbidden token found: {tok!r}")
 
     regex_bans = [
+        (r"§\d+\.\d+", "disallowed '§' prefix in subsection heading"),
+        (r"#[1-3] of [23]\b", "meaningless small-set ranking for < 4 cities"),
+        (r"Caution\s*\(Active:\s*(?:28|29|30|31|32|33|34|35)\.\d", "WBT rounding/tier mismatch (Caution at >=28.0°C)"),
+        (r"\b2[67]\.\d\s*°C\s+[\d,]+\s+\$[\d.]+[KMBT]?\s+Stable\b", "Table 3 labeled 26.0–27.9°C WBT as Stable instead of Caution"),
         (r" —[a-z]", "stray space before em-dash"),
         (r"Report ID:OP-", "missing space after 'Report ID:'"),
         (r"Publication Date:[A-Z]", "missing space after 'Publication Date:'"),
@@ -489,9 +495,9 @@ def audit_pdf_bytes(
 
     # Check 5: math, structure & scientific parity
     required_markers = (
-        ("Figure 1.", "Figure 4.", "Table 1.", "10. Cross-City Comparative Summary", "Table 12.", "§11.1", "§11.6", "Table 15.", "[15]")
+        ("Figure 1.", "Figure 4.", "Table 1.", "10. Cross-City Comparative Summary", "Table 12.", "11.1", "11.6", "Table 15.", "[15]")
         if expect_compare
-        else ("Figure 1.", "Figure 4.", "Table 1.", "§10.1", "§10.6", "Table 14.", "[15]")
+        else ("Figure 1.", "Figure 4.", "Table 1.", "10.1", "10.6", "Table 14.", "[15]")
     )
     for marker in required_markers:
         if marker not in full_text:
