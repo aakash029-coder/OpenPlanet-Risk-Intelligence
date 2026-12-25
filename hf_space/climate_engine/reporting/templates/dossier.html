@@ -16,7 +16,8 @@
       <p class="cover-meta">
         Climate projections under <strong>SSP2-4.5</strong> and <strong>SSP5-8.5</strong> (active pathway: {{ ssp }}, horizon {{ year }}).<br />
         Scenario configuration: <strong>{% if is_adapted %}Active Adaptation (+{{ active_canopy_pct }}% canopy, +{{ active_albedo_pct }}% cool roofs){% else %}Baseline (0% canopy, 0% cool roofs){% endif %}</strong>.<br />
-        Assessment period: 2030–2050 &middot; Analytical baseline: Copernicus ERA5 (2011–2020) &middot; {{ coords_label }}{% if koppen_code %} &middot; Köppen {{ koppen_code }}{% endif %}.
+        Assessment period: 2030–2050 &middot; Analytical baseline: Copernicus ERA5 (2011–2020)<br />
+        Coordinates: {{ coords_label }}{% if koppen_code %} &middot; Köppen {{ koppen_code }}{% endif %}.
       </p>
 
       <div class="cover-map-figure">
@@ -24,7 +25,7 @@
           <img src="{{ cover_map_data_url }}" alt="Study area map of {{ short_city }}, {{ country_name }}" />
         </div>
         <p class="caption">
-          <strong>Figure 1.</strong> Study area and urban boundary of {{ short_city }}, {{ country_name }} (WGS84 centroid {{ coords_label }}; GHS-UCDB R2024A urban centre). Basemap: OpenStreetMap / CARTO Positron.
+          <strong>Figure 1.</strong> Study area and urban boundary of {{ short_city }}, {{ country_name }} (WGS84 centroid {{ coords_label }}; GHS-UCDB R2024A urban centre). Basemap: OpenStreetMap contributors (ODbL 1.0) / OpenFreeMap / OpenTopoMap (CC-BY-SA).
         </p>
       </div>
     </div>
@@ -151,7 +152,7 @@
       <tr><td>Average Building Height</td><td>{{ height_str }}</td><td>GHS-UCDB R2024A</td><td>{% if height_str != "Unavailable" %}City-Specific{% else %}Unavailable{% endif %}</td></tr>
       <tr><td>Tree Canopy / Surface Albedo</td><td>{{ canopy_albedo_str }}</td><td>GHS-UCDB / MODIS Proxy</td><td>{% if canopy_albedo_str != "Unavailable" %}Modelled{% else %}Unavailable{% endif %}</td></tr>
       <tr><td>Total City-Allocated GDP</td><td>{{ gdp_str }}</td><td>UCDB 2020 PPP × WB Ratio</td><td>Modelled</td></tr>
-      <tr><td>GDP per Capita</td><td>{{ gdp_pc_str }}</td><td>City GDP ÷ pop_2025</td><td>Modelled</td></tr>
+      <tr><td>GDP per Capita</td><td>{{ gdp_pc_str }}</td><td>City GDP ÷ 2025 urban population</td><td>Modelled</td></tr>
       <tr><td>Surface UHI Intensity</td><td>{{ uhi_str }}</td><td>Oke (1973, 1982) Proxy</td><td>Modelled</td></tr>
       <tr><td>Crude Death Rate</td><td>{{ death_rate_str }}</td><td>World Bank SP.DYN.CDRT.IN</td><td>National Proxy</td></tr>
       <tr><td>Human Development Index (2020)</td><td>{{ hdi_str }}</td><td>UNDP / GHS-UCDB</td><td>{% if hdi_str != "Unavailable" %}National Proxy{% else %}Unavailable{% endif %}</td></tr>
@@ -159,11 +160,11 @@
       {% if utci_summary %}
         <tr><td>ERA5-HEAT UTCI &gt; 32 °C</td><td>{{ utci_summary }}</td><td>Di Napoli et al. (2020)</td><td>City-Specific</td></tr>
       {% endif %}
-      <tr><td>Forward Heat Projections</td><td>{{ confidence.n_models }}-model HighResMIP</td><td>MRI-AGCM3-2-S / MPI-ESM1-2-XR</td><td>Modelled</td></tr>
+      <tr><td>Forward Heat Projections</td><td><span class="nowrap">{{ confidence.n_models }}-model HighResMIP</span></td><td>MRI-AGCM3-2-S / MPI-ESM1-2-XR</td><td>Modelled</td></tr>
     </tbody>
   </table>
   <p class="note">
-    Total city-allocated GDP scales the GHS-UCDB R2024A 2020 PPP sum by the ratio of latest World Bank WDI nominal USD GDP to 2020 PPP; GDP per capita divides that total by <i>pop</i><sub>2025</sub>. Surface UHI intensity denotes the morphological/satellite surface delta, not 2 m station air temperature.
+    Total city-allocated GDP scales the GHS-UCDB R2024A 2020 PPP sum by the ratio of latest World Bank WDI nominal USD GDP to 2020 PPP; GDP per capita divides that total by 2025 urban population. Surface UHI intensity denotes the morphological/satellite surface delta, not 2 m station air temperature.
   </p>
 
   <h1 class="sec">3. Historical Climatology (1995–2024)</h1>
@@ -187,7 +188,7 @@
     Forward projections employ the paired CMIP6 HighResMIP two-model subset (MRI-AGCM3-2-S and MPI-ESM1-2-XR). Because HighResMIP runs near SSP5-8.5 forcing, SSP2-4.5 deltas are pattern-scaled relative to 2011–2020 by the global warming ratio:
   </p>
   <div class="eq-row">
-    <div class="eq-main">Δ<i>T</i><sub>SSP</sub>(<i>y</i>) = Δ<i>T</i><sub>HighResMIP</sub>(<i>y</i>) · (Δ<i>T</i><sub>global,SSP</sub> / Δ<i>T</i><sub>global,SSP5-8.5</sub>)</div>
+    <div class="eq-main">Δ<i>T</i><sub class="rm">SSP</sub>(<i>y</i>) = Δ<i>T</i><sub class="rm">HighResMIP</sub>(<i>y</i>) · (Δ<i>T</i><sub class="rm">global,SSP</sub> / Δ<i>T</i><sub class="rm">global,SSP5-8.5</sub>)</div>
     <div class="eq-num">(1)</div>
   </div>
 
@@ -271,7 +272,7 @@
     </div>
     <div class="legend-bar">{{ global_legend_svg | safe }}</div>
     <p class="caption">
-      <strong>Figure 4.</strong> Modelled spatial distribution of Peak TXx ({{ year }}, {{ ssp }}{% if is_adapted %}, active adaptation −{{ active.cooling_c_str }} °C applied{% endif %}) over {{ short_city }}, {{ country_name }}. H3 cells represent city-scale modelled estimates anchored to Peak TXx, not independent street-level measurements. Basemap: OpenStreetMap ODbL 1.0 / CARTO Positron; grid: Uber H3 (Apache-2.0).
+      <strong>Figure 4.</strong> Modelled spatial distribution of Peak TXx ({{ year }}, {{ ssp }}{% if is_adapted %}, active adaptation −{{ active.cooling_c_str }} °C applied{% endif %}) over {{ short_city }}, {{ country_name }}. H3 cells represent city-scale modelled estimates anchored to Peak TXx, not independent street-level measurements. Basemap: OpenStreetMap contributors (ODbL 1.0) / OpenFreeMap / OpenTopoMap (CC-BY-SA); grid: Uber H3 (Apache-2.0).
     </p>
   </div>
 
@@ -297,7 +298,10 @@
     Dry-bulb air temperature understates heat danger in humid environments where moisture restricts evaporative cooling. Primary projections pair co-occurring ERA5 daily-maximum wet-bulb (P95) with CMIP6 warming delta (ΔWBT); when unavailable, the Stull (2011) empirical equation is applied as fallback:
   </p>
   <div class="eq-row">
-    <div class="eq-main"><i>T</i><sub>w</sub> = <i>T</i> · atan(0.151977√(<i>RH</i> + 8.313659)) + atan(<i>T</i> + <i>RH</i>) − atan(<i>RH</i> − 1.676331) + 0.00391838 · <i>RH</i><sup>3/2</sup> atan(0.023101 · <i>RH</i>) − 4.686035</div>
+    <div class="eq-main">
+      <span class="eq-line"><i>T</i><sub>w</sub> = <i>T</i> · atan(0.151977√(<i>RH</i> + 8.313659)) + atan(<i>T</i> + <i>RH</i>) − atan(<i>RH</i> − 1.676331)</span>
+      <span class="eq-line eq-sub">+ 0.00391838 · <i>RH</i><sup>3/2</sup> · atan(0.023101 · <i>RH</i>) − 4.686035</span>
+    </div>
     <div class="eq-num">(2)</div>
   </div>
 
@@ -312,16 +316,16 @@
   <table class="booktabs avoid-break">
     <thead>
       <tr>
-        <th style="width:18%;">WBT Range</th>
-        <th style="width:31%;">Operational Tier</th>
+        <th style="width:17%;">WBT Range</th>
+        <th style="width:32%;">Operational Tier</th>
         <th style="width:51%;">Physiological &amp; Labor Interpretation</th>
       </tr>
     </thead>
     <tbody>
       {% for t in wbt_ladder %}
         <tr {% if t.is_active %}class="active-row"{% endif %}>
-          <td>{{ t.range }}</td>
-          <td>{{ t.tier }}{% if t.is_active %} (Active: {{ disp.wbt }}){% endif %}</td>
+          <td class="nw">{{ t.range }}</td>
+          <td>{{ t.tier }}{% if t.is_active %} <span class="nowrap">(Active: {{ disp.wbt }})</span>{% endif %}</td>
           <td>{{ t.description }}</td>
         </tr>
       {% endfor %}
@@ -349,7 +353,10 @@
     Mortality estimates use an OpenPlanet reduced-form acute heatwave approximation (&gt;P95 days, saturating excess-heat asymptote <i>S</i> = 6.0 °C, attributable-fraction cap <i>AF</i><sub>max</sub> = 0.35) parameterized from Gasparrini et al. (2017, <i>The Lancet Planetary Health</i>) — not a full distributed-lag non-linear model (DLNM) reproduction:
   </p>
   <div class="eq-row">
-    <div class="eq-main"><i>D</i> = <i>P</i> · (<i>DR</i> / 1000) · (<i>HW</i> / 365) · min((exp(0.0801 · Δ<i>T</i><sub>eff</sub>) − 1) / <i>RR</i>, 0.35) · <i>V</i>, &nbsp; Δ<i>T</i><sub>eff</sub> = 6(1 − exp(−Δ<i>T</i> / 6))</div>
+    <div class="eq-main">
+      <span class="eq-line"><i>D</i> = <i>P</i> · (<i>DR</i> / 1000) · (<i>HW</i> / 365) · min((exp(0.0801 · Δ<i>T</i><sub>eff</sub>) − 1) / <i>RR</i>, 0.35) · <i>V</i></span>
+      <span class="eq-line eq-sub">where Δ<i>T</i><sub>eff</sub> = 6(1 − exp(−Δ<i>T</i> / 6))</span>
+    </div>
     <div class="eq-num">(3)</div>
   </div>
 
@@ -370,7 +377,7 @@
     </thead>
     <tbody>
       {% for label, val in mort_audit.rows %}
-        <tr><td>{{ label }}</td><td class="num">{{ val }}</td></tr>
+        <tr><td>{{ label | safe }}</td><td class="num">{{ val }}</td></tr>
       {% endfor %}
     </tbody>
   </table>
@@ -404,7 +411,7 @@
     </thead>
     <tbody>
       {% for label, val in econ_audit.rows %}
-        <tr><td>{{ label }}</td><td class="num">{{ val }}</td></tr>
+        <tr><td>{{ label | safe }}</td><td class="num">{{ val }}</td></tr>
       {% endfor %}
     </tbody>
   </table>
@@ -486,39 +493,46 @@
   </p>
 
   {% for sec in methodology.sections %}
-    <h2 class="subsec">§10.{{ loop.index }} {{ sec.title }}</h2>
-    {% for p in sec.paragraphs %}
-      <p class="prose">{{ p }}</p>
-    {% endfor %}
-    {% if sec.equation %}
-      <div class="eq-row">
-        <div class="eq-main">{{ sec.equation }}</div>
-        <div class="eq-num"></div>
-      </div>
-    {% endif %}
+    <div class="meth-sec">
+      <h2 class="subsec">§10.{{ loop.index }} {{ sec.title }}</h2>
+      {% for p in sec.paragraphs %}
+        <p class="prose">{{ p | safe }}</p>
+      {% endfor %}
+      {% if sec.equation_html %}
+        <div class="eq-row">
+          <div class="eq-main">{{ sec.equation_html | safe }}</div>
+          <div class="eq-num"></div>
+        </div>
+      {% elif sec.equation %}
+        <div class="eq-row">
+          <div class="eq-main">{{ sec.equation }}</div>
+          <div class="eq-num"></div>
+        </div>
+      {% endif %}
+    </div>
   {% endfor %}
 
   <p class="table-caption"><strong>Table 12.</strong> Five-event historical heatwave mortality backtest residuals (exact production code vs. unsaturated acute β).</p>
   <table class="booktabs compact avoid-break">
     <thead>
       <tr>
-        <th style="width:27%;">Historical Event</th>
-        <th class="num" style="width:11%;">Duration</th>
-        <th class="num" style="width:12%;">Observed</th>
-        <th class="num" style="width:17%;">Unsat. Acute</th>
-        <th class="num" style="width:17%;">Prod. Saturated</th>
-        <th class="num" style="width:16%;">Science v2</th>
+        <th style="width:24%;">Historical Event</th>
+        <th class="num nw" style="width:10%;">Duration</th>
+        <th class="num nw" style="width:11%;">Observed</th>
+        <th class="num nw" style="width:18%;">Unsat. Acute</th>
+        <th class="num nw" style="width:19%;">Prod. Saturated</th>
+        <th class="num nw" style="width:18%;">Science v2</th>
       </tr>
     </thead>
     <tbody>
       {% for b in methodology.backtests %}
         <tr>
           <td>{{ b.event }} ({{ b.year }})</td>
-          <td class="num">{{ b.duration }}</td>
-          <td class="num">{{ b.observed }}</td>
-          <td class="num">{{ b.unsat }} ({{ "%+.1f"|format(b.unsatErr) }}%)</td>
-          <td class="num">{{ b.prod }} ({{ "%+.1f"|format(b.prodErr) }}%)</td>
-          <td class="num">{{ b.sciV2 }} ({{ "%+.1f"|format(b.sciV2Err) }}%)</td>
+          <td class="num nw">{{ b.duration }}</td>
+          <td class="num nw">{{ b.observed }}</td>
+          <td class="num nw">{{ b.unsat }} ({{ "%+.1f"|format(b.unsatErr) }}%)</td>
+          <td class="num nw">{{ b.prod }} ({{ "%+.1f"|format(b.prodErr) }}%)</td>
+          <td class="num nw">{{ b.sciV2 }} ({{ "%+.1f"|format(b.sciV2Err) }}%)</td>
         </tr>
       {% endfor %}
     </tbody>
@@ -528,17 +542,17 @@
   <table class="booktabs compact avoid-break">
     <thead>
       <tr>
-        <th style="width:30%;">Parameter</th>
-        <th style="width:19%;">Value</th>
-        <th style="width:35%;">Status / Source</th>
-        <th style="width:16%;">Scope</th>
+        <th style="width:27%;">Parameter</th>
+        <th style="width:24%;">Value</th>
+        <th style="width:34%;">Status / Source</th>
+        <th style="width:15%;">Scope</th>
       </tr>
     </thead>
     <tbody>
       {% for p in methodology.model_parameters %}
         <tr>
           <td>{{ p.param }}</td>
-          <td>{{ p.value }}</td>
+          <td>{{ p.value | safe }}</td>
           <td>{{ p.status }}</td>
           <td>{{ p.scope }}</td>
         </tr>
@@ -549,13 +563,13 @@
   <h1 class="sec">11. Upstream Data Lineage, References, and Reproducibility</h1>
 
   <p class="table-caption"><strong>Table 14.</strong> Upstream scientific datasets, versions, coverage, and governing licenses.</p>
-  <table class="booktabs compact avoid-break">
+  <table class="booktabs compact t14 avoid-break">
     <thead>
       <tr>
-        <th style="width:24%;">Dataset</th>
-        <th style="width:28%;">Version / Models</th>
-        <th style="width:23%;">Coverage</th>
-        <th style="width:25%;">License</th>
+        <th style="width:20%;">Dataset</th>
+        <th style="width:26%;">Version / Models</th>
+        <th style="width:30%;">Coverage</th>
+        <th style="width:24%;">License</th>
       </tr>
     </thead>
     <tbody>
@@ -573,10 +587,7 @@
   <h2 class="subsec">References</h2>
   <div class="ref-cols">
     {% for r in methodology.references %}
-      <div class="ref-item">
-        <span class="ref-idx">[{{ loop.index }}]</span>
-        <span>{{ r }}</span>
-      </div>
+      <div class="ref-item"><span class="ref-idx">[{{ loop.index }}]</span>{{ r }}</div>
     {% endfor %}
   </div>
 
@@ -587,7 +598,7 @@
       <p class="prose" style="font-size:8.4pt;margin:0 0 3pt 0;text-align:left;">
         Scan the QR code to reopen <strong>{{ short_city }}, {{ country_name }}</strong> in the interactive OpenPlanet dashboard with identical coordinates, projection horizon ({{ year }}), emission pathway ({{ ssp }}), and active adaptation sliders (+{{ active_canopy_pct }}% canopy, +{{ active_albedo_pct }}% cool roofs).
       </p>
-      <div class="id-text">{{ share_url }}</div>
+      <div class="id-text">{{ share_url_display | safe }}</div>
       <div class="id-text" style="margin-top:2pt;">
         Report ID: <span class="nowrap">{{ report_id }}</span> &middot; Engine: {{ engine_version }} &middot; License: MIT (code) / CC-BY-4.0 (NC API tier)
       </div>

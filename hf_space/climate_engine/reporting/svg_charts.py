@@ -357,28 +357,36 @@ def render_economic_channels_svg(
     width: float = COL_W,
     height: float = 104.0,
 ) -> str:
-    """Figure 7: Direct economic loss channel decomposition (annotates $0 T_mean < 13°C)."""
+    """Figure 7: Direct economic loss channel decomposition (single clean $0 label)."""
     rows = [
-        ("L_macro (Burke 2018 proxy)", macro_usd, BLUE),
-        ("L_acute (WBGT labor / infra)", acute_usd, AMBER),
-        ("Blended total (w = 0.35)", blended_usd, CHARCOAL),
+        ("L", "macro", " (Burke 2018 proxy)", macro_usd, BLUE),
+        ("L", "acute", " (WBGT labor / infra)", acute_usd, AMBER),
+        ("Blended total (w = 0.35)", "", "", blended_usd, CHARCOAL),
     ]
-    max_e = max(1.0, *(r[1] for r in rows))
-    label_w, val_w = 152.0, 96.0
+    max_e = max(1.0, *(r[3] for r in rows))
+    label_w, val_w = 154.0, 96.0
     track_w = width - label_w - val_w - 8.0
     parts: list[str] = []
-    for i, (lbl, val, col) in enumerate(rows):
+    for i, (prefix, sub, suffix, val, col) in enumerate(rows):
         y = 12 + i * 29
         bw = max(2.0, (val / max_e) * track_w) if val > 0 else 0.0
-        parts.append(f'<text x="0" y="{y + 11}" font-size="8.2" font-weight="{"600" if i == 2 else "400"}" fill="{INK}">{_esc(lbl)}</text>')
+        if sub:
+            lbl_svg = (
+                f'<text x="0" y="{y + 11}" font-size="8.2" font-family="\'STIX Two Text\',serif" fill="{INK}">'
+                f'<tspan font-style="italic">{_esc(prefix)}</tspan>'
+                f'<tspan dy="2" font-size="6.3">{_esc(sub)}</tspan>'
+                f'<tspan dy="-2" font-family="\'Source Sans 3\',sans-serif">{_esc(suffix)}</tspan></text>'
+            )
+        else:
+            lbl_svg = f'<text x="0" y="{y + 11}" font-size="8.2" font-weight="600" fill="{INK}">{_esc(prefix)}</text>'
+        parts.append(lbl_svg)
         parts.append(f'<line x1="{label_w}" y1="{y}" x2="{label_w}" y2="{y + 15}" stroke="{INK}" stroke-width="0.65"/>')
         if bw > 0:
             parts.append(f'<rect x="{label_w}" y="{y + 1}" width="{bw:.1f}" height="13" fill="{col}"/>')
             val_label = fmt_usd_compact(val)
             parts.append(f'<text x="{width - 2}" y="{y + 11}" font-size="8.2" font-family="\'STIX Two Text\',serif" font-weight="600" fill="{INK}" text-anchor="end">{val_label}</text>')
         elif i == 0:
-            parts.append(f'<text x="{label_w + 6}" y="{y + 11}" font-size="7.8" fill="{MUTED}" font-style="italic">$0 (T_mean &lt; 13°C optimum)</text>')
-            parts.append(f'<text x="{width - 2}" y="{y + 11}" font-size="8.2" font-family="\'STIX Two Text\',serif" font-weight="600" fill="{INK}" text-anchor="end">$0</text>')
+            parts.append(f'<text x="{label_w + 6}" y="{y + 11}" font-size="7.9" fill="{MUTED}" font-family="\'STIX Two Text\',serif" font-style="italic">$0 (T&#x0304; &lt; 13 °C optimum)</text>')
         else:
             parts.append(f'<text x="{width - 2}" y="{y + 11}" font-size="8.2" font-family="\'STIX Two Text\',serif" font-weight="600" fill="{INK}" text-anchor="end">$0</text>')
     return _wrap_svg(width, height, "".join(parts), "Direct Economic Loss Channel Decomposition")

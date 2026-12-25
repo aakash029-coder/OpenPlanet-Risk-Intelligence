@@ -707,8 +707,8 @@ const MapModule = React.memo(function MapModule({
       const origin = typeof window !== 'undefined' ? window.location.origin : 'https://openplanetrisk.com';
       const shareUrl = `${origin}/dashboard?${params.toString()}`;
 
-      // Dedicated hidden light-mode MapLibre dual capture (cover without hexes + H3 plate)
-      const { coverMapDataUrl, h3MapDataUrl } = await captureDualLightModePdfMaps(h3Data, { lat, lng }, 9000);
+      // Dedicated hidden light-mode MapLibre dual capture (cover without hexes + H3 plate, 4.0s cap)
+      const { coverMapDataUrl, h3MapDataUrl } = await captureDualLightModePdfMaps(h3Data, { lat, lng }, 4000);
       const h3Resolution = detectH3Resolution(h3Data);
 
       const res = await fetch('/api/export/pdf', {

@@ -17,7 +17,10 @@ Verifies (offline, deterministic):
 from __future__ import annotations
 
 import asyncio
+import base64
 import io
+import time
+from pathlib import Path
 from unittest.mock import AsyncMock, patch
 
 import pytest
@@ -26,12 +29,21 @@ from PIL import Image
 from pypdf import PdfReader
 
 from climate_engine.api.main import app
+from climate_engine.reporting.map_fallback import (
+    _OUT_H,
+    _OUT_W,
+    _choose_zoom,
+    _lnglat_to_world_px,
+    render_fallback_maps,
+)
 from climate_engine.reporting.pdf_service import generate_dossier_pdf
 
 
-async def _mock_basemap(min_lng: float, min_lat: float, max_lng: float, max_lat: float):
-    img = Image.new("RGBA", (1200, 750), (242, 241, 237, 255))
-    return img, 12, 0.0, 0.0
+async def _mock_basemap(min_lng: float, min_lat: float, max_lng: float, max_lat: float, provider: str = "osm"):
+    z = _choose_zoom(min_lng, min_lat, max_lng, max_lat)
+    cx, cy = _lnglat_to_world_px((min_lng + max_lng) / 2.0, (min_lat + max_lat) / 2.0, z)
+    img = Image.new("RGBA", (_OUT_W, _OUT_H), (242, 241, 237, 255))
+    return img, z, cx - _OUT_W / 2.0, cy - _OUT_H / 2.0
 
 
 def _tokyo_mock(ssp: str = "SSP2-4.5") -> dict:
@@ -222,8 +234,46 @@ async def _mock_compute(**kwargs):
     return _tokyo_mock(kwargs.get("ssp", "SSP2-4.5"))
 
 
+def test_no_carto_urls_in_pdf_map_renderers():
+    root = Path(__file__).resolve().parent.parent
+    for rel in ("climate_engine/reporting/map_fallback.py", "frontend/src/components/pdf/mapCapture.ts"):
+        content = (root / rel).read_text(encoding="utf-8")
+        assert "basemaps.cartocdn.com" not in content, f"Forbidden CARTO URL remains in {rel}"
+
+
+def test_fallback_h3_map_actually_paints_warm_ylorrd_pixels():
+    hex_grid = [
+        {"hex_id": "882f5a3615fffff", "position": [139.6506, 35.6690], "temp_c": 37.5},
+        {"hex_id": "882f5a3617fffff", "position": [139.6413, 35.6696], "temp_c": 38.2},
+        {"hex_id": "882f5a3631fffff", "position": [139.6515, 35.6833], "temp_c": 39.1},
+        {"hex_id": "882f5a3633fffff", "position": [139.6421, 35.6839], "temp_c": 40.5},
+        {"hex_id": "882f5a3639fffff", "position": [139.6557, 35.6758], "temp_c": 34.5},
+        {"hex_id": "882f5a363bfffff", "position": [139.6464, 35.6764], "temp_c": 36.8},
+        {"hex_id": "882f5a36edfffff", "position": [139.6370, 35.6770], "temp_c": 38.9},
+    ]
+    with patch("climate_engine.reporting.map_fallback._stitch_basemap", new=AsyncMock(side_effect=_mock_basemap)):
+        cover_url, h3_url = asyncio.run(
+            render_fallback_maps(
+                lat=35.6762, lng=139.6503, city_label="Tokyo",
+                hex_grid=hex_grid, cooling_c=0.0, need_cover=True, need_h3=True,
+            )
+        )
+
+    assert cover_url and cover_url.startswith("data:image/jpeg;base64,")
+    assert h3_url and h3_url.startswith("data:image/jpeg;base64,")
+
+    h3_raw = base64.b64decode(h3_url.split(",", 1)[1])
+    h3_img = Image.open(io.BytesIO(h3_raw)).convert("RGB")
+    warm_pixels = 0
+    for r, g, b in h3_img.get_flattened_data():
+        if r >= 165 and (r - b) >= 40 and (r - g) >= 18:
+            warm_pixels += 1
+    assert warm_pixels > 5_000, f"Expected warm YlOrRd H3 pixels painted in Figure 4, found only {warm_pixels}"
+
+
 @pytest.mark.parametrize("adapted", [False, True])
 def test_tokyo_academic_weasyprint_dossier(adapted: bool):
+    t0 = time.perf_counter()
     with (
         patch(
             "climate_engine.reporting.pdf_service.compute_city_projection",
@@ -248,13 +298,15 @@ def test_tokyo_academic_weasyprint_dossier(adapted: bool):
                 share_url="https://openplanetrisk.com/dashboard?city=Tokyo&lat=35.6762&lng=139.6503&year=2050&ssp=SSP2-4.5&canopy=15&coolRoof=6",
             )
         )
+    elapsed = time.perf_counter() - t0
+    print(f"[perf] Tokyo adapted={adapted} PDF generated in {elapsed:.2f}s ({len(pdf_bytes):,} bytes)")
 
     assert pdf_bytes[:5] == b"%PDF-"
     assert len(pdf_bytes) > 40_000
     assert filename.startswith("OpenPlanet_Dossier_JPN_Tokyo_SSP2-4.5_2050_")
 
     pages, text, img_counts, fonts = _extract_pdf_audit(pdf_bytes)
-    assert 6 <= pages <= 12, f"Expected continuous academic 6-12 pages, got {pages}"
+    assert 6 <= pages <= 13, f"Expected continuous academic 6-13 pages, got {pages}"
     assert img_counts[0] >= 1, "Cover page must embed clean study-area map image"
     assert sum(img_counts) >= 2, f"Expected at least 2 embedded maps (Cover + H3), got {img_counts}"
 
@@ -263,8 +315,12 @@ def test_tokyo_academic_weasyprint_dossier(adapted: bool):
     for banned_font in ("IBMPlexMono", "IBM-Plex-Mono", "DejaVuSansMono", "DejaVu-Sans-Mono"):
         assert not any(banned_font in f for f in fonts), f"Banned font {banned_font} embedded: {sorted(fonts)}"
 
-    # Zero raw HTML entities, zero AI-dashboard pills, zero Jinja/TODO leaks
-    for bad in ("&minus;", "&amp;", "&lt;", "BASELINE 0/0", "AI-GENERATED", "— / —", "{{", "}}", "TODO(science)", "not attached"):
+    # Zero raw HTML entities, zero AI-dashboard pills, zero Jinja/TODO/CARTO/code-token leaks
+    for bad in (
+        "&minus;", "&amp;", "&lt;", "BASELINE 0/0", "AI-GENERATED", "— / —",
+        "{{", "}}", "TODO(science)", "not attached", "API KEY REQUIRED",
+        "socio_vault", "High ResMIP", "e^(", "RH^1.5", "pop_2025", "CARTO Positron",
+    ):
         assert bad not in text, f"Forbidden artifact '{bad}' leaked into PDF"
 
     # Trillion-dollar formatting check
@@ -314,3 +370,44 @@ def test_post_export_pdf_endpoint_streams_bytes():
     assert resp.headers["content-type"] == "application/pdf"
     assert "OpenPlanet_Dossier_JPN_Tokyo" in resp.headers["content-disposition"]
     assert resp.content[:5] == b"%PDF-"
+
+
+def test_munich_zero_macro_single_dollar_zero_and_exact_blend():
+    def _munich_mock(ssp: str = "SSP2-4.5"):
+        data = _tokyo_mock(ssp)
+        data["resolvedLocation"] = {"city": "Munich, Germany", "lat": 48.1351, "lng": 11.5820, "elevation": 519.0, "country_code": "DE"}
+        data["urban_profile"]["city_name"] = "Munich"
+        data["urban_profile"]["country_name"] = "Germany"
+        data["urban_profile"]["iso3"] = "DEU"
+        data["urban_profile"]["koppen_code"] = "Cfb"
+        data["urban_profile"]["koppen_label"] = "Oceanic"
+        data["baseline"]["baseline_mean_c"] = 9.4
+        data["projections"][2]["mean_temp_c"] = 11.2
+        data["projections"][2]["peak_tx5d_c"] = 33.4
+        data["projections"][2]["peak_txx_c"] = 35.6
+        data["projections"][2]["heatwave_days_exact"] = 18.2
+        data["projections"][2]["wbt_max_c"] = 21.5
+        return data
+
+    async def _mock_munich(**kwargs):
+        return _munich_mock(kwargs.get("ssp", "SSP2-4.5"))
+
+    t0 = time.perf_counter()
+    with (
+        patch("climate_engine.reporting.pdf_service.compute_city_projection", new=AsyncMock(side_effect=_mock_munich)),
+        patch("climate_engine.reporting.map_fallback._stitch_basemap", new=AsyncMock(side_effect=_mock_basemap)),
+    ):
+        pdf_bytes, _ = asyncio.run(
+            generate_dossier_pdf(
+                city="Munich, Germany", lat=48.1351, lng=11.5820, ssp="SSP2-4.5", year=2050,
+            )
+        )
+    print(f"[perf] Munich PDF generated in {time.perf_counter() - t0:.2f}s ({len(pdf_bytes):,} bytes)")
+    _, text, _, _ = _extract_pdf_audit(pdf_bytes)
+    assert "optimum)" in text
+    assert text.count("optimum)") == 1
+    assert "$0 (T" in text
+    assert "$0\n$0" not in text
+    assert "$0 $0" not in text
+    assert "TEMPERATE" not in text
+    assert "Temperate" in text

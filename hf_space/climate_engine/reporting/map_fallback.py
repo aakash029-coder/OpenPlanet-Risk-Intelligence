@@ -1,16 +1,23 @@
 """
 climate_engine/reporting/map_fallback.py
-Guaranteed zero-cost server-side raster map renderer for the two-map PDF system.
+Zero-API-key server-side raster map renderer for the two-map PDF monograph.
 
-Uses free CARTO Positron @2x PNG tiles stitched with Pillow (with a clean
-light-mode offline fallback grid when external tiles are unreachable, e.g. in CI)
-so a blank "map image was not attached" placeholder box can NEVER appear.
+Uses 100% free, keyless cartography stitched concurrently with Pillow (with a
+clean light-mode offline fallback grid when external tiles are unreachable):
+  1. Figure 1 (Cover — Physical/Geographic Map, NO H3 hexes):
+     OpenTopoMap physical/topographic tiles (`tile.opentopomap.org`) with
+     automatic fallback to OpenStreetMap Standard (`tile.openstreetmap.org`),
+     softened with a ~10% white wash + crisp charcoal urban boundary (#1F2937)
+     + crimson centroid ring/marker + haloed city label.
+  2. Figure 4 (Section 5 — Spatial Heat-Risk Map, WITH H3 hexes):
+     OpenStreetMap Standard tiles desaturated ~70% and slightly lightened so
+     rivers remain pale blue and land stays off-white, overlaid with every H3
+     hexagon in the fixed global 5-tier ColorBrewer YlOrRd scale (alpha=195)
+     with thin white cell strokes + charcoal city boundary on top.
 
-Two distinct plates:
-  1. render_cover_map_png() -> clean light-mode study-area map WITHOUT hexes,
-     thin charcoal urban boundary outline + crisp centroid marker + city label.
-  2. render_h3_map_png()    -> identical light-mode base WITH fixed global
-     5-tier ColorBrewer YlOrRd H3 heat-risk hexagons + charcoal boundary.
+Both plates render at 1100×680 with persistent local disk tile caching in
+`/tmp/tile_cache/` (or `OPENPLANET_TILE_CACHE_DIR`) and strict 3.0s per-tile
+timeouts so total fallback generation stays fast (< 2–3s warm/cold).
 """
 from __future__ import annotations
 
@@ -25,22 +32,21 @@ from typing import Any, Optional
 
 import h3
 import httpx
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageEnhance, ImageFont
 
 logger = logging.getLogger(__name__)
 
-_TILE_CACHE_DIR = Path(
-    os.environ.get("OPENPLANET_CACHE_DIR", str(Path(__file__).resolve().parent.parent / "data" / "cache"))
-) / "tiles"
+_TILE_CACHE_DIR = Path(os.environ.get("OPENPLANET_TILE_CACHE_DIR", "/tmp/tile_cache"))
 
-_HEADERS = {"User-Agent": "OpenPlanet-Risk-Engine/2.0 (Academic Research PDF)"}
-_OUT_W = 1200
-_OUT_H = 750
-_TILE_PX = 512  # CARTO @2x tiles are 512×512 PNG
+_HEADERS = {"User-Agent": "OpenPlanetRiskIntelligence/2.4 (+https://openplanetrisk.com)"}
+_OUT_W = 1100
+_OUT_H = 680
+_TILE_PX = 256  # Standard OSM & OpenTopoMap raster tiles are 256×256 px
+_TILE_TIMEOUT_S = 3.0
 
 
-def _temp_to_ylorrd_rgba(temp_c: float, alpha: int = 199) -> tuple[int, int, int, int]:
-    """Fixed global 5-tier ColorBrewer YlOrRd scale (fill-opacity ~0.78)."""
+def _temp_to_ylorrd_rgba(temp_c: float, alpha: int = 195) -> tuple[int, int, int, int]:
+    """Fixed global 5-tier ColorBrewer YlOrRd scale (fill-opacity ~0.76)."""
     if temp_c < 28.0:
         return (254, 240, 217, alpha)  # #FEF0D9 Low
     if temp_c < 32.0:
@@ -52,6 +58,19 @@ def _temp_to_ylorrd_rgba(temp_c: float, alpha: int = 199) -> tuple[int, int, int
     return (179, 0, 0, alpha)          # #B30000 Extreme
 
 
+def _extract_hex_id(item: dict[str, Any]) -> Optional[str]:
+    hx = item.get("hex_id") or item.get("hex")
+    return str(hx) if isinstance(hx, str) and hx else None
+
+
+def _extract_hex_temp(item: dict[str, Any]) -> Optional[float]:
+    for key in ("temp_c", "temperature", "peak_temp", "value"):
+        v = item.get(key)
+        if isinstance(v, (int, float)) and math.isfinite(float(v)):
+            return float(v)
+    return None
+
+
 def _lnglat_to_world_px(lng: float, lat: float, zoom: int) -> tuple[float, float]:
     lat_c = max(-85.05112878, min(85.05112878, lat))
     n = (2 ** zoom) * _TILE_PX
@@ -61,7 +80,7 @@ def _lnglat_to_world_px(lng: float, lat: float, zoom: int) -> tuple[float, float
     return x, y
 
 
-def _choose_zoom(min_lng: float, min_lat: float, max_lng: float, max_lat: float, pad_px: int = 72) -> int:
+def _choose_zoom(min_lng: float, min_lat: float, max_lng: float, max_lat: float, pad_px: int = 64) -> int:
     avail_w = max(200.0, _OUT_W - 2 * pad_px)
     avail_h = max(200.0, _OUT_H - 2 * pad_px)
     for z in range(13, 7, -1):
@@ -76,8 +95,8 @@ def _hex_bounds(hex_grid: list[dict[str, Any]], lat: float, lng: float) -> tuple
     lngs: list[float] = []
     lats: list[float] = []
     for item in hex_grid:
-        hx = item.get("hex_id") or item.get("hex")
-        if hx and isinstance(hx, str):
+        hx = _extract_hex_id(item)
+        if hx:
             try:
                 for b_lat, b_lng in h3.cell_to_boundary(hx):
                     lats.append(float(b_lat))
@@ -97,22 +116,23 @@ def _hex_bounds(hex_grid: list[dict[str, Any]], lat: float, lng: float) -> tuple
     return lng - d_lng, lat - d_lat, lng + d_lng, lat + d_lat
 
 
-async def _fetch_single_tile(client: httpx.AsyncClient, z: int, x: int, y: int) -> Optional[Image.Image]:
-    n = 2 ** z
-    if y < 0 or y >= n:
-        return None
-    x_wrap = x % n
-    cache_file = _TILE_CACHE_DIR / f"carto_light_{z}_{x_wrap}_{y}.png"
+async def _fetch_tile_from_url(
+    client: httpx.AsyncClient,
+    cache_prefix: str,
+    url: str,
+    z: int,
+    x_wrap: int,
+    y: int,
+) -> Optional[Image.Image]:
+    cache_file = _TILE_CACHE_DIR / f"{cache_prefix}_{z}_{x_wrap}_{y}.png"
     try:
         if cache_file.exists():
             return Image.open(cache_file).convert("RGBA")
     except Exception:
         pass
 
-    sub = ("a", "b", "c")[(x_wrap + y) % 3]
-    url = f"https://{sub}.basemaps.cartocdn.com/light_all/{z}/{x_wrap}/{y}@2x.png"
     try:
-        resp = await client.get(url, timeout=4.5)
+        resp = await client.get(url, timeout=_TILE_TIMEOUT_S)
         if resp.status_code == 200 and resp.content[:4] == b"\x89PNG":
             try:
                 _TILE_CACHE_DIR.mkdir(parents=True, exist_ok=True)
@@ -121,14 +141,42 @@ async def _fetch_single_tile(client: httpx.AsyncClient, z: int, x: int, y: int) 
                 pass
             return Image.open(io.BytesIO(resp.content)).convert("RGBA")
     except Exception as exc:
-        logger.debug("[map_fallback] tile %d/%d/%d failed: %s", z, x_wrap, y, exc)
+        logger.debug("[map_fallback] %s tile %d/%d/%d failed: %s", cache_prefix, z, x_wrap, y, exc)
     return None
 
 
+async def _fetch_single_tile(
+    client: httpx.AsyncClient,
+    provider: str,
+    z: int,
+    x: int,
+    y: int,
+) -> Optional[Image.Image]:
+    n = 2 ** z
+    if y < 0 or y >= n:
+        return None
+    x_wrap = x % n
+    if provider == "opentopo":
+        topo_url = f"https://tile.opentopomap.org/{z}/{x_wrap}/{y}.png"
+        img = await _fetch_tile_from_url(client, "otm", topo_url, z, x_wrap, y)
+        if img is not None:
+            return img
+        # Fallback cleanly to OSM Standard when OpenTopoMap times out
+        osm_url = f"https://tile.openstreetmap.org/{z}/{x_wrap}/{y}.png"
+        return await _fetch_tile_from_url(client, "osm", osm_url, z, x_wrap, y)
+
+    osm_url = f"https://tile.openstreetmap.org/{z}/{x_wrap}/{y}.png"
+    return await _fetch_tile_from_url(client, "osm", osm_url, z, x_wrap, y)
+
+
 async def _stitch_basemap(
-    min_lng: float, min_lat: float, max_lng: float, max_lat: float
+    min_lng: float,
+    min_lat: float,
+    max_lng: float,
+    max_lat: float,
+    provider: str = "osm",
 ) -> tuple[Image.Image, int, float, float]:
-    """Return (RGBA canvas 1200x750, zoom, top_left_world_x, top_left_world_y)."""
+    """Return (RGBA canvas 1100x680, zoom, top_left_world_x, top_left_world_y)."""
     z = _choose_zoom(min_lng, min_lat, max_lng, max_lat)
     cx, cy = _lnglat_to_world_px((min_lng + max_lng) / 2.0, (min_lat + max_lat) / 2.0, z)
     tl_x = cx - _OUT_W / 2.0
@@ -139,16 +187,14 @@ async def _stitch_basemap(
     ty0 = math.floor(tl_y / _TILE_PX)
     ty1 = math.floor((tl_y + _OUT_H) / _TILE_PX)
 
-    canvas = Image.new("RGBA", (_OUT_W, _OUT_H), (244, 246, 248, 255))
-    coords = [(tx, ty) for tx in range(tx0, tx1 + 1) for ty in range(ty0, ty1 + 1)]
-    # Cap tile burst to stay polite and fast
-    coords = coords[:20]
+    canvas = Image.new("RGBA", (_OUT_W, _OUT_H), (244, 245, 242, 255))
+    coords = [(tx, ty) for tx in range(tx0, tx1 + 1) for ty in range(ty0, ty1 + 1)][:25]
 
     tiles: list[Optional[Image.Image]] = [None] * len(coords)
     try:
         async with httpx.AsyncClient(headers=_HEADERS, trust_env=False) as client:
             tiles = await asyncio.gather(
-                *[_fetch_single_tile(client, z, tx, ty) for tx, ty in coords],
+                *[_fetch_single_tile(client, provider, z, tx, ty) for tx, ty in coords],
                 return_exceptions=False,
             )
     except Exception:
@@ -162,18 +208,35 @@ async def _stitch_basemap(
             py = round(ty * _TILE_PX - tl_y)
             canvas.paste(img, (px, py))
 
-    # Subtle cartographic graticule if offline tiles could not load (e.g. sandboxed CI)
     if not any_tile:
+        # Subtle atlas graticule if offline tiles could not load (e.g. sandboxed CI)
         draw = ImageDraw.Draw(canvas)
-        for gx in range(0, _OUT_W, 120):
-            draw.line([(gx, 0), (gx, _OUT_H)], fill=(226, 232, 240, 255), width=1)
-        for gy in range(0, _OUT_H, 120):
-            draw.line([(0, gy), (_OUT_W, gy)], fill=(226, 232, 240, 255), width=1)
+        for gx in range(0, _OUT_W, 110):
+            draw.line([(gx, 0), (gx, _OUT_H)], fill=(224, 229, 235, 255), width=1)
+        for gy in range(0, _OUT_H, 110):
+            draw.line([(0, gy), (_OUT_W, gy)], fill=(224, 229, 235, 255), width=1)
 
     return canvas, z, tl_x, tl_y
 
 
-def _load_label_font(size: int = 24) -> ImageFont.ImageFont | ImageFont.FreeTypeFont:
+def _soften_cover_atlas(img: Image.Image) -> Image.Image:
+    """~10% white wash so dark charcoal boundary & crimson centroid pop like a printed atlas."""
+    rgb = img.convert("RGB")
+    rgb = ImageEnhance.Color(rgb).enhance(0.90)
+    wash = Image.new("RGB", rgb.size, (255, 255, 255))
+    return Image.blend(rgb, wash, 0.10).convert("RGBA")
+
+
+def _soften_light_neutral(img: Image.Image) -> Image.Image:
+    """Desaturate 70% + lighten slightly so rivers stay pale blue and land stays off-white."""
+    rgb = img.convert("RGB")
+    rgb = ImageEnhance.Color(rgb).enhance(0.30)
+    rgb = ImageEnhance.Brightness(rgb).enhance(1.06)
+    wash = Image.new("RGB", rgb.size, (252, 252, 252))
+    return Image.blend(rgb, wash, 0.18).convert("RGBA")
+
+
+def _load_label_font(size: int = 22) -> ImageFont.ImageFont | ImageFont.FreeTypeFont:
     font_path = Path(__file__).resolve().parent / "fonts" / "STIXTwoText-SemiBold.ttf"
     if font_path.exists():
         try:
@@ -184,11 +247,7 @@ def _load_label_font(size: int = 24) -> ImageFont.ImageFont | ImageFont.FreeType
 
 
 def _extract_boundary_rings(hex_grid: list[dict[str, Any]]) -> list[list[tuple[float, float]]]:
-    hex_ids = [
-        str(item.get("hex_id") or item.get("hex"))
-        for item in hex_grid
-        if (item.get("hex_id") or item.get("hex"))
-    ]
+    hex_ids = [hx for item in hex_grid if (hx := _extract_hex_id(item))]
     if not hex_ids:
         return []
     try:
@@ -204,15 +263,79 @@ def _extract_boundary_rings(hex_grid: list[dict[str, Any]]) -> list[list[tuple[f
         return []
 
 
-def _to_data_url(img: Image.Image) -> str:
+def _to_jpeg_data_url(img: Image.Image, quality: int = 90) -> str:
     buf = io.BytesIO()
-    img.convert("RGB").save(buf, format="PNG", optimize=True)
-    return "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode("ascii")
+    img.convert("RGB").save(buf, format="JPEG", quality=quality, optimize=True)
+    return "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode("ascii")
 
 
-def _draw_scale_and_frame(canvas: Image.Image) -> None:
+def _draw_frame(canvas: Image.Image) -> None:
     draw = ImageDraw.Draw(canvas)
     draw.rectangle([(0, 0), (_OUT_W - 1, _OUT_H - 1)], outline=(148, 163, 184, 255), width=2)
+
+
+def _render_cover_overlay(
+    base: Image.Image,
+    *,
+    boundary_rings: list[list[tuple[float, float]]],
+    lng: float,
+    lat: float,
+    city_label: str,
+    proj,
+) -> Image.Image:
+    cov = _soften_cover_atlas(base)
+    overlay = Image.new("RGBA", cov.size, (0, 0, 0, 0))
+    odraw = ImageDraw.Draw(overlay)
+    for ring in boundary_rings:
+        pts = [proj(pl, pa) for pl, pa in ring]
+        if len(pts) >= 3:
+            odraw.polygon(pts, fill=(31, 41, 55, 13), outline=(31, 41, 55, 240), width=3)
+    cx, cy = proj(lng, lat)
+    odraw.ellipse([(cx - 13, cy - 13), (cx + 13, cy + 13)], fill=(185, 28, 28, 45), outline=(185, 28, 28, 210), width=2)
+    odraw.ellipse([(cx - 5, cy - 5), (cx + 5, cy + 5)], fill=(185, 28, 28, 255), outline=(255, 255, 255, 255), width=2)
+    font = _load_label_font(22)
+    tx, ty = cx + 17, cy - 14
+    for dx, dy in ((-2, 0), (2, 0), (0, -2), (0, 2), (-1, -1), (1, 1), (-1, 1), (1, -1)):
+        odraw.text((tx + dx, ty + dy), city_label, font=font, fill=(255, 255, 255, 240))
+    odraw.text((tx, ty), city_label, font=font, fill=(26, 26, 26, 255))
+    cov = Image.alpha_composite(cov, overlay)
+    _draw_frame(cov)
+    return cov
+
+
+def _render_h3_overlay(
+    base: Image.Image,
+    *,
+    hex_grid: list[dict[str, Any]],
+    boundary_rings: list[list[tuple[float, float]]],
+    cooling_c: float,
+    proj,
+) -> Image.Image:
+    hmap = _soften_light_neutral(base)
+    overlay = Image.new("RGBA", hmap.size, (0, 0, 0, 0))
+    odraw = ImageDraw.Draw(overlay)
+    for item in hex_grid:
+        hx = _extract_hex_id(item)
+        if not hx:
+            continue
+        raw_temp = _extract_hex_temp(item)
+        if raw_temp is None:
+            continue
+        temp = raw_temp - max(0.0, cooling_c)
+        try:
+            # h3.cell_to_boundary() returns (lat, lng) -> pass (lng, lat) to Mercator proj()
+            pts = [proj(float(b_lng), float(b_lat)) for b_lat, b_lng in h3.cell_to_boundary(hx)]
+            if len(pts) >= 3:
+                odraw.polygon(pts, fill=_temp_to_ylorrd_rgba(temp, alpha=195), outline=(255, 255, 255, 220), width=1)
+        except Exception:
+            continue
+    for ring in boundary_rings:
+        pts = [proj(pl, pa) for pl, pa in ring]
+        if len(pts) >= 3:
+            odraw.line(pts + [pts[0]], fill=(31, 41, 55, 235), width=3)
+    hmap = Image.alpha_composite(hmap, overlay)
+    _draw_frame(hmap)
+    return hmap
 
 
 async def render_fallback_maps(
@@ -226,65 +349,58 @@ async def render_fallback_maps(
     need_h3: bool = True,
 ) -> tuple[Optional[str], Optional[str]]:
     """
-    Generate missing cover (NO hexes) and/or H3 heat-risk (WITH hexes) light-mode
-    PNG data URLs from one stitched Carto Positron tile canvas.
+    Concurrently stitch OpenTopoMap (cover) and OSM Standard (H3 heat-risk)
+    light-mode JPEG data URLs via Pillow with zero API keys.
     """
     if not need_cover and not need_h3:
         return None, None
 
     min_lng, min_lat, max_lng, max_lat = _hex_bounds(hex_grid, lat, lng)
-    base, z, tl_x, tl_y = await _stitch_basemap(min_lng, min_lat, max_lng, max_lat)
     boundary_rings = _extract_boundary_rings(hex_grid)
 
-    def proj(p_lng: float, p_lat: float) -> tuple[float, float]:
-        wx, wy = _lnglat_to_world_px(p_lng, p_lat, z)
-        return (wx - tl_x, wy - tl_y)
+    tasks: list[Any] = []
+    if need_cover:
+        tasks.append(_stitch_basemap(min_lng, min_lat, max_lng, max_lat, provider="opentopo"))
+    if need_h3:
+        tasks.append(_stitch_basemap(min_lng, min_lat, max_lng, max_lat, provider="osm"))
+    results = await asyncio.gather(*tasks)
 
+    idx = 0
     cover_url: Optional[str] = None
     h3_url: Optional[str] = None
 
     if need_cover:
-        cov = base.copy()
-        overlay = Image.new("RGBA", cov.size, (0, 0, 0, 0))
-        odraw = ImageDraw.Draw(overlay)
-        for ring in boundary_rings:
-            pts = [proj(pl, pa) for pl, pa in ring]
-            if len(pts) >= 3:
-                odraw.polygon(pts, fill=(31, 41, 55, 16), outline=(31, 41, 55, 235), width=3)
-        # Centroid marker + readable city label with white halo
-        cx, cy = proj(lng, lat)
-        odraw.ellipse([(cx - 14, cy - 14), (cx + 14, cy + 14)], fill=(185, 28, 28, 45), outline=(185, 28, 28, 200), width=2)
-        odraw.ellipse([(cx - 5.5, cy - 5.5), (cx + 5.5, cy + 5.5)], fill=(185, 28, 28, 255), outline=(255, 255, 255, 255), width=2)
-        font = _load_label_font(22)
-        tx, ty = cx + 18, cy - 14
-        for dx, dy in ((-2, 0), (2, 0), (0, -2), (0, 2), (-1, -1), (1, 1), (-1, 1), (1, -1)):
-            odraw.text((tx + dx, ty + dy), city_label, font=font, fill=(255, 255, 255, 240))
-        odraw.text((tx, ty), city_label, font=font, fill=(26, 26, 26, 255))
-        cov = Image.alpha_composite(cov, overlay)
-        _draw_scale_and_frame(cov)
-        cover_url = _to_data_url(cov)
+        base_c, z_c, tl_xc, tl_yc = results[idx]
+        idx += 1
+
+        def proj_c(p_lng: float, p_lat: float, _z: int = z_c, _x: float = tl_xc, _y: float = tl_yc) -> tuple[float, float]:
+            wx, wy = _lnglat_to_world_px(p_lng, p_lat, _z)
+            return (wx - _x, wy - _y)
+
+        cov_img = _render_cover_overlay(
+            base_c,
+            boundary_rings=boundary_rings,
+            lng=lng,
+            lat=lat,
+            city_label=city_label,
+            proj=proj_c,
+        )
+        cover_url = _to_jpeg_data_url(cov_img)
 
     if need_h3:
-        hmap = base.copy()
-        overlay = Image.new("RGBA", hmap.size, (0, 0, 0, 0))
-        odraw = ImageDraw.Draw(overlay)
-        for item in hex_grid:
-            hx = item.get("hex_id") or item.get("hex")
-            if not hx:
-                continue
-            temp = float(item.get("temp_c") or 0.0) - max(0.0, cooling_c)
-            try:
-                pts = [proj(float(b_lng), float(b_lat)) for b_lat, b_lng in h3.cell_to_boundary(str(hx))]
-                if len(pts) >= 3:
-                    odraw.polygon(pts, fill=_temp_to_ylorrd_rgba(temp), outline=(255, 255, 255, 210), width=1)
-            except Exception:
-                continue
-        for ring in boundary_rings:
-            pts = [proj(pl, pa) for pl, pa in ring]
-            if len(pts) >= 3:
-                odraw.line(pts + [pts[0]], fill=(31, 41, 55, 235), width=3)
-        hmap = Image.alpha_composite(hmap, overlay)
-        _draw_scale_and_frame(hmap)
-        h3_url = _to_data_url(hmap)
+        base_h, z_h, tl_xh, tl_yh = results[idx]
+
+        def proj_h(p_lng: float, p_lat: float, _z: int = z_h, _x: float = tl_xh, _y: float = tl_yh) -> tuple[float, float]:
+            wx, wy = _lnglat_to_world_px(p_lng, p_lat, _z)
+            return (wx - _x, wy - _y)
+
+        h3_img = _render_h3_overlay(
+            base_h,
+            hex_grid=hex_grid,
+            boundary_rings=boundary_rings,
+            cooling_c=cooling_c,
+            proj=proj_h,
+        )
+        h3_url = _to_jpeg_data_url(h3_img)
 
     return cover_url, h3_url

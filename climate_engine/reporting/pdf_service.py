@@ -21,6 +21,7 @@ from pathlib import Path
 from typing import Any, Optional
 
 from jinja2 import Environment, FileSystemLoader, select_autoescape
+from markupsafe import Markup
 
 from climate_engine.api.compute import compute_city_projection
 from climate_engine.api.physics.climate_intelligence import (
@@ -72,8 +73,9 @@ def load_canonical_methodology() -> dict[str, Any]:
 
 
 def _sanitize_methodology_for_pdf(methodology: dict[str, Any]) -> dict[str, Any]:
-    """Deep-copy methodology and replace internal TODO(science) markers with reader-facing prose."""
+    """Deep-copy methodology and apply authentic academic HTML math + clean prose."""
     cleaned = copy.deepcopy(methodology)
+
     for row in cleaned.get("model_parameters") or []:
         status = str(row.get("status") or "")
         if "TODO(science)" in status:
@@ -83,11 +85,91 @@ def _sanitize_methodology_for_pdf(methodology: dict[str, Any]) -> dict[str, Any]
                 if tail
                 else "Assumed parameter (calibration pending)"
             )
+        val = str(row.get("value") or "")
+        if "T_mean" in val:
+            row["value"] = val.replace("T_mean", "<i>T</i><sub>mean</sub>")
+        row["value"] = row["value"].replace("8°C", "8 °C").replace("6°C", "6 °C")
+
+    # Authentic HTML academic equations (zero raw ASCII ^ or _)
+    eq_map = {
+        "01": (
+            "Δ<i>T</i><sub class='rm'>SSP</sub>(<i>y</i>) = "
+            "Δ<i>T</i><sub class='rm'>HighResMIP</sub>(<i>y</i>) · "
+            "(Δ<i>T</i><sub class='rm'>global,SSP</sub> / Δ<i>T</i><sub class='rm'>global,SSP5-8.5</sub>)"
+        ),
+        "02": (
+            "<span class='eq-line'><i>D</i> = <i>P</i> · (<i>DR</i> / 1000) · (<i>HW</i> / 365) · "
+            "min((exp(0.0801 · Δ<i>T</i><sub>eff</sub>) − 1) / <i>RR</i>, 0.35) · <i>V</i></span>"
+            "<span class='eq-line eq-sub'>where Δ<i>T</i><sub>eff</sub> = 6(1 − exp(−Δ<i>T</i> / 6))</span>"
+        ),
+        "03": (
+            "<i>L</i> = max(<i>L</i><sub>macro</sub>, <i>L</i><sub>acute</sub>) "
+            "+ 0.35 · min(<i>L</i><sub>macro</sub>, <i>L</i><sub>acute</sub>)"
+        ),
+        "04": (
+            "<span class='eq-line'><i>T</i><sub>w</sub> = <i>T</i> · atan(0.151977√(<i>RH</i> + 8.313659)) "
+            "+ atan(<i>T</i> + <i>RH</i>) − atan(<i>RH</i> − 1.676331)</span>"
+            "<span class='eq-line eq-sub'>+ 0.00391838 · <i>RH</i><sup>3/2</sup> · "
+            "atan(0.023101 · <i>RH</i>) − 4.686035</span>"
+        ),
+    }
+
+    prose_replacements: tuple[tuple[str, str], ...] = (
+        ("ΔT_SSP / ΔT_SSP5-8.5", "Δ<i>T</i><sub class='rm'>SSP</sub> / Δ<i>T</i><sub class='rm'>SSP5-8.5</sub>"),
+        ("socio_vault.json pct_over65", "UN WPP / Socioeconomic Vault age-65+ share"),
+        ("fallback_estimated", "demographic fallback estimate"),
+        ("wb_nom_gdp_usd / wb_ppp_2020_2017int", "World Bank nominal USD / 2020 PPP ratio"),
+        ("pop_2025", "2025 urban population"),
+        ("T_mean", "<i>T</i><sub>mean</sub>"),
+        ("T_min", "<i>T</i><sub>min</sub>"),
+        ("HW_days", "<i>HW</i>"),
+        ("WBGT_shade", "WBGT<sub>shade</sub>"),
+        ("L_macro", "<i>L</i><sub>macro</sub>"),
+        ("L_acute", "<i>L</i><sub>acute</sub>"),
+        (
+            "scripts/backtest_production_model.py → docs/production_backtest_report.json",
+            "reproducible backtest script (production backtest report)",
+        ),
+        ("High ResMIP", "HighResMIP"),
+    )
+
+    for sec in cleaned.get("sections") or []:
+        sec_num = str(sec.get("num") or "")
+        if sec_num in eq_map:
+            sec["equation_html"] = eq_map[sec_num]
+        new_ps: list[str] = []
+        for p in sec.get("paragraphs") or []:
+            txt = str(p)
+            for old, new in prose_replacements:
+                txt = txt.replace(old, new)
+            new_ps.append(txt)
+        sec["paragraphs"] = new_ps
+
+    # Ensure Table 14 accurately credits OpenFreeMap / OpenTopoMap alongside OSM
+    for ds in cleaned.get("upstream_datasets") or []:
+        if "OpenStreetMap" in str(ds.get("dataset") or ""):
+            ds["scope"] = "Admin boundaries, physical & light basemaps, hex spatial index"
+            ds["license"] = "ODbL 1.0 (OSM) / OpenFreeMap / OpenTopoMap (CC-BY-SA) / Apache-2.0 (H3)"
+
     return cleaned
 
 
-def _valid_png_data_url(val: Optional[str]) -> Optional[str]:
-    if isinstance(val, str) and val.startswith("data:image/png;base64,") and len(val) > 1000:
+def _format_share_url_html(url: str) -> Markup:
+    """Break cleanly before '?' so there is never an orphan '?' at end of line 1."""
+    from html import escape
+
+    if "?" not in url:
+        return Markup(escape(url))
+    base, query = url.split("?", 1)
+    # Insert subtle break opportunities at '&' rather than right after '?'
+    query_html = escape(query).replace("&amp;", "<wbr />&amp;")
+    return Markup(f"{escape(base)}<br />?{query_html}")
+
+
+def _valid_map_data_url(val: Optional[str]) -> Optional[str]:
+    if not isinstance(val, str) or len(val) <= 2000:
+        return None
+    if val.startswith("data:image/jpeg;base64,") or val.startswith("data:image/png;base64,"):
         return val
     return None
 
@@ -331,6 +413,7 @@ def _render_pdf_sync(html_str: str) -> bytes:
 def _format_audit_tables(
     *,
     base_proj: dict[str, Any],
+    fallback_audit: dict[str, Any],
     pop: int,
     gdp: float,
     death_rate: float,
@@ -339,33 +422,40 @@ def _format_audit_tables(
     built_pct: Optional[float],
     rh_p95: float,
 ) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any]]:
-    at = base_proj.get("audit_trail") or {}
+    at = base_proj.get("audit_trail") or fallback_audit or {}
     m = at.get("mortality") or {}
     mv = m.get("variables") or {}
     vc = mv.get("V_components") or {}
 
+    raw_age_src = str(mv.get("pct_over65_source") or "").strip()
+    age_src_map = {
+        "socio_vault": "UN WPP / Socioeconomic Vault",
+        "fallback_estimated": "Demographic Fallback Estimate",
+    }
+    age_src_display = age_src_map.get(raw_age_src, raw_age_src)
+
     mort_rows: list[tuple[str, str]] = [
-        ("Population (P)", f"{pop:,}"),
-        ("Crude death rate (DR / 1,000)", f"{float(mv.get('DR', death_rate)):.3f}"),
-        ("Heatwave days (HW exact)", f"{float(base_proj.get('heatwave_days_exact') or mv.get('HW') or base_proj.get('heatwave_days') or 0):.2f} d/yr"),
-        ("Raw excess ΔT above P95", f"{float(mv.get('temp_excess_c', max(0.0, float(base_proj.get('peak_tx5d_c', 0)) - p95))):.2f} °C"),
-        ("Saturated excess ΔT_eff (S = 6.0 °C)", f"{float(mv.get('temp_excess_effective_c', 0)):.3f} °C"),
-        ("Relative risk (RR, β = 0.0801)", f"{float(mv.get('RR', 1.0)):.4f}"),
-        ("Attributable fraction (AF)", f"{float(mv.get('AF', 0.0)):.4f} ({float(mv.get('AF', 0.0)) * 100:.2f}%)"),
-        ("Composite vulnerability (V)", f"{float(mv.get('V', 1.0)):.4f}"),
+        ("Population (<i>P</i>)", f"{pop:,}"),
+        ("Crude death rate (<i>DR</i> / 1,000)", f"{float(mv.get('DR', death_rate)):.3f}"),
+        ("Heatwave days (<i>HW</i> exact)", f"{float(base_proj.get('heatwave_days_exact') or mv.get('HW') or base_proj.get('heatwave_days') or 0):.2f} d/yr"),
+        ("Raw excess Δ<i>T</i> above P95", f"{float(mv.get('temp_excess_c', max(0.0, float(base_proj.get('peak_tx5d_c', 0)) - p95))):.2f} °C"),
+        ("Saturated excess Δ<i>T</i><sub>eff</sub> (<i>S</i> = 6.0 °C)", f"{float(mv.get('temp_excess_effective_c', 0)):.3f} °C"),
+        ("Relative risk (<i>RR</i>, β = 0.0801)", f"{float(mv.get('RR', 1.0)):.4f}"),
+        ("Attributable fraction (<i>AF</i>)", f"{float(mv.get('AF', 0.0)):.4f} ({float(mv.get('AF', 0.0)) * 100:.2f}%)"),
+        ("Composite vulnerability (<i>V</i>)", f"{float(mv.get('V', 1.0)):.4f}"),
     ]
     if mv.get("regime_acclim_mult") is not None:
         mort_rows.append(("Regime acclimatization multiplier", f"{float(mv['regime_acclim_mult']):.3f}×"))
     if mv.get("hdi_capacity_mult") is not None:
         mort_rows.append(("HDI capacity modifier", f"{float(mv['hdi_capacity_mult']):.3f}×"))
     if vc.get("gdp_ac_factor") is not None:
-        mort_rows.append(("V component: AC / wealth", f"{float(vc['gdp_ac_factor']):.3f}"))
+        mort_rows.append(("<i>V</i> component: AC / wealth", f"{float(vc['gdp_ac_factor']):.3f}"))
     if vc.get("demographic_elderly_factor") is not None:
-        mort_rows.append(("V component: elderly share", f"{float(vc['demographic_elderly_factor']):.3f}"))
+        mort_rows.append(("<i>V</i> component: elderly share", f"{float(vc['demographic_elderly_factor']):.3f}"))
     if vc.get("healthcare_capacity_factor") is not None:
-        mort_rows.append(("V component: healthcare capacity", f"{float(vc['healthcare_capacity_factor']):.3f}"))
-    if mv.get("pct_over65_source"):
-        mort_rows.append(("Age 65+ source", str(mv["pct_over65_source"])))
+        mort_rows.append(("<i>V</i> component: healthcare capacity", f"{float(vc['healthcare_capacity_factor']):.3f}"))
+    if age_src_display:
+        mort_rows.append(("Age 65+ source", age_src_display))
     mort_rows.append(("Engine attributable deaths", f"{int(m.get('result', base_proj.get('attributable_deaths', 0))):,} / yr"))
 
     t_mean = float(base_proj.get("mean_temp_c") or 0.0)
@@ -384,17 +474,26 @@ def _format_audit_tables(
     else:
         branch_lbl = "Science v2 hybrid (Burke + WBGT)"
 
+    regime_raw = str(eb.get("regime", "TEMPERATE"))
+    regime_display = regime_raw.replace("_", " ").title()
+
+    # Exact-dollar reconciliation: display L_macro, L_acute, and Blended total from the SAME evaluation
+    l_macro_exact = float(eb["l_macro_usd"])
+    l_acute_exact = float(eb["l_acute_raw_usd"])
+    w_blend = float(eb["blend_weight"])
+    blended_exact = float(eb["total_loss_usd"])
+
     econ_rows: list[tuple[str, str]] = [
         ("Active economic branch", branch_lbl),
-        ("Climate regime", str(eb.get("regime", "TEMPERATE"))),
-        ("L_macro (Burke 2018 proxy)", f"${round(float(eb['l_macro_usd'])):,}"),
-        ("L_acute (WBGT / infra max)", f"${round(float(eb['l_acute_raw_usd'])):,}"),
-        ("L_labor (Dunne/Kjellstrom)", f"${round(float(eb['l_labor_usd'])):,}"),
+        ("Climate regime", regime_display),
+        ("<i>L</i><sub>macro</sub> (Burke 2018 proxy)", f"${round(l_macro_exact):,}"),
+        ("<i>L</i><sub>acute</sub> (WBGT / infra max)", f"${round(l_acute_exact):,}"),
+        ("<i>L</i><sub>labor</sub> (Dunne/Kjellstrom)", f"${round(float(eb['l_labor_usd'])):,}"),
         ("Infrastructure shock sub-term", f"${round(float(eb['l_infra_usd'])):,}"),
-        ("Anti-double-counting weight (w)", f"{float(eb['blend_weight']):.2f} (assumed)"),
-        ("Blended total loss (USD/yr)", f"${round(float(base_proj.get('economic_decay_usd') or eb['total_loss_usd'])):,}"),
+        ("Anti-double-counting weight (<i>w</i>)", f"{w_blend:.2f} (assumed)"),
+        ("Blended total loss (USD/yr)", f"${round(blended_exact):,}"),
         ("Share of total city GDP", f"{float(eb['total_pct_gdp']):.3f}%"),
-        ("Shaded WBGT (0.7·Tw + 0.3·Ta)", f"{float(eb['wbgt_shade_c']):.2f} °C"),
+        ("Shaded WBGT (0.7·<i>T</i><sub>w</sub> + 0.3·<i>T</i><sub>a</sub>)", f"{float(eb['wbgt_shade_c']):.2f} °C"),
         ("Kjellstrom loss (H / M / L)", f"{eb['heavy_loss_pct']:.1f}% / {eb['moderate_loss_pct']:.1f}% / {eb['light_loss_pct']:.1f}%"),
         ("AC shield / outdoor labor share", f"{float(eb['ac_shield']) * 100:.1f}% / {float(eb['s_outdoor']) * 100:.1f}%"),
         ("GDP per capita basis", f"${round(gdp_pc):,}"),
@@ -443,8 +542,8 @@ async def generate_dossier_pdf(
     methodology = _sanitize_methodology_for_pdf(load_canonical_methodology())
     comp_ssp = "SSP2-4.5" if "5-8.5" in ssp else "SSP5-8.5"
 
-    valid_cover = _valid_png_data_url(cover_map_data_url)
-    valid_h3 = _valid_png_data_url(h3_map_data_url) or _valid_png_data_url(map_image_data_url)
+    valid_cover = _valid_map_data_url(cover_map_data_url)
+    valid_h3 = _valid_map_data_url(h3_map_data_url) or _valid_map_data_url(map_image_data_url)
     need_fallback = not (valid_cover and valid_h3)
 
     primary_task = compute_city_projection(
@@ -548,8 +647,15 @@ async def generate_dossier_pdf(
     }
 
     mort_audit, econ_audit, wb_audit = _format_audit_tables(
-        base_proj=base_proj, pop=pop, gdp=gdp, death_rate=death_rate,
-        p95=p95, koppen=koppen_code or "Cfb", built_pct=built_pct, rh_p95=rh_p95,
+        base_proj=base_proj,
+        fallback_audit=primary.get("auditTrail") or {},
+        pop=pop,
+        gdp=gdp,
+        death_rate=death_rate,
+        p95=p95,
+        koppen=koppen_code or "Cfb",
+        built_pct=built_pct,
+        rh_p95=rh_p95,
     )
 
     raw_eras = primary.get("historicalEras") or {}
@@ -766,6 +872,7 @@ async def generate_dossier_pdf(
         "h3_map_data_url": valid_h3,
         "map_image_data_url": valid_h3,
         "share_url": resolved_share,
+        "share_url_display": _format_share_url_html(resolved_share),
         # Pure academic inline SVGs (NO world locator!)
         "global_legend_svg": render_global_h3_legend_svg(),
         "historical_eras_svg": render_historical_eras_svg(eras) if eras else "",
@@ -792,7 +899,7 @@ async def generate_dossier_pdf(
         "economic_channels_svg": render_economic_channels_svg(
             float(eb["l_macro_usd"]),
             float(eb["l_acute_raw_usd"]),
-            float(base_proj.get("economic_decay_usd") or eb["total_loss_usd"]),
+            float(eb["total_loss_usd"]),
         ),
         "adaptation_svg": render_adaptation_comparison_svg(scenarios),
         "qr_svg": render_qr_svg(resolved_share),
