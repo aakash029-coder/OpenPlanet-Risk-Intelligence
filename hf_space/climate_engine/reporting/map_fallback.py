@@ -23,6 +23,7 @@ import io
 import logging
 import math
 import os
+from collections import OrderedDict
 from pathlib import Path
 from typing import Any, Optional
 
@@ -38,8 +39,28 @@ _HEADERS = {"User-Agent": "OpenPlanetRiskIntelligence/2.4 (+https://openplanetri
 _OUT_W = 1100
 _OUT_H = 680
 _TILE_PX = 256  # Standard OSM & OpenTopoMap raster tiles are 256×256 px
-_TILE_TIMEOUT_S = 3.0
+_TILE_TIMEOUT_S = 2.5
 _MIN_DOMAIN_SPAN_C = 1.5
+
+_TILE_MEM_CACHE: "OrderedDict[str, bytes]" = OrderedDict()
+_TILE_MEM_CACHE_MAX = 256
+_SHARED_TILE_CLIENT: Optional[httpx.AsyncClient] = None
+_SHARED_TILE_LOOP_ID: Optional[int] = None
+
+
+def _get_tile_client() -> httpx.AsyncClient:
+    """Reuse a persistent httpx.AsyncClient pool per event loop for fast tile fetches."""
+    global _SHARED_TILE_CLIENT, _SHARED_TILE_LOOP_ID
+    loop_id = id(asyncio.get_running_loop())
+    if _SHARED_TILE_CLIENT is None or _SHARED_TILE_CLIENT.is_closed or _SHARED_TILE_LOOP_ID != loop_id:
+        _SHARED_TILE_CLIENT = httpx.AsyncClient(
+            headers=_HEADERS,
+            trust_env=False,
+            limits=httpx.Limits(max_connections=24, max_keepalive_connections=16),
+            timeout=_TILE_TIMEOUT_S,
+        )
+        _SHARED_TILE_LOOP_ID = loop_id
+    return _SHARED_TILE_CLIENT
 
 THERMAL_4STOP: tuple[tuple[float, tuple[int, int, int]], ...] = (
     (0.00, (45, 212, 191)),   # #2DD4BF Teal
@@ -66,18 +87,25 @@ def compute_h3_temp_domain(
     hex_grid: list[dict[str, Any]],
     cooling_c: float = 0.0,
     fallback_peak_c: float = 30.0,
+    anchor_max_c: Optional[float] = None,
 ) -> tuple[float, float]:
-    """Return active [min_c, max_c] intra-city domain shifted by cooling (>=1.5°C span)."""
+    """Return active [min_c, max_c] intra-city domain shifted by cooling (>=1.5°C span).
+
+    When `anchor_max_c` is provided (e.g. Table 1 active Peak TXx), shift the domain
+    so its upper bound matches Table 1 with zero 0.1 °C rounding drift.
+    """
     cool = max(0.0, float(cooling_c))
     vals = [t - cool for item in hex_grid if (t := _extract_hex_temp(item)) is not None]
     if not vals:
-        top = float(fallback_peak_c) - cool
+        top = float(anchor_max_c) if anchor_max_c is not None else float(fallback_peak_c) - cool
         return (top - 2.4, top)
     lo, hi = min(vals), max(vals)
+    if anchor_max_c is not None and math.isfinite(float(anchor_max_c)):
+        shift = float(anchor_max_c) - hi
+        lo += shift
+        hi = float(anchor_max_c)
     if hi - lo < _MIN_DOMAIN_SPAN_C:
-        mid = (lo + hi) / 2.0
-        lo = mid - _MIN_DOMAIN_SPAN_C / 2.0
-        hi = mid + _MIN_DOMAIN_SPAN_C / 2.0
+        lo = hi - _MIN_DOMAIN_SPAN_C
     return (lo, hi)
 
 
@@ -163,16 +191,32 @@ async def _fetch_tile_from_url(
     x_wrap: int,
     y: int,
 ) -> Optional[Image.Image]:
-    cache_file = _TILE_CACHE_DIR / f"{cache_prefix}_{z}_{x_wrap}_{y}.png"
+    mem_key = f"{cache_prefix}_{z}_{x_wrap}_{y}"
+    cached_bytes = _TILE_MEM_CACHE.get(mem_key)
+    if cached_bytes is not None:
+        _TILE_MEM_CACHE.move_to_end(mem_key)
+        try:
+            return Image.open(io.BytesIO(cached_bytes)).convert("RGBA")
+        except Exception:
+            _TILE_MEM_CACHE.pop(mem_key, None)
+
+    cache_file = _TILE_CACHE_DIR / f"{mem_key}.png"
     try:
         if cache_file.exists():
-            return Image.open(cache_file).convert("RGBA")
+            raw = cache_file.read_bytes()
+            _TILE_MEM_CACHE[mem_key] = raw
+            if len(_TILE_MEM_CACHE) > _TILE_MEM_CACHE_MAX:
+                _TILE_MEM_CACHE.popitem(last=False)
+            return Image.open(io.BytesIO(raw)).convert("RGBA")
     except Exception:
         pass
 
     try:
         resp = await client.get(url, timeout=_TILE_TIMEOUT_S)
         if resp.status_code == 200 and resp.content[:4] == b"\x89PNG":
+            _TILE_MEM_CACHE[mem_key] = resp.content
+            if len(_TILE_MEM_CACHE) > _TILE_MEM_CACHE_MAX:
+                _TILE_MEM_CACHE.popitem(last=False)
             try:
                 _TILE_CACHE_DIR.mkdir(parents=True, exist_ok=True)
                 cache_file.write_bytes(resp.content)
@@ -231,11 +275,11 @@ async def _stitch_basemap(
 
     tiles: list[Optional[Image.Image]] = [None] * len(coords)
     try:
-        async with httpx.AsyncClient(headers=_HEADERS, trust_env=False) as client:
-            tiles = await asyncio.gather(
-                *[_fetch_single_tile(client, provider, z, tx, ty) for tx, ty in coords],
-                return_exceptions=False,
-            )
+        client = _get_tile_client()
+        tiles = await asyncio.gather(
+            *[_fetch_single_tile(client, provider, z, tx, ty) for tx, ty in coords],
+            return_exceptions=False,
+        )
     except Exception:
         pass
 
@@ -288,17 +332,50 @@ def _extract_boundary_rings(hex_grid: list[dict[str, Any]]) -> list[list[tuple[f
     hex_ids = [hx for item in hex_grid if (hx := _extract_hex_id(item))]
     if not hex_ids:
         return []
+    rings: list[list[tuple[float, float]]] = []
     try:
         shape = h3.cells_to_h3shape(hex_ids)
-        rings: list[list[tuple[float, float]]] = []
-        if hasattr(shape, "outer") and hasattr(shape, "holes"):
+        if hasattr(shape, "outer") and getattr(shape, "outer", None):
             rings.append([(float(lng), float(lat)) for lat, lng in shape.outer])
         elif hasattr(shape, "geoms"):
             for poly in shape.geoms:
-                rings.append([(float(lng), float(lat)) for lat, lng in poly.outer])
-        return rings
+                if hasattr(poly, "outer") and getattr(poly, "outer", None):
+                    rings.append([(float(lng), float(lat)) for lat, lng in poly.outer])
+        elif hasattr(shape, "polys"):
+            for poly in shape.polys:
+                if hasattr(poly, "outer") and getattr(poly, "outer", None):
+                    rings.append([(float(lng), float(lat)) for lat, lng in poly.outer])
     except Exception:
-        return []
+        pass
+    if rings:
+        return rings
+    # Fallback convex hull from cell vertices if multi-polygon coastal union fails
+    try:
+        pts: list[tuple[float, float]] = []
+        for hx in hex_ids:
+            for b_lat, b_lng in h3.cell_to_boundary(hx):
+                pts.append((float(b_lng), float(b_lat)))
+        if len(pts) >= 3:
+            pts = sorted(set(pts))
+
+            def _cross(o, a, b):
+                return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
+
+            lower, upper = [], []
+            for p in pts:
+                while len(lower) >= 2 and _cross(lower[-2], lower[-1], p) <= 0:
+                    lower.pop()
+                lower.append(p)
+            for p in reversed(pts):
+                while len(upper) >= 2 and _cross(upper[-2], upper[-1], p) <= 0:
+                    upper.pop()
+                upper.append(p)
+            hull = lower[:-1] + upper[:-1]
+            if len(hull) >= 3:
+                return [hull]
+    except Exception:
+        pass
+    return []
 
 
 def _crop_and_fit_tight(
@@ -358,7 +435,7 @@ def _crop_and_fit_tight(
 
 def _to_jpeg_data_url(img: Image.Image, quality: int = 90) -> str:
     buf = io.BytesIO()
-    img.convert("RGB").save(buf, format="JPEG", quality=quality, optimize=True)
+    img.convert("RGB").save(buf, format="JPEG", quality=quality, subsampling=0, optimize=True)
     return "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode("ascii")
 
 
@@ -445,6 +522,7 @@ async def render_fallback_maps(
     hex_grid: list[dict[str, Any]],
     cooling_c: float = 0.0,
     fallback_peak_c: float = 30.0,
+    anchor_max_c: Optional[float] = None,
     need_cover: bool = True,
     need_h3: bool = True,
 ) -> tuple[Optional[str], Optional[str]]:
@@ -457,7 +535,7 @@ async def render_fallback_maps(
 
     min_lng, min_lat, max_lng, max_lat = _hex_bounds(hex_grid, lat, lng)
     boundary_rings = _extract_boundary_rings(hex_grid)
-    domain_min, domain_max = compute_h3_temp_domain(hex_grid, cooling_c, fallback_peak_c)
+    domain_min, domain_max = compute_h3_temp_domain(hex_grid, cooling_c, fallback_peak_c, anchor_max_c=anchor_max_c)
 
     tasks: list[Any] = []
     if need_cover:

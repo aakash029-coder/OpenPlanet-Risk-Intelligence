@@ -327,6 +327,7 @@ def audit_pdf_bytes(
     elapsed_s: float = 0.0,
     expect_unknown_aqueduct: bool = False,
     expect_adapted: bool = False,
+    expect_compare: bool = False,
 ) -> AuditResult:
     errors: list[str] = []
     reader = PdfReader(io.BytesIO(pdf_bytes))
@@ -486,10 +487,27 @@ def audit_pdf_bytes(
                 continue
             errors.append(f"[Check 4: Lint] {desc}: {snippet!r}")
 
-    # Check 5: math & scientific parity
-    for marker in ("Figure 1.", "Figure 4.", "Table 1.", "§10.1", "§10.6", "[15]"):
+    # Check 5: math, structure & scientific parity
+    required_markers = (
+        ("Figure 1.", "Figure 4.", "Table 1.", "10. Cross-City Comparative Summary", "Table 12.", "§11.1", "§11.6", "Table 15.", "[15]")
+        if expect_compare
+        else ("Figure 1.", "Figure 4.", "Table 1.", "§10.1", "§10.6", "Table 14.", "[15]")
+    )
+    for marker in required_markers:
         if marker not in full_text:
             errors.append(f"[Check 5: Structure] Missing required element: {marker!r}")
+    if not expect_compare and "Cross-City Comparative Summary" in full_text:
+        errors.append("[Check 5: Structure] Cross-City Comparative Summary rendered when compare_cities is empty!")
+
+    # Guard: Table 11 negative ROI alongside $0 Net Benefit (Auckland audit bug)
+    if re.search(r"\$0\s+[\u2212-]\d+%", full_text):
+        errors.append("[Check 5: ROI] Negative ROI rendered alongside '$0' Net Benefit in Table 11!")
+
+    # Guard: Duplicate unknown Aqueduct sentence in Section 9
+    aq_unavail_count = full_text.count("Aqueduct 4.0 water-stress coverage is unavailable")
+    if aq_unavail_count > 1:
+        errors.append(f"[Check 5: Aqueduct] Duplicate unavailable sentence ({aq_unavail_count}×) in Section 9!")
+
     if expect_unknown_aqueduct:
         # Allow the explicit methodology disclaimer "never imputed as 1.5/5", forbid anywhere else
         scrubbed = full_text.replace("never imputed as 1.5/5", "")

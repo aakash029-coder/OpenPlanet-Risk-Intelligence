@@ -71,6 +71,12 @@ function setCache(key: string, data: CityClimateData): void {
 
 // ── Context Definition ────────────────────────────────────────────────────────
 
+export interface ComparePeer {
+  city: string;
+  lat: number;
+  lng: number;
+}
+
 interface ClimateDataContextType {
   // Primary city (Dashboard + Deep Dive)
   primaryData:    CityClimateData | null;
@@ -86,6 +92,10 @@ interface ClimateDataContextType {
   compareB:        CityClimateData | null;
   compareBLoading: boolean;
   compareBError:   string | null;
+
+  // Active compared peer cities (for conditional Cross-City Comparison in PDF export)
+  comparePeers:    ComparePeer[];
+  setComparePeers: React.Dispatch<React.SetStateAction<ComparePeer[]>>;
 
   // Adaptation slider state — single source of truth shared across all tabs
   canopy:      number;
@@ -123,6 +133,8 @@ export function ClimateDataProvider({ children }: { children: React.ReactNode })
   const [compareB,        setCompareB]        = useState<CityClimateData | null>(null);
   const [compareBLoading, setCompareBLoading] = useState(false);
   const [compareBError,   setCompareBError]   = useState<string | null>(null);
+
+  const [comparePeers, setComparePeers] = useState<ComparePeer[]>([]);
 
   const [canopy, setCanopy] = useState(0);
   const [coolRoof, setCoolRoof] = useState(0);
@@ -296,6 +308,7 @@ export function ClimateDataProvider({ children }: { children: React.ReactNode })
     setCompareB(null);
     setCompareAError(null);
     setCompareBError(null);
+    setComparePeers([]);
   }, []);
 
   return (
@@ -303,6 +316,7 @@ export function ClimateDataProvider({ children }: { children: React.ReactNode })
       primaryData,    primaryLoading,  primaryError,
       compareA,       compareALoading, compareAError,
       compareB,       compareBLoading, compareBError,
+      comparePeers,   setComparePeers,
       canopy, setCanopy, coolRoof, setCoolRoof,
       primaryAiAnalysis, setPrimaryAiAnalysis,
       fetchPrimaryCity,

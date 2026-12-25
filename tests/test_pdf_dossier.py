@@ -308,7 +308,8 @@ def test_tokyo_academic_weasyprint_dossier(adapted: bool):
 
     assert pdf_bytes[:5] == b"%PDF-"
     assert len(pdf_bytes) > 40_000
-    assert filename.startswith("OpenPlanet_Dossier_JPN_Tokyo_SSP2-4.5_2050_")
+    assert filename.startswith("OpenPlanet_JPN_Tokyo_SSP2-4.5_2050_")
+    assert "Dossier_" not in filename
 
     pages, text, img_counts, fonts = _extract_pdf_audit(pdf_bytes)
     assert 6 <= pages <= 13, f"Expected continuous academic 6-13 pages, got {pages}"
@@ -376,7 +377,8 @@ def test_post_export_pdf_endpoint_streams_bytes():
         )
     assert resp.status_code == 200
     assert resp.headers["content-type"] == "application/pdf"
-    assert "OpenPlanet_Dossier_JPN_Tokyo" in resp.headers["content-disposition"]
+    assert "OpenPlanet_JPN_Tokyo" in resp.headers["content-disposition"]
+    assert "Dossier_" not in resp.headers["content-disposition"]
     assert resp.content[:5] == b"%PDF-"
 
 
@@ -419,3 +421,111 @@ def test_munich_zero_macro_single_dollar_zero_and_exact_blend():
     assert "$0 $0" not in text
     assert "TEMPERATE" not in text
     assert "Temperate" in text
+
+
+def test_cross_city_comparison_section_and_lru_cache():
+    def _peer_mock(city: str, lat: float, lng: float, pop: int, txx: float, wbt: float, loss: float, ws, ws_status: str):
+        d = _tokyo_mock("SSP2-4.5")
+        d["resolvedLocation"] = {"city": city, "lat": lat, "lng": lng, "elevation": 20.0, "country_code": "XX"}
+        d["population"] = pop
+        d["urban_profile"]["city_name"] = city.split(",")[0]
+        d["urban_profile"]["koppen_code"] = "Am" if wbt > 28 else "Cfb"
+        d["urban_profile"]["water_stress_score"] = ws
+        d["urban_profile"]["water_stress_status"] = ws_status
+        d["projections"][2]["peak_txx_c"] = txx
+        d["projections"][2]["wbt_max_c"] = wbt
+        d["projections"][2]["economic_decay_usd"] = loss
+        d["projections"][2]["attributable_deaths"] = 45 if txx < 30 else 880
+        return d
+
+    async def _mock_multi(**kwargs):
+        c = kwargs.get("city", "")
+        if "Auckland" in c:
+            return _peer_mock("Auckland, New Zealand", -36.8485, 174.7633, 1_620_000, 26.7, 21.8, 35_000_000.0, None, "unknown")
+        if "Mumbai" in c:
+            return _peer_mock("Mumbai, India", 19.0760, 72.8777, 21_300_000, 38.6, 30.4, 4_200_000_000.0, 3.6, "known")
+        return _tokyo_mock(kwargs.get("ssp", "SSP2-4.5"))
+
+    peers = [
+        {"city": "Mumbai, India", "lat": 19.0760, "lng": 72.8777},
+        {"city": "Tokyo, Japan", "lat": 35.6762, "lng": 139.6503},  # duplicate of primary — must be deduped
+    ]
+    with (
+        patch("climate_engine.reporting.pdf_service.compute_city_projection", new=AsyncMock(side_effect=_mock_multi)),
+        patch("climate_engine.reporting.map_fallback._stitch_basemap", new=AsyncMock(side_effect=_mock_basemap)),
+    ):
+        t0 = time.perf_counter()
+        pdf_cold, fname = asyncio.run(
+            generate_dossier_pdf(
+                city="Tokyo, Japan", lat=35.6762, lng=139.6503, ssp="SSP2-4.5", year=2050,
+                canopy_pct=5.0, cool_roof_pct=5.0, compare_cities=peers,
+            )
+        )
+        cold_ms = (time.perf_counter() - t0) * 1000.0
+
+        t1 = time.perf_counter()
+        pdf_warm, fname_warm = asyncio.run(
+            generate_dossier_pdf(
+                city="Tokyo, Japan", lat=35.6762, lng=139.6503, ssp="SSP2-4.5", year=2050,
+                canopy_pct=5.0, cool_roof_pct=5.0, compare_cities=peers,
+            )
+        )
+        warm_ms = (time.perf_counter() - t1) * 1000.0
+
+    print(f"[perf] Compare PDF cold={cold_ms:.0f}ms warm={warm_ms:.1f}ms size={len(pdf_cold):,}B")
+    assert pdf_cold == pdf_warm
+    assert fname == fname_warm
+    assert warm_ms < 50.0, f"Expected warm LRU PDF cache hit < 50ms, got {warm_ms:.1f}ms"
+
+    qa = audit_pdf_bytes("Tokyo vs Mumbai", pdf_cold, expect_adapted=True, expect_compare=True)
+    assert not qa.errors, f"Compare PDF QA errors: {qa.errors}"
+
+
+def test_auckland_negative_net_benefit_and_single_aqueduct_note():
+    def _auckland_mock(ssp: str = "SSP2-4.5"):
+        d = _tokyo_mock(ssp)
+        d["resolvedLocation"] = {"city": "Auckland, New Zealand", "lat": -36.8485, "lng": 174.7633, "elevation": 26.0, "country_code": "NZ"}
+        d["population"] = 1_620_000
+        d["gdp_usd"] = 110_000_000_000.0
+        d["death_rate"] = 6.8
+        d["baseline"]["baseline_mean_c"] = 15.2
+        d["threshold_c"] = 23.8
+        d["urban_profile"]["city_name"] = "Auckland"
+        d["urban_profile"]["country_name"] = "New Zealand"
+        d["urban_profile"]["iso3"] = "NZL"
+        d["urban_profile"]["koppen_code"] = "Cfb"
+        d["urban_profile"]["koppen_label"] = "Oceanic"
+        d["urban_profile"]["water_stress_score"] = None
+        d["urban_profile"]["water_stress_status"] = "unknown"
+        d["urban_profile"]["water_stress_label"] = None
+        d["urban_profile"]["mitigation_reason"] = "Tree canopy (18%) and Aqueduct 4.0 water-stress coverage are relatively balanced."
+        d["urban_profile"]["max_feasible_canopy_increase_pct"] = 15
+        d["urban_profile"]["paintable_roof_fraction_cap"] = 0.20
+        d["projections"][2]["peak_txx_c"] = 26.7
+        d["projections"][2]["peak_tx5d_c"] = 25.1
+        d["projections"][2]["mean_temp_c"] = 16.5
+        d["projections"][2]["heatwave_days_exact"] = 11.2
+        d["projections"][2]["wbt_max_c"] = 21.8
+        d["projections"][2]["attributable_deaths"] = 18
+        d["projections"][2]["economic_decay_usd"] = 45_000_000.0
+        return d
+
+    async def _mock_akl(**kwargs):
+        return _auckland_mock(kwargs.get("ssp", "SSP2-4.5"))
+
+    with (
+        patch("climate_engine.reporting.pdf_service.compute_city_projection", new=AsyncMock(side_effect=_mock_akl)),
+        patch("climate_engine.reporting.map_fallback._stitch_basemap", new=AsyncMock(side_effect=_mock_basemap)),
+    ):
+        pdf_bytes, fname = asyncio.run(
+            generate_dossier_pdf(
+                city="Auckland, New Zealand", lat=-36.8485, lng=174.7633, ssp="SSP2-4.5", year=2050,
+            )
+        )
+    assert fname.startswith("OpenPlanet_NZL_Auckland_SSP2-4.5_2050_")
+    qa = audit_pdf_bytes("Auckland (Unknown Aqueduct + Negative Net Benefit)", pdf_bytes, expect_unknown_aqueduct=True)
+    assert not qa.errors, f"Auckland QA errors: {qa.errors}"
+    _, text, _, _ = _extract_pdf_audit(pdf_bytes)
+    assert text.count("Aqueduct 4.0 water-stress coverage is unavailable") == 1
+    assert "−$" in text, "Expected Unicode minus on negative Net Benefit in Table 11"
+    assert "−" in text and "%" in text

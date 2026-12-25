@@ -107,7 +107,7 @@ def render_thermal_colorbar_svg(
     parts.append(
         f'<text x="{width - 2:.1f}" y="13.5" font-size="8.0" font-weight="600" '
         f'font-family="\'STIX Two Text\',\'STIX Two Math\',serif" fill="{INK}" text-anchor="end">'
-        f'Intra-city domain: {min_c:.1f} °C – {hi_c:.1f} °C</text>'
+        f'Intra-city domain: {min_c:.1f}\u00a0°C – {hi_c:.1f}\u00a0°C</text>'
     )
     parts.append(
         f'<text x="{width - 2:.1f}" y="26.0" font-size="7.2" '
@@ -440,7 +440,7 @@ def render_adaptation_comparison_svg(
         bw = max(2.0, (val / max_loss) * pw) if val > 0 else 0.0
         col = "#64748B" if sc.get("is_baseline") else (TEAL if sc.get("is_active") else CHARCOAL)
         pct = float(sc.get("loss_pct_change_num", 0.0))
-        delta_txt = "" if sc.get("is_baseline") or abs(pct) < 0.05 else f" ({pct:+.1f}%)"
+        delta_txt = "" if sc.get("is_baseline") or abs(pct) < 0.05 else f" ({f'{pct:+.1f}%'.replace('-', chr(0x2212))})"
         parts.append(f'<text x="{pad_l - 8}" y="{y + 11}" font-size="8" fill="{INK}" text-anchor="end">{_esc(sc.get("short_label", sc.get("label", "")))}</text>')
         parts.append(f'<line x1="{pad_l}" y1="{y}" x2="{pad_l}" y2="{y + 15}" stroke="{INK}" stroke-width="0.65"/>')
         if bw > 0:

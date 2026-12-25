@@ -23,6 +23,12 @@ router = APIRouter()
 _rate_limit = get_rate_limit_string()
 
 
+class CompareCityItem(BaseModel):
+    city: str = Field(..., min_length=1, max_length=200)
+    lat: float = Field(..., ge=-90.0, le=90.0)
+    lng: float = Field(..., ge=-180.0, le=180.0)
+
+
 class PdfDossierRequest(BaseModel):
     city: str = Field(..., min_length=1, max_length=200)
     lat: float = Field(..., ge=-90.0, le=90.0)
@@ -38,6 +44,7 @@ class PdfDossierRequest(BaseModel):
     share_url: Optional[str] = Field(None, max_length=1000)
     h3_resolution: Optional[int] = Field(None, ge=0, le=15)
     h3_cell_count: Optional[int] = Field(None, ge=0, le=100_000)
+    compare_cities: Optional[list[CompareCityItem]] = Field(None, max_length=4)
 
 
 @router.post("/api/export/pdf", tags=["Export"])
@@ -63,6 +70,7 @@ async def export_pdf_dossier(
             share_url=req.share_url,
             h3_resolution=req.h3_resolution,
             h3_cell_count=req.h3_cell_count,
+            compare_cities=[c.model_dump() for c in req.compare_cities] if req.compare_cities else None,
         )
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc

@@ -29,7 +29,7 @@ export async function POST(req: NextRequest) {
     const pdfBuffer = await upstream.arrayBuffer();
     const contentDisposition =
       upstream.headers.get('content-disposition') ??
-      'attachment; filename="OpenPlanet_City_Risk_Dossier.pdf"';
+      'attachment; filename="OpenPlanet_Climate_Risk.pdf"';
 
     return new NextResponse(pdfBuffer, {
       status: 200,

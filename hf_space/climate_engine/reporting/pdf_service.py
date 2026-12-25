@@ -17,6 +17,9 @@ import logging
 import math
 import os
 import re
+import threading
+import time
+from collections import OrderedDict
 from pathlib import Path
 from typing import Any, Optional
 
@@ -56,6 +59,37 @@ _JINJA_ENV = Environment(
 )
 
 _CANONICAL_METHODOLOGY_CACHE: Optional[dict[str, Any]] = None
+_PDF_CACHE_LOCK = threading.Lock()
+_PDF_CACHE: "OrderedDict[tuple[Any, ...], tuple[float, bytes, str]]" = OrderedDict()
+_PDF_CACHE_MAX = 24
+_PDF_CACHE_TTL_S = 900.0  # 15 min
+
+_WP_INIT_LOCK = threading.Lock()
+_WP_FONT_CONFIG: Any = None
+_WP_STATIC_CSS: Any = None
+
+
+def _strip_at_page_blocks(css: str) -> str:
+    """Linear O(n) brace-depth stripper removing @page blocks (zero regex backtracking)."""
+    out: list[str] = []
+    i, n = 0, len(css)
+    while i < n:
+        if css.startswith("@page", i):
+            brace = css.find("{", i)
+            if brace != -1:
+                depth = 1
+                j = brace + 1
+                while j < n and depth > 0:
+                    if css[j] == "{":
+                        depth += 1
+                    elif css[j] == "}":
+                        depth -= 1
+                    j += 1
+                i = j
+                continue
+        out.append(css[i])
+        i += 1
+    return "".join(out)
 
 if os.name == "posix" and Path("/opt/homebrew/lib/libpango-1.0.0.dylib").exists():
     cur_dyld = os.environ.get("DYLD_FALLBACK_LIBRARY_PATH", "")
@@ -63,6 +97,147 @@ if os.name == "posix" and Path("/opt/homebrew/lib/libpango-1.0.0.dylib").exists(
         os.environ["DYLD_FALLBACK_LIBRARY_PATH"] = (
             f"/opt/homebrew/lib:{cur_dyld}" if cur_dyld else "/opt/homebrew/lib"
         )
+
+
+def _get_weasyprint_singletons() -> tuple[Any, Any]:
+    """Initialize FontConfiguration and static base CSS once per worker process."""
+    global _WP_FONT_CONFIG, _WP_STATIC_CSS
+    if _WP_FONT_CONFIG is not None and _WP_STATIC_CSS is not None:
+        return _WP_FONT_CONFIG, _WP_STATIC_CSS
+    with _WP_INIT_LOCK:
+        if _WP_FONT_CONFIG is None or _WP_STATIC_CSS is None:
+            from weasyprint import CSS
+            from weasyprint.text.fonts import FontConfiguration
+
+            raw_css = (_TEMPLATE_DIR / "dossier.css").read_text(encoding="utf-8")
+            static_css = _strip_at_page_blocks(raw_css)
+            static_css = static_css.replace("{{ font_dir }}", _FONT_DIR.resolve().as_uri())
+            fc = FontConfiguration()
+            _WP_STATIC_CSS = CSS(string=static_css, font_config=fc)
+            _WP_FONT_CONFIG = fc
+    return _WP_FONT_CONFIG, _WP_STATIC_CSS
+
+
+def _build_dynamic_page_css(header_city: str, report_id: str) -> str:
+    esc_city = header_city.replace("\\", "\\\\").replace('"', '\\"')
+    esc_id = report_id.replace("\\", "\\\\").replace('"', '\\"')
+    return (
+        "@page {"
+        "  size: A4 portrait;"
+        "  margin: 21mm 22mm 21mm 22mm;"
+        "  @top-left {"
+        '    content: "OpenPlanet Risk Intelligence  ·  Urban Climate Risk Assessment";'
+        '    font-family: "STIX Two Text", "STIX Two Math", serif;'
+        "    font-size: 8pt; color: #555A60; border-bottom: 0.5pt solid #DADDE1;"
+        "    padding-bottom: 3pt; margin-bottom: 6pt; vertical-align: bottom; width: 100%;"
+        "  }"
+        "  @top-right {"
+        f'    content: "{esc_city}";'
+        '    font-family: "STIX Two Text", "STIX Two Math", serif;'
+        "    font-size: 8pt; font-style: italic; color: #555A60;"
+        "    border-bottom: 0.5pt solid #DADDE1; padding-bottom: 3pt;"
+        "    margin-bottom: 6pt; vertical-align: bottom; white-space: nowrap;"
+        "  }"
+        "  @bottom-left {"
+        f'    content: "{esc_id}";'
+        '    font-family: "STIX Two Text", "Source Sans 3", sans-serif;'
+        "    font-size: 7.5pt; color: #555A60; border-top: 0.5pt solid #DADDE1;"
+        "    padding-top: 3pt; vertical-align: top; white-space: nowrap;"
+        "  }"
+        "  @bottom-right {"
+        '    content: "Page " counter(page) " of " counter(pages);'
+        '    font-family: "STIX Two Text", "STIX Two Math", serif;'
+        "    font-size: 8pt; color: #1A1A1A; border-top: 0.5pt solid #DADDE1;"
+        "    padding-top: 3pt; vertical-align: top; white-space: nowrap;"
+        "  }"
+        "}"
+        "@page :first {"
+        "  margin: 21mm 22mm 19mm 22mm;"
+        "  @top-left { content: none; border: none; }"
+        "  @top-right { content: none; border: none; }"
+        "  @bottom-left { content: none; border: none; }"
+        "  @bottom-right { content: none; border: none; }"
+        "}"
+    )
+
+
+def _fmt_usd_signed(v: Optional[float]) -> str:
+    """Format signed USD with true Unicode minus (\u2212) — never clamps negative to $0."""
+    if v is None or not math.isfinite(v):
+        return "N/A"
+    if v < -0.5:
+        return "\u2212" + fmt_usd_compact(abs(v))
+    return fmt_usd_compact(v)
+
+
+def _fmt_pct_signed(v: float, decimals: int = 0) -> str:
+    """Format signed percentage with true Unicode minus (\u2212)."""
+    s = f"{v:+.{decimals}f}%"
+    return s.replace("-", "\u2212")
+
+
+def _fmt_pop_compact(pop: int) -> str:
+    if pop >= 1_000_000:
+        return f"{pop / 1_000_000:.2f}M"
+    if pop >= 1_000:
+        return f"{pop / 1_000:.0f}K"
+    return f"{pop:,}"
+
+
+def _dedupe_compare_cities(
+    primary_city: str,
+    primary_lat: float,
+    primary_lng: float,
+    compare_cities: Optional[list[dict[str, Any]]],
+) -> list[dict[str, Any]]:
+    if not compare_cities:
+        return []
+    prim_norm = primary_city.split(",")[0].strip().lower()
+    seen_names = {prim_norm}
+    seen_coords: list[tuple[float, float]] = [(primary_lat, primary_lng)]
+    out: list[dict[str, Any]] = []
+    for item in compare_cities:
+        cname = str(item.get("city") or "").strip()
+        try:
+            clat = float(item["lat"])
+            clng = float(item["lng"])
+        except Exception:
+            continue
+        if not cname or not (math.isfinite(clat) and math.isfinite(clng)):
+            continue
+        cnorm = cname.split(",")[0].strip().lower()
+        if cnorm in seen_names:
+            continue
+        if any(abs(clat - sl) < 0.02 and abs(clng - sn) < 0.02 for sl, sn in seen_coords):
+            continue
+        seen_names.add(cnorm)
+        seen_coords.append((clat, clng))
+        out.append({"city": cname, "lat": clat, "lng": clng})
+        if len(out) >= 4:
+            break
+    return out
+
+
+def _pdf_cache_get(key: tuple[Any, ...]) -> Optional[tuple[bytes, str]]:
+    now = time.monotonic()
+    with _PDF_CACHE_LOCK:
+        entry = _PDF_CACHE.get(key)
+        if not entry:
+            return None
+        ts, data, fname = entry
+        if now - ts > _PDF_CACHE_TTL_S:
+            _PDF_CACHE.pop(key, None)
+            return None
+        _PDF_CACHE.move_to_end(key)
+        return data, fname
+
+
+def _pdf_cache_put(key: tuple[Any, ...], data: bytes, fname: str) -> None:
+    with _PDF_CACHE_LOCK:
+        _PDF_CACHE[key] = (time.monotonic(), data, fname)
+        _PDF_CACHE.move_to_end(key)
+        while len(_PDF_CACHE) > _PDF_CACHE_MAX:
+            _PDF_CACHE.popitem(last=False)
 
 
 def load_canonical_methodology() -> dict[str, Any]:
@@ -416,13 +591,18 @@ def build_dossier_filename(
     iso_part = f"{iso3.upper()}_" if iso3 else ""
     ssp_part = re.sub(r"[^0-9A-Za-z.-]", "", ssp)
     scen = f"Adapted_C{canopy_pct}_A{albedo_pct}" if is_adapted else "Baseline"
-    return f"OpenPlanet_Dossier_{iso_part}{safe_city}_{ssp_part}_{year}_{scen}.pdf"
+    return f"OpenPlanet_{iso_part}{safe_city}_{ssp_part}_{year}_{scen}.pdf"
 
 
-def _render_pdf_sync(html_str: str) -> bytes:
-    from weasyprint import HTML
+def _render_pdf_sync(html_str: str, header_city: str, report_id: str) -> bytes:
+    from weasyprint import CSS, HTML
 
-    return HTML(string=html_str, base_url=str(_TEMPLATE_DIR)).write_pdf()
+    fc, static_css = _get_weasyprint_singletons()
+    dyn_css = CSS(string=_build_dynamic_page_css(header_city, report_id), font_config=fc)
+    return HTML(string=html_str, base_url=str(_TEMPLATE_DIR)).write_pdf(
+        stylesheets=[static_css, dyn_css],
+        font_config=fc,
+    )
 
 
 def _format_audit_tables(
@@ -552,15 +732,39 @@ async def generate_dossier_pdf(
     share_url: Optional[str] = None,
     h3_resolution: Optional[int] = None,
     h3_cell_count: Optional[int] = None,
+    compare_cities: Optional[list[dict[str, Any]]] = None,
 ) -> tuple[bytes, str]:
-    """Generate the JMLR / LaTeX / UNEP academic PDF dossier and filename."""
+    """Generate the JMLR / LaTeX / UNEP academic PDF report and filename."""
+    t_start = time.perf_counter()
     methodology = _sanitize_methodology_for_pdf(load_canonical_methodology())
     comp_ssp = "SSP2-4.5" if "5-8.5" in ssp else "SSP5-8.5"
 
+    deduped_peers = _dedupe_compare_cities(city, lat, lng, compare_cities)
     valid_cover = _valid_map_data_url(cover_map_data_url)
     valid_h3 = _valid_map_data_url(h3_map_data_url) or _valid_map_data_url(map_image_data_url)
     need_fallback = not (valid_cover and valid_h3)
 
+    # Check bounded in-memory LRU PDF cache (only when caller didn't pass custom map PNGs)
+    cache_key: Optional[tuple[Any, ...]] = None
+    if need_fallback:
+        peer_key = tuple((p["city"].lower().strip(), round(p["lat"], 3), round(p["lng"], 3)) for p in deduped_peers)
+        cache_key = (
+            city.lower().strip(),
+            round(float(lat), 4),
+            round(float(lng), 4),
+            int(year),
+            ssp,
+            round(float(canopy_pct), 2),
+            round(float(cool_roof_pct), 2),
+            int(discount_rate),
+            peer_key,
+        )
+        cached = _pdf_cache_get(cache_key)
+        if cached is not None:
+            logger.info("[pdf] cache HIT for %s (%s, %d) in %.1fms", city, ssp, year, (time.perf_counter() - t_start) * 1000)
+            return cached
+
+    t_compute = time.perf_counter()
     primary_task = compute_city_projection(
         city=city, lat=lat, lng=lng, ssp=ssp, year=year,
         canopy=0.0, cool_roof=0.0, include_hex=need_fallback, include_ai=False,
@@ -571,11 +775,32 @@ async def generate_dossier_pdf(
         canopy=0.0, cool_roof=0.0, include_hex=False, include_ai=False,
         include_eras=False, strict_coords=True,
     )
-    results = await asyncio.gather(primary_task, comp_task, return_exceptions=True)
+
+    async def _fetch_peer(peer: dict[str, Any]) -> Optional[dict[str, Any]]:
+        try:
+            return await asyncio.wait_for(
+                compute_city_projection(
+                    city=peer["city"], lat=peer["lat"], lng=peer["lng"],
+                    ssp=ssp, year=year, canopy=0.0, cool_roof=0.0,
+                    include_hex=False, include_ai=False, include_eras=False,
+                    strict_coords=True,
+                ),
+                timeout=15.0,
+            )
+        except Exception as exc:
+            logger.warning("[pdf] peer compare city %s skipped: %s", peer.get("city"), exc)
+            return None
+
+    peer_tasks = [_fetch_peer(p) for p in deduped_peers]
+    results = await asyncio.gather(primary_task, comp_task, *peer_tasks, return_exceptions=True)
+    compute_ms = (time.perf_counter() - t_compute) * 1000.0
     if isinstance(results[0], Exception):
         raise results[0]
     primary: dict[str, Any] = results[0]
     comp: Optional[dict[str, Any]] = None if isinstance(results[1], Exception) else results[1]
+    peer_payloads: list[dict[str, Any]] = [
+        res for res in results[2:] if isinstance(res, dict) and (res.get("projections") or [])
+    ]
 
     up = primary.get("urban_profile") or {}
     ci = primary.get("climateIntelligence") or {}
@@ -636,7 +861,7 @@ async def generate_dossier_pdf(
         pvf = 30.0 if r == 0 else (1.0 - (1.0 + r / 100.0) ** -30.0) / (r / 100.0)
         pv_avoid = ann_avoided * pvf
         net = pv_avoid - capex_usd
-        roi_pct = f"{(net / capex_usd) * 100.0:.0f}%" if capex_usd > 0 else "N/A"
+        roi_pct = _fmt_pct_signed((net / capex_usd) * 100.0, 0) if capex_usd > 0 else "N/A"
         cpl = _fmt_usd_short(capex_usd / (ann_lives * 30.0)) if ann_lives > 0 and capex_usd > 0 else "N/A"
         roi_rows.append({
             "rate_pct": r,
@@ -644,7 +869,7 @@ async def generate_dossier_pdf(
             "pvf": f"{pvf:.2f}×",
             "capex": _fmt_usd_short(capex_usd),
             "pv_avoided": _fmt_usd_short(pv_avoid),
-            "net_benefit": _fmt_usd_short(net),
+            "net_benefit": _fmt_usd_signed(net),
             "roi_pct": roi_pct,
             "cost_per_life": cpl,
         })
@@ -768,14 +993,19 @@ async def generate_dossier_pdf(
 
     hex_grid = primary.get("hexGrid") or []
     active_cool = active_sc["cooling_c"] if is_adapted else 0.0
+    table1_peak_txx = round(float(disp_sc["mit_txx_num"]), 1)
     domain_min_c, domain_max_c = compute_h3_temp_domain(
-        hex_grid, active_cool, float(base_proj.get("peak_txx_c") or base_proj.get("peak_tx5d_c") or 30.0)
+        hex_grid,
+        active_cool,
+        float(base_proj.get("peak_txx_c") or base_proj.get("peak_tx5d_c") or 30.0),
+        anchor_max_c=table1_peak_txx,
     )
     if h3_resolution is None or h3_cell_count is None:
         inferred_res, inferred_count = _infer_hex_meta(hex_grid)
         h3_resolution = h3_resolution if h3_resolution is not None else inferred_res
         h3_cell_count = h3_cell_count if h3_cell_count is not None else inferred_count
 
+    t_maps = time.perf_counter()
     if need_fallback:
         fb_cover, fb_h3 = await render_fallback_maps(
             lat=lat,
@@ -784,11 +1014,68 @@ async def generate_dossier_pdf(
             hex_grid=hex_grid,
             cooling_c=active_cool,
             fallback_peak_c=float(base_proj.get("peak_txx_c") or base_proj.get("peak_tx5d_c") or 30.0),
+            anchor_max_c=table1_peak_txx,
             need_cover=valid_cover is None,
             need_h3=valid_h3 is None,
         )
         valid_cover = valid_cover or fb_cover
         valid_h3 = valid_h3 or fb_h3
+    maps_ms = (time.perf_counter() - t_maps) * 1000.0
+
+    # Conditional Cross-City Comparative Summary (ONLY when user compared peer cities)
+    comparison_rows: list[dict[str, Any]] = []
+    comparison_insight = ""
+    if peer_payloads:
+        def _build_cmp_row(payload: dict[str, Any], is_primary_row: bool = False) -> dict[str, Any]:
+            pup = payload.get("urban_profile") or {}
+            pci = payload.get("climateIntelligence") or {}
+            p_list = sorted(payload.get("projections") or [], key=lambda r: int(r["year"]))
+            p_row = next((r for r in p_list if int(r["year"]) == int(year)), p_list[-1])
+            p_name = str(pup.get("city_name") or (payload.get("resolvedLocation") or {}).get("city") or "City").split(",")[0].strip()
+            p_kop = str(pup.get("koppen_code") or pci.get("koppen_class") or "").strip()
+            p_pop = int(payload.get("population") or pup.get("pop_2025") or 0)
+            p_txx = float(p_row.get("peak_txx_c") or p_row.get("peak_tx5d_c") or 0.0)
+            p_wbt = float(p_row.get("wbt_max_c") or 0.0)
+            p_hw = round(float(p_row.get("heatwave_days") or 0))
+            p_deaths = int(p_row.get("attributable_deaths") or 0)
+            p_loss = float(p_row.get("economic_decay_usd") or 0.0)
+            p_ws = pup.get("water_stress_score")
+            p_ws_status = pup.get("water_stress_status")
+            ws_txt = "Unavailable" if (p_ws_status == "unknown" or p_ws is None) else f"{float(p_ws):.1f}/5"
+            return {
+                "city": p_name,
+                "city_label": f"{p_name} ({p_kop})" if p_kop else p_name,
+                "is_primary": is_primary_row,
+                "pop_str": _fmt_pop_compact(p_pop) if p_pop > 0 else "N/A",
+                "txx_num": p_txx,
+                "txx_str": f"{p_txx:.1f}\u00a0°C",
+                "wbt_num": p_wbt,
+                "wbt_str": f"{p_wbt:.1f}\u00a0°C",
+                "hw_str": f"{p_hw:,}",
+                "deaths_num": p_deaths,
+                "deaths_str": f"{p_deaths:,}",
+                "loss_num": p_loss,
+                "loss_str": _fmt_usd_short(p_loss),
+                "ws_str": ws_txt,
+            }
+
+        comparison_rows = [_build_cmp_row(primary, is_primary_row=True)]
+        for pp in peer_payloads:
+            comparison_rows.append(_build_cmp_row(pp, is_primary_row=False))
+
+        hottest = max(comparison_rows, key=lambda r: r["txx_num"])
+        most_humid = max(comparison_rows, key=lambda r: r["wbt_num"])
+        costliest = max(comparison_rows, key=lambda r: r["loss_num"])
+        n_tot = len(comparison_rows)
+        loss_rank = sorted(comparison_rows, key=lambda r: r["loss_num"], reverse=True).index(comparison_rows[0]) + 1
+        death_rank = sorted(comparison_rows, key=lambda r: r["deaths_num"], reverse=True).index(comparison_rows[0]) + 1
+        comparison_insight = (
+            f"Across the {n_tot} compared urban centres under {ssp} ({year}, unmitigated baseline), "
+            f"{hottest['city']} records the highest peak dry-bulb heat ({hottest['txx_str']}), "
+            f"{most_humid['city']} exhibits the highest wet-bulb stress ({most_humid['wbt_str']}), and "
+            f"{costliest['city']} incurs the largest annual direct economic loss ({costliest['loss_str']}). "
+            f"{short_city} ranks #{death_rank} of {n_tot} in annual attributable mortality and #{loss_rank} of {n_tot} in direct economic exposure."
+        )
 
     now_iso = dt.datetime.now(dt.timezone.utc).isoformat()
     report_id = _make_report_id(short_city, int(year), ssp, now_iso)
@@ -805,23 +1092,28 @@ async def generate_dossier_pdf(
         utci_summary = f"{int(round(up['utci_hot_days_2020']))} d/yr (2020){d_txt}"
 
     canopy_cap_note = None
+    adaptation_reason = _sanitize_reason(up.get("mitigation_reason"), ws_score, ws_status)
     if up.get("canopy_water_warning"):
-        canopy_cap_note = f"High-irrigation canopy expansion is constrained by Aqueduct water stress (caps: +{max_c}% canopy, +{max_r}% cool roofs)."
+        canopy_cap_note = (
+            f"High-irrigation canopy expansion is constrained by Aqueduct water stress "
+            f"(caps: +{max_c}% canopy, +{max_r}% cool roofs)."
+        )
     elif ws_unknown:
-        canopy_cap_note = f"Aqueduct 4.0 water-stress coverage is unavailable; canopy cap (+{max_c}%) reflects {'climate-class default' if max_c in (10, 15, 30) else 'open land only'}, cool roofs capped at +{max_r}%."
+        # Single clean, non-contradictory disclosure (suppress duplicate text in adaptation_reason)
+        if adaptation_reason and ("aqueduct" in adaptation_reason.lower() or "water-stress" in adaptation_reason.lower()):
+            adaptation_reason = None
+        canopy_cap_note = (
+            f"Aqueduct 4.0 water-stress coverage is unavailable for this coordinate; "
+            f"canopy expansion is capped at +{max_c}% and cool roofs at +{max_r}%, "
+            f"and local water availability should be verified before irrigation-dependent planting."
+        )
 
     eb = econ_audit["eb"]
     header_city = f"{short_city}, {country_name}"
-    css_rendered = _JINJA_ENV.from_string((_TEMPLATE_DIR / "dossier.css").read_text(encoding="utf-8")).render(
-        font_dir=_FONT_DIR.resolve().as_uri(),
-        header_city=header_city,
-        report_id=report_id,
-        engine_version=methodology["version"]["engine"],
-    )
 
     h3_res_label = f"Resolution {h3_resolution}" if h3_resolution else "r7–r9 Adaptive"
     context: dict[str, Any] = {
-        "css_content": css_rendered,
+        "css_content": "",
         "report_id": report_id,
         "issued_date": issued_date,
         "engine_version": methodology["version"]["engine"],
@@ -882,8 +1174,10 @@ async def generate_dossier_pdf(
         "mort_audit": mort_audit,
         "econ_audit": econ_audit,
         "adaptation_primary": up.get("mitigation_primary_action") or "Urban tree canopy expansion and high-albedo reflective roofs",
-        "adaptation_reason": _sanitize_reason(up.get("mitigation_reason"), ws_score, ws_status),
+        "adaptation_reason": adaptation_reason,
         "canopy_cap_note": canopy_cap_note,
+        "comparison_rows": comparison_rows,
+        "comparison_insight": comparison_insight,
         "scenarios": scenarios,
         "roi_target_label": f"active portfolio (+{eff_c}% canopy, +{eff_r}% cool roofs)" if is_adapted else f"maximum feasible portfolio (+{max_c}% canopy, +{max_r}% cool roofs)",
         "roi_rows": roi_rows,
@@ -894,7 +1188,7 @@ async def generate_dossier_pdf(
         "share_url": resolved_share,
         "share_url_display": _format_share_url_html(resolved_share),
         # Pure academic inline SVGs (NO world locator!)
-        "thermal_domain_str": f"{domain_min_c:.1f} °C – {domain_max_c:.1f} °C",
+        "thermal_domain_str": f"{domain_min_c:.1f}\u00a0°C – {domain_max_c:.1f}\u00a0°C",
         "thermal_legend_svg": render_thermal_colorbar_svg(domain_min_c, domain_max_c),
         "global_legend_svg": render_thermal_colorbar_svg(domain_min_c, domain_max_c),
         "historical_eras_svg": render_historical_eras_svg(eras) if eras else "",
@@ -928,6 +1222,15 @@ async def generate_dossier_pdf(
     }
 
     html_str = _JINJA_ENV.get_template("dossier.html").render(**context)
-    pdf_bytes = await asyncio.to_thread(_render_pdf_sync, html_str)
+    t_wp = time.perf_counter()
+    pdf_bytes = await asyncio.to_thread(_render_pdf_sync, html_str, header_city, report_id)
+    weasyprint_ms = (time.perf_counter() - t_wp) * 1000.0
     filename = build_dossier_filename(short_city, iso3, ssp, int(year), is_adapted, eff_c, eff_r)
+    total_ms = (time.perf_counter() - t_start) * 1000.0
+    logger.info(
+        "[pdf] %s (%s, %d, peers=%d) compute=%.0fms maps=%.0fms weasyprint=%.0fms total=%.0fms size=%dB",
+        short_city, ssp, year, len(peer_payloads), compute_ms, maps_ms, weasyprint_ms, total_ms, len(pdf_bytes),
+    )
+    if cache_key is not None:
+        _pdf_cache_put(cache_key, pdf_bytes, filename)
     return pdf_bytes, filename

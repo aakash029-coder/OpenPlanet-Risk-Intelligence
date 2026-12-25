@@ -201,7 +201,7 @@ const COMPARE_YEARS = [2030, 2040, 2050];
 // MAIN
 // ─────────────────────────────────────────────────────────────────
 export default function CompareModule({ baseTarget }: { baseTarget: string }) {
-  const { primaryData, primaryLoading, fetchPrimaryCity, canopy, setCanopy, coolRoof: albedo, setCoolRoof: setAlbedo } = useClimateData();
+  const { primaryData, primaryLoading, fetchPrimaryCity, canopy, setCanopy, coolRoof: albedo, setCoolRoof: setAlbedo, setComparePeers } = useClimateData();
 
   const [searchQuery2, setSearchQuery2] = useState("");
   const [suggestions2, setSuggestions2] = useState<CitySuggestion[]>([]);
@@ -237,6 +237,7 @@ export default function CompareModule({ baseTarget }: { baseTarget: string }) {
     const label = formatCityCountry(cleanName, city.country);
     setSearchQuery2(label);
     setCity2Geo({ display_name: label, lat: city.latitude, lng: city.longitude });
+    setComparePeers([{ city: label, lat: city.latitude, lng: city.longitude }]);
     mergeDashboardUrlInPlace({ compare: label });
     setSuggestions2([]);
     setHighlightedIndex2(-1);
@@ -285,6 +286,15 @@ export default function CompareModule({ baseTarget }: { baseTarget: string }) {
     try { localStorage.setItem('op_sync_state', JSON.stringify({ ssp, year: compareYear.toString() })); } catch { /* ignore */ }
     mergeDashboardUrlInPlace({ ssp, year: compareYear });
   }, [ssp, compareYear]);
+
+  // Keep global comparePeers synced whenever city2Geo changes
+  useEffect(() => {
+    if (city2Geo && Number.isFinite(city2Geo.lat) && Number.isFinite(city2Geo.lng)) {
+      setComparePeers([{ city: city2Geo.display_name, lat: city2Geo.lat, lng: city2Geo.lng }]);
+    } else {
+      setComparePeers([]);
+    }
+  }, [city2Geo, setComparePeers]);
 
   // Cleanup compare requests on unmount
   useEffect(() => () => {

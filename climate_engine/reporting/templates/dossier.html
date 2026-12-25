@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <title>OpenPlanet Urban Climate Risk Assessment — {{ short_city }}, {{ country_name }}</title>
-  <style>{{ css_content | safe }}</style>
+  {% if css_content %}<style>{{ css_content | safe }}</style>{% endif %}
 </head>
 <body>
 
@@ -263,7 +263,7 @@
 
   <h1 class="sec">5. Spatial Heat-Risk Surface</h1>
   <p class="prose intro-prose">
-    Intra-city thermal exposure is mapped across an adaptive Uber H3 hexagonal grid scaled by urban footprint and clipped to the city boundary. Figure 4 applies the OpenPlanet 4-stop scientific thermal ramp (Teal → Yellow → Coral → Crimson) stretched across the active city's modelled domain ({{ thermal_domain_str }}) to reveal local UHI structure even in cool high-latitude cities; absolute temperature magnitude is reported in Table 1 and the colorbar ticks below.
+    Intra-city thermal exposure is mapped across an adaptive Uber H3 hexagonal grid scaled by urban footprint and clipped to the city boundary. Figure 4 applies the OpenPlanet 4-stop scientific thermal ramp (Teal → Yellow → Coral → Crimson) stretched across the active city's modelled domain ({{ thermal_domain_str }}) to reveal local UHI structure across all thermal regimes (from cool oceanic to extreme arid climates); absolute temperature magnitude is reported in Table 1 and the colorbar ticks below.
   </p>
 
   <div class="figure">
@@ -382,7 +382,7 @@
     </tbody>
   </table>
   <p class="note">
-    Headline totals are evaluated from unrounded engine floats; intermediate cells are rounded for readability. Five-event backtest residuals appear in Table 12; short acute events (&lt;10 days) are systematically undershot because β = 0.0801 represents a chronic seasonal slope.
+    Headline totals are evaluated from unrounded engine floats; intermediate cells are rounded for readability. Five-event backtest residuals appear in Table {% if comparison_rows | length > 0 %}13{% else %}12{% endif %}; short acute events (&lt;10 days) are systematically undershot because β = 0.0801 represents a chronic seasonal slope.
   </p>
 
   <h1 class="sec">8. Economic Exposure and Labor Productivity</h1>
@@ -487,14 +487,59 @@
     Planning-cost assumptions: urban canopy ~$2.50/person × 0.50 scaling (assumed) per +1%; reflective cool roofs ~0.08% city GDP × 0.30 scaling (assumed) per +1% paintable roof area (C40 Cities 2021; Levinson LBNL 2018). Excludes canopy maturation lag and ongoing operations and maintenance.
   </p>
 
-  <h1 class="sec">10. Methodology, Validation Backtests, and Limitations</h1>
+  {% set has_cmp = comparison_rows | length > 0 %}
+  {% set meth_sec = 11 if has_cmp else 10 %}
+  {% set lineage_sec = 12 if has_cmp else 11 %}
+  {% set t_backtest = 13 if has_cmp else 12 %}
+  {% set t_params = 14 if has_cmp else 13 %}
+  {% set t_lineage = 15 if has_cmp else 14 %}
+
+  {% if has_cmp %}
+    <h1 class="sec">10. Cross-City Comparative Summary</h1>
+    <p class="prose intro-prose">{{ comparison_insight }}</p>
+
+    <p class="table-caption"><strong>Table 12.</strong> Cross-city physical climate-risk comparison ({{ ssp }}, {{ year }}, unmitigated baseline).</p>
+    <table class="booktabs avoid-break">
+      <thead>
+        <tr>
+          <th style="width:27%;">City (Köppen)</th>
+          <th class="num nw" style="width:11%;">Pop. (2025)</th>
+          <th class="num nw" style="width:10%;">Peak TXx</th>
+          <th class="num nw" style="width:10%;">Peak WBT</th>
+          <th class="num nw" style="width:7%;">HW d</th>
+          <th class="num nw" style="width:11%;">Deaths/yr</th>
+          <th class="num nw" style="width:12%;">Direct Loss</th>
+          <th class="num nw" style="width:12%;">Water Stress</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in comparison_rows %}
+          <tr {% if row.is_primary %}class="active-row"{% endif %}>
+            <td>{{ row.city_label }}{% if row.is_primary %} <strong>(Primary)</strong>{% endif %}</td>
+            <td class="num nw">{{ row.pop_str }}</td>
+            <td class="num nw">{{ row.txx_str }}</td>
+            <td class="num nw">{{ row.wbt_str }}</td>
+            <td class="num nw">{{ row.hw_str }}</td>
+            <td class="num nw">{{ row.deaths_str }}</td>
+            <td class="num nw">{{ row.loss_str }}</td>
+            <td class="num nw">{{ row.ws_str }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    <p class="note">
+      All rows evaluate identical {{ ssp }} / {{ year }} unmitigated baseline forcing for apples-to-apples comparison{% if is_adapted %}; active adaptation scenarios for {{ short_city }} appear in Section 9{% endif %}.
+    </p>
+  {% endif %}
+
+  <h1 class="sec">{{ meth_sec }}. Methodology, Validation Backtests, and Limitations</h1>
   <p class="note">
     Typeset verbatim in single-column JMLR format from the canonical specification shared with the OpenPlanet web platform.
   </p>
 
   {% for sec in methodology.sections %}
     <div class="meth-sec">
-      <h2 class="subsec">§10.{{ loop.index }} {{ sec.title }}</h2>
+      <h2 class="subsec">§{{ meth_sec }}.{{ loop.index }} {{ sec.title }}</h2>
       {% for p in sec.paragraphs %}
         <p class="prose">{{ p | safe }}</p>
       {% endfor %}
@@ -512,7 +557,7 @@
     </div>
   {% endfor %}
 
-  <p class="table-caption"><strong>Table 12.</strong> Five-event historical heatwave mortality backtest residuals (exact production code vs. unsaturated acute β).</p>
+  <p class="table-caption"><strong>Table {{ t_backtest }}.</strong> Five-event historical heatwave mortality backtest residuals (exact production code vs. unsaturated acute β).</p>
   <table class="booktabs compact avoid-break">
     <thead>
       <tr>
@@ -538,7 +583,7 @@
     </tbody>
   </table>
 
-  <p class="table-caption"><strong>Table 13.</strong> Active model parameter and assumption registry.</p>
+  <p class="table-caption"><strong>Table {{ t_params }}.</strong> Active model parameter and assumption registry.</p>
   <table class="booktabs compact tight-rows">
     <thead>
       <tr>
@@ -560,9 +605,9 @@
     </tbody>
   </table>
 
-  <h1 class="sec">11. Upstream Data Lineage, References, and Reproducibility</h1>
+  <h1 class="sec">{{ lineage_sec }}. Upstream Data Lineage, References, and Reproducibility</h1>
 
-  <p class="table-caption"><strong>Table 14.</strong> Upstream scientific datasets, versions, coverage, and governing licenses.</p>
+  <p class="table-caption"><strong>Table {{ t_lineage }}.</strong> Upstream scientific datasets, versions, coverage, and governing licenses.</p>
   <table class="booktabs compact tight-rows t14">
     <thead>
       <tr>

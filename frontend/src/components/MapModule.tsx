@@ -6,7 +6,7 @@ import { type MapRef } from 'react-map-gl/maplibre';
 import { fmtLoss } from './MapHelpers';
 import { LeftPanel, RightPanel, type SuggestionCity, type PanelSelectedCity, type MitigatedData } from './MapPanels';
 import { AnalyticsSection } from './MapCharts';
-import { captureDualLightModePdfMaps, detectH3Resolution } from './pdf/mapCapture';
+import { detectH3Resolution } from './pdf/mapCapture';
 import MapCanvas from './map/MapCanvas';
 import HistoricalErasPanel from './map/HistoricalErasPanel';
 import CityUrbanProfile from './CityUrbanProfile';
@@ -49,7 +49,7 @@ const MapModule = React.memo(function MapModule({
   onOpenDeepDive?: () => void;
   isVisible?: boolean;
 }) {
-  const { hydratePrimaryData, primaryData, canopy, setCanopy, coolRoof, setCoolRoof, setPrimaryAiAnalysis } = useClimateData();
+  const { hydratePrimaryData, primaryData, canopy, setCanopy, coolRoof, setCoolRoof, setPrimaryAiAnalysis, comparePeers } = useClimateData();
 
   const [isInitialized, setIsInitialized] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
@@ -707,10 +707,31 @@ const MapModule = React.memo(function MapModule({
       const origin = typeof window !== 'undefined' ? window.location.origin : 'https://openplanetrisk.com';
       const shareUrl = `${origin}/dashboard?${params.toString()}`;
 
-      // Dedicated hidden light-mode MapLibre dual capture (cover without hexes + H3 plate, 4.0s cap)
-      const { coverMapDataUrl, h3MapDataUrl } = await captureDualLightModePdfMaps(h3Data, { lat, lng }, 4000);
+      // Collect active compared peer cities (deduplicated against primary, max 4 peers)
+      const normName = (s: string) => s.split(',')[0].trim().toLowerCase();
+      const primNorm = normName(primaryData.city_name);
+      const rawPeers: Array<{ city: string; lat: number; lng: number }> = [...(comparePeers || [])];
+      if (rawPeers.length === 0 && typeof window !== 'undefined') {
+        const urlCompare = new URLSearchParams(window.location.search).get('compare')?.trim();
+        if (urlCompare) {
+          const hit = searchLocalCities(urlCompare, 1)[0];
+          if (hit) {
+            rawPeers.push({ city: `${hit.name}, ${hit.country}`, lat: hit.latitude, lng: hit.longitude });
+          }
+        }
+      }
+      const compareCities = rawPeers
+        .filter((p) => {
+          if (!p.city || !Number.isFinite(p.lat) || !Number.isFinite(p.lng)) return false;
+          if (normName(p.city) === primNorm) return false;
+          if (Math.abs(p.lat - lat) < 0.02 && Math.abs(p.lng - lng) < 0.02) return false;
+          return true;
+        })
+        .slice(0, 4);
+
       const h3Resolution = detectH3Resolution(h3Data);
 
+      // Fire immediately (<50ms) — backend renders OpenTopoMap + 4-stop H3 plates in parallel with compute
       const res = await fetch('/api/export/pdf', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -723,11 +744,10 @@ const MapModule = React.memo(function MapModule({
           canopy_pct: effCanopy,
           cool_roof_pct: effAlbedo,
           discount_rate: 0,
-          cover_map_data_url: coverMapDataUrl,
-          h3_map_data_url: h3MapDataUrl,
           share_url: shareUrl,
           h3_resolution: h3Resolution,
           h3_cell_count: h3Data.length,
+          ...(compareCities.length > 0 ? { compare_cities: compareCities } : {}),
         }),
       });
       if (!res.ok) {
@@ -737,7 +757,7 @@ const MapModule = React.memo(function MapModule({
       const blob = await res.blob();
       const cd = res.headers.get('content-disposition') ?? '';
       const fnameMatch = cd.match(/filename="?([^";]+)"?/i);
-      const fallbackName = `OpenPlanet_Dossier_${primaryData.city_name.replace(/[^a-z0-9]+/gi, '_')}_${ssp}_${year}.pdf`;
+      const fallbackName = `OpenPlanet_${primaryData.city_name.replace(/[^a-z0-9]+/gi, '_')}_${ssp}_${year}.pdf`;
       const filename = fnameMatch?.[1] || fallbackName;
       const objUrl = URL.createObjectURL(blob);
       const a = document.createElement('a');
