@@ -155,6 +155,9 @@
       <tr><td>GDP per Capita</td><td>{{ gdp_pc_str }}</td><td>City GDP ÷ 2025 urban population</td><td>Modelled</td></tr>
       <tr><td>Surface UHI Intensity</td><td>{{ uhi_str }}</td><td>Oke (1973, 1982) Proxy</td><td>Modelled</td></tr>
       <tr><td>Crude Death Rate</td><td>{{ death_rate_str }}</td><td>World Bank SP.DYN.CDRT.IN</td><td>National Proxy</td></tr>
+      <tr><td>Urban Outdoor Labor Share</td><td>{{ urban_labor_str }}</td><td>{{ urban_labor_source }}</td><td>{{ urban_labor_res }}</td></tr>
+      <tr><td>Est. AC Penetration</td><td>{{ ac_est_str }}</td><td>{{ ac_source_label }}</td><td>Modelled</td></tr>
+      <tr><td>PPP Construction Cost Index</td><td>{{ ppp_ratio_str }}</td><td>{{ ppp_source_label }}</td><td>{{ ppp_res }}</td></tr>
       <tr><td>Human Development Index (2020)</td><td>{{ hdi_str }}</td><td>UNDP / GHS-UCDB</td><td>{% if hdi_str != "Unavailable" %}National Proxy{% else %}Unavailable{% endif %}</td></tr>
       <tr><td>Baseline Water Stress</td><td>{{ water_stress_str }}</td><td>WRI Aqueduct 4.0</td><td>{{ water_stress_tag }}</td></tr>
       {% if utci_summary %}
@@ -456,9 +459,9 @@
     </p>
   </div>
 
-  <p class="table-caption"><strong>Table 11.</strong> Illustrative 30-Year Scenario Economics for {{ roi_target_label }}.</p>
+  <p class="table-caption"><strong>Table 11.</strong> Illustrative 30-year scenario economics for {{ roi_target_label }}.</p>
   <p class="note" style="margin:0 0 3pt 0;">
-    <em>Illustrative scenario only (not an established investment return).</em> Figures apply assumed unit Capex scaling (~$2.50/person × 0.50 per +1% canopy; ~0.08% city GDP × 0.30 per +1% cool roof) and exclude ongoing operations &amp; maintenance and canopy maturation lag.
+    <em>Illustrative scenario only (not an established investment return).</em> Figures apply PPP-adjusted unit Capex ({{ ppp_ratio_str }}, {{ ppp_source_label }}; baseline ~$2.50/person × 0.50 per +1% canopy and ~0.08% city GDP × 0.30 per +1% cool roof) and exclude ongoing operations &amp; maintenance and canopy maturation lag.
   </p>
   <table class="booktabs avoid-break">
     <thead>
@@ -632,7 +635,7 @@
   </div>
 
   <div class="ref-block">
-    <h2 class="subsec" style="margin-top:9pt;">References</h2>
+    <h2 class="subsec" style="margin-top:5pt;">References</h2>
     <div class="ref-cols">
       {% for r in methodology.references %}
         <div class="ref-item"><span class="ref-idx">[{{ loop.index }}]</span>{{ r }}</div>

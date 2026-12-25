@@ -50,6 +50,7 @@ from climate_engine.services.cmip6_service import (
     fetch_historical_baseline_full,
     fetch_wetbulb_profile,
 )
+from climate_engine.services.country_vault import get_ppp_price_level_ratio
 from climate_engine.services.historical_service import fetch_historical_eras
 from climate_engine.services.llm_service import (
     build_analyst_brief_payload,
@@ -344,6 +345,7 @@ async def compute_city_projection(
 
     built_up_pct = urban_prof.get("built_pct")
     sci_regime = get_climate_regime(effective_koppen)
+    ppp_ratio, ppp_year, ppp_source_label, ppp_is_fallback = get_ppp_price_level_ratio(iso3)
     hc_vuln_mult = compute_healthcare_vuln_mult(
         urban_prof.get("hospitals_per_100k"),
         urban_prof.get("hdi_2020"),
@@ -404,6 +406,7 @@ async def compute_city_projection(
             wbt_max_c=wbt_eff_yr,
             koppen_code=effective_koppen,
             built_up_pct=built_up_pct,
+            iso3=iso3,
         )
         loss_mit_yr = float(econ_bd_yr["total_loss_usd"])
         loss_unmit_yr = (
@@ -416,6 +419,7 @@ async def compute_city_projection(
                 wbt_max_c=wbt_raw_yr,
                 koppen_code=effective_koppen,
                 built_up_pct=built_up_pct,
+                iso3=iso3,
             )
             if total_cooling > 0
             else loss_mit_yr
@@ -468,6 +472,10 @@ async def compute_city_projection(
             regime_acclim_mult=sci_regime.mort_acclim_mult,
             hdi_capacity_mult=hc_vuln_mult,
             pct_over65_source=socio.get("pct_over65_source"),
+            iso3=iso3,
+            ppp_price_level_ratio=ppp_ratio,
+            ppp_year=ppp_year,
+            ppp_source_label=ppp_source_label,
         )
 
         # ── Real inter-model P10–P90 climate forcing propagated through physics (<2ms) ──
@@ -504,7 +512,7 @@ async def compute_city_projection(
             float(
                 compute_hybrid_economic_breakdown(
                     city_gdp=gdp, t_mean=mean_lo_yr, tx5d=tx5d_lo_yr, hw_days=hw_lo_yr,
-                    gdp_per_capita=gdp_pc, wbt_max_c=wbt_lo_yr, koppen_code=effective_koppen, built_up_pct=built_up_pct,
+                    gdp_per_capita=gdp_pc, wbt_max_c=wbt_lo_yr, koppen_code=effective_koppen, built_up_pct=built_up_pct, iso3=iso3,
                 )["total_loss_usd"]
             ),
         )
@@ -513,7 +521,7 @@ async def compute_city_projection(
             float(
                 compute_hybrid_economic_breakdown(
                     city_gdp=gdp, t_mean=mean_hi_yr, tx5d=tx5d_hi_yr, hw_days=hw_hi_yr,
-                    gdp_per_capita=gdp_pc, wbt_max_c=wbt_hi_yr, koppen_code=effective_koppen, built_up_pct=built_up_pct,
+                    gdp_per_capita=gdp_pc, wbt_max_c=wbt_hi_yr, koppen_code=effective_koppen, built_up_pct=built_up_pct, iso3=iso3,
                 )["total_loss_usd"]
             ),
         )
@@ -940,6 +948,27 @@ async def compute_city_projection(
             "ensemble_total": ens_total,
         },
         "urban_profile": socio.get("urban_profile"),
+        "country_vault": {
+            "iso3": iso3,
+            "outdoor_labor_share": _econ_bd.get("s_outdoor"),
+            "outdoor_labor_source": _econ_bd.get("outdoor_labor_source"),
+            "outdoor_labor_year": _econ_bd.get("outdoor_labor_year"),
+            "ac_ownership_est": _econ_bd.get("ac_ownership_est"),
+            "ac_national_pct": _econ_bd.get("ac_national_pct"),
+            "city_gdp_ratio": _econ_bd.get("city_gdp_ratio"),
+            "ac_source": _econ_bd.get("ac_source"),
+            "ac_source_label": _econ_bd.get("ac_source_label"),
+            "ppp_price_level_ratio": ppp_ratio,
+            "ppp_year": ppp_year,
+            "ppp_source_label": ppp_source_label,
+            "ppp_is_fallback": ppp_is_fallback,
+        },
+        "outdoor_labor_share": _econ_bd.get("s_outdoor"),
+        "outdoor_labor_source": _econ_bd.get("outdoor_labor_source"),
+        "ac_ownership_est": _econ_bd.get("ac_ownership_est"),
+        "ac_source": _econ_bd.get("ac_source"),
+        "ppp_price_level_ratio": ppp_ratio,
+        "ppp_year": ppp_year,
         "hexGrid": hex_grid_data,
         "aiAnalysis": ai,
         "brief_payload": _brief_payload,

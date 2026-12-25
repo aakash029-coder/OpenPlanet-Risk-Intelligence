@@ -48,17 +48,17 @@
       "scope": "Economics"
     },
     {
-      "param": "AC shield ceiling by regime",
-      "value": "30%–72%",
-      "status": "assumed · TODO(science)",
-      "sensitivity": "High in wealthy hot cities",
+      "param": "Urban outdoor labor share",
+      "value": "6%–48% (non-agri)",
+      "status": "Empirical (ILOSTAT / WDI 2025, excl. agriculture)",
+      "sensitivity": "Linear on WBGT labor loss",
       "scope": "Economics"
     },
     {
-      "param": "AC shield GDP midpoint",
-      "value": "$18k–$40k",
-      "status": "assumed · TODO(science)",
-      "sensitivity": "Moderate (logistic inflection)",
+      "param": "AC ownership & shield",
+      "value": "1%–93% (62 IEA anchors)",
+      "status": "Empirical (IEA 2018 / Pavanello 2021 + City GDP^0.45); fallback curve elsewhere",
+      "sensitivity": "High in hot wealthy cities",
       "scope": "Economics"
     },
     {
@@ -83,9 +83,9 @@
       "scope": "Mitigation"
     },
     {
-      "param": "ROI canopy / albedo scaling",
-      "value": "0.50× / 0.30×",
-      "status": "assumed · TODO(science)",
+      "param": "ROI Capex PPP scaling",
+      "value": "0.22–1.45× US (ICP)",
+      "status": "Empirical (World Bank PA.NUS.PPP / PA.NUS.FCRF); 0.50/0.30 unit scaling assumed",
       "sensitivity": "Linear on capex",
       "scope": "ROI Engine"
     },
@@ -288,11 +288,18 @@
       "license": "CC BY 4.0 (European Commission JRC)"
     },
     {
-      "dataset": "World Bank WDI",
-      "version": "Latest nominal USD & SP.DYN.CDRT.IN",
-      "scope": "National GDP, GDP/capita, crude death rate",
+      "dataset": "World Bank WDI / ILOSTAT",
+      "version": "2025 v2 API (218 ISO3 economies)",
+      "scope": "GDP, CDR, age 65+, physicians, non-agri labor, PPP price ratio",
       "url": "https://data.worldbank.org/",
       "license": "CC BY 4.0"
+    },
+    {
+      "dataset": "IEA / Pavanello et al. (2021)",
+      "version": "62 national AC anchors",
+      "scope": "Residential AC ownership baseline (city-GDP adjusted)",
+      "url": "https://www.iea.org/reports/the-future-of-cooling",
+      "license": "Published research benchmarks"
     },
     {
       "dataset": "WHO GHO / UN WPP 2022",
@@ -331,6 +338,8 @@
     "Oke T.R. (1982). The energetic basis of the urban heat island. Q. J. R. Meteorol. Soc. 108(455): 1–24. doi:10.1002/qj.49710845502.",
     "Hersbach H. et al. (2020). The ERA5 global reanalysis. Q. J. R. Meteorol. Soc. 146(730): 1999–2049. doi:10.1002/qj.3803.",
     "Zippenfenig P. (2023). Open-Meteo.com Weather API. Zenodo. Concept doi:10.5281/zenodo.7970649 (v14582479).",
+    "Pavanello F., De Cian E., Davide M. et al. (2021). Air-conditioning and the adaptation cooling deficit in emerging economies. Nature Communications 12: 6460. doi:10.1038/s41467-021-26592-2.",
+    "IEA (2018). The Future of Cooling: Opportunities for energy-efficient air conditioning. International Energy Agency, Paris.",
     "IPCC (2021). Climate Change 2021: The Physical Science Basis (AR6 WG1). Cambridge University Press."
   ]
 }

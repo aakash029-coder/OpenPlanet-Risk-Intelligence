@@ -720,6 +720,8 @@ export default function ResearchModule({ baseTarget }: { baseTarget: string }) {
             baseP95={result.threshold_c}
             baseWbtEff={(result.climateIntelligence as { adaptation_params?: { wbt_efficiency?: number } } | null | undefined)?.adaptation_params?.wbt_efficiency}
             builtUpPct={result.urban_profile?.built_pct ?? null}
+            pppPriceLevelRatio={result.ppp_price_level_ratio ?? result.country_vault?.ppp_price_level_ratio ?? 1.0}
+            pppYear={result.country_vault?.ppp_year ?? null}
           />
 
           <MortalityDecomposition

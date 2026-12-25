@@ -262,6 +262,47 @@ export function resolveCityMitigationCaps(profile?: CityCapProfile | null): {
   return { maxCanopyCap, maxRoofCap };
 }
 
+export const PPP_MIN_CLAMP = 0.22;
+export const PPP_MAX_CLAMP = 1.45;
+
+/**
+ * Clamp a World Bank ICP PPP price level ratio (US = 1.00) safely to [0.22, 1.45].
+ * Falls back to 1.0 only when missing or non-finite.
+ */
+export function clampPppRatio(raw?: number | null): number {
+  if (typeof raw !== 'number' || !Number.isFinite(raw) || raw <= 0) return 1.0;
+  return Math.max(PPP_MIN_CLAMP, Math.min(PPP_MAX_CLAMP, raw));
+}
+
+/**
+ * Compute PPP-adjusted 30-year illustrative urban adaptation Capex (USD).
+ * Matches Python `climate_engine.services.country_vault.compute_adaptation_capex_usd` verbatim.
+ */
+export function computeAdaptationCapexUsd(params: {
+  canopyPct: number;
+  albedoPct: number;
+  population: number;
+  gdpUsd: number;
+  pppPriceLevelRatio?: number | null;
+}): {
+  canopyCapexUsd: number;
+  albedoCapexUsd: number;
+  totalCapexUsd: number;
+  pppMultiplier: number;
+} {
+  const pppMultiplier = clampPppRatio(params.pppPriceLevelRatio);
+  const canopyCapexUsd =
+    Math.max(0, params.canopyPct) * Math.max(0, params.population) * 2.5 * 0.5 * pppMultiplier;
+  const albedoCapexUsd =
+    (Math.max(0, params.albedoPct) / 100) * Math.max(0, params.gdpUsd) * 0.08 * 0.3 * pppMultiplier;
+  return {
+    canopyCapexUsd,
+    albedoCapexUsd,
+    totalCapexUsd: canopyCapexUsd + albedoCapexUsd,
+    pppMultiplier,
+  };
+}
+
 /**
  * Apply dry-bulb cooling directly to temperature inputs (TXx, Tx5d, T_mean, HW_days)
  * and biome-attenuated cooling to wet-bulb, then re-evaluate Gasparrini mortality and

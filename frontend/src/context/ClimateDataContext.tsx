@@ -215,6 +215,11 @@ export function ClimateDataProvider({ children }: { children: React.ReactNode })
         era5_humidity_p95:    raw.era5_humidity_p95 ?? 70.0,
         climateIntelligence:  raw.climateIntelligence ?? null,
         urban_profile:        raw.urban_profile ?? null,
+        country_vault:        raw.country_vault ?? null,
+        ppp_price_level_ratio:
+          typeof raw.ppp_price_level_ratio === "number" && Number.isFinite(raw.ppp_price_level_ratio)
+            ? raw.ppp_price_level_ratio
+            : (raw.country_vault?.ppp_price_level_ratio ?? null),
         elevation:            params.elevation ?? 0,
         metadata:             raw.metadata ?? undefined,
         fetched_at:         Date.now(),

@@ -6,10 +6,12 @@ from __future__ import annotations
 import math
 
 from climate_engine.science import (
-    compute_ac_shield,
-    compute_outdoor_labor_share,
     compute_udi_wbt_offset,
     get_climate_regime,
+)
+from climate_engine.services.country_vault import (
+    get_city_ac_estimate,
+    get_urban_outdoor_labor_share,
 )
 
 from .wetbulb import _stull_wetbulb
@@ -97,10 +99,12 @@ def compute_hybrid_economic_breakdown(
     wbt_max_c: float | None = None,
     koppen_code: str | None = None,
     built_up_pct: float | None = None,
-) -> dict[str, float | str]:
+    iso3: str | None = None,
+) -> dict[str, float | str | int | None]:
     """
     Resolve economic damages and return full branch-aware component breakdown
-    using Science v2 5-regime stratification, income/AC attenuation,
+    using Science v2 5-regime stratification, country_vault ILOSTAT urban labor
+    share & IEA/Pavanello city-GDP-adjusted AC shield (with honest fallbacks),
     Dunne (2013) shaded WBGT + Kjellstrom (2018) / Parsons (2021) erf labor loss,
     and reduced-form Burke et al. (2018) chronic decay.
     """
@@ -112,8 +116,9 @@ def compute_hybrid_economic_breakdown(
     regime = get_climate_regime(koppen_code)
     udi_offset = compute_udi_wbt_offset(built_up_pct, regime)
     gdp_pc_val = float(gdp_per_capita) if gdp_per_capita is not None and gdp_per_capita > 0 else 12000.0
-    s_outdoor = compute_outdoor_labor_share(gdp_pc_val)
-    ac_shield = compute_ac_shield(gdp_pc_val, regime)
+    s_outdoor, outdoor_labor_source, outdoor_labor_year = get_urban_outdoor_labor_share(iso3, gdp_pc_val)
+    ac_info = get_city_ac_estimate(iso3, gdp_pc_val, regime)
+    ac_shield = float(ac_info["ac_shield"])
 
     # 1. Baseline chronic heat operation (applies when annual t_mean > 13°C)
     normal_economy_share = (normal_days / total_days) * city_gdp
@@ -189,7 +194,14 @@ def compute_hybrid_economic_breakdown(
         "adaptation_threshold_c": float(adaptation_threshold),
         "ac_dampener_factor": float(ac_factor),
         "ac_shield": round(ac_shield, 4),
+        "ac_ownership_est": ac_info["ac_ownership_est"],
+        "ac_national_pct": ac_info["ac_national_pct"],
+        "city_gdp_ratio": ac_info["city_gdp_ratio"],
+        "ac_source": ac_info["ac_source"],
+        "ac_source_label": ac_info["ac_source_label"],
         "s_outdoor": round(s_outdoor, 4),
+        "outdoor_labor_source": outdoor_labor_source,
+        "outdoor_labor_year": outdoor_labor_year,
         "udi_wbt_offset_c": round(udi_offset, 3),
         "regime": regime.name,
         "wbgt_shade_c": labor["wbgt_shade_c"],
@@ -209,6 +221,7 @@ def compute_hybrid_economic_loss(
     wbt_max_c: float | None = None,
     koppen_code: str | None = None,
     built_up_pct: float | None = None,
+    iso3: str | None = None,
 ) -> float:
     """
     Resolves economic damages using a bipartite modeling approach:
@@ -226,6 +239,7 @@ def compute_hybrid_economic_loss(
             wbt_max_c=wbt_max_c,
             koppen_code=koppen_code,
             built_up_pct=built_up_pct,
+            iso3=iso3,
         )["total_loss_usd"]
     )
 

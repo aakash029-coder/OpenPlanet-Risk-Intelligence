@@ -390,7 +390,7 @@ def test_tokyo_academic_weasyprint_dossier(adapted: bool):
         assert label in text, f"Missing academic element '{label}'"
     assert "§" not in text, "Subsection headings must not contain '§' prefix"
     assert "exploratory screening" in text.lower()
-    assert "Illustrative 30-Year Scenario Economics" in text
+    assert "illustrative 30-year scenario economics" in text.lower()
     assert "Ensemble Spread" in text and "7/7" in text
     assert "±18% / ±0.8°C" not in text
     assert "Resolution 8" in text and "412" in text

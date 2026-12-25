@@ -40,6 +40,10 @@ def _build_audit_trail(
     regime_acclim_mult: Optional[float] = None,
     hdi_capacity_mult: Optional[float] = None,
     pct_over65_source: Optional[str] = None,
+    iso3: Optional[str] = None,
+    ppp_price_level_ratio: Optional[float] = None,
+    ppp_year: Optional[int] = None,
+    ppp_source_label: Optional[str] = None,
 ) -> dict:
     """Build a transparent, human-readable audit trail for all scientific formulas."""
     if zone is None:
@@ -69,6 +73,7 @@ def _build_audit_trail(
         wbt_max_c=true_wbt if true_wbt is not None else wbt_display,
         koppen_code=koppen_code,
         built_up_pct=built_up_pct,
+        iso3=iso3,
     )
     resolved_econ_loss = (
         float(econ_loss) if econ_loss is not None else float(econ_bd["total_loss_usd"])
@@ -221,6 +226,18 @@ def _build_audit_trail(
                 "baseline_pct_gdp": round(base_pct, 4),
                 "shock_pct_gdp": round(shock_pct, 4),
                 "branch": econ_branch,
+                "s_outdoor": econ_bd["s_outdoor"],
+                "outdoor_labor_source": econ_bd["outdoor_labor_source"],
+                "outdoor_labor_year": econ_bd["outdoor_labor_year"],
+                "ac_shield": econ_bd["ac_shield"],
+                "ac_ownership_est": econ_bd["ac_ownership_est"],
+                "ac_national_pct": econ_bd["ac_national_pct"],
+                "city_gdp_ratio": econ_bd["city_gdp_ratio"],
+                "ac_source": econ_bd["ac_source"],
+                "ac_source_label": econ_bd["ac_source_label"],
+                "ppp_price_level_ratio": ppp_price_level_ratio,
+                "ppp_year": ppp_year,
+                "ppp_source_label": ppp_source_label,
             },
             "adjustment_notes": econ_notes,
             "computation": econ_computation,

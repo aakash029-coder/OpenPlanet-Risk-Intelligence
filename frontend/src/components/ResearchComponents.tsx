@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import type { AuditTrail, AuditTrailMortality, AuditTrailEconomics } from '@/types/climate';
 import { formatNumber, formatCurrency } from '@/lib/format';
-import { computeMitigatedImpacts } from '@/lib/adaptationPhysics';
+import { computeAdaptationCapexUsd, computeMitigatedImpacts } from '@/lib/adaptationPhysics';
 import { getWetBulbStatus } from '@/lib/statusThresholds';
 import DerivationModal, { type DerivationKind, type DerivationSectionData } from '@/components/ui/DerivationModal';
 
@@ -149,6 +149,8 @@ export const AdaptationROI = ({
   baseP95,
   baseWbtEff,
   builtUpPct = null,
+  pppPriceLevelRatio = 1.0,
+  pppYear = null,
 }: {
   selectedProj: Projection;
   gdp_usd: number | null;
@@ -167,17 +169,24 @@ export const AdaptationROI = ({
   baseP95?: number;
   baseWbtEff?: number;
   builtUpPct?: number | null;
+  pppPriceLevelRatio?: number | null;
+  pppYear?: number | null;
 }) => {
   const [discountRate, setDiscountRate] = useState<0 | 0.03 | 0.05>(0);
   const modeledCanopy = Math.min(canopy, maxCanopyCap);
   const modeledAlbedo = Math.min(albedo, maxRoofCap);
   // TODO(science): add canopy-maturation ramp and annual maintenance costs.
   // TODO(science): replace population/GDP proxy with area-based costs (km² canopy, m² roof × unit cost).
-  // TODO(science): propagate temperature bias into uncertainty (deaths move ~40%/°C; flat ±15% is an assumed band).
-  // Note: 0.50 (canopy) and 0.30 (albedo) deployment scaling factors are assumed screening constants.
-  const canopyCost = (population ?? 5e6) * 2.5;
-  const albedoCost = (gdp_usd ?? 50e9) * 0.0008;
-  const totalInvest = (modeledCanopy / 100) * canopyCost * 50 + (modeledAlbedo / 100) * albedoCost * 30;
+  // Capex scales by World Bank ICP PPP price level ratio (PA.NUS.PPP / PA.NUS.FCRF, US=1.00, clamped [0.22, 1.45]).
+  const capex = computeAdaptationCapexUsd({
+    canopyPct: modeledCanopy,
+    albedoPct: modeledAlbedo,
+    population: population ?? 5e6,
+    gdpUsd: gdp_usd ?? 50e9,
+    pppPriceLevelRatio,
+  });
+  const totalInvest = capex.totalCapexUsd;
+  const pppTag = `× ${capex.pppMultiplier.toFixed(2)}× PPP${pppYear ? ` (${pppYear})` : ''}`;
   const pvFactor =
     discountRate === 0 ? 30 : (1 - Math.pow(1 + discountRate, -30)) / discountRate;
   const imp = computeMitigatedImpacts({
@@ -328,17 +337,17 @@ export const AdaptationROI = ({
             {[
               {
                 label: `Canopy Expansion (+${modeledCanopy}%)`,
-                cost: (modeledCanopy / 100) * canopyCost * 50,
+                cost: capex.canopyCapexUsd,
                 dotColor: '#34B37E',
                 barColor: '#34B37E',
-                note: '~$2.50/person × 0.50 scaling (assumed) per 1% · C40 Cities (2021)',
+                note: `~$2.50/person × 0.50 scaling (assumed) ${pppTag} per 1% · World Bank ICP`,
               },
               {
                 label: `Albedo Roofs (+${modeledAlbedo}% roof area)`,
-                cost: (modeledAlbedo / 100) * albedoCost * 30,
+                cost: capex.albedoCapexUsd,
                 dotColor: '#4B9CD3',
                 barColor: '#4B9CD3',
-                note: '~0.08% GDP × 0.30 scaling (assumed) per 1% · Levinson LBNL (2018)',
+                note: `~0.08% GDP × 0.30 scaling (assumed) ${pppTag} per 1% · World Bank ICP`,
               },
             ].map((item) => (
               <div key={item.label}>

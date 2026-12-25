@@ -143,6 +143,22 @@ export interface UrbanProfileData {
   source: string;
 }
 
+export interface CountryVaultProvenance {
+  iso3?: string | null;
+  outdoor_labor_share?: number | null;
+  outdoor_labor_source?: string | null;
+  outdoor_labor_year?: number | null;
+  ac_ownership_est?: number | null;
+  ac_national_pct?: number | null;
+  city_gdp_ratio?: number | null;
+  ac_source?: string | null;
+  ac_source_label?: string | null;
+  ppp_price_level_ratio?: number | null;
+  ppp_year?: number | null;
+  ppp_source_label?: string | null;
+  ppp_is_fallback?: boolean | null;
+}
+
 export interface CityClimateData {
   // Identity
   city_name: string;
@@ -180,6 +196,10 @@ export interface CityClimateData {
 
   // GHS-UCDB R2024A urban profile
   urban_profile?: UrbanProfileData | null;
+
+  // Country vault empirical provenance (ILOSTAT urban labor, IEA AC, ICP PPP)
+  country_vault?: CountryVaultProvenance | null;
+  ppp_price_level_ratio?: number | null;
 
   // Data lineage and cache freshness from backend compliance metadata
   metadata?: ResponseMetadata;

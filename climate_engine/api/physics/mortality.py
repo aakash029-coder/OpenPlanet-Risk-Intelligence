@@ -26,7 +26,8 @@ except Exception as e:
 
 async def _fetch_worldbank_death_rate(iso3: str) -> float:
     """
-    Fetches country crude death rate (per 1,000/yr) from the local JSON vault.
+    Fetches country crude death rate (per 1,000/yr) from the local JSON vault
+    (checking socio_vault.json and unified country_vault.json).
     Raises ScientificDataUnavailableError when unavailable (no silent substitutes).
     """
     country_data = _OFFLINE_VAULT.get(iso3)
@@ -36,6 +37,17 @@ async def _fetch_worldbank_death_rate(iso3: str) -> float:
         if rate > 0:
             logger.info("Vault retrieved death rate for %s: %.2f", iso3, rate)
             return rate
+
+    try:
+        from climate_engine.services.country_vault import get_country_entry
+        cv_entry = get_country_entry(iso3)
+        if cv_entry and cv_entry.get("crude_death_rate") is not None:
+            rate = float(cv_entry["crude_death_rate"])
+            if rate > 0:
+                logger.info("Country vault retrieved death rate for %s: %.2f", iso3, rate)
+                return rate
+    except Exception:
+        pass
 
     raise ScientificDataUnavailableError(
         f"Crude death rate unavailable for ISO3 '{iso3}' in socioeconomic vault."

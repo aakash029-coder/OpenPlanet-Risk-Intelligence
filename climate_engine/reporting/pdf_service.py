@@ -45,6 +45,10 @@ from climate_engine.reporting.svg_charts import (
     render_thermal_colorbar_svg,
     render_wbt_ladder_svg,
 )
+from climate_engine.services.country_vault import (
+    compute_adaptation_capex_usd,
+    get_ppp_price_level_ratio,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -124,7 +128,7 @@ def _build_dynamic_page_css(header_city: str, report_id: str) -> str:
     return (
         "@page {"
         "  size: A4 portrait;"
-        "  margin: 17mm 19mm 17mm 19mm;"
+        "  margin: 15.5mm 18mm 15.5mm 18mm;"
         "  @top-left {"
         '    content: "OpenPlanet Risk Intelligence  ·  Urban Climate Risk Assessment";'
         '    font-family: "STIX Two Text", "STIX Two Math", serif;'
@@ -490,6 +494,7 @@ def _compute_scenario(
     built_pct: Optional[float],
     lat: float,
     up: dict[str, Any],
+    iso3: Optional[str] = None,
     is_baseline: bool = False,
     is_active: bool = False,
 ) -> dict[str, Any]:
@@ -531,10 +536,10 @@ def _compute_scenario(
         mort_ratio = max(0.0, min(1.0, mort_mit / mort_base)) if mort_base > 0 else 1.0
         mit_deaths = round(base_deaths * mort_ratio)
         econ_base = compute_hybrid_economic_breakdown(
-            gdp, base_tmean, base_tx5d, base_hw, gdp / max(1, pop), base_wbt, koppen, built_pct
+            gdp, base_tmean, base_tx5d, base_hw, gdp / max(1, pop), base_wbt, koppen, built_pct, iso3=iso3
         )["total_loss_usd"]
         econ_mit = compute_hybrid_economic_breakdown(
-            gdp, mit_tmean, mit_tx5d, mit_hw, gdp / max(1, pop), mit_wbt, koppen, built_pct
+            gdp, mit_tmean, mit_tx5d, mit_hw, gdp / max(1, pop), mit_wbt, koppen, built_pct, iso3=iso3
         )["total_loss_usd"]
         ratio = max(0.0, min(1.0, econ_mit / econ_base)) if econ_base > 0 else 1.0
         mit_loss = base_loss * ratio
@@ -631,6 +636,7 @@ def _format_audit_tables(
     koppen: str,
     built_pct: Optional[float],
     rh_p95: float,
+    iso3: Optional[str] = None,
 ) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any]]:
     at = base_proj.get("audit_trail") or fallback_audit or {}
     m = at.get("mortality") or {}
@@ -673,7 +679,7 @@ def _format_audit_tables(
     hw_exact = float(base_proj.get("heatwave_days_exact") or base_proj.get("heatwave_days") or 0.0)
     wbt_c = float(base_proj.get("wbt_max_c") or 0.0)
     gdp_pc = gdp / max(1, pop)
-    eb = compute_hybrid_economic_breakdown(gdp, t_mean, tx5d, hw_exact, gdp_pc, wbt_c, koppen, built_pct)
+    eb = compute_hybrid_economic_breakdown(gdp, t_mean, tx5d, hw_exact, gdp_pc, wbt_c, koppen, built_pct, iso3=iso3)
     branch_raw = str(eb.get("branch", "science_v2_hybrid"))
     if branch_raw == "temperate_acute_shock" and koppen.upper().startswith(("A", "B")):
         branch_lbl = "Acute-shock proxy (Burke + WBGT)"
@@ -706,6 +712,8 @@ def _format_audit_tables(
         ("Shaded WBGT (0.7·<i>T</i><sub>w</sub> + 0.3·<i>T</i><sub>a</sub>)", f"{float(eb['wbgt_shade_c']):.2f} °C"),
         ("Kjellstrom loss (H / M / L)", f"{eb['heavy_loss_pct']:.1f}% / {eb['moderate_loss_pct']:.1f}% / {eb['light_loss_pct']:.1f}%"),
         ("AC shield / outdoor labor share", f"{float(eb['ac_shield']) * 100:.1f}% / {float(eb['s_outdoor']) * 100:.1f}%"),
+        ("Urban labor provenance", str(eb.get("outdoor_labor_source") or "Modelled Fallback")),
+        ("AC penetration provenance", str(eb.get("ac_source_label") or "Modelled Income-Regime Curve")),
         ("GDP per capita basis", f"${round(gdp_pc):,}"),
     ]
 
@@ -845,7 +853,7 @@ async def generate_dossier_pdf(
 
     sc_common = dict(
         base_proj=base_proj, p95=p95, pop=pop, death_rate=death_rate, vuln=vuln,
-        gdp=gdp, koppen=koppen_code or "Cfb", rh_p95=rh_p95, built_pct=built_pct, lat=lat, up=up,
+        gdp=gdp, koppen=koppen_code or "Cfb", rh_p95=rh_p95, built_pct=built_pct, lat=lat, up=up, iso3=iso3,
     )
     baseline_sc = _compute_scenario(label="Baseline (0% / 0%)", short_label="Baseline (0/0)", canopy_pct=0, albedo_pct=0, is_baseline=True, **sc_common)
     active_sc = _compute_scenario(
@@ -895,9 +903,16 @@ async def generate_dossier_pdf(
 
     disp_sc = active_sc if is_adapted else baseline_sc
 
-    # 30-Year ROI Sensitivity (0% / 3% / 5%)
+    # 30-Year ROI Sensitivity (0% / 3% / 5%) — PPP-adjusted via country_vault
+    ppp_ratio, ppp_year, ppp_source_label, ppp_is_fallback = get_ppp_price_level_ratio(iso3)
     roi_target = active_sc if is_adapted else max_sc
-    capex_usd = roi_target["canopy_pct"] * pop * 2.5 * 0.5 + (roi_target["albedo_pct"] / 100.0) * gdp * 0.08 * 0.3
+    capex_usd = compute_adaptation_capex_usd(
+        canopy_pct=float(roi_target["canopy_pct"]),
+        albedo_pct=float(roi_target["albedo_pct"]),
+        population=float(pop),
+        gdp_usd=float(gdp),
+        ppp_price_level_ratio=ppp_ratio,
+    )
     ann_avoided = float(roi_target["saved_loss_num"])
     ann_lives = float(roi_target["saved_deaths_num"])
     sel_rate = discount_rate if discount_rate in (0, 3, 5) else 0
@@ -979,6 +994,7 @@ async def generate_dossier_pdf(
         koppen=koppen_code or "Cfb",
         built_pct=built_pct,
         rh_p95=rh_p95,
+        iso3=iso3,
     )
 
     raw_eras = primary.get("historicalEras") or {}
@@ -1242,6 +1258,15 @@ async def generate_dossier_pdf(
         "gdp_str": _fmt_usd_short(gdp),
         "gdp_pc_str": f"${round(gdp / max(1, pop)):,}",
         "death_rate_str": f"{death_rate:.2f} / 1,000",
+        "urban_labor_str": f"{float(eb['s_outdoor']) * 100:.1f}%",
+        "urban_labor_source": str(eb.get("outdoor_labor_source") or "Modelled Fallback"),
+        "urban_labor_res": "National Urban Proxy" if eb.get("outdoor_labor_year") else "Modelled",
+        "ac_est_str": f"{float(eb.get('ac_ownership_est', eb['ac_shield'])) * 100:.1f}%",
+        "ac_source_label": str(eb.get("ac_source_label") or "Modelled Income-Regime Curve"),
+        "ppp_ratio_str": f"{ppp_ratio:.2f}× US",
+        "ppp_source_label": ppp_source_label,
+        "ppp_res": "Default Fallback" if ppp_is_fallback else "National Proxy",
+        "ppp_year": ppp_year,
         "hdi_str": f"{float(up['hdi_2020']):.3f}" if up.get("hdi_2020") is not None else "Unavailable",
         "built_pct_str": f"{built_pct:.1f}%" if built_pct is not None else "Unavailable",
         "height_str": f"{float(up['building_height_avg_m']):.1f} m" if up.get("building_height_avg_m") is not None else "Unavailable",
