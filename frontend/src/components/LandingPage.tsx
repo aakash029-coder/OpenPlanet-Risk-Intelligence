@@ -15,7 +15,12 @@ const PlanetaryGlobe = dynamic(() => import('./PlanetaryGlobe'), {
   ssr: false,
   loading: () => (
     <div
-      className="w-[300px] h-[300px] md:w-[330px] md:h-[330px] lg:w-[400px] lg:h-[400px] xl:w-[440px] xl:h-[440px] rounded-full bg-[#0B111C]/70 border border-white/[0.06] mx-auto shrink-0"
+      className="relative w-[300px] h-[300px] md:w-[330px] md:h-[330px] lg:w-[400px] lg:h-[400px] xl:w-[440px] xl:h-[440px] rounded-full mx-auto shrink-0 border border-sky-400/15 overflow-hidden"
+      style={{
+        background:
+          'radial-gradient(circle at 38% 34%, rgba(56, 118, 189, 0.28) 0%, rgba(16, 28, 48, 0.85) 58%, rgba(7, 9, 13, 0.96) 100%)',
+        boxShadow: 'inset -24px -18px 60px rgba(0, 0, 0, 0.65), 0 0 60px rgba(56, 128, 224, 0.14)',
+      }}
       aria-hidden="true"
     />
   ),
@@ -135,6 +140,23 @@ const BACKTEST_EVENTS = [
 ];
 
 export default function LandingPage() {
+  // Non-blocking idle warm ping so navigating to /dashboard hits a warm backend
+  useEffect(() => {
+    const ping = () => {
+      void fetch('/api/engine?endpoint=/health', { method: 'GET', cache: 'no-store' }).catch(() => {});
+    };
+    const idleWin = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    const id = idleWin.requestIdleCallback
+      ? idleWin.requestIdleCallback(ping, { timeout: 1500 })
+      : window.setTimeout(ping, 600);
+    return () => {
+      if (idleWin.cancelIdleCallback) idleWin.cancelIdleCallback(id);
+      else window.clearTimeout(id);
+    };
+  }, []);
   // Fire-and-forget session-scoped warm-up ping so the climate engine wakes up before Analyze City
   useEffect(() => {
     try {

@@ -67,6 +67,20 @@ export interface Projection {
   grid_stress_factor: number;
   survivability_status: "STABLE" | "DANGER" | "CRITICAL";
   n_models: number;
+  ensemble_size?: number;
+  ensemble_total?: number;
+  txx_low?: number;
+  txx_high?: number;
+  tx5d_low?: number;
+  tx5d_high?: number;
+  hw_days_low?: number;
+  hw_days_high?: number;
+  wbt_low?: number;
+  wbt_high?: number;
+  deaths_low?: number;
+  deaths_high?: number;
+  econ_loss_low?: number;
+  econ_loss_high?: number;
   region: string;
   audit_trail?: AuditTrail;
 }

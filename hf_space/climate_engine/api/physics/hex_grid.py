@@ -4,12 +4,14 @@ climate_engine/api/physics/hex_grid.py — H3 hex grid generation and UHI decay.
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import json
 import logging
 import math
 import os
 import re
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Optional
 
 import h3
@@ -357,6 +359,65 @@ def _ensure_minimum_hex_disk(
     return _cap_hexagons(list(hex_set), center_lat=center_lat, center_lng=center_lng)
 
 
+_BOUNDARY_CACHE_DIR = Path(os.environ.get("OPENPLANET_BOUNDARY_CACHE_DIR", "/tmp/openplanet_boundary_cache"))
+_BOUNDARY_MEM_CACHE: dict[str, H3CoverageResult] = {}
+
+
+def _boundary_cache_key(city_name: str, resolution: int, center_lat: Optional[float], center_lng: Optional[float]) -> str:
+    norm = re.sub(r"\s+", " ", city_name.strip().lower())
+    lat_s = f"{float(center_lat):.3f}" if center_lat is not None else "none"
+    lng_s = f"{float(center_lng):.3f}" if center_lng is not None else "none"
+    digest = hashlib.sha256(f"{norm}|{resolution}|{lat_s}|{lng_s}".encode("utf-8")).hexdigest()[:16]
+    return f"h3cov_{digest}"
+
+
+def _read_boundary_cache(key: str) -> Optional[H3CoverageResult]:
+    mem = _BOUNDARY_MEM_CACHE.get(key)
+    if mem is not None:
+        return mem
+    path = _BOUNDARY_CACHE_DIR / f"{key}.json"
+    try:
+        if path.exists():
+            d = json.loads(path.read_text(encoding="utf-8"))
+            if isinstance(d, dict) and d.get("hexagons"):
+                res = H3CoverageResult(
+                    hexagons=tuple(d["hexagons"]),
+                    coverage_method=str(d["coverage_method"]),
+                    center_lat=float(d["center_lat"]),
+                    center_lng=float(d["center_lng"]),
+                    boundary_source=str(d["boundary_source"]),
+                    coverage_area_km2=float(d["coverage_area_km2"]) if d.get("coverage_area_km2") is not None else None,
+                    resolution_used=int(d.get("resolution_used", 9)),
+                )
+                _BOUNDARY_MEM_CACHE[key] = res
+                return res
+    except Exception:
+        pass
+    return None
+
+
+def _write_boundary_cache(key: str, res: H3CoverageResult) -> None:
+    if not res.hexagons or res.boundary_source == "core_hex_disk":
+        return
+    _BOUNDARY_MEM_CACHE[key] = res
+    if len(_BOUNDARY_MEM_CACHE) > 256:
+        _BOUNDARY_MEM_CACHE.pop(next(iter(_BOUNDARY_MEM_CACHE)))
+    try:
+        _BOUNDARY_CACHE_DIR.mkdir(parents=True, exist_ok=True)
+        payload = {
+            "hexagons": list(res.hexagons),
+            "coverage_method": res.coverage_method,
+            "center_lat": res.center_lat,
+            "center_lng": res.center_lng,
+            "boundary_source": res.boundary_source,
+            "coverage_area_km2": res.coverage_area_km2,
+            "resolution_used": res.resolution_used,
+        }
+        (_BOUNDARY_CACHE_DIR / f"{key}.json").write_text(json.dumps(payload), encoding="utf-8")
+    except Exception:
+        pass
+
+
 async def get_city_hexagons(
     city_name: str,
     resolution: int = 9,
@@ -364,13 +425,19 @@ async def get_city_hexagons(
     center_lng: Optional[float] = None,
 ) -> H3CoverageResult:
     """
-    Generate H3 hexagons covering a city boundary.
+    Generate H3 hexagons covering a city boundary (with memory + disk cache so
+    revisits and PDF exports never re-hit Nominatim).
 
     Three-tier live resolution cascade:
       1. Nominatim OSM polygon / bounding-box → _adaptive_polyfill
       2. Authoritative (center_lat, center_lng) or Open-Meteo coordinate → h3.grid_disk
       3. All geocoders fail → ValueError propagated to caller
     """
+    cache_key = _boundary_cache_key(city_name, resolution, center_lat, center_lng)
+    cached = _read_boundary_cache(cache_key)
+    if cached is not None:
+        return cached
+
     has_auth_center = (
         center_lat is not None
         and center_lng is not None
@@ -609,7 +676,7 @@ async def get_city_hexagons(
                     "H3 coverage for '%s': %d hexagons (res %d) from %s boundary",
                     city_name, len(hexagons), res_used, geojson["type"],
                 )
-                return H3CoverageResult(
+                cov_res = H3CoverageResult(
                     hexagons=tuple(hexagons),
                     coverage_method=geojson["type"].lower(),
                     center_lat=c_lat,
@@ -617,6 +684,8 @@ async def get_city_hexagons(
                     boundary_source="nominatim_polygon",
                     resolution_used=res_used,
                 )
+                _write_boundary_cache(cache_key, cov_res)
+                return cov_res
         except Exception as exc:
             logger.warning("Polygon extraction failed for '%s': %s", city_name, exc)
 
@@ -642,7 +711,7 @@ async def get_city_hexagons(
             "H3 coverage for '%s': %d hexagons (res %d) from bounding box (%.1f km²)",
             city_name, len(hexagons), res_used, area_km2,
         )
-        return H3CoverageResult(
+        bbox_res = H3CoverageResult(
             hexagons=tuple(hexagons),
             coverage_method="official_bounding_box",
             center_lat=c_lat,
@@ -651,6 +720,8 @@ async def get_city_hexagons(
             coverage_area_km2=round(area_km2, 2),
             resolution_used=res_used,
         )
+        _write_boundary_cache(cache_key, bbox_res)
+        return bbox_res
 
     logger.info("No boundary data for '%s' — using core hex disk mesh", city_name)
     hexagons = _ensure_minimum_hex_disk(set(), c_lat, c_lng, resolution)

@@ -67,7 +67,7 @@ export function computeColorScaleDomain(
   temps: number[],
   fallbackDomain?: [number, number] | null,
 ): [number, number] {
-  const finite = temps.filter((t) => Number.isFinite(t));
+  const finite = temps.filter((t) => Number.isFinite(t)).sort((a, b) => a - b);
   if (finite.length === 0) {
     if (
       fallbackDomain &&
@@ -85,8 +85,10 @@ export function computeColorScaleDomain(
     }
     return [24.0, 28.0];
   }
-  const rawMin = Math.min(...finite);
-  const rawMax = Math.max(...finite);
+  // Core-aware P5 clipping excludes distant rural exclave outliers while keeping peak anchored
+  const lowIdx = finite.length >= 40 ? Math.min(finite.length - 1, Math.floor(finite.length * 0.05)) : 0;
+  const rawMin = finite[lowIdx];
+  const rawMax = finite[finite.length - 1];
   const rawSpan = rawMax - rawMin;
   if (rawSpan >= MIN_SPAN_C) {
     return [Number(rawMin.toFixed(1)), Number(rawMax.toFixed(1))];
@@ -167,6 +169,72 @@ export interface HexGeoJsonFeature {
 export interface HexGeoJsonCollection {
   type: 'FeatureCollection';
   features: HexGeoJsonFeature[];
+}
+
+export interface HexGeometryEntry {
+  h3: string;
+  baseTempC: number;
+  ring: Array<[number, number]>;
+}
+
+/**
+ * Compute H3 cell boundary polygon rings ONCE per city so adaptation slider drags
+ * only recolor existing geometries in <5ms instead of re-running h3.cellToBoundary.
+ */
+export function buildHexGeometryBase(
+  hexes: Array<{ hex_id: string; temp_c?: number }>,
+  fallbackTempC: number,
+): HexGeometryEntry[] {
+  const entries: HexGeometryEntry[] = [];
+  for (const d of hexes) {
+    if (!d.hex_id) continue;
+    try {
+      const boundary = cellToBoundary(d.hex_id, true) as Array<[number, number]>;
+      if (!boundary || boundary.length < 3) continue;
+      const first = boundary[0];
+      const last = boundary[boundary.length - 1];
+      const ring =
+        first[0] === last[0] && first[1] === last[1] ? boundary : [...boundary, first];
+      entries.push({
+        h3: d.hex_id,
+        baseTempC: typeof d.temp_c === 'number' && Number.isFinite(d.temp_c) ? d.temp_c : fallbackTempC,
+        ring,
+      });
+    } catch {
+      // Skip malformed cell IDs safely
+    }
+  }
+  return entries;
+}
+
+/**
+ * Fast O(N) in-place color/temperature update for precomputed H3 polygon geometries.
+ */
+export function recolorHexGeoJson(
+  entries: HexGeometryEntry[],
+  domain: [number, number],
+  coolingOffsetC = 0,
+): HexGeoJsonCollection {
+  const cool = Number.isFinite(coolingOffsetC) && coolingOffsetC > 0 ? coolingOffsetC : 0;
+  const features: HexGeoJsonFeature[] = entries.map((entry) => {
+    const effTemp = Math.max(-50, entry.baseTempC - cool);
+    return {
+      type: 'Feature',
+      properties: {
+        h3: entry.h3,
+        temp_c: Number(effTemp.toFixed(2)),
+        fillColor: tempToCssColor(effTemp, domain),
+      },
+      geometry: {
+        type: 'Polygon',
+        coordinates: [entry.ring],
+      },
+    };
+  });
+  return {
+    type: 'FeatureCollection',
+    features,
+  };
 }
 
 /**

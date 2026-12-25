@@ -28,11 +28,11 @@ LIMIT_DARK = "#7F1D1D"
 COL_W = 468.0  # Exact printable text width (166 mm) in pt
 
 GLOBAL_H3_TIERS: tuple[tuple[str, str, str], ...] = (
-    ("#D8EDE7", "Very low", "Bin 1"),
-    ("#A9D7C9", "Low", "Bin 2"),
-    ("#F3D77B", "Moderate", "Bin 3"),
-    ("#E99463", "High", "Bin 4"),
-    ("#B94748", "Very high", "Bin 5"),
+    ("#CFEAE2", "Very low", "Bin 1"),
+    ("#8ACAB7", "Low", "Bin 2"),
+    ("#F4CF65", "Moderate", "Bin 3"),
+    ("#E47D4B", "High", "Bin 4"),
+    ("#B52B38", "Very high", "Bin 5"),
 )
 
 
@@ -87,11 +87,11 @@ def render_thermal_colorbar_svg(
     t4 = min_c + 4.0 * step
 
     bins = (
-        ("#D8EDE7", "Very low",  f"<{t1:.1f}\u00a0°C"),
-        ("#A9D7C9", "Low",       f"{t1:.1f}–{t2:.1f}\u00a0°C"),
-        ("#F3D77B", "Moderate",  f"{t2:.1f}–{t3:.1f}\u00a0°C"),
-        ("#E99463", "High",      f"{t3:.1f}–{t4:.1f}\u00a0°C"),
-        ("#B94748", "Very high", f"≥{t4:.1f}\u00a0°C"),
+        ("#CFEAE2", "Very low",  f"<{t1:.1f}\u00a0°C"),
+        ("#8ACAB7", "Low",       f"{t1:.1f}–{t2:.1f}\u00a0°C"),
+        ("#F4CF65", "Moderate",  f"{t2:.1f}–{t3:.1f}\u00a0°C"),
+        ("#E47D4B", "High",      f"{t3:.1f}–{t4:.1f}\u00a0°C"),
+        ("#B52B38", "Very high", f"≥{t4:.1f}\u00a0°C"),
     )
     slot = width / 5.0
     sw = 14.0

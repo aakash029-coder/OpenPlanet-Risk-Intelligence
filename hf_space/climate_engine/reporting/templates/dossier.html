@@ -275,7 +275,7 @@
     </div>
     <div class="legend-bar">{{ thermal_legend_svg | safe }}</div>
     <p class="caption">
-      <strong>Figure 4.</strong> Five equal-interval intra-city Peak TXx risk classes ({{ year }}, {{ ssp }}{% if is_adapted %}, active adaptation −{{ active.cooling_c_str }} °C applied{% endif %}; domain {{ thermal_domain_str }}) over {{ short_city }}, {{ country_name }}. Anchored to Table 1 Peak TXx; cells represent city-scale modelled gradients, not street-level station readings. Basemap: OpenStreetMap contributors (ODbL 1.0); grid: Uber H3 (Apache-2.0).
+      <strong>Figure 4.</strong> Five equal-interval intra-city Peak TXx risk classes ({{ year }}, {{ ssp }}{% if is_adapted %}, active adaptation −{{ active.cooling_c_str }} °C applied{% endif %}; domain {{ thermal_domain_str }}) over {{ short_city }}, {{ country_name }}. Anchored to Table 1 Peak TXx; modelled morphological &amp; topographic UHI gradient (polygon interiority + DEM elevation, not street-level LST). Basemap: OpenStreetMap contributors (ODbL 1.0); grid: Uber H3 (Apache-2.0).
     </p>
   </div>
 
@@ -291,8 +291,8 @@
       <tr><td>H3 Grid Level</td><td>{{ h3_resolution_label }} (adaptive r7/r8/r9 by urban footprint)</td></tr>
       <tr><td>Rendered Cell Count</td><td>{{ h3_cell_count_str }}</td></tr>
       <tr><td>Coordinate Reference System</td><td>WGS84 (EPSG:4326) · RFC 7946 GeoJSON</td></tr>
-      <tr><td>Surface UHI Intensity</td><td>{{ uhi_str }} (morphological/satellite surface delta, Oke 1973/1982)</td></tr>
-      <tr><td>Thermal Color Scale</td><td>5 discrete equal-interval classes (#D8EDE7 → #B94748), domain {{ thermal_domain_str }}</td></tr>
+      <tr><td>Surface UHI Intensity</td><td>{{ uhi_str }} (morphological + DEM elevation gradient, Oke 1973/1982)</td></tr>
+      <tr><td>Thermal Color Scale</td><td>5 discrete equal-interval classes (#CFEAE2 → #B52B38), domain {{ thermal_domain_str }}</td></tr>
     </tbody>
   </table>
 
@@ -357,8 +357,8 @@
   </p>
   <div class="eq-row">
     <div class="eq-main">
-      <span class="eq-line"><i>D</i> = <i>P</i> · (<i>DR</i> / 1000) · (<i>HW</i> / 365) · min((exp(0.0801 · Δ<i>T</i><sub>eff</sub>) − 1) / <i>RR</i>, 0.35) · <i>V</i></span>
-      <span class="eq-line eq-sub">where Δ<i>T</i><sub>eff</sub> = 6(1 − exp(−Δ<i>T</i> / 6))</span>
+      <span class="eq-line"><i>D</i> = <i>P</i> · (<i>DR</i> / 1000) · (<i>HW</i> / 365) · min((exp(0.0801 · Δ<i>T</i>) − 1) / <i>RR</i>, 0.65) · <i>V</i></span>
+      <span class="eq-line eq-sub">where <i>S</i> = ∞ (unsaturated Δ<i>T</i>), <i>RR</i> = exp(0.0801 · Δ<i>T</i>), <i>AF</i><sub>max</sub> = 0.65</span>
     </div>
     <div class="eq-num">(3)</div>
   </div>
@@ -385,7 +385,7 @@
     </tbody>
   </table>
   <p class="note">
-    Headline totals are evaluated from unrounded engine floats; intermediate cells are rounded for readability. Five-event backtest residuals appear in Table {% if comparison_rows | length > 0 %}13{% else %}12{% endif %}; short acute events (&lt;10 days) are systematically undershot because β = 0.0801 represents a chronic seasonal slope.
+    Headline totals are evaluated from unrounded engine floats; intermediate cells are rounded for readability. Full 20-event LOOCV benchmark summary appears in Table {% if comparison_rows | length > 0 %}13{% else %}12{% endif %}; short acute events (&lt;10 days) are systematically undershot because β = 0.0801 represents a chronic seasonal slope.
   </p>
 
   <h1 class="sec">8. Economic Exposure and Labor Productivity</h1>
@@ -459,36 +459,38 @@
     </p>
   </div>
 
-  <p class="table-caption"><strong>Table 11.</strong> Illustrative 30-year scenario economics for {{ roi_target_label }}.</p>
-  <p class="note" style="margin:0 0 3pt 0;">
-    <em>Illustrative scenario only (not an established investment return).</em> Figures apply PPP-adjusted unit Capex ({{ ppp_ratio_str }}, {{ ppp_source_label }}; baseline ~$2.50/person × 0.50 per +1% canopy and ~0.08% city GDP × 0.30 per +1% cool roof) and exclude ongoing operations &amp; maintenance and canopy maturation lag.
-  </p>
-  <table class="booktabs avoid-break">
-    <thead>
-      <tr>
-        <th>Discount Rate</th>
-        <th class="num">PV Factor</th>
-        <th class="num">Est. Capex</th>
-        <th class="num">PV Avoided Loss</th>
-        <th class="num">Net Benefit</th>
-        <th class="num">ROI</th>
-        <th class="num">Cost / Life (30 yr)</th>
-      </tr>
-    </thead>
-    <tbody>
-      {% for r in roi_rows %}
-        <tr {% if r.selected %}class="active-row"{% endif %}>
-          <td>{{ r.rate_pct }}%{% if r.selected %} (default){% endif %}</td>
-          <td class="num">{{ r.pvf }}</td>
-          <td class="num">{{ r.capex }}</td>
-          <td class="num">{{ r.pv_avoided }}</td>
-          <td class="num">{{ r.net_benefit }}</td>
-          <td class="num">{{ r.roi_pct }}</td>
-          <td class="num">{{ r.cost_per_life }}</td>
+  <div class="avoid-break">
+    <p class="table-caption"><strong>Table 11.</strong> Illustrative 30-year scenario economics for {{ roi_target_label }}.</p>
+    <p class="note" style="margin:0 0 3pt 0;">
+      <em>Illustrative scenario only (not an established investment return).</em> Figures apply PPP-adjusted unit Capex ({{ ppp_ratio_str }}, {{ ppp_source_label }}; baseline ~$2.50/person × 0.50 per +1% canopy and ~0.08% city GDP × 0.30 per +1% cool roof) and exclude ongoing operations &amp; maintenance and canopy maturation lag.
+    </p>
+    <table class="booktabs">
+      <thead>
+        <tr>
+          <th>Discount Rate</th>
+          <th class="num">PV Factor</th>
+          <th class="num">Est. Capex</th>
+          <th class="num">PV Avoided Loss</th>
+          <th class="num">Net Benefit</th>
+          <th class="num">ROI</th>
+          <th class="num">Cost / Life (30 yr)</th>
         </tr>
-      {% endfor %}
-    </tbody>
-  </table>
+      </thead>
+      <tbody>
+        {% for r in roi_rows %}
+          <tr {% if r.selected %}class="active-row"{% endif %}>
+            <td>{{ r.rate_pct }}%{% if r.selected %} (default){% endif %}</td>
+            <td class="num">{{ r.pvf }}</td>
+            <td class="num">{{ r.capex }}</td>
+            <td class="num">{{ r.pv_avoided }}</td>
+            <td class="num">{{ r.net_benefit }}</td>
+            <td class="num">{{ r.roi_pct }}</td>
+            <td class="num">{{ r.cost_per_life }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
 
   {% set has_cmp = comparison_rows | length > 0 %}
   {% set meth_sec = 11 if has_cmp else 10 %}

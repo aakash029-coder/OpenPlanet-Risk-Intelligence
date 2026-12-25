@@ -16,7 +16,7 @@ import type { DerivationSectionData } from './ui/DerivationModal';
 const DerivationModal = dynamic(() => import('./ui/DerivationModal'), { ssr: false });
 
 const INITIAL_MAP_VIEW_STATE = { longitude: 0, latitude: 20, zoom: 1.8, pitch: 0, bearing: 0 };
-import { buildHexGeoJson, computeColorScaleDomain, type H3Datum } from './map/hexLayer';
+import { buildHexGeometryBase, computeColorScaleDomain, recolorHexGeoJson, type H3Datum } from './map/hexLayer';
 import type { ExportOpenDataPayload } from '@/lib/exportOpenData';
 import { mergeDashboardUrlInPlace, parseDashboardUrlState } from '@/lib/urlState';
 import { computeMitigatedImpacts, resolveCityMitigationCaps } from '@/lib/adaptationPhysics';
@@ -630,13 +630,13 @@ const MapModule = React.memo(function MapModule({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const h3Data = useMemo((): H3Datum[] => {
-    if (!hexData || hexData.length === 0) return [];
+  const activeCoolingOffset = useMemo(() => {
+    if (!isInitialized || !currentProjection) return 0;
     const activeProfile = primaryData?.urban_profile ?? predictUrbanProfile;
     const { maxCanopyCap, maxRoofCap } = resolveCityMitigationCaps(activeProfile);
     const effCanopy = Math.min(canopy, maxCanopyCap);
     const effAlbedo = Math.min(coolRoof, maxRoofCap);
-    const imp = computeMitigatedImpacts({
+    return computeMitigatedImpacts({
       canopy: effCanopy,
       albedo: effAlbedo,
       canopyMax: biomeCoolingParams.canopyMax,
@@ -645,21 +645,25 @@ const MapModule = React.memo(function MapModule({
       koppen: biomeCoolingParams.koppen,
       rhP95: primaryData?.era5_humidity_p95,
       baseWbtEff: biomeCoolingParams.wbtEff,
-      baseTxx: currentProjection?.peak_txx_c ?? currentProjection?.peak_tx5d_c ?? 25,
-      baseTx5d: currentProjection?.peak_tx5d_c ?? 25,
-      baseTmean: currentProjection?.mean_temp_c ?? 20,
+      baseTxx: currentProjection.peak_txx_c ?? currentProjection.peak_tx5d_c ?? 25,
+      baseTx5d: currentProjection.peak_tx5d_c ?? 25,
+      baseTmean: currentProjection.mean_temp_c ?? 20,
       baseP95: primaryData?.threshold_c,
-      baseHwDays: currentProjection?.heatwave_days ?? 0,
-      heatwave_days_exact: currentProjection?.heatwave_days_exact,
-      baseWbt: currentProjection?.wbt_max_c ?? 22,
-      baseDeaths: currentProjection?.attributable_deaths ?? 0,
-      baseLossUsd: currentProjection?.economic_decay_usd ?? 0,
-      baseUhi: currentProjection?.uhi_intensity_c,
+      baseHwDays: currentProjection.heatwave_days ?? 0,
+      heatwave_days_exact: currentProjection.heatwave_days_exact,
+      baseWbt: currentProjection.wbt_max_c ?? 22,
+      baseDeaths: currentProjection.attributable_deaths ?? 0,
+      baseLossUsd: currentProjection.economic_decay_usd ?? 0,
+      baseUhi: currentProjection.uhi_intensity_c,
       gdpUsd: primaryData?.gdp_usd,
       population: primaryData?.population,
       builtUpPct: activeProfile?.built_pct ?? null,
-    });
-    const cooling = imp.cooling;
+    }).cooling;
+  }, [isInitialized, canopy, coolRoof, biomeCoolingParams, activeAdaptationLat, currentProjection, primaryData, predictUrbanProfile]);
+
+  const h3Data = useMemo((): H3Datum[] => {
+    if (!hexData || hexData.length === 0) return [];
+    const cooling = activeCoolingOffset;
     const riskReductionMultiplier = Math.max(0.1, 1 - cooling * 0.08);
     const fallbackTxx = currentProjection?.peak_txx_c ?? currentProjection?.peak_tx5d_c ?? 25.0;
     return hexData.map((d) => ({
@@ -667,7 +671,13 @@ const MapModule = React.memo(function MapModule({
       risk: (d.risk_weight || 0) * riskReductionMultiplier,
       temp_c: Math.max(-50, (typeof d.temp_c === 'number' ? d.temp_c : fallbackTxx) - cooling),
     }));
-  }, [hexData, canopy, coolRoof, biomeCoolingParams, activeAdaptationLat, currentProjection, primaryData, predictUrbanProfile]);
+  }, [hexData, activeCoolingOffset, currentProjection]);
+
+  // Compute H3 polygon rings ONCE per city; slider drags recolor in-place in <5ms
+  const hexGeomBase = useMemo(() => {
+    const fallbackTxx = currentProjection?.peak_txx_c ?? currentProjection?.peak_tx5d_c ?? 25.0;
+    return buildHexGeometryBase(hexData, fallbackTxx);
+  }, [hexData, currentProjection?.peak_txx_c, currentProjection?.peak_tx5d_c]);
 
   // Shift legend domain by active adaptation cooling offset so legend ticks match live Peak TXx & hover tooltips
   const colorScaleDomain = useMemo(() => {
@@ -679,8 +689,8 @@ const MapModule = React.memo(function MapModule({
   }, [hexData, h3Data, backendDomain, currentProjection]);
 
   const hexGeoJson = useMemo(
-    () => buildHexGeoJson(h3Data, colorScaleDomain),
-    [h3Data, colorScaleDomain],
+    () => recolorHexGeoJson(hexGeomBase, colorScaleDomain, activeCoolingOffset),
+    [hexGeomBase, colorScaleDomain, activeCoolingOffset],
   );
 
   // Server-side WeasyPrint A4 City Climate Risk Dossier exporter (Dashboard === Excel === PDF)
@@ -976,13 +986,13 @@ const MapModule = React.memo(function MapModule({
           </summary>
           <div className="px-4 pb-4 space-y-2 border-t border-white/[0.06] pt-3 text-[11px] font-sans text-[#8B95A5] leading-relaxed">
             <p>
-              <strong className="text-[#CBD5E1]">H3 &amp; Coordinate Metadata:</strong> Coordinates {selectedCity?.lat?.toFixed(4) ?? '—'}, {selectedCity?.lng?.toFixed(4) ?? '—'} · Dynamic H3 lattice (r7/r8/r9 by city footprint) reflects city-scale modelled gradients calibrated to Copernicus ERA5 (0.25°) &amp; CMIP6 2-model mean.
+              <strong className="text-[#CBD5E1]">H3 &amp; Coordinate Metadata:</strong> Coordinates {selectedCity?.lat?.toFixed(4) ?? '—'}, {selectedCity?.lng?.toFixed(4) ?? '—'} · Modelled morphological &amp; topographic UHI gradient (polygon interiority + DEM elevation, not street-level LST) on dynamic H3 lattice (r7/r8/r9 by city footprint), calibrated to Copernicus ERA5 (0.25°) &amp; CMIP6 7-model HighResMIP ensemble.
             </p>
             <p>
               <strong className="text-[#CBD5E1]">Decadal Masking Note:</strong> 10-year ERA5 daytime maxima can exhibit short-term regional variability (aerosols, irrigation, ENSO/NAO) before forced radiative warming accelerates post-2030.
             </p>
             <p>
-              <strong className="text-[#CBD5E1]">GHG Scenario Footnote:</strong> Active forcing at target horizon {year} — CMIP6 2-model mean — {ssp === 'SSP5-8.5' ? 'SSP5-8.5 (High Emissions)' : 'SSP2-4.5 (Moderate Emissions)'}.
+              <strong className="text-[#CBD5E1]">GHG Scenario Footnote:</strong> Active forcing at target horizon {year} — CMIP6 7-model HighResMIP ensemble (P50 median, P10–P90 spread) — {ssp === 'SSP5-8.5' ? 'SSP5-8.5 (High Emissions)' : 'SSP2-4.5 (Moderate Emissions)'}.
             </p>
           </div>
         </details>

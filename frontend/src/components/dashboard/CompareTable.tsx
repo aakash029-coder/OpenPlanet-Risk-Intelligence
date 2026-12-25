@@ -744,11 +744,21 @@ export function CompareTable({
                           {perCapitaDeathRate(dispV, r) ?? 'Per-capita rate unavailable'}
                         </p>
                       )}
-                      {dispV != null && m.key === 'economic_decay_usd' && (
-                        <p className="text-xs font-sans tabular-nums text-slate-400 mt-1">
-                          Assumed ±8% band · {formatEconomicRange(dispV)}
-                        </p>
-                      )}
+                      {dispV != null && m.key === 'economic_decay_usd' && (() => {
+                        const rowProj = i === 0 ? projA : projB;
+                        const hasSpread =
+                          typeof rowProj?.econ_loss_low === 'number' &&
+                          typeof rowProj?.econ_loss_high === 'number' &&
+                          (baseV ?? 0) > 0;
+                        const scale = hasSpread ? dispV / (baseV || 1) : 1;
+                        return (
+                          <p className="text-xs font-sans tabular-nums text-slate-400 mt-1">
+                            {hasSpread
+                              ? `P10–P90 · ${fmtUSD(rowProj!.econ_loss_low! * scale)} – ${fmtUSD(rowProj!.econ_loss_high! * scale)}`
+                              : `Assumed ±8% band · ${formatEconomicRange(dispV)}`}
+                          </p>
+                        );
+                      })()}
                       {m.key === 'economic_decay_usd' && (
                         <p className="text-xs font-sans tabular-nums text-slate-400 mt-1">
                           {gdpLossPercent(dispV, r) ?? '% of GDP unavailable'}

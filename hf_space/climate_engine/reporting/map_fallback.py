@@ -42,13 +42,13 @@ _TILE_PX = 256
 _TILE_TIMEOUT_S = 2.5
 _MIN_DOMAIN_SPAN_C = 1.5
 
-# Restrained 5-class academic thermal palette (equal-interval intra-city bins)
+# Higher-contrast 5-class academic thermal palette (publication-grade, never neon)
 DISCRETE_5CLASS_PALETTE: tuple[tuple[str, str, tuple[int, int, int]], ...] = (
-    ("Very low",  "#D8EDE7", (216, 237, 231)),  # Pale Mint Green
-    ("Low",       "#A9D7C9", (169, 215, 201)),  # Soft Sage Green
-    ("Moderate",  "#F3D77B", (243, 215, 123)),  # Muted Golden Yellow
-    ("High",      "#E99463", (233, 148, 99)),   # Soft Terracotta
-    ("Very high", "#B94748", (185, 71, 72)),    # Muted Brick Red
+    ("Very low",  "#CFEAE2", (207, 234, 226)),  # Cool Seafoam Mint
+    ("Low",       "#8ACAB7", (138, 202, 183)),  # Rich Sage Teal
+    ("Moderate",  "#F4CF65", (244, 207, 101)),  # Publication Amber Gold
+    ("High",      "#E47D4B", (228, 125, 75)),   # Warm Terracotta Orange
+    ("Very high", "#B52B38", (181, 43, 56)),    # Deep Academic Crimson
 )
 
 _TILE_MEM_CACHE: "OrderedDict[str, bytes]" = OrderedDict()
@@ -91,13 +91,15 @@ def compute_h3_temp_domain(
     fallback_peak_c: float = 30.0,
     anchor_max_c: Optional[float] = None,
 ) -> tuple[float, float]:
-    """Return active [min_c, max_c] intra-city domain anchored to Table 1 Peak TXx."""
+    """Return core-aware [P5, max] intra-city domain anchored to Table 1 Peak TXx."""
     cool = max(0.0, float(cooling_c))
-    vals = [t - cool for item in hex_grid if (t := _extract_hex_temp(item)) is not None]
+    vals = sorted(t - cool for item in hex_grid if (t := _extract_hex_temp(item)) is not None)
     if not vals:
         top = float(anchor_max_c) if anchor_max_c is not None else float(fallback_peak_c) - cool
         return (top - 2.4, top)
-    lo, hi = min(vals), max(vals)
+    # Clip distant rural exclave outliers below P5 so urban core displays rich 5-class contrast
+    low_idx = min(len(vals) - 1, int(len(vals) * 0.05)) if len(vals) >= 40 else 0
+    lo, hi = vals[low_idx], vals[-1]
     if anchor_max_c is not None and math.isfinite(float(anchor_max_c)):
         shift = float(anchor_max_c) - hi
         lo += shift
@@ -293,12 +295,26 @@ async def _stitch_basemap(
 
 
 def _soften_light_neutral(img: Image.Image) -> Image.Image:
-    """Restrained light academic basemap: off-white land, pale blue water, muted roads."""
+    """
+    Publication-grade light academic basemap grading:
+    preserves warm ivory land (#F5F3EC), pale-azure water (#C5DFEE), gentle sage
+    parks (#D9E8D2), and crisp slate roads instead of draining into flat grey.
+    """
     rgb = img.convert("RGB")
-    rgb = ImageEnhance.Color(rgb).enhance(0.28)
-    rgb = ImageEnhance.Brightness(rgb).enhance(1.07)
-    wash = Image.new("RGB", rgb.size, (252, 252, 252))
-    return Image.blend(rgb, wash, 0.20).convert("RGBA")
+    rgb = ImageEnhance.Color(rgb).enhance(0.76)
+    rgb = ImageEnhance.Contrast(rgb).enhance(1.06)
+    rgb = ImageEnhance.Brightness(rgb).enhance(1.03)
+    ivory_wash = Image.new("RGB", rgb.size, (245, 243, 236))
+    return Image.blend(rgb, ivory_wash, 0.12).convert("RGBA")
+
+
+def _soften_h3_underlay(img: Image.Image) -> Image.Image:
+    """Slightly softer academic underlay beneath 5-class H3 polygons so thermal tones pop."""
+    rgb = img.convert("RGB")
+    rgb = ImageEnhance.Color(rgb).enhance(0.58)
+    rgb = ImageEnhance.Brightness(rgb).enhance(1.05)
+    ivory_wash = Image.new("RGB", rgb.size, (248, 247, 243))
+    return Image.blend(rgb, ivory_wash, 0.18).convert("RGBA")
 
 
 def _load_label_font(size: int = 22) -> ImageFont.ImageFont | ImageFont.FreeTypeFont:
@@ -480,20 +496,22 @@ def _render_cover_with_inset(
     for ring in boundary_rings:
         pts = [proj(pl, pa) for pl, pa in ring]
         if len(pts) >= 3:
-            odraw.polygon(pts, fill=(31, 41, 55, 14), outline=(31, 41, 55, 240), width=3)
+            # Subtle white outer halo separates boundary cleanly from dark roads
+            odraw.line(pts + [pts[0]], fill=(255, 255, 255, 210), width=5)
+            odraw.polygon(pts, fill=(30, 41, 59, 10), outline=(30, 41, 59, 245), width=3)
     cx, cy = proj(lng, lat)
-    odraw.ellipse([(cx - 12, cy - 12), (cx + 12, cy + 12)], fill=(185, 71, 72, 48), outline=(185, 71, 72, 220), width=2)
-    odraw.ellipse([(cx - 4.8, cy - 4.8), (cx + 4.8, cy + 4.8)], fill=(185, 71, 72, 255), outline=(255, 255, 255, 255), width=2)
+    odraw.ellipse([(cx - 13, cy - 13), (cx + 13, cy + 13)], fill=(181, 43, 56, 52), outline=(181, 43, 56, 235), width=2)
+    odraw.ellipse([(cx - 5.2, cy - 5.2), (cx + 5.2, cy + 5.2)], fill=(181, 43, 56, 255), outline=(255, 255, 255, 255), width=2)
     font = _load_label_font(22)
-    tx, ty = cx + 17, cy - 14
+    tx, ty = cx + 18, cy - 14
     for dx, dy in ((-2, 0), (2, 0), (0, -2), (0, 2), (-1, -1), (1, 1), (-1, 1), (1, -1)):
-        odraw.text((tx + dx, ty + dy), city_label, font=font, fill=(255, 255, 255, 245))
-    odraw.text((tx, ty), city_label, font=font, fill=(26, 26, 26, 255))
+        odraw.text((tx + dx, ty + dy), city_label, font=font, fill=(255, 255, 255, 248))
+    odraw.text((tx, ty), city_label, font=font, fill=(22, 26, 32, 255))
     cov = Image.alpha_composite(cov, overlay)
 
-    # Bottom-right miniature H3 risk-map inset (~26% width, white mat + #CBD5E1 border)
-    inset_w = round(_OUT_W * 0.26)
-    inset_h = round(_OUT_H * 0.26)
+    # Bottom-right miniature H3 risk-map inset (~28% width, crisp white mat + #94A3B8 border)
+    inset_w = round(_OUT_W * 0.28)
+    inset_h = round(_OUT_H * 0.28)
     header_h = 20
     pad = 4
     margin = 16
@@ -503,17 +521,24 @@ def _render_cover_with_inset(
     box = ImageDraw.Draw(cov)
     box.rectangle(
         [(ix, iy), (ix + inset_w + pad * 2, iy + inset_h + header_h + pad * 2)],
-        fill=(255, 255, 255, 245),
-        outline=(203, 213, 225, 255),
+        fill=(255, 255, 255, 252),
+        outline=(148, 163, 184, 255),
         width=2,
     )
     mini_font = _load_label_font(12)
-    box.text((ix + pad + 4, iy + 5), "H3 Thermal Footprint (5-Class)", font=mini_font, fill=(55, 65, 81, 255))
-    thumb = h3_plate.convert("RGBA").resize((inset_w, inset_h), Image.Resampling.LANCZOS)
+    box.text((ix + pad + 4, iy + 5), "H3 Thermal Footprint (5-Class)", font=mini_font, fill=(30, 41, 59, 255))
+    # Crop tightly around central urban core (~68% of canvas) so irregular 5-class core pops
+    tw, th = h3_plate.size
+    crop_w, crop_h = round(tw * 0.72), round(th * 0.72)
+    cx0 = (tw - crop_w) // 2
+    cy0 = (th - crop_h) // 2
+    thumb = h3_plate.crop((cx0, cy0, cx0 + crop_w, cy0 + crop_h)).convert("RGBA").resize(
+        (inset_w, inset_h), Image.Resampling.LANCZOS
+    )
     cov.paste(thumb, (ix + pad, iy + header_h + pad))
     box.rectangle(
         [(ix + pad, iy + header_h + pad), (ix + pad + inset_w, iy + header_h + pad + inset_h)],
-        outline=(203, 213, 225, 255),
+        outline=(148, 163, 184, 255),
         width=1,
     )
 
@@ -550,9 +575,10 @@ async def render_fallback_maps(
     raw_base, z, tl_x, tl_y = await _stitch_basemap(min_lng, min_lat, max_lng, max_lat, provider="osm")
     tight_raw, proj = _crop_and_fit_tight(raw_base, min_lng, min_lat, max_lng, max_lat, z, tl_x, tl_y, pad_frac=0.11)
     light_base = _soften_light_neutral(tight_raw)
+    h3_underlay = _soften_h3_underlay(tight_raw)
 
     h3_img = _render_h3_overlay(
-        light_base,
+        h3_underlay,
         hex_grid=hex_grid,
         boundary_rings=boundary_rings,
         cooling_c=cooling_c,

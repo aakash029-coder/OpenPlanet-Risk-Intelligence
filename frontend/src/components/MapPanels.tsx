@@ -978,7 +978,12 @@ export const RightPanel = React.memo(function RightPanel({ isInitialized, isLoad
               )}
               {!showLoading && projection && (
                 <p className="mt-0.5 font-sans text-[11px] text-[#8b95a5] tabular-nums">
-                  Assumed ±8% band · {formatEconomicRange(effLossVal)}
+                  {typeof projection.econ_loss_low === 'number' && typeof projection.econ_loss_high === 'number' && projection.economic_decay_usd > 0
+                    ? (() => {
+                        const scale = lossChanged && mitigatedData ? mitigatedData.lossNum / projection.economic_decay_usd : 1;
+                        return `P10–P90 · ${fmtLoss(projection.econ_loss_low * scale)} – ${fmtLoss(projection.econ_loss_high * scale)}`;
+                      })()
+                    : `Assumed ±8% band · ${formatEconomicRange(effLossVal)}`}
                 </p>
               )}
             </div>

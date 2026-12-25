@@ -58,11 +58,11 @@ from climate_engine.reporting.pdf_service import generate_dossier_pdf  # noqa: E
 FORBIDDEN_FONTS = ("DejaVu", "IBM-Plex", "IBMPlex", "Helvetica")
 
 THERMAL_SAMPLES: tuple[tuple[int, int, int], ...] = (
-    (216, 237, 231),  # #D8EDE7 Very low (Pale Mint Green)
-    (169, 215, 201),  # #A9D7C9 Low (Soft Sage Green)
-    (243, 215, 123),  # #F3D77B Moderate (Muted Golden Yellow)
-    (233, 148, 99),   # #E99463 High (Soft Terracotta)
-    (185, 71, 72),    # #B94748 Very high (Muted Brick Red)
+    (207, 234, 226),  # #CFEAE2 Very low (Cool Seafoam Mint)
+    (138, 202, 183),  # #8ACAB7 Low (Rich Sage Teal)
+    (244, 207, 101),  # #F4CF65 Moderate (Publication Amber Gold)
+    (228, 125, 75),   # #E47D4B High (Warm Terracotta Orange)
+    (181, 43, 56),    # #B52B38 Very high (Deep Academic Crimson)
 )
 
 
@@ -481,7 +481,7 @@ def audit_pdf_bytes(
         "&minus;", "&amp;", "&lt;", "pop_2025", "T_adapt", "socio_vault",
         "TODO(science)", "fallback_estimated", "reproducible backtest script (",
         "High ResMIP", "\u0304", "API KEY REQUIRED", "map image was not attached",
-        "CARTO Positron", "TEMPERATE",
+        "CARTO Positron", "TEMPERATE", "five-event backtest", "Five-event backtest",
     ]
     for tok in literal_bans:
         if tok in full_text:
@@ -520,6 +520,23 @@ def audit_pdf_bytes(
             errors.append(f"[Check 5: Structure] Missing required element: {marker!r}")
     if not expect_compare and "Cross-City Comparative Summary" in full_text:
         errors.append("[Check 5: Structure] Cross-City Comparative Summary rendered when compare_cities is empty!")
+
+    # Guard: Legacy Eq. (3) saturation / 0.35 cap leak
+    if "ΔT_eff = 6(1" in full_text or re.search(r",\s*0\.35\)\s*·\s*V", full_text):
+        errors.append("[Check 5: Eq3] Legacy Eq. (3) (0.35 cap / S=6 asymptote) still present!")
+
+    # Guard: Duplicate Active + Max Feasible / Partial rows in Table 10
+    act_pair = re.search(r"Active\s*\(\+(\d+)%\s*/\s*\+(\d+)%", full_text)
+    if act_pair:
+        c_p, r_p = act_pair.group(1), act_pair.group(2)
+        if re.search(rf"(?:Max Feasible|Partial)\s*\(\+{c_p}%\s*/\s*\+{r_p}%", full_text):
+            errors.append(f"[Check 5: Table10] Duplicate Active and Max/Partial row for (+{c_p}% / +{r_p}%)!")
+
+    # Guard: Table 11 caption & body split across different pages
+    t11_cap_pg = next((i for i, t in enumerate(full_text_pages) if "Table 11." in t), None)
+    t11_body_pg = next((i for i, t in enumerate(full_text_pages) if "PV Factor" in t and "Cost / Life" in t), None)
+    if t11_cap_pg is not None and t11_body_pg is not None and t11_cap_pg != t11_body_pg:
+        errors.append(f"[Check 3: Table11Split] Table 11 caption on p{t11_cap_pg + 1} split from body on p{t11_body_pg + 1}!")
 
     # Guard: Table 11 negative ROI alongside $0 Net Benefit (Auckland audit bug)
     if re.search(r"\$0\s+[\u2212-]\d+%", full_text):

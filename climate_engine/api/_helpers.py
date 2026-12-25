@@ -165,8 +165,14 @@ def compute_urban_uhi_delta(zone: ClimateZone, population: float) -> float:
 _MIN_VIABLE_LAND_HEXES = 19
 
 
+from climate_engine.api.physics.uhi_field import (
+    compute_morphological_uhi_temps,
+    fetch_dem_elevation_grid,
+)
+
+
 def _compute_color_scale_domain(temps: list[float], min_span_c: float = 5.0) -> list[float]:
-    """Compute a clean, rounded [min, max] legend domain bracketing actual hex °C values."""
+    """Compute a clean, rounded [min, max] domain bracketing actual hex °C values."""
     if not temps:
         return [15.0, 25.0]
     t_min = math.floor(min(temps))
@@ -236,25 +242,33 @@ async def _generate_hex_grid_data(
             disk_cells = list(h3.grid_disk(c_cell, 4))
             active_cells = [(hx, *h3.cell_to_latlng(hx)) for hx in disk_cells]
 
+        cell_lats = [la for _, la, _ in active_cells]
+        cell_lngs = [lo for _, _, lo in active_cells]
+        dem_pts, has_dem = await fetch_dem_elevation_grid(
+            min(cell_lats), min(cell_lngs), max(cell_lats), max(cell_lngs)
+        )
+
+        uhi_cells = compute_morphological_uhi_temps(
+            active_cells,
+            center_lat=center_lat,
+            center_lng=center_lng,
+            peak_temp_c=city_temp,
+            uhi_drop_max_c=uhi_drop_max,
+            dem_points=dem_pts if has_dem else None,
+        )
+
         hex_grid_data: list[dict] = []
         hex_temps: list[float] = []
-        for hx, lat, lng in active_cells:
-            dy = lat - center_lat
-            dx = (lng - center_lng) * math.cos(math.radians(center_lat))
-            dist_km = math.sqrt(dx * dx + dy * dy) * 111.0
-
-            uhi_cooling_c = min(uhi_drop_max, dist_km * uhi_c_per_km)
-            hex_temp_c = round(city_temp - uhi_cooling_c, 2)
+        for item in uhi_cells:
+            hex_temp_c = float(item["temp_c"])
             hex_temps.append(hex_temp_c)
-
-            uhi_decay_factor = max(-0.25, uhi_core - (dist_km * uhi_slope))
-            final_risk = min(1.0, max(0.05, base_intensity + uhi_decay_factor))
-
+            norm = float(item["norm"])
+            final_risk = min(1.0, max(0.05, base_intensity + (norm - 0.35) * (uhi_core + 0.25)))
             hex_grid_data.append({
-                "position": [lng, lat],
+                "position": [float(item["lng"]), float(item["lat"])],
                 "temp_c": hex_temp_c,
                 "risk_weight": round(final_risk, 3),
-                "hex_id": hx,
+                "hex_id": str(item["hex_id"]),
             })
 
         domain = _compute_color_scale_domain(hex_temps)
@@ -262,13 +276,16 @@ async def _generate_hex_grid_data(
             "grid_temp_min": round(min(hex_temps), 2) if hex_temps else None,
             "grid_temp_max": round(max(hex_temps), 2) if hex_temps else None,
             "color_scale_domain": domain,
+            "uhi_model": "morphological_topographic_dem" if has_dem else "morphological_pca",
+            "dem_elevation_used": has_dem,
         }
 
         logger.info(
-            "[hex_grid] Generated %d modelled hexagons for '%s' (coverage=%s, temp=[%.1f, %.1f]°C)",
+            "[hex_grid] Generated %d modelled hexagons for '%s' (coverage=%s, uhi_model=%s, temp=[%.1f, %.1f]°C)",
             len(hex_grid_data),
             city_name,
             hex_coverage.coverage_method,
+            grid_meta["uhi_model"],
             grid_meta["grid_temp_min"] or 0.0,
             grid_meta["grid_temp_max"] or 0.0,
         )

@@ -88,14 +88,18 @@ const MapCanvas = React.memo(function MapCanvas({
     }
     if (!Array.isArray(styleLayers) || styleLayers.length === 0) return false;
 
-    const firstLabelLayerId = styleLayers.find((layer) => layer.type === 'symbol')?.id;
+    const firstLabelLayerId = styleLayers.find(
+      (layer) =>
+        layer.type === 'symbol' ||
+        /label|place|road.*label|water.*name|poi/i.test(layer.id),
+    )?.id;
 
-    // Sharpen place-label legibility over thermal cores
+    // Sharpen place-label and street-name legibility above translucent H3 glass
     for (const layer of styleLayers) {
       if (layer.type === 'symbol' && layer.layout && 'text-field' in layer.layout) {
         try {
           mlMap.setPaintProperty(layer.id, 'text-halo-color', 'rgba(7, 9, 13, 0.92)');
-          mlMap.setPaintProperty(layer.id, 'text-halo-width', 1.5);
+          mlMap.setPaintProperty(layer.id, 'text-halo-width', 1.6);
         } catch {
           // Ignore unsupported/read-only layers
         }
@@ -118,13 +122,15 @@ const MapCanvas = React.memo(function MapCanvas({
             source: HEX_SOURCE_ID,
             paint: {
               'fill-color': ['get', 'fillColor'],
+              // Zoom-adaptive translucent glass: vivid overview -> clear streets at street zoom
               'fill-opacity': [
                 'interpolate',
                 ['linear'],
                 ['zoom'],
-                8, 0.64,
-                11, 0.62,
-                14, 0.58,
+                9.5, 0.72,
+                11.5, 0.48,
+                13.5, 0.26,
+                15.0, 0.15,
               ],
             },
           },
@@ -139,7 +145,16 @@ const MapCanvas = React.memo(function MapCanvas({
             type: 'line',
             source: HEX_SOURCE_ID,
             paint: {
-              'line-color': 'rgba(255, 255, 255, 0.10)',
+              'line-color': '#FFFFFF',
+              'line-opacity': [
+                'interpolate',
+                ['linear'],
+                ['zoom'],
+                9.5, 0.16,
+                11.5, 0.11,
+                13.5, 0.06,
+                15.0, 0.03,
+              ],
               'line-width': ['interpolate', ['linear'], ['zoom'], 8, 0.45, 11, 0.55, 14, 0.65],
             },
           },
@@ -341,7 +356,7 @@ const MapCanvas = React.memo(function MapCanvas({
       }}
       className="map-canvas-container transition-gpu overflow-hidden relative flex-1 w-full h-full min-h-[340px] select-none"
       style={{
-        background: 'var(--canvas)',
+        background: '#0E141D',
         border: '1px solid var(--hairline)',
         touchAction: 'none',
         WebkitUserDrag: 'none',

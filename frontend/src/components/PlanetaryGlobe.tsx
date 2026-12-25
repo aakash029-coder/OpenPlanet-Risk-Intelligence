@@ -131,7 +131,7 @@ export default function PlanetaryGlobe() {
       };
 
       size = getSize();
-      const dpr = lowEnd ? 1 : Math.min(window.devicePixelRatio || 1, 1.5);
+      const dpr = lowEnd ? 1 : Math.min(window.devicePixelRatio || 1, 1.75);
 
       try {
         globe = createGlobe(canvas, {

@@ -586,7 +586,9 @@ export default function ResearchModule({ baseTarget }: { baseTarget: string }) {
                   {fmtUSD(selectedProj.economic_decay_usd)}
                 </p>
                 <p className="text-[12.5px] font-sans tabular-nums text-[#8B95A5] mt-1">
-                  Assumed ±8% band · {formatEconomicRange(selectedProj.economic_decay_usd)}
+                  {typeof selectedProj.econ_loss_low === 'number' && typeof selectedProj.econ_loss_high === 'number'
+                    ? `CMIP6 P10–P90 · ${fmtUSD(selectedProj.econ_loss_low)} – ${fmtUSD(selectedProj.econ_loss_high)}`
+                    : `Assumed ±8% band · ${formatEconomicRange(selectedProj.economic_decay_usd)}`}
                 </p>
                 {hasMitigation && (
                   <div className="pt-3 mt-3 border-t border-white/[0.08]">

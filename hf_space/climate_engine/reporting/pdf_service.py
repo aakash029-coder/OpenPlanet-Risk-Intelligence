@@ -495,10 +495,26 @@ def _compute_scenario(
     lat: float,
     up: dict[str, Any],
     iso3: Optional[str] = None,
+    ci_params: Optional[dict[str, Any]] = None,
+    baseline_mean_c: Optional[float] = None,
     is_baseline: bool = False,
     is_active: bool = False,
 ) -> dict[str, Any]:
-    ci_obj = classify_climate_intelligence(lat, float(base_proj.get("mean_temp_c") or 20.0), rh_p95, p95)
+    from dataclasses import replace
+
+    ref_mean_c = float(baseline_mean_c) if baseline_mean_c is not None else float(base_proj.get("mean_temp_c") or 20.0)
+    ci_obj = classify_climate_intelligence(lat, ref_mean_c, rh_p95, p95)
+    # Single source of truth: honor exact adaptation_params emitted by compute.py / Dashboard
+    if isinstance(ci_params, dict):
+        overrides: dict[str, float] = {}
+        if isinstance(ci_params.get("canopy_max_c"), (int, float)):
+            overrides["canopy_cooling_max_c"] = float(ci_params["canopy_max_c"])
+        if isinstance(ci_params.get("albedo_max_c"), (int, float)):
+            overrides["albedo_cooling_max_c"] = float(ci_params["albedo_max_c"])
+        if isinstance(ci_params.get("wbt_efficiency"), (int, float)):
+            overrides["wbt_cooling_efficiency"] = float(ci_params["wbt_efficiency"])
+        if overrides:
+            ci_obj = replace(ci_obj, **overrides)
     bc = compute_biome_cooling(
         ci_obj,
         float(canopy_pct),
@@ -904,12 +920,18 @@ async def generate_dossier_pdf(
     eff_r = min(max_r, max(0, round(float(cool_roof_pct))))
     is_adapted = eff_c > 0 or eff_r > 0
     preset_name = _detect_preset(eff_c, eff_r, max_c, max_r)
-    part_c = max(1, round(max_c * 0.5)) if max_c > 0 else 0
-    part_r = max(1, round(max_r * 0.5)) if max_r > 0 else 0
+    # Half-up rounding matches JS Math.round(max * 0.5) so Partial presets agree identically (e.g. +5/+5%)
+    part_c = max(1, int(math.floor(max_c * 0.5 + 0.5))) if max_c > 0 else 0
+    part_r = max(1, int(math.floor(max_r * 0.5 + 0.5))) if max_r > 0 else 0
+
+    ci_adapt_params = ci.get("adaptation_params") if isinstance(ci.get("adaptation_params"), dict) else None
+    base_mean_raw = (primary.get("baseline") or {}).get("baseline_mean_c")
+    baseline_mean_c = float(base_mean_raw) if isinstance(base_mean_raw, (int, float)) else None
 
     sc_common = dict(
         base_proj=base_proj, p95=p95, pop=pop, death_rate=death_rate, vuln=vuln,
         gdp=gdp, koppen=koppen_code or "Cfb", rh_p95=rh_p95, built_pct=built_pct, lat=lat, up=up, iso3=iso3,
+        ci_params=ci_adapt_params, baseline_mean_c=baseline_mean_c,
     )
     baseline_sc = _compute_scenario(label="Baseline (0% / 0%)", short_label="Baseline (0/0)", canopy_pct=0, albedo_pct=0, is_baseline=True, **sc_common)
     active_sc = _compute_scenario(
@@ -920,12 +942,24 @@ async def generate_dossier_pdf(
     partial_sc = _compute_scenario(label=f"Partial (+{part_c}% / +{part_r}%)", short_label=f"Partial (+{part_c}/+{part_r}%)", canopy_pct=part_c, albedo_pct=part_r, **sc_common)
     max_sc = _compute_scenario(label=f"Max Feasible (+{max_c}% / +{max_r}%)", short_label=f"Max (+{max_c}/+{max_r}%)", canopy_pct=max_c, albedo_pct=max_r, **sc_common)
 
+    # Deduplicate by (canopy_pct, albedo_pct) so identical Active/Max or Active/Partial merge cleanly
     scenarios = [baseline_sc]
-    seen = {baseline_sc["label"]}
-    for cand in sorted((active_sc, partial_sc, max_sc), key=lambda s: float(s["cooling_c"])):
-        if cand["label"] not in seen:
-            scenarios.append(cand)
-            seen.add(cand["label"])
+    seen_pairs: dict[tuple[int, int], dict[str, Any]] = {(0, 0): baseline_sc}
+    for cand in sorted((partial_sc, max_sc, active_sc), key=lambda s: (float(s["cooling_c"]), bool(s["is_active"]))):
+        pair = (int(cand["canopy_pct"]), int(cand["albedo_pct"]))
+        if pair in seen_pairs:
+            existing = seen_pairs[pair]
+            if cand["is_active"] and not existing["is_active"] and not existing["is_baseline"]:
+                existing["is_active"] = True
+                if "Max Feasible" in existing["label"]:
+                    existing["label"] = f"Max Feasible (+{pair[0]}% / +{pair[1]}%, Active)"
+                    existing["short_label"] = f"Max (+{pair[0]}/+{pair[1]}%, Active)"
+                elif "Partial" in existing["label"]:
+                    existing["label"] = f"Partial (+{pair[0]}% / +{pair[1]}%, Active)"
+                    existing["short_label"] = f"Partial (+{pair[0]}/+{pair[1]}%, Active)"
+            continue
+        scenarios.append(cand)
+        seen_pairs[pair] = cand
 
     # Strict monotonicity guard: increasing cooling never increases TXx, WBT, HW days, deaths, or loss
     base_d_val = int(baseline_sc["mit_deaths_num"])
@@ -1022,22 +1056,29 @@ async def generate_dossier_pdf(
         return (min(lo_f, fallback), max(hi_f, fallback))
 
     txx_lo, txx_hi = _rng_pair("txx_low", "txx_high", float(baseline_sc["mit_txx_num"]))
-    tx5d_lo, tx5d_hi = _rng_pair("tx5d_low", "tx5d_high", float(base_proj.get("peak_tx5d_c") or 0.0))
+    base_tx5d_val = float(base_proj.get("peak_tx5d_c") or baseline_sc["mit_txx_num"])
+    tx5d_lo, tx5d_hi = _rng_pair("tx5d_low", "tx5d_high", base_tx5d_val)
     wbt_lo, wbt_hi = _rng_pair("wbt_low", "wbt_high", float(baseline_sc["mit_wbt_num"]))
     hw_lo, hw_hi = _rng_pair("hw_days_low", "hw_days_high", float(base_proj.get("heatwave_days_exact") or base_proj.get("heatwave_days") or 0.0))
     d_lo, d_hi = _rng_pair("deaths_low", "deaths_high", float(baseline_sc["mit_deaths_num"]))
     l_lo, l_hi = _rng_pair("econ_loss_low", "econ_loss_high", float(baseline_sc["loss_usd"]))
 
+    # Ensure displayed active/baseline point value always sits inside [lo, hi] after rounding
+    disp_txx_f = float(disp_sc["mit_txx_num"])
+    disp_tx5d_f = max(0.0, base_tx5d_val - cool_shift)
+    disp_wbt_f = float(disp_sc["mit_wbt_num"])
+    disp_hw_f = max(0.0, float(base_proj.get("heatwave_days_exact") or base_proj.get("heatwave_days") or 0.0) - hw_shift)
+
     d_ratio = (float(disp_sc["mit_deaths_num"]) / max(1.0, float(baseline_sc["mit_deaths_num"]))) if is_adapted else 1.0
     l_ratio = (float(disp_sc["loss_usd"]) / max(1.0, float(baseline_sc["loss_usd"]))) if is_adapted else 1.0
 
     spread_table = {
-        "txx": f"{max(0.0, txx_lo - cool_shift):.1f}–{max(0.0, txx_hi - cool_shift):.1f} °C",
-        "tx5d": f"{max(0.0, tx5d_lo - cool_shift):.1f}–{max(0.0, tx5d_hi - cool_shift):.1f} °C",
-        "wbt": f"{min(35.0, max(0.0, wbt_lo - wbt_shift)):.1f}–{min(35.0, max(0.0, wbt_hi - wbt_shift)):.1f} °C",
-        "hw": f"{round(max(0.0, hw_lo - hw_shift)):,}–{round(max(0.0, hw_hi - hw_shift)):,}",
-        "deaths": f"{round(max(0.0, d_lo * d_ratio)):,}–{round(max(0.0, d_hi * d_ratio)):,}",
-        "loss": f"{_fmt_usd_short(max(0.0, l_lo * l_ratio))}–{_fmt_usd_short(max(0.0, l_hi * l_ratio))}",
+        "txx": f"{min(disp_txx_f, max(0.0, txx_lo - cool_shift)):.1f}–{max(disp_txx_f, max(0.0, txx_hi - cool_shift)):.1f} °C",
+        "tx5d": f"{min(disp_tx5d_f, max(0.0, tx5d_lo - cool_shift)):.1f}–{max(disp_tx5d_f, max(0.0, tx5d_hi - cool_shift)):.1f} °C",
+        "wbt": f"{min(disp_wbt_f, min(35.0, max(0.0, wbt_lo - wbt_shift))):.1f}–{max(disp_wbt_f, min(35.0, max(0.0, wbt_hi - wbt_shift))):.1f} °C",
+        "hw": f"{round(min(disp_hw_f, max(0.0, hw_lo - hw_shift))):,}–{round(max(disp_hw_f, max(0.0, hw_hi - hw_shift))):,}",
+        "deaths": f"{round(min(float(disp_sc['mit_deaths_num']), max(0.0, d_lo * d_ratio))):,}–{round(max(float(disp_sc['mit_deaths_num']), max(0.0, d_hi * d_ratio))):,}",
+        "loss": f"{_fmt_usd_short(min(float(disp_sc['loss_usd']), max(0.0, l_lo * l_ratio)))}–{_fmt_usd_short(max(float(disp_sc['loss_usd']), max(0.0, l_hi * l_ratio)))}",
     }
 
     mort_audit, econ_audit, wb_audit = _format_audit_tables(
@@ -1110,7 +1151,7 @@ async def generate_dossier_pdf(
         f"Under {ssp} by {year}, unmitigated peak annual daily maximum temperature (TXx) reaches "
         f"{baseline_sc['peak_txx']} ({baseline_sc['peak_tx5d']} five-day mean), generating {baseline_sc['hw_days']} "
         f"heatwave days per year, {baseline_sc['deaths']} exploratory screening attributable deaths per year "
-        f"(five-event backtest MAPE 58.3%), and {baseline_sc['loss_short']} "
+        f"(20-event LOOCV MAPE 54.3% / MdAPE 54.0%), and {baseline_sc['loss_short']} "
         f"in annual direct labor and reduced-form macroeconomic loss. "
         + (
             f"With active adaptation (+{eff_c}% canopy, +{eff_r}% cool roofs), peak TXx declines by "
