@@ -614,14 +614,18 @@ def build_dossier_filename(
     return f"OpenPlanet_{iso_part}{safe_city}_{ssp_part}_{year}_{scen}.pdf"
 
 
+_ALLOWED_IMAGE_DATA_MIMES = frozenset({"image/png", "image/jpeg", "image/jpg", "image/webp"})
+
+
 def _validate_weasyprint_url(url: str) -> None:
-    """Validate that a WeasyPrint asset URL is strictly an image data URI or bundled file."""
+    """Validate that a WeasyPrint asset URL is strictly a raster image data URI or bundled file."""
     from urllib.parse import unquote, urlparse
 
     raw = str(url or "").strip()
     if raw.startswith("data:"):
-        header = raw.split(",", 1)[0].lower()
-        if any(mt in header for mt in ("image/png", "image/jpeg", "image/jpg", "image/svg+xml", "image/webp")):
+        header = raw.split(",", 1)[0].strip().lower()
+        mime = header[5:].split(";", 1)[0].strip()
+        if mime in _ALLOWED_IMAGE_DATA_MIMES:
             return
         raise ValueError(f"Blocked disallowed data URI media type in WeasyPrint: {header[:48]}")
 
@@ -629,7 +633,7 @@ def _validate_weasyprint_url(url: str) -> None:
     if parsed.scheme == "file":
         target = Path(unquote(parsed.path)).resolve()
         allowed_root = Path(__file__).resolve().parent
-        if target == allowed_root or allowed_root in target.parents:
+        if target.is_relative_to(allowed_root):
             return
         raise ValueError(f"Blocked WeasyPrint file read outside reporting/: {target}")
 

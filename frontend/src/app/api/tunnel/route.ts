@@ -17,11 +17,40 @@ const RATE_LIMIT_WINDOW_MS = 60_000;
 const RATE_LIMIT_MAX_REQ = 60;
 const ipHits = new Map<string, number[]>();
 
+function isPrivateOrProxyIp(ip: string): boolean {
+  const v = ip.toLowerCase();
+  if (v === '::' || v === '::1' || v.startsWith('fc') || v.startsWith('fd') || v.startsWith('fe80:')) {
+    return true;
+  }
+  const normalized = v.startsWith('::ffff:') ? v.slice(7) : v;
+  const parts = normalized.split('.');
+  if (parts.length !== 4) return false;
+  const nums = parts.map((p) => Number(p));
+  if (nums.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) return true;
+  const [a, b] = nums;
+  if (a === 0 || a === 10 || a === 127) return true;
+  if (a === 100 && b >= 64 && b <= 127) return true;
+  if (a === 169 && b === 254) return true;
+  if (a === 172 && b >= 16 && b <= 31) return true;
+  if (a === 192 && b === 168) return true;
+  return false;
+}
+
 function getClientIp(req: NextRequest): string {
+  for (const header of ['cf-connecting-ip', 'x-vercel-forwarded-for']) {
+    const val = req.headers.get(header)?.split(',')[0]?.trim();
+    if (val) return val;
+  }
   const xff = req.headers.get('x-forwarded-for');
   if (xff) {
-    const first = xff.split(',')[0]?.trim();
-    if (first) return first;
+    const hops = xff
+      .split(',')
+      .map((h) => h.trim())
+      .filter(Boolean)
+      .reverse();
+    const publicHop = hops.find((h) => !isPrivateOrProxyIp(h));
+    if (publicHop) return publicHop;
+    if (hops[0]) return hops[0];
   }
   return req.headers.get('x-real-ip')?.trim() || 'unknown';
 }

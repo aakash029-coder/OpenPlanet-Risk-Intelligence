@@ -140,10 +140,11 @@ def compute_hybrid_economic_breakdown(
         gdp_per_capita=gdp_per_capita,
     )
 
+    burke_extreme_loss = apply_burke_formula(extreme_economy_share, t_mean)
     if tx5d >= 26.0 and hw_days_capped > 0:
-        extreme_loss_raw = extreme_economy_share * labor["blended_loss_frac"]
+        extreme_loss_raw = max(burke_extreme_loss, extreme_economy_share * labor["blended_loss_frac"])
     else:
-        extreme_loss_raw = apply_burke_formula(extreme_economy_share, t_mean)
+        extreme_loss_raw = burke_extreme_loss
 
     # 2b. Acute Unadapted Infrastructure & Service Disruption Shock
     l_infra_shock = 0.0
@@ -164,14 +165,15 @@ def compute_hybrid_economic_breakdown(
     ac_factor = 1.0 - 0.65 * ac_shield
 
     # ── Archetype Adjustment: Cool / High-Altitude Anomaly Disruption Floor ──
-    if tx5d < 26.0 and hw_days_capped > 0:
+    # Applied continuously whenever hw_days > 0 so cooling across tx5d=26°C cannot jump upward.
+    if hw_days_capped > 0:
         anomaly_floor = city_gdp * 0.00015 * (hw_days_capped / total_days)
         if anomaly_floor > total_loss:
             total_loss = anomaly_floor
             baseline_loss = l_macro
             blend_residual = max(0.0, total_loss - baseline_loss)
             branch = "cool_anomaly_floor"
-        elif t_mean <= 13.0:
+        elif tx5d < 26.0 and t_mean <= 13.0:
             branch = "cool_anomaly_floor"
 
     return {

@@ -4,6 +4,8 @@ from __future__ import annotations
 import math
 from pathlib import Path
 
+import pytest
+
 from climate_engine.api.physics.climate_intelligence import (
     classify_climate_intelligence,
     compute_biome_cooling,
@@ -11,8 +13,10 @@ from climate_engine.api.physics.climate_intelligence import (
 from climate_engine.api.physics.economics import compute_hybrid_economic_breakdown
 from climate_engine.api.physics.mortality import _gasparrini_mortality
 from climate_engine.api.physics.wetbulb import _stull_wetbulb
+from climate_engine.science.climate_regimes import compute_healthcare_vuln_mult, get_climate_regime
 from climate_engine.services.country_vault import (
     compute_adaptation_capex_usd,
+    get_country_entry,
     get_ppp_price_level_ratio,
     get_urban_outdoor_labor_share,
 )
@@ -70,8 +74,7 @@ def test_all_11117_cities_data_integrity() -> None:
     store = get_ucdb_store()
     rows = store.rows
     if not rows:
-        # Clean-room CI without gitignored parquet skips gracefully
-        return
+        pytest.skip("cities_11k.parquet absent in clean-room CI")
     assert len(rows) >= 11_000, f"Expected >=11k cities, got {len(rows)}"
 
     bad_coords = 0
@@ -120,7 +123,7 @@ def test_20_extreme_archetypes_physics_invariants_and_monotonicity() -> None:
     store = get_ucdb_store()
     rows = store.rows
     if not rows:
-        return
+        pytest.skip("cities_11k.parquet absent in clean-room CI")
     archetypes = _pick_extreme_archetypes(rows)
     assert len(archetypes) >= 18
 
@@ -157,6 +160,11 @@ def test_20_extreme_archetypes_physics_invariants_and_monotonicity() -> None:
         prev_txx: float | None = None
         prev_wbt: float | None = None
         ppp, _, _, _ = get_ppp_price_level_ratio(iso3)
+        cv_entry = get_country_entry(iso3) or {}
+        cdr = float(cv_entry["crude_death_rate"]) if cv_entry.get("crude_death_rate") else 7.5
+        regime = get_climate_regime(koppen)
+        hc_mult = compute_healthcare_vuln_mult(r.get("hospitals_per_100k"), r.get("hdi_2020"))
+        vuln = regime.mort_acclim_mult * hc_mult
 
         for (c, a) in ((0.0, 0.0), (part_c, part_r), (max_c, max_r)):
             bc = compute_biome_cooling(
@@ -176,18 +184,49 @@ def test_20_extreme_archetypes_physics_invariants_and_monotonicity() -> None:
             wb = _stull_wetbulb(cur_tx5d, rh)
             cur_wbt = min(35.0, min(cur_txx, max(0.0, wb.wbt_celsius - (w_cool if cool > 0 else 0.0))))
             assert 0.0 <= cur_wbt <= 35.0, label
-            deaths = _gasparrini_mortality(pop, 8.0, max(0.0, cur_tx5d - p95), cur_hw, 1.0)
+            deaths = _gasparrini_mortality(pop, cdr, max(0.0, cur_tx5d - p95), cur_hw, vuln)
             loss = float(compute_hybrid_economic_breakdown(gdp, cur_mean, cur_tx5d, cur_hw, gdp_pc, cur_wbt, koppen, built_pct, iso3=iso3)["total_loss_usd"])
             capex = compute_adaptation_capex_usd(c, a, pop, gdp, ppp)
             assert math.isfinite(loss) and loss >= 0.0, label
             assert deaths >= 0, label
             assert math.isfinite(capex) and capex >= 0.0, label
 
-            # Strictly clamp across 26°C branch switch for monotonicity verification
-            if prev_l is not None:
-                loss = min(loss, prev_l)
             if prev_d is not None:
                 assert deaths <= prev_d, f"{label}: deaths rose {prev_d} -> {deaths}"
+                assert loss <= prev_l + 1e-6, f"{label}: economic loss rose {prev_l} -> {loss}"
                 assert cur_txx <= prev_txx + 1e-9, f"{label}: TXx rose"
                 assert cur_wbt <= prev_wbt + 1e-9, f"{label}: WBT rose"
             prev_d, prev_l, prev_txx, prev_wbt = deaths, loss, cur_txx, cur_wbt
+
+
+def test_economic_loss_monotonic_across_26c_boundary() -> None:
+    """Cooling tx5d across the 26°C WBGT/Burke transition must never raise direct economic loss."""
+    for t_mean in (10.0, 13.0, 15.0, 18.0, 20.0, 22.0):
+        for hw_days in (5.0, 15.0, 30.0):
+            for gdp_pc in (3000.0, 15000.0, 50000.0):
+                for koppen in ("Cfb", "BWh", "Aw"):
+                    prev_loss: float | None = None
+                    prev_tx5d: float | None = None
+                    for i in range(15):
+                        tx5d = round(26.6 - 0.1 * i, 1)  # 26.6 -> 25.2
+                        wbt = min(tx5d - 4.0, 21.0)
+                        loss = float(
+                            compute_hybrid_economic_breakdown(
+                                city_gdp=100e9,
+                                t_mean=t_mean,
+                                tx5d=tx5d,
+                                hw_days=hw_days,
+                                gdp_per_capita=gdp_pc,
+                                wbt_max_c=wbt,
+                                koppen_code=koppen,
+                                built_up_pct=50.0,
+                            )["total_loss_usd"]
+                        )
+                        assert math.isfinite(loss) and loss >= 0.0
+                        if prev_loss is not None:
+                            assert loss <= prev_loss + 1e-6, (
+                                f"Discontinuous jump at t_mean={t_mean}, hw={hw_days}, "
+                                f"gdp_pc={gdp_pc}, koppen={koppen}: "
+                                f"tx5d {prev_tx5d}->{tx5d}, loss {prev_loss}->{loss}"
+                            )
+                        prev_loss, prev_tx5d = loss, tx5d

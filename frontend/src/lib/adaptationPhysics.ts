@@ -132,7 +132,8 @@ function computeHybridEconCore(params: {
   const [wH, wM, wL] = gdpPc >= 20000 ? [0.08, 0.22, 0.70] : gdpPc >= 4000 ? [0.25, 0.35, 0.40] : [0.45, 0.30, 0.25];
   const blendedFrac = wH * heavy + wM * mod + wL * light;
 
-  const extremeLossRaw = tx5d >= 26 && hw > 0 ? extremeShare * blendedFrac : burkeLoss(extremeShare, tMean);
+  const burkeExtreme = burkeLoss(extremeShare, tMean);
+  const extremeLossRaw = tx5d >= 26 && hw > 0 ? Math.max(burkeExtreme, extremeShare * blendedFrac) : burkeExtreme;
 
   const adaptThresh = Math.min(34, Math.max(26, tMean + 8));
   let infraShock = 0;
@@ -147,7 +148,8 @@ function computeHybridEconCore(params: {
   const lMacro = baseLossRaw * (1 - 0.65 * acShield);
   let total = Math.max(lMacro, lAcute) + 0.35 * Math.min(lMacro, lAcute);
 
-  if (tx5d < 26 && hw > 0) {
+  // Applied continuously whenever hw > 0 so cooling across tx5d=26°C cannot jump upward.
+  if (hw > 0) {
     const floor = gdp * 0.00015 * (hw / totalDays);
     if (floor > total) total = floor;
   }
@@ -397,9 +399,8 @@ export function computeMitigatedImpacts(input: PhysicsMitigationInputs): Physics
     koppen: input.koppen,
     builtUpPct: input.builtUpPct,
   });
-  // Strictly enforce non-increasing economic loss when cooling crosses the 26°C cool-anomaly branch
   const econRatio = econBase > 0 ? Math.max(0, Math.min(1, econMit / econBase)) : Math.min(1, hwRatio);
-  const mitLossUsd = Math.min(input.baseLossUsd, input.baseLossUsd * econRatio);
+  const mitLossUsd = input.baseLossUsd * econRatio;
   const savedLossUsd = Math.max(0, input.baseLossUsd - mitLossUsd);
 
   return {

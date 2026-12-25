@@ -17,6 +17,7 @@ Design principles:
 
 from __future__ import annotations
 
+import ipaddress
 import logging
 import uuid
 from typing import Optional
@@ -32,16 +33,65 @@ logger = logging.getLogger(__name__)
 # Rate Limiter — SlowAPI
 # ---------------------------------------------------------------------------
 
+_NON_PUBLIC_NETS = (
+    ipaddress.ip_network("0.0.0.0/8"),
+    ipaddress.ip_network("10.0.0.0/8"),
+    ipaddress.ip_network("100.64.0.0/10"),
+    ipaddress.ip_network("127.0.0.0/8"),
+    ipaddress.ip_network("169.254.0.0/16"),
+    ipaddress.ip_network("172.16.0.0/12"),
+    ipaddress.ip_network("192.168.0.0/16"),
+    ipaddress.ip_network("::/128"),
+    ipaddress.ip_network("::1/128"),
+    ipaddress.ip_network("fc00::/7"),
+    ipaddress.ip_network("fe80::/10"),
+)
+
+
+def _parse_ip(raw: str | None) -> ipaddress.IPv4Address | ipaddress.IPv6Address | None:
+    if not raw:
+        return None
+    candidate = raw.strip()
+    if not candidate:
+        return None
+    try:
+        return ipaddress.ip_address(candidate)
+    except ValueError:
+        return None
+
+
+def _is_non_public_proxy_ip(ip: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
+    if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped is not None:
+        return _is_non_public_proxy_ip(ip.ipv4_mapped)
+    return any(ip in net for net in _NON_PUBLIC_NETS)
+
+
 def client_ip_key(request: Request) -> str:
-    """Resolve client IP behind HF/Vercel reverse proxies safely via first X-Forwarded-For hop."""
+    """Resolve client IP behind trusted edge/reverse proxies without trusting spoofable leftmost XFF hops."""
+    for header in ("cf-connecting-ip", "x-vercel-forwarded-for"):
+        raw = request.headers.get(header)
+        if raw:
+            parsed = _parse_ip(raw.split(",", 1)[0])
+            if parsed is not None:
+                return str(parsed)
+
     xff = request.headers.get("x-forwarded-for")
     if xff:
-        first = xff.split(",", 1)[0].strip()
-        if first:
-            return first
-    real_ip = request.headers.get("x-real-ip")
-    if real_ip and real_ip.strip():
-        return real_ip.strip()
+        parsed_hops = [
+            ip
+            for hop in reversed(xff.split(","))
+            if (ip := _parse_ip(hop)) is not None
+        ]
+        # Prefer rightmost non-private/non-proxy hop so attacker-prepended entries cannot spoof buckets.
+        for ip in parsed_hops:
+            if not _is_non_public_proxy_ip(ip):
+                return str(ip)
+        if parsed_hops:
+            return str(parsed_hops[0])
+
+    real_ip = _parse_ip(request.headers.get("x-real-ip"))
+    if real_ip is not None:
+        return str(real_ip)
     return get_remote_address(request)
 
 

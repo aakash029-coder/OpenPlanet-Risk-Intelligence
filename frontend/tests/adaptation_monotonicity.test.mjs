@@ -20,6 +20,7 @@ const REGIMES = [
   { name: 'Arid (Dubai BWh)', koppen: 'BWh', lat: 25.20, tmean: 30.5, p95: 41.0, tx5d: 44.5, hw: 40, wbt: 26.8, deaths: 620, loss: 3.8e9, rh: 55 },
   { name: 'Temperate (London Cfb)', koppen: 'Cfb', lat: 51.50, tmean: 14.5, p95: 27.0, tx5d: 30.2, hw: 18, wbt: 21.4, deaths: 210, loss: 420e6, rh: 76 },
   { name: 'Cool (Stockholm Dfb near 26C edge)', koppen: 'Dfb', lat: 59.33, tmean: 11.0, p95: 24.8, tx5d: 26.1, hw: 15, wbt: 19.0, deaths: 42, loss: 85e6, rh: 78 },
+  { name: 'Warm-Mild (26C Burke/WBGT transition)', koppen: 'BWh', lat: 24.0, tmean: 22.0, p95: 25.0, tx5d: 26.2, hw: 30, wbt: 21.0, deaths: 95, loss: 941e6, rh: 50 },
 ];
 
 for (const r of REGIMES) {
