@@ -18,8 +18,8 @@ export const DOSSIER_VERSION = {
 
 export const MODEL_PARAMETERS = [
   { param: 'Dose-response slope (β)', value: '0.0801', status: 'Peer-Reviewed (Gasparrini 2017)', sensitivity: 'High (~40%/°C deaths)', scope: 'Mortality' },
-  { param: 'Excess-heat asymptote (S)', value: `${ASSUMED_BANDS.mortality_dt_saturation_c.toFixed(1)} °C`, status: 'assumed · TODO(science)', sensitivity: 'High at >6°C ΔT', scope: 'Mortality' },
-  { param: 'AF safety cap', value: `${ASSUMED_BANDS.mortality_af_cap.toFixed(2)} (${Math.round(ASSUMED_BANDS.mortality_af_cap * 100)}%)`, status: 'assumed · TODO(science)', sensitivity: 'Binds >13.6°C raw excess', scope: 'Mortality' },
+  { param: 'Excess-heat asymptote (S)', value: '∞ (unsaturated)', status: 'Empirically calibrated (20-event LOOCV; MdAPE 54.0%, MAPE 54.3%)', sensitivity: 'High at >6°C ΔT', scope: 'Mortality' },
+  { param: 'AF safety cap', value: `${ASSUMED_BANDS.mortality_af_cap.toFixed(2)} (${Math.round(ASSUMED_BANDS.mortality_af_cap * 100)}%)`, status: 'Empirically calibrated (20-event LOOCV; binds >13.1°C raw excess)', sensitivity: 'Binds >13.1°C raw excess', scope: 'Mortality' },
   { param: 'Regime acclimatization', value: '0.85–1.15×', status: 'assumed · TODO(science)', sensitivity: 'Linear (±15%)', scope: 'Mortality (Arid–Temp)' },
   { param: 'HDI composite capacity modifier', value: '0.80–1.25×', status: 'assumed · TODO(science) collinearity w/ physicians/1k', sensitivity: 'Linear (1.25−0.45·HDI)', scope: 'Mortality' },
   { param: 'Macro/acute blend weight', value: `${ASSUMED_BANDS.economics_macro_acute_blend_weight.toFixed(2)}`, status: 'assumed · TODO(science)', sensitivity: 'Moderate (secondary term)', scope: 'Economics' },
@@ -82,7 +82,7 @@ export const CANONICAL_METHODOLOGY_SECTIONS: ReadonlyArray<CanonicalMethodologyS
     num: '02',
     title: 'Heatwave-Attributable Mortality (>P95 Days)',
     paragraphs: [
-      'OpenPlanet uses a reduced-form acute heatwave approximation (>P95 days, saturating ΔT asymptote 6°C, AF cap 0.35) parameterized from Gasparrini et al. (2017, Lancet Planetary Health)—not a full DLNM epidemiological reproduction. Restricting exposure to >P95 days yields a conservative acute-heatwave subset rather than all-summer heat mortality.',
+      'OpenPlanet uses a reduced-form acute heatwave approximation (>P95 days, LOOCV-calibrated unsaturated ΔT and AF cap 0.65 across 20 all-cause historical heatwaves) parameterized from Gasparrini et al. (2017, Lancet Planetary Health)—not a full DLNM epidemiological reproduction. Restricting exposure to >P95 days yields a conservative acute-heatwave subset rather than all-summer heat mortality.',
       'Composite vulnerability V combines AC/wealth, age structure (real socio_vault.json pct_over65 when available, explicitly flagged fallback_estimated otherwise), and physicians/1k as a geometric mean, multiplied by climate-regime acclimatization (0.85–1.15×) and HDI capacity modulation (clamp(1.25 − 0.45·HDI, 0.80, 1.25)).',
       'Assumed ±15% mortality screening bands are flat planning ranges—not statistically derived confidence intervals. Unrounded engine floats compute headline figures; intermediate table cells are rounded for readability.',
     ],
@@ -119,7 +119,7 @@ export const CANONICAL_METHODOLOGY_SECTIONS: ReadonlyArray<CanonicalMethodologyS
     num: '06',
     title: 'Validation Benchmarks, Proxy Disclosures & Known Limitations',
     paragraphs: [
-      'Reproducible 5-event historical backtests (scripts/backtest_production_model.py → docs/production_backtest_report.json) show unsaturated acute β MAPE = 40.7% (bias −36.7%, 3/5 within 2×), production saturated (6°C asymptote, 0.35 AF cap) MAPE = 58.3% (bias −58.3%, 2/5 within 2×), and Science v2 (regime + HDI) MAPE = 60.6% (bias −60.6%, 2/5 within 2×). Short acute events (<10 days) are systematically undershot because β = 0.0801 is a chronic seasonal slope.',
+      'Reproducible 20-event all-cause historical heatwave backtests with strict Leave-One-Out Cross-Validation (scripts/calibrate_mortality_model.py → docs/production_backtest_report.json) show legacy S=6.0°C, AF_max=0.35 had MAPE = 60.4% (MdAPE = 59.8%, log-bias −0.921, 8/20 within 2×), while LOOCV-calibrated unsaturated S=∞, AF_max=0.65 improves out-of-sample MAPE = 54.3% (MdAPE = 54.0%, log-bias −0.615, 9/20 within 2×).',
       'Limitations: projections are strictly capped at 2050 (no post-2050 extrapolation); coarse ERA5 (0.25°) and CMIP6 (~20–50 km) cells do not resolve individual street canyons; nocturnal T_min shock and institutional care-system failures are unmodelled; outputs are directional research/screening proxies, not certified forecasts, actuarial ratings, or engineering filings.',
     ],
   },

@@ -196,8 +196,8 @@ def _build_audit_trail(
             ),
             "result": deaths_result,
             "source": (
-                "Reduced-form acute heatwave approximation (>P95 days, saturating ΔT "
-                "asymptote 6°C, AF cap 0.35) parameterized from Gasparrini et al. (2017)"
+                "Reduced-form acute heatwave approximation (>P95 days, LOOCV-calibrated "
+                "unsaturated ΔT and AF cap 0.65 across 20 all-cause events) parameterized from Gasparrini et al. (2017)"
             ),
         },
         "economics": {

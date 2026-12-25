@@ -26,11 +26,11 @@ export function buildCoreEngine(d: ExcelExportData, calc: DerivedCalc): (string 
   push(["  Raw Temp Excess", F("MAX(0, B7 - B5)", calc.tempExcess, FMT.dec2), "°C", "=MAX(0, B7 - B5)", "Derived: CMIP6 Tx5d − ERA5 P95"]);
   blank();
 
-  push(["[ B ] GASPARRINI (2017) SATURATED MORTALITY MODEL", "Value", "Unit", "Formula / Value", "Source"]);
+  push(["[ B ] GASPARRINI (2017) LOOCV-CALIBRATED MORTALITY MODEL", "Value", "Unit", "Formula / Value", "Source"]);
   push(["  β (Beta coefficient)", N(calc.beta, FMT.dec6), "constant", "= 0.0801", "Gasparrini et al. (2017) Lancet PH"]);
-  push(["  Effective Excess (6°C cap)", F("6*(1-EXP(-B11/6))", calc.effExcess, FMT.dec6), "°C", "6 × (1 − exp(−ΔT/6))", "Calibrated saturation asymptote (assumed)"]);
-  push(["  Relative Risk (RR)", F("EXP(B14 * B15)", calc.rr, FMT.dec6), "ratio", "=EXP(β × ΔT_eff)", "Gasparrini (2017) saturated"]);
-  push(["  Attributable Fraction (AF)", F("MIN(0.35, (B16 - 1) / B16)", calc.af, FMT.dec6), "fraction", "min(0.35, (RR−1)/RR)", "35% safety cap (assumed)"]);
+  push(["  Effective Excess (S = ∞)", F("B11", calc.effExcess, FMT.dec6), "°C", "=ΔT (unsaturated)", "20-event LOOCV calibrated (beat S=6°C in 20/21 folds)"]);
+  push(["  Relative Risk (RR)", F("EXP(B14 * B15)", calc.rr, FMT.dec6), "ratio", "=EXP(β × ΔT)", "Gasparrini (2017) log-linear"]);
+  push(["  Attributable Fraction (AF)", F("MIN(0.65, (B16 - 1) / B16)", calc.af, FMT.dec6), "fraction", "min(0.65, (RR−1)/RR)", "65% safety cap (20-event LOOCV)"]);
   push(["  Annual Death Rate", calc.death_rate != null ? F("'Control Panel'!B15 / 1000", calc.death_rate / 1000, FMT.dec6) : N("N/A"), "fraction", "='Control Panel'!B15 / 1000", "World Bank SP.DYN.CDRT.IN"]);
   push(["  Vulnerability (V)", F("'Control Panel'!B16", calc.vulnerability, FMT.dec2), "multiplier", "='Control Panel'!B16", "Regime acclim × HDI composite capacity modifier"]);
   push(["  Population", F("'Control Panel'!B13", calc.population, FMT.int), "persons", "='Control Panel'!B13", "GHS-UCDB R2024A"]);

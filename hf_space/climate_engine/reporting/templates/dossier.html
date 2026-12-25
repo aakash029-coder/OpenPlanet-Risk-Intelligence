@@ -353,7 +353,7 @@
 
   <h1 class="sec">7. Health Impacts: Heatwave-Attributable Mortality (Exploratory Screening)</h1>
   <p class="prose intro-prose">
-    Mortality figures are <strong>exploratory screening estimates</strong>—not validated epidemiological forecasts—produced by a reduced-form acute heatwave approximation (&gt;P95 days, saturating excess-heat asymptote <i>S</i> = 6.0 °C, attributable-fraction cap <i>AF</i><sub>max</sub> = 0.35) parameterized from Gasparrini et al. (2017, <i>The Lancet Planetary Health</i>), carrying a disclosed 58.3% five-event backtest MAPE:
+    Mortality figures are <strong>exploratory screening estimates</strong>—not validated epidemiological forecasts—produced by a reduced-form acute heatwave approximation (&gt;P95 days, LOOCV-calibrated unsaturated response <i>S</i> = ∞, cap <i>AF</i><sub>max</sub> = 0.65) parameterized from Gasparrini et al. (2017, <i>The Lancet Planetary Health</i>), with 54.3% MAPE / 54.0% MdAPE across 20 all-cause historical heatwaves:
   </p>
   <div class="eq-row">
     <div class="eq-main">
@@ -560,7 +560,7 @@
     </div>
   {% endfor %}
 
-  <p class="table-caption"><strong>Table {{ t_backtest }}.</strong> Five-event historical heatwave mortality backtest residuals (exact production code vs. unsaturated acute β).</p>
+  <p class="table-caption"><strong>Table {{ t_backtest }}.</strong> Representative 5-event slice from the 20-event all-cause LOOCV benchmark (legacy <i>S</i> = 6.0 °C / cap 0.35 vs. calibrated <i>S</i> = ∞ / cap 0.65).</p>
   <table class="booktabs compact avoid-break">
     <thead>
       <tr>

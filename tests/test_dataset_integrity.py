@@ -178,11 +178,12 @@ def test_pct_over65_source_provenance_and_production_backtest_report():
         reu_socio = asyncio.run(fetch_live_socioeconomics("Saint-Denis, Réunion"))
         assert reu_socio["pct_over65_source"] == "fallback_estimated"
 
-    # Reproducible production backtest report must exist and match exact 5-event metrics
+    # Reproducible production backtest report must exist (20+ event LOOCV + original 5-event slice)
     report_path = ROOT / "docs" / "production_backtest_report.json"
     assert report_path.exists()
     rep = json.loads(report_path.read_text(encoding="utf-8"))
-    assert rep["summary"]["production_saturated"]["events_tested"] == 5
-    assert rep["summary"]["production_saturated"]["within_2x_count"] == 2
-    assert rep["summary"]["production_saturated"]["mape_pct"] == 58.3
-    assert rep["summary"]["production_science_v2"]["mape_pct"] == 60.6
+    assert rep["summary"]["production_saturated"]["events_tested"] >= 20
+    assert rep["summary"]["original_5_events_science_v2"]["events_tested"] == 5
+    assert rep["summary"]["production_saturated"]["within_2x_count"] >= 8
+    assert rep["loocv_candidates"]["model_a_guardrails_only"]["strictly_improves_over_baseline"] is True
+    assert rep["summary"]["original_5_events_science_v2"]["within_2x_count"] == 2

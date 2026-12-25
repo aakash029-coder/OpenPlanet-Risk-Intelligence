@@ -6,6 +6,7 @@ All values are loaded from assumed_bands.json and explicitly classified as "assu
 from __future__ import annotations
 
 import json
+import math
 from pathlib import Path
 from typing import Any
 
@@ -17,7 +18,11 @@ MORTALITY_DISPLAY_BAND_PCT: int = int(ASSUMED_BANDS["mortality_display_band_pct"
 ECONOMIC_DISPLAY_BAND_PCT: int = int(ASSUMED_BANDS["economic_display_band_pct"])
 HEATWAVE_DAYS_DISPLAY_BAND_PCT: int = int(ASSUMED_BANDS["heatwave_days_display_band_pct"])
 PEAK_TXX_DISPLAY_BAND_C: float = float(ASSUMED_BANDS["peak_txx_display_band_c"])
-MORTALITY_DT_SATURATION_C: float = float(ASSUMED_BANDS["mortality_dt_saturation_c"])
+MORTALITY_DT_SATURATION_C: float = (
+    math.inf
+    if ASSUMED_BANDS["mortality_dt_saturation_c"] is None
+    else float(ASSUMED_BANDS["mortality_dt_saturation_c"])
+)
 MORTALITY_AF_CAP: float = float(ASSUMED_BANDS["mortality_af_cap"])
 ECONOMICS_MACRO_ACUTE_BLEND_WEIGHT: float = float(ASSUMED_BANDS["economics_macro_acute_blend_weight"])
 HW_DAYS_PER_COOLING_C: float = float(ASSUMED_BANDS["hw_days_per_cooling_c"])

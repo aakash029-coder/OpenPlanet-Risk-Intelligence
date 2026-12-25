@@ -54,18 +54,22 @@ async def _fetch_worldbank_death_rate(iso3: str) -> float:
     )
 
 
-# ── Saturating exposure-response parameters ───────────────────────────────────
+# ── Exposure-response parameters (LOOCV-calibrated across 20 all-cause events) ─
 # β = 0.0801 is the Gasparrini et al. (2017) global pooled log-linear slope.
-# We saturate ΔT so the slope is preserved at moderate heat but the effective
-# excess asymptotes, and we cap the attributable fraction.
+# Strict 20-event Leave-One-Out Cross-Validation (scripts/calibrate_mortality_model.py)
+# rejected the artificial 6°C saturation kink (improved MAPE 60.4%->54.3%,
+# MdAPE 59.8%->54.0%, logBias -0.921->-0.615, within-2x 8/20->9/20) while
+# preserving a physically bounded AF_max = 0.65 safety cap (binds >13.1°C excess).
 _HEAT_BETA = 0.0801
-_DT_SATURATION_C = 6.0   # effective ΔT asymptote (°C above P95)
-_AF_MAX = 0.35           # max single-day heat attributable fraction (≈ RR 1.54)
+_DT_SATURATION_C = math.inf   # unsaturated ΔT (20-event LOOCV: S=inf beat S=6.0°C in 20/21 folds)
+_AF_MAX = 0.65                # LOOCV-calibrated max single-day heat attributable fraction
 
 
 def _saturating_temp_excess(temp_excess_c: float) -> float:
-    """ΔT_eff = S·(1 − e^(−ΔT/S)). Linear for small ΔT, asymptotes to S."""
+    """Apply optional saturation asymptote S (linear when S = inf)."""
     dt = max(0.0, temp_excess_c)
+    if math.isinf(_DT_SATURATION_C):
+        return dt
     return _DT_SATURATION_C * (1.0 - math.exp(-dt / _DT_SATURATION_C))
 
 
@@ -77,12 +81,12 @@ def _gasparrini_mortality(
     vulnerability_multiplier: float = 1.0,
 ) -> int:
     """
-    Estimate heat-attributable deaths using a saturating Gasparrini (2017) model.
+    Estimate heat-attributable deaths using the LOOCV-calibrated Gasparrini (2017) model.
 
     Formula:
-        ΔT_eff = S × (1 − e^(−ΔT/S))          (S = 6°C saturation)
-        RR     = exp(β × ΔT_eff)
-        AF     = min((RR − 1) / RR, AF_max)    (AF_max = 0.35)
+        ΔT_eff = ΔT                            (unsaturated; S = inf via 20-event LOOCV)
+        RR     = exp(β × ΔT_eff)               (β = 0.0801)
+        AF     = min((RR − 1) / RR, AF_max)    (AF_max = 0.65)
         D      = Pop × (DR / 1000) × (HW / 365) × AF × V
     """
     if (

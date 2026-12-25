@@ -296,13 +296,13 @@ export default function MethodologyModule() {
           <Eq display math="RR = e^{\,\beta \cdot \Delta T_{\text{eff}}}, \qquad \beta = 0.0801, \qquad \Delta T_{\text{eff}} = 6\bigl(1 - e^{-\Delta T / 6}\bigr)" />
           <div className="my-4 bg-[#0D1117] border border-white/[0.08] rounded-xl px-4 py-2">
             <Def sym="\beta" desc="Pooled/calibrated effective heat dose-response slope parameterized from Gasparrini et al. (2017) (not a single universal constant)" />
-            <Def sym="\Delta T_{\text{eff}}" desc="Saturating excess above local P95 threshold (6°C asymptote — calibrated model assumption, °C)" />
+            <Def sym="\Delta T" desc="Excess temperature above local P95 threshold (unsaturated; S = ∞ via 20-event LOOCV, °C)" />
             <Def sym="RR" desc="Relative mortality risk per unit effective temperature excess" />
           </div>
           <Prose>
-            The attributable fraction (<Cite>AF</Cite>) during exposed heatwave days is bounded below a 35% safety guardrail. Under the 6°C asymptote, the theoretical ceiling is <Eq math="1 - e^{-0.0801 \times 6} \approx 38.2\%" />, so the <Cite>35%</Cite> cap only binds above <Cite>~13.6°C</Cite> raw temperature excess and does not actively bind for typical urban projections:
+            The attributable fraction (<Cite>AF</Cite>) during exposed heatwave days is bounded below a 65% safety guardrail calibrated via strict 20-event all-cause Leave-One-Out Cross-Validation (which rejected the legacy 6°C saturation kink in 20/21 folds, improving out-of-sample MAPE from 60.4% to 54.3% and MdAPE from 59.8% to 54.0%). The <Cite>65%</Cite> cap binds above <Cite>~13.1°C</Cite> raw temperature excess:
           </Prose>
-          <Eq display math="AF = \min\!\left(\frac{RR - 1}{RR},\; 0.35\right)" />
+          <Eq display math="AF = \min\!\left(\frac{RR - 1}{RR},\; 0.65\right)" />
           <Prose>
             Total annual heatwave-attributable deaths combine urban exposed population, World Bank / UN WPP 2022 crude mortality rate, annual projected heatwave days, attributable fraction, and socioeconomic vulnerability:
           </Prose>

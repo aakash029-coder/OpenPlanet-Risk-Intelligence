@@ -27,22 +27,21 @@ def test_heat_beta_is_gasparrini_global_pooled():
 
 
 def test_af_cap_and_saturation_constants():
-    assert physics._AF_MAX == 0.35
-    assert physics._DT_SATURATION_C == 6.0
+    assert physics._AF_MAX == 0.65
+    assert math.isinf(physics._DT_SATURATION_C)
 
 
-# ── Saturating ΔT: linear near 0, asymptotes to S ─────────────────────────────
+# ── LOOCV-calibrated unsaturated ΔT (linear above 0, bounded by AF_max = 0.65) ──
 
 def test_saturating_temp_excess_linear_for_small_dt():
-    # For small ΔT the saturated value is within ~1% of the raw ΔT.
+    # With S=inf (20-event LOOCV), effective excess equals raw ΔT.
     raw = 0.5
-    assert physics._saturating_temp_excess(raw) == pytest.approx(raw, rel=0.05)
+    assert physics._saturating_temp_excess(raw) == pytest.approx(raw, rel=1e-6)
 
 
 def test_saturating_temp_excess_asymptotes():
-    # Huge ΔT must never exceed the 6°C asymptote.
-    assert physics._saturating_temp_excess(50.0) < physics._DT_SATURATION_C
-    assert physics._saturating_temp_excess(50.0) == pytest.approx(6.0, abs=0.01)
+    # With S=inf, ΔT passes through linearly; AF_max=0.65 bounds mortality risk.
+    assert physics._saturating_temp_excess(50.0) == pytest.approx(50.0, abs=1e-6)
 
 
 def test_saturating_negative_dt_is_zero():
@@ -52,7 +51,7 @@ def test_saturating_negative_dt_is_zero():
 # ── Attributable fraction never exceeds the cap ───────────────────────────────
 
 def test_production_af_never_exceeds_cap():
-    # Even at an absurd +40°C excess the production deaths reflect AF ≤ 0.35.
+    # Even at an absurd +40°C excess the production deaths reflect AF ≤ 0.65.
     pop, dr, hw, vuln = 1_000_000, 8.0, 365, 1.0
     deaths = physics._gasparrini_mortality(pop, dr, 40.0, hw, vuln)
     # Upper bound implied by AF_MAX: Pop*(DR/1000)*(HW/365)*AF_MAX*V

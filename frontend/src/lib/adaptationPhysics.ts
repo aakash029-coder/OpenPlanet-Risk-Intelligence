@@ -62,9 +62,9 @@ function kjellstromLossFrac(wbgt: number, mu: number, sigma: number): number {
 
 function gasparriniAf(tempExcessC: number): number {
   const dt = Math.max(0, tempExcessC);
-  const dtEff = 6.0 * (1.0 - Math.exp(-dt / 6.0));
-  const rr = Math.exp(0.0801 * dtEff);
-  return rr > 1 ? Math.min((rr - 1) / rr, 0.35) : 0;
+  // LOOCV-calibrated across 20 all-cause historical heatwaves: unsaturated ΔT (S=inf), AF_max=0.65
+  const rr = Math.exp(0.0801 * dt);
+  return rr > 1 ? Math.min((rr - 1) / rr, 0.65) : 0;
 }
 
 function getBiomeRegimeParams(koppen?: string): {

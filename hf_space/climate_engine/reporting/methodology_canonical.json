@@ -14,16 +14,16 @@
     },
     {
       "param": "Excess-heat asymptote (S)",
-      "value": "6.0 °C",
-      "status": "assumed · TODO(science)",
+      "value": "∞ (unsaturated)",
+      "status": "LOOCV-calibrated (20 events; MdAPE 54.0%, MAPE 54.3%)",
       "sensitivity": "High at >6°C ΔT",
       "scope": "Mortality"
     },
     {
       "param": "AF safety cap",
-      "value": "0.35 (35%)",
-      "status": "assumed · TODO(science)",
-      "sensitivity": "Binds >13.6°C raw excess",
+      "value": "0.65 (65%)",
+      "status": "LOOCV-calibrated (20 events; binds >13.1°C excess)",
+      "sensitivity": "Binds >13.1°C raw excess",
       "scope": "Mortality"
     },
     {
@@ -223,11 +223,11 @@
       "num": "02",
       "title": "Heatwave-Attributable Mortality (>P95 Days)",
       "paragraphs": [
-        "OpenPlanet uses a reduced-form acute heatwave approximation (>P95 days, saturating ΔT asymptote 6°C, AF cap 0.35) parameterized from Gasparrini et al. (2017, Lancet Planetary Health)—not a full DLNM epidemiological reproduction. Restricting exposure to >P95 days yields a conservative acute-heatwave subset rather than all-summer heat mortality.",
+        "OpenPlanet uses a reduced-form acute heatwave approximation (>P95 days, LOOCV-calibrated unsaturated ΔT and AF cap 0.65 across 20 all-cause historical heatwaves) parameterized from Gasparrini et al. (2017, Lancet Planetary Health)—not a full DLNM epidemiological reproduction. Restricting exposure to >P95 days yields a conservative acute-heatwave subset rather than all-summer heat mortality.",
         "Composite vulnerability V combines AC/wealth, age structure (real socio_vault.json pct_over65 when available, explicitly flagged fallback_estimated otherwise), and physicians/1k as a geometric mean, multiplied by climate-regime acclimatization (0.85–1.15×) and HDI capacity modulation (clamp(1.25 − 0.45·HDI, 0.80, 1.25)).",
         "Uncertainty bands propagate the CMIP6 7-model HighResMIP P10–P90 inter-model climate forcing through the same mortality equation; structural epidemiological parameter uncertainty remains distinct from climate-model spread. Unrounded engine floats compute headline figures; intermediate table cells are rounded for readability."
       ],
-      "equation": "D = Pop × (DR/1000) × (HW/365) × min((e^(0.0801·6(1−e^(−ΔT/6)))−1)/RR, 0.35) × V"
+      "equation": "D = Pop × (DR/1000) × (HW/365) × min((e^(0.0801·ΔT)−1)/RR, 0.65) × V"
     },
     {
       "num": "03",
@@ -260,7 +260,7 @@
       "num": "06",
       "title": "Validation Benchmarks, Proxy Disclosures & Known Limitations",
       "paragraphs": [
-        "Reproducible 5-event historical backtests (scripts/backtest_production_model.py → docs/production_backtest_report.json) show unsaturated acute β MAPE = 40.7% (bias −36.7%, 3/5 within 2×), production saturated (6°C asymptote, 0.35 AF cap) MAPE = 58.3% (bias −58.3%, 2/5 within 2×), and Science v2 (regime + HDI) MAPE = 60.6% (bias −60.6%, 2/5 within 2×). Short acute events (<10 days) are systematically undershot because β = 0.0801 is a chronic seasonal slope.",
+        "Reproducible 20-event all-cause historical heatwave backtests (strict LOOCV; docs/production_backtest_report.json) show legacy S = 6.0 °C / AF cap 0.35 gave MAPE = 60.4% (MdAPE = 59.8%, log-bias −0.921, 8/20 within 2×), while calibrated S = ∞ / AF cap 0.65 improves out-of-sample MAPE = 54.3% (MdAPE = 54.0%, log-bias −0.615, 9/20 within 2×; prolonged ≥10d log-bias −0.111). Japan 2018 (ICD-10 certs) and 3 Ballester (2023) seasonal totals are reported separately.",
         "Limitations: projections are strictly capped at 2050 (no post-2050 extrapolation); coarse ERA5 (0.25°) and CMIP6 (~20–50 km) cells do not resolve individual street canyons; nocturnal T_min shock and institutional care-system failures are unmodelled; outputs are directional research/screening proxies, not certified forecasts, actuarial ratings, or engineering filings."
       ]
     }

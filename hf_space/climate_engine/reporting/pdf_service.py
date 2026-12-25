@@ -281,8 +281,8 @@ def _sanitize_methodology_for_pdf(methodology: dict[str, Any]) -> dict[str, Any]
         ),
         "02": (
             "<span class='eq-line'><i>D</i> = <i>P</i> · (<i>DR</i> / 1000) · (<i>HW</i> / 365) · "
-            "min((exp(0.0801 · Δ<i>T</i><sub>eff</sub>) − 1) / <i>RR</i>, 0.35) · <i>V</i></span>"
-            "<span class='eq-line eq-sub'>where Δ<i>T</i><sub>eff</sub> = 6(1 − exp(−Δ<i>T</i> / 6))</span>"
+            "min((exp(0.0801 · Δ<i>T</i>) − 1) / <i>RR</i>, 0.65) · <i>V</i></span>"
+            "<span class='eq-line eq-sub'>where Δ<i>T</i> = max(0, <i>T</i><sub>x5d</sub> − P95), <i>S</i> = ∞ (20-event LOOCV)</span>"
         ),
         "03": (
             "<i>L</i> = max(<i>L</i><sub>macro</sub>, <i>L</i><sub>acute</sub>) "
@@ -337,11 +337,11 @@ def _sanitize_methodology_for_pdf(methodology: dict[str, Any]) -> dict[str, Any]
                 s = f"{v:+.1f}%"
                 b[f"{k}_str"] = s.replace("-", "\u2212")
 
-    # Ensure Table 14 accurately credits OpenFreeMap / OpenTopoMap alongside OSM
+    # Ensure Table 14 accurately credits OpenStreetMap light basemap + Uber H3 (no stale OpenTopoMap)
     for ds in cleaned.get("upstream_datasets") or []:
         if "OpenStreetMap" in str(ds.get("dataset") or ""):
-            ds["scope"] = "Admin boundaries, physical & light basemaps, hex spatial index"
-            ds["license"] = "ODbL 1.0 (OSM) / OpenFreeMap / OpenTopoMap (CC-BY-SA) / Apache-2.0 (H3)"
+            ds["scope"] = "Admin boundaries, unified light basemap, hex spatial index"
+            ds["license"] = "ODbL 1.0 (OSM) / OpenFreeMap (CC-BY) / Apache-2.0 (H3)"
 
     return cleaned
 
@@ -655,7 +655,7 @@ def _format_audit_tables(
         ("Crude death rate (<i>DR</i> / 1,000)", f"{float(mv.get('DR', death_rate)):.3f}"),
         ("Heatwave days (<i>HW</i> exact)", f"{float(base_proj.get('heatwave_days_exact') or mv.get('HW') or base_proj.get('heatwave_days') or 0):.2f} d/yr"),
         ("Raw excess Δ<i>T</i> above P95", f"{float(mv.get('temp_excess_c', max(0.0, float(base_proj.get('peak_tx5d_c', 0)) - p95))):.2f} °C"),
-        ("Saturated excess Δ<i>T</i><sub>eff</sub> (<i>S</i> = 6.0 °C)", f"{float(mv.get('temp_excess_effective_c', 0)):.3f} °C"),
+        ("Effective excess Δ<i>T</i><sub>eff</sub> (<i>S</i> = ∞, LOOCV)", f"{float(mv.get('temp_excess_effective_c', max(0.0, float(base_proj.get('peak_tx5d_c', 0)) - p95))):.3f} °C"),
         ("Relative risk (<i>RR</i>, β = 0.0801)", f"{float(mv.get('RR', 1.0)):.4f}"),
         ("Attributable fraction (<i>AF</i>)", f"{float(mv.get('AF', 0.0)):.4f} ({float(mv.get('AF', 0.0)) * 100:.2f}%)"),
         ("Composite vulnerability (<i>V</i>)", f"{float(mv.get('V', 1.0)):.4f}"),

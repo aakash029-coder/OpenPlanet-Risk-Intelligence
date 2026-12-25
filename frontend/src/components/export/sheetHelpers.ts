@@ -68,8 +68,8 @@ export type DerivedCalc = ReturnType<typeof derive>;
 export function derive(d: ExcelExportData) {
   const beta = 0.0801;
   const tOpt = 13.0;
-  const asymptote = 6.0;
-  const afCap = 0.35;
+  const asymptote = Number.POSITIVE_INFINITY;
+  const afCap = 0.65;
 
   const heatwave_days = calibrateMetric(d.heatwave_days ?? 0, 'heatwave');
   const heatwave_days_exact =
@@ -98,11 +98,10 @@ export function derive(d: ExcelExportData) {
   const canopy_pct = Math.max(0, Math.min(d.canopy_pct || 0, 100));
   const albedo_pct = Math.max(0, Math.min(d.albedo_pct || 0, 100));
 
-  // Diagnostic Gasparrini (2017) with saturation asymptote matching backend mortality.py
+  // Diagnostic Gasparrini (2017) LOOCV-calibrated (unsaturated ΔT, AF_max = 0.65) matching backend mortality.py
   const rawExcess = Math.max(0, peak_tx5d_c - era5_p95_c);
   const tempExcess = rawExcess;
-  const effExcess =
-    rawExcess > 0 ? asymptote * (1 - Math.exp(-rawExcess / asymptote)) : 0;
+  const effExcess = rawExcess;
   const rr = Math.exp(beta * effExcess);
   const af = Math.min(afCap, (rr - 1) / rr);
   const hwFrac = Math.min(heatwave_days / 365, 1);

@@ -222,7 +222,7 @@ export function buildCityBriefing(input: CityBriefingInput): CityBriefingOutput 
   const mechanismParagraph =
     `${shortCity} sits in a ${koppenDisplay || 'regional'} regime with ${morphBits.length ? morphBits.join(', ') : 'dense urban morphology'}, governing daytime sensible heat storage and nocturnal urban heat island retention.` +
     `${forcingExtra} ` +
-    `Projections combine Copernicus ERA5 (2011–2020 baseline; 1995–2024 decadal trend cards), CMIP6 2-model mean (HighResMIP, SSP2-4.5 delta pattern-scaled from ~SSP5-8.5), GHS-UCDB R2024A, and WRI Aqueduct 4.0 through Gasparrini (2017, β = 0.0801, 6°C asymptote, 35% AF cap), Burke (2018) + Dunne (2013)/Kjellstrom (2018) WBGT labor blend (w = 0.35), and co-occurring Stull (2011) wet-bulb physics. Screening bands (±15% mortality, ±8% economic loss) are directional planning assumptions, not certified actuarial forecasts.`;
+    `Projections combine Copernicus ERA5 (2011–2020 baseline; 1995–2024 decadal trend cards), CMIP6 7-model HighResMIP ensemble (P50 median with P10–P90 spread; SSP2-4.5 delta pattern-scaled from ~SSP5-8.5), GHS-UCDB R2024A, and WRI Aqueduct 4.0 through Gasparrini (2017, β = 0.0801, LOOCV-calibrated unsaturated ΔT & 65% AF cap), Burke (2018) + Dunne (2013)/Kjellstrom (2018) WBGT labor blend (w = 0.35), and co-occurring Stull (2011) wet-bulb physics. Empirical country baselines use World Bank WDI / ILOSTAT non-agricultural labor, ICP PPP Capex ratios, and IEA / Pavanello (2021) AC anchors.`;
 
   return {
     isMitigating,
