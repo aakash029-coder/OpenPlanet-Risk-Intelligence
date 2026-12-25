@@ -1,6 +1,19 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import test from 'node:test';
-import { computeMitigatedImpacts } from '../src/lib/adaptationPhysics.ts';
+import { fileURLToPath } from 'node:url';
+import ts from 'typescript';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const adaptSrc = fs.readFileSync(path.resolve(__dirname, '../src/lib/adaptationPhysics.ts'), 'utf-8');
+const transpiled = ts.transpileModule(adaptSrc, {
+  compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
+}).outputText;
+const mod = {};
+new Function('exports', transpiled)(mod);
+const { computeMitigatedImpacts } = mod;
 
 const REGIMES = [
   { name: 'Tropical (Mumbai Am)', koppen: 'Am', lat: 19.07, tmean: 29.0, p95: 34.2, tx5d: 36.8, hw: 34, wbt: 30.4, deaths: 1240, loss: 4.2e9, rh: 90 },
