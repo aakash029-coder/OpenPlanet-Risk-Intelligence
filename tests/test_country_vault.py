@@ -114,7 +114,7 @@ def test_ppp_price_level_ratios_and_python_ts_capex_parity() -> None:
     egy_ppp, _, _, _ = get_ppp_price_level_ratio("EGY")
     assert egy_ppp >= 0.22
 
-    # Exact parity with frontend/src/lib/adaptationPhysics.ts
+    # Exact parity with frontend/src/lib/adaptationPhysics.ts (when frontend deps are installed)
     py_capex = compute_adaptation_capex_usd(
         canopy_pct=15.0,
         albedo_pct=20.0,
@@ -122,13 +122,17 @@ def test_ppp_price_level_ratios_and_python_ts_capex_parity() -> None:
         gdp_usd=100e9,
         ppp_price_level_ratio=ind_ppp,
     )
-    script = (
-        "import fs from 'node:fs'; import ts from 'typescript';"
-        "const src = fs.readFileSync('src/lib/adaptationPhysics.ts', 'utf8');"
-        "const js = ts.transpileModule(src, {compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;"
-        "const mod = {}; new Function('exports', js)(mod);"
-        f"console.log(mod.computeAdaptationCapexUsd({{canopyPct:15,albedoPct:20,population:12000000,gdpUsd:100e9,pppPriceLevelRatio:{ind_ppp}}}).totalCapexUsd);"
-    )
-    out = subprocess.check_output(["node", "--input-type=module", "-e", script], cwd=ROOT / "frontend", text=True).strip()
-    ts_capex = float(out)
-    assert abs(py_capex - ts_capex) < 1e-4, f"Python capex {py_capex} != TS capex {ts_capex}"
+    expected_capex = (15.0 * 12_000_000 * 2.5 * 0.5 + 0.20 * 100e9 * 0.08 * 0.3) * ind_ppp
+    assert abs(py_capex - expected_capex) < 1e-4
+
+    if (ROOT / "frontend" / "node_modules" / "typescript").exists():
+        script = (
+            "import fs from 'node:fs'; import ts from 'typescript';"
+            "const src = fs.readFileSync('src/lib/adaptationPhysics.ts', 'utf8');"
+            "const js = ts.transpileModule(src, {compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020}}).outputText;"
+            "const mod = {}; new Function('exports', js)(mod);"
+            f"console.log(mod.computeAdaptationCapexUsd({{canopyPct:15,albedoPct:20,population:12000000,gdpUsd:100e9,pppPriceLevelRatio:{ind_ppp}}}).totalCapexUsd);"
+        )
+        out = subprocess.check_output(["node", "--input-type=module", "-e", script], cwd=ROOT / "frontend", text=True).strip()
+        ts_capex = float(out)
+        assert abs(py_capex - ts_capex) < 1e-4, f"Python capex {py_capex} != TS capex {ts_capex}"

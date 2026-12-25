@@ -13,7 +13,7 @@ const transpiled = ts.transpileModule(adaptSrc, {
 }).outputText;
 const mod = {};
 new Function('exports', transpiled)(mod);
-const { computeMitigatedImpacts } = mod;
+const { computeAdaptationCapexUsd, computeMitigatedImpacts } = mod;
 
 const REGIMES = [
   { name: 'Tropical (Mumbai Am)', koppen: 'Am', lat: 19.07, tmean: 29.0, p95: 34.2, tx5d: 36.8, hw: 34, wbt: 30.4, deaths: 1240, loss: 4.2e9, rh: 90 },
@@ -53,3 +53,13 @@ for (const r of REGIMES) {
     assert.ok(max.mitWbt <= part.mitWbt && part.mitWbt <= base.mitWbt, `wbt non-monotonic for ${r.name}`);
   });
 }
+
+test('computeAdaptationCapexUsd scales linearly by clamped PPP ratio matching Python formula', () => {
+  const ind = computeAdaptationCapexUsd({ canopyPct: 15, albedoPct: 20, population: 12_000_000, gdpUsd: 100e9, pppPriceLevelRatio: 0.2289 });
+  const usa = computeAdaptationCapexUsd({ canopyPct: 15, albedoPct: 20, population: 12_000_000, gdpUsd: 100e9, pppPriceLevelRatio: 1.0 });
+  const clampedLow = computeAdaptationCapexUsd({ canopyPct: 15, albedoPct: 20, population: 12_000_000, gdpUsd: 100e9, pppPriceLevelRatio: 0.12 });
+  const expectedUsa = 15 * 12_000_000 * 2.5 * 0.5 + 0.20 * 100e9 * 0.08 * 0.3;
+  assert.ok(Math.abs(usa.totalCapexUsd - expectedUsa) < 1e-4);
+  assert.ok(Math.abs(ind.totalCapexUsd - expectedUsa * 0.2289) < 1e-4);
+  assert.equal(clampedLow.pppMultiplier, 0.22);
+});
