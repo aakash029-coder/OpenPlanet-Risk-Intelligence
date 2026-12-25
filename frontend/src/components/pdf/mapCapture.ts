@@ -6,9 +6,11 @@
  *   1. Figure 1 (Cover, NO H3 hexes): OpenFreeMap `liberty` — natural
  *      physical/geographic look (rivers, lakes, parks, forests, crisp labels)
  *      with thin charcoal urban boundary + crimson/charcoal centroid marker.
- *   2. Figure 4 (Section 5, WITH H3 hexes): OpenFreeMap `positron` — minimal
- *      light grey/blue base so fixed global 5-tier ColorBrewer YlOrRd H3
- *      hexagons pop cleanly with 0.35px white borders + charcoal boundary.
+ *   2. Figure 4 (Section 5, WITH H3 hexes): OpenFreeMap `positron` — clean
+ *      light grey/blue base overlaid with the OpenPlanet signature 4-stop
+ *      scientific thermal ramp (#2DD4BF → #FACC15 → #FB7185 → #E11D48) scaled
+ *      smoothly across the active city's live [min, max] domain (tight 10–12%
+ *      framing, fill-opacity 0.82, 0.35px white borders + 1.5px charcoal outline).
  *
  * Both captures run concurrently at 1100×680 (pixelRatio 1.5), encode compact
  * JPEG (0.90), and enforce a strict 4.0s timeout so PDF export stays fast.
@@ -24,13 +26,48 @@ const CAPTURE_W = 1100;
 const CAPTURE_H = 680;
 const CAPTURE_PIXEL_RATIO = 1.5;
 const CAPTURE_JPEG_QUALITY = 0.9;
+const MIN_DOMAIN_SPAN_C = 1.5;
 
-export function tempToGlobalYlOrRd(tempC: number): string {
-  if (!Number.isFinite(tempC) || tempC < 28.0) return '#FEF0D9';
-  if (tempC < 32.0) return '#FDCC8A';
-  if (tempC < 36.0) return '#FC8D59';
-  if (tempC < 40.0) return '#E34A33';
-  return '#B30000';
+type Rgb = [number, number, number];
+const THERMAL_4STOP: ReadonlyArray<{ t: number; hex: string; rgb: Rgb }> = [
+  { t: 0.0, hex: '#2DD4BF', rgb: [45, 212, 191] },   // Teal
+  { t: 0.33, hex: '#FACC15', rgb: [250, 204, 21] },  // Yellow
+  { t: 0.66, hex: '#FB7185', rgb: [251, 113, 133] }, // Coral
+  { t: 1.0, hex: '#E11D48', rgb: [225, 29, 72] },    // Crimson
+];
+
+function lerpChannel(a: number, b: number, k: number): number {
+  return Math.round(a + (b - a) * Math.max(0, Math.min(1, k)));
+}
+
+export function tempToThermalHex(tempC: number, minC: number, maxC: number): string {
+  const span = Math.max(MIN_DOMAIN_SPAN_C, maxC - minC);
+  const t = Math.max(0, Math.min(1, (tempC - minC) / span));
+  for (let i = 0; i < THERMAL_4STOP.length - 1; i++) {
+    const s0 = THERMAL_4STOP[i];
+    const s1 = THERMAL_4STOP[i + 1];
+    if (t <= s1.t) {
+      const k = (t - s0.t) / Math.max(1e-6, s1.t - s0.t);
+      const r = lerpChannel(s0.rgb[0], s1.rgb[0], k);
+      const g = lerpChannel(s0.rgb[1], s1.rgb[1], k);
+      const b = lerpChannel(s0.rgb[2], s1.rgb[2], k);
+      return `#${r.toString(16).padStart(2, '0')}${g.toString(16).padStart(2, '0')}${b.toString(16).padStart(2, '0')}`;
+    }
+  }
+  return THERMAL_4STOP[THERMAL_4STOP.length - 1].hex;
+}
+
+export function computeThermalDomain(temps: ReadonlyArray<number>): [number, number] {
+  const finite = temps.filter((v) => typeof v === 'number' && Number.isFinite(v));
+  if (finite.length === 0) return [26.0, 32.0];
+  let minC = Math.min(...finite);
+  let maxC = Math.max(...finite);
+  if (maxC - minC < MIN_DOMAIN_SPAN_C) {
+    const mid = (minC + maxC) / 2;
+    minC = mid - MIN_DOMAIN_SPAN_C / 2;
+    maxC = mid + MIN_DOMAIN_SPAN_C / 2;
+  }
+  return [minC, maxC];
 }
 
 export type MapBounds = [[number, number], [number, number]];
@@ -85,6 +122,14 @@ function readHexTemp(d: H3Datum): number {
 }
 
 function buildGeoJson(hexes: ReadonlyArray<H3Datum>) {
+  const rawTemps: number[] = [];
+  for (const d of hexes) {
+    const id = d.hex || (d as unknown as { hex_id?: string }).hex_id;
+    if (!id) continue;
+    rawTemps.push(readHexTemp(d));
+  }
+  const [domainMin, domainMax] = computeThermalDomain(rawTemps);
+
   const hexFeatures: HexFeature[] = [];
   const allPts: Array<[number, number]> = [];
   const hexIds: string[] = [];
@@ -103,7 +148,7 @@ function buildGeoJson(hexes: ReadonlyArray<H3Datum>) {
       hexIds.push(id);
       hexFeatures.push({
         type: 'Feature',
-        properties: { temp_c: tempVal, fillColor: tempToGlobalYlOrRd(tempVal) },
+        properties: { temp_c: tempVal, fillColor: tempToThermalHex(tempVal, domainMin, domainMax) },
         geometry: { type: 'Polygon', coordinates: [ring] },
       });
     } catch {
@@ -123,6 +168,8 @@ function buildGeoJson(hexes: ReadonlyArray<H3Datum>) {
   return {
     hexFeatures,
     bounds: computeHexBounds(allPts),
+    domainMin,
+    domainMax,
     boundaryFeatures: multiCoords.length
       ? [{ type: 'Feature' as const, properties: {}, geometry: { type: 'MultiPolygon' as const, coordinates: multiCoords } }]
       : [],
@@ -170,6 +217,8 @@ async function captureSinglePlate(params: {
   styleUrl: string;
   centroid: { lat: number; lng: number };
   bounds: MapBounds | null;
+  domainMin: number;
+  domainMax: number;
   boundaryFeatures: Array<{
     type: 'Feature';
     properties: Record<string, never>;
@@ -177,6 +226,8 @@ async function captureSinglePlate(params: {
   }>;
   hexFeatures?: HexFeature[];
   showCentroid?: boolean;
+  tightPaddingPx: number;
+  maxZoom: number;
   timeoutMs: number;
   offsetLeft: number;
 }): Promise<string | null> {
@@ -185,9 +236,13 @@ async function captureSinglePlate(params: {
     styleUrl,
     centroid,
     bounds,
+    domainMin,
+    domainMax,
     boundaryFeatures,
     hexFeatures = [],
     showCentroid = false,
+    tightPaddingPx,
+    maxZoom,
     timeoutMs,
     offsetLeft,
   } = params;
@@ -218,7 +273,6 @@ async function captureSinglePlate(params: {
       resolve(url);
     };
     const timer = window.setTimeout(() => {
-      // Attempt best-effort snapshot if style already loaded before timeout
       const url = map && map.loaded() ? grabJpeg(map) : null;
       finish(url);
     }, timeoutMs);
@@ -233,7 +287,7 @@ async function captureSinglePlate(params: {
         fadeDuration: 0,
         canvasContextAttributes: { preserveDrawingBuffer: true },
         center: [centroid.lng, centroid.lat],
-        zoom: 10.5,
+        zoom: 11.0,
       });
       map = instance;
     } catch {
@@ -254,8 +308,9 @@ async function captureSinglePlate(params: {
     mlMap.once('load', () => {
       if (!map || settled) return;
       try {
-        // Figure 4: render H3 hexagons immediately on load (never deferred visibility:'none')
+        // Figure 4: OpenPlanet 4-stop smooth thermal ramp on clean light mode
         if (hexFeatures.length > 0) {
+          const span = Math.max(MIN_DOMAIN_SPAN_C, domainMax - domainMin);
           map.addSource('pdf-h3', {
             type: 'geojson',
             data: { type: 'FeatureCollection', features: hexFeatures },
@@ -266,15 +321,15 @@ async function captureSinglePlate(params: {
             source: 'pdf-h3',
             paint: {
               'fill-color': [
-                'step',
-                ['coalesce', ['get', 'temp_c'], ['get', 'temperature'], ['get', 'peak_temp'], ['get', 'value'], 0],
-                '#FEF0D9',
-                28.0, '#FDCC8A',
-                32.0, '#FC8D59',
-                36.0, '#E34A33',
-                40.0, '#B30000',
+                'interpolate',
+                ['linear'],
+                ['coalesce', ['get', 'temp_c'], ['get', 'temperature'], ['get', 'peak_temp'], ['get', 'value'], domainMin],
+                domainMin, '#2DD4BF',
+                domainMin + span * 0.33, '#FACC15',
+                domainMin + span * 0.66, '#FB7185',
+                domainMin + span, '#E11D48',
               ],
-              'fill-opacity': 0.78,
+              'fill-opacity': 0.82,
             },
           });
           map.addLayer({
@@ -307,7 +362,11 @@ async function captureSinglePlate(params: {
             id: 'pdf-boundary-line',
             type: 'line',
             source: 'pdf-boundary',
-            paint: { 'line-color': '#1F2937', 'line-width': 1.8, 'line-opacity': 0.95 },
+            paint: {
+              'line-color': '#1F2937',
+              'line-width': showCentroid ? 1.8 : 1.5,
+              'line-opacity': 0.95,
+            },
           });
         }
 
@@ -352,7 +411,12 @@ async function captureSinglePlate(params: {
         }
 
         if (bounds) {
-          map.fitBounds(bounds, { padding: 40, maxZoom: 12.6, duration: 0, animate: false });
+          map.fitBounds(bounds, {
+            padding: tightPaddingPx,
+            maxZoom,
+            duration: 0,
+            animate: false,
+          });
         }
 
         map.once('idle', async () => {
@@ -374,7 +438,7 @@ export async function captureDualLightModePdfMaps(
   timeoutMs = 4000,
 ): Promise<DualPdfMaps> {
   if (typeof document === 'undefined') return { coverMapDataUrl: null, h3MapDataUrl: null };
-  const { hexFeatures, bounds, boundaryFeatures } = buildGeoJson(hexes);
+  const { hexFeatures, bounds, domainMin, domainMax, boundaryFeatures } = buildGeoJson(hexes);
   const mod = await import('maplibre-gl');
   const MapCtor = mod.Map ?? (mod as unknown as { default?: { Map: MapLibreCtor } }).default?.Map;
   if (!MapCtor) return { coverMapDataUrl: null, h3MapDataUrl: null };
@@ -385,8 +449,12 @@ export async function captureDualLightModePdfMaps(
       styleUrl: OPENFREEMAP_LIBERTY_STYLE,
       centroid,
       bounds,
+      domainMin,
+      domainMax,
       boundaryFeatures,
       showCentroid: true,
+      tightPaddingPx: 42,
+      maxZoom: 12.6,
       timeoutMs,
       offsetLeft: 0,
     }),
@@ -396,9 +464,14 @@ export async function captureDualLightModePdfMaps(
           styleUrl: OPENFREEMAP_POSITRON_STYLE,
           centroid,
           bounds,
+          domainMin,
+          domainMax,
           boundaryFeatures,
           hexFeatures,
           showCentroid: false,
+          // Tight symmetric 10–12% margin around H3 cluster so hexes fill ~65–75% of plate
+          tightPaddingPx: 48,
+          maxZoom: 13.5,
           timeoutMs,
           offsetLeft: 0,
         })

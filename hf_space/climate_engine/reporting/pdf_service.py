@@ -30,16 +30,16 @@ from climate_engine.api.physics.climate_intelligence import (
 )
 from climate_engine.api.physics.economics import compute_hybrid_economic_breakdown
 from climate_engine.api.physics.mortality import _gasparrini_mortality
-from climate_engine.reporting.map_fallback import render_fallback_maps
+from climate_engine.reporting.map_fallback import compute_h3_temp_domain, render_fallback_maps
 from climate_engine.reporting.svg_charts import (
     fmt_usd_compact,
     render_adaptation_comparison_svg,
     render_dual_ssp_svg,
     render_economic_channels_svg,
-    render_global_h3_legend_svg,
     render_historical_eras_svg,
     render_mortality_bars_svg,
     render_qr_svg,
+    render_thermal_colorbar_svg,
     render_wbt_ladder_svg,
 )
 
@@ -85,6 +85,9 @@ def _sanitize_methodology_for_pdf(methodology: dict[str, Any]) -> dict[str, Any]
                 if tail
                 else "Assumed parameter (calibration pending)"
             )
+        param = str(row.get("param") or "")
+        if "T_adapt" in param:
+            row["param"] = param.replace("T_adapt", "<i>T</i><sub>adapt</sub>")
         val = str(row.get("value") or "")
         if "T_mean" in val:
             row["value"] = val.replace("T_mean", "<i>T</i><sub>mean</sub>")
@@ -128,8 +131,10 @@ def _sanitize_methodology_for_pdf(methodology: dict[str, Any]) -> dict[str, Any]
         ("L_acute", "<i>L</i><sub>acute</sub>"),
         (
             "scripts/backtest_production_model.py → docs/production_backtest_report.json",
-            "reproducible backtest script (production backtest report)",
+            "open-source five-event validation suite",
         ),
+        ("ΔWBT —avoiding", "ΔWBT—avoiding"),
+        (" —avoiding", "—avoiding"),
         ("High ResMIP", "HighResMIP"),
     )
 
@@ -145,6 +150,14 @@ def _sanitize_methodology_for_pdf(methodology: dict[str, Any]) -> dict[str, Any]
             new_ps.append(txt)
         sec["paragraphs"] = new_ps
 
+    # Clean backtest signed percentages with true Unicode minus (\u2212)
+    for b in cleaned.get("backtests") or []:
+        for k in ("unsatErr", "prodErr", "sciV2Err"):
+            v = b.get(k)
+            if isinstance(v, (int, float)):
+                s = f"{v:+.1f}%"
+                b[f"{k}_str"] = s.replace("-", "\u2212")
+
     # Ensure Table 14 accurately credits OpenFreeMap / OpenTopoMap alongside OSM
     for ds in cleaned.get("upstream_datasets") or []:
         if "OpenStreetMap" in str(ds.get("dataset") or ""):
@@ -155,14 +168,14 @@ def _sanitize_methodology_for_pdf(methodology: dict[str, Any]) -> dict[str, Any]
 
 
 def _format_share_url_html(url: str) -> Markup:
-    """Break cleanly before '?' so there is never an orphan '?' at end of line 1."""
+    """Break cleanly before '?' and '&' without mid-parameter wrapping."""
     from html import escape
 
     if "?" not in url:
         return Markup(escape(url))
     base, query = url.split("?", 1)
-    # Insert subtle break opportunities at '&' rather than right after '?'
-    query_html = escape(query).replace("&amp;", "<wbr />&amp;")
+    parts = [f"<span class='nowrap'>{escape(seg)}</span>" for seg in query.split("&")]
+    query_html = ("<wbr />&amp;").join(parts)
     return Markup(f"{escape(base)}<br />?{query_html}")
 
 
@@ -341,8 +354,10 @@ def _compute_scenario(
     deaths_pct = ((mit_deaths - base_deaths) / base_deaths * 100.0) if base_deaths > 0 else 0.0
     loss_pct = ((mit_loss - base_loss) / base_loss * 100.0) if base_loss > 0 else 0.0
 
-    # Real Unicode minus (\u2212) — NEVER raw '&minus;' HTML entity inside Jinja autoescape
-    cooling_display = f"−{dry_cool:.2f} °C" if dry_cool > 0 else "0.00 °C"
+    # Real Unicode minus (\u2212) — NEVER raw '&minus;' or ASCII '-' on reductions
+    cooling_display = f"\u2212{dry_cool:.2f} °C" if dry_cool > 0 else "0.00 °C"
+    deaths_pct_s = f"{deaths_pct:+.1f}%".replace("-", "\u2212")
+    loss_pct_s = f"{loss_pct:+.1f}%".replace("-", "\u2212")
 
     return {
         "label": label,
@@ -367,13 +382,13 @@ def _compute_scenario(
         "hw_days": f"{round(mit_hw):,}",
         "deaths": f"{mit_deaths:,}",
         "deaths_range": f"{math.floor(mit_deaths * 0.85):,} – {math.ceil(mit_deaths * 1.15):,}",
-        "deaths_str": f"{mit_deaths:,}" if is_baseline or saved_deaths == 0 else f"{mit_deaths:,} ({deaths_pct:+.1f}%)",
+        "deaths_str": f"{mit_deaths:,}" if is_baseline or saved_deaths == 0 else f"{mit_deaths:,} ({deaths_pct_s})",
         "saved_deaths": f"{saved_deaths:,}",
-        "deaths_pct_change": f"{deaths_pct:+.1f}%",
+        "deaths_pct_change": deaths_pct_s,
         "loss_short": _fmt_usd_short(mit_loss),
         "saved_loss_short": _fmt_usd_short(saved_loss),
-        "loss_pct_change": f"{loss_pct:+.1f}%",
-        "loss_str": _fmt_usd_short(mit_loss) if is_baseline or saved_loss <= 0 else f"{_fmt_usd_short(mit_loss)} ({loss_pct:+.1f}%)",
+        "loss_pct_change": loss_pct_s,
+        "loss_str": _fmt_usd_short(mit_loss) if is_baseline or saved_loss <= 0 else f"{_fmt_usd_short(mit_loss)} ({loss_pct_s})",
         "econ_range": _fmt_usd_range(mit_loss),
         "is_baseline": is_baseline,
         "is_active": is_active,
@@ -752,6 +767,10 @@ async def generate_dossier_pdf(
     ]
 
     hex_grid = primary.get("hexGrid") or []
+    active_cool = active_sc["cooling_c"] if is_adapted else 0.0
+    domain_min_c, domain_max_c = compute_h3_temp_domain(
+        hex_grid, active_cool, float(base_proj.get("peak_txx_c") or base_proj.get("peak_tx5d_c") or 30.0)
+    )
     if h3_resolution is None or h3_cell_count is None:
         inferred_res, inferred_count = _infer_hex_meta(hex_grid)
         h3_resolution = h3_resolution if h3_resolution is not None else inferred_res
@@ -763,7 +782,8 @@ async def generate_dossier_pdf(
             lng=lng,
             city_label=short_city,
             hex_grid=hex_grid,
-            cooling_c=active_sc["cooling_c"] if is_adapted else 0.0,
+            cooling_c=active_cool,
+            fallback_peak_c=float(base_proj.get("peak_txx_c") or base_proj.get("peak_tx5d_c") or 30.0),
             need_cover=valid_cover is None,
             need_h3=valid_h3 is None,
         )
@@ -874,7 +894,9 @@ async def generate_dossier_pdf(
         "share_url": resolved_share,
         "share_url_display": _format_share_url_html(resolved_share),
         # Pure academic inline SVGs (NO world locator!)
-        "global_legend_svg": render_global_h3_legend_svg(),
+        "thermal_domain_str": f"{domain_min_c:.1f} °C – {domain_max_c:.1f} °C",
+        "thermal_legend_svg": render_thermal_colorbar_svg(domain_min_c, domain_max_c),
+        "global_legend_svg": render_thermal_colorbar_svg(domain_min_c, domain_max_c),
         "historical_eras_svg": render_historical_eras_svg(eras) if eras else "",
         "dual_ssp_svg": render_dual_ssp_svg(
             years_list,

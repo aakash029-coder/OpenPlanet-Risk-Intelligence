@@ -34,13 +34,16 @@ from climate_engine.reporting.map_fallback import (
     _OUT_W,
     _choose_zoom,
     _lnglat_to_world_px,
+    compute_h3_temp_domain,
     render_fallback_maps,
 )
 from climate_engine.reporting.pdf_service import generate_dossier_pdf
+from scripts.qa_pdf_gate import audit_pdf_bytes
 
 
 async def _mock_basemap(min_lng: float, min_lat: float, max_lng: float, max_lat: float, provider: str = "osm"):
-    z = _choose_zoom(min_lng, min_lat, max_lng, max_lat)
+    pad_frac = 0.14 if provider == "opentopo" else 0.10
+    z = _choose_zoom(min_lng, min_lat, max_lng, max_lat, pad_frac=pad_frac, max_zoom=13 if provider == "opentopo" else 14)
     cx, cy = _lnglat_to_world_px((min_lng + max_lng) / 2.0, (min_lat + max_lat) / 2.0, z)
     img = Image.new("RGBA", (_OUT_W, _OUT_H), (242, 241, 237, 255))
     return img, z, cx - _OUT_W / 2.0, cy - _OUT_H / 2.0
@@ -241,20 +244,22 @@ def test_no_carto_urls_in_pdf_map_renderers():
         assert "basemaps.cartocdn.com" not in content, f"Forbidden CARTO URL remains in {rel}"
 
 
-def test_fallback_h3_map_actually_paints_warm_ylorrd_pixels():
+def test_fallback_h3_map_actually_paints_vibrant_4stop_pixels():
     hex_grid = [
-        {"hex_id": "882f5a3615fffff", "position": [139.6506, 35.6690], "temp_c": 37.5},
-        {"hex_id": "882f5a3617fffff", "position": [139.6413, 35.6696], "temp_c": 38.2},
-        {"hex_id": "882f5a3631fffff", "position": [139.6515, 35.6833], "temp_c": 39.1},
-        {"hex_id": "882f5a3633fffff", "position": [139.6421, 35.6839], "temp_c": 40.5},
-        {"hex_id": "882f5a3639fffff", "position": [139.6557, 35.6758], "temp_c": 34.5},
-        {"hex_id": "882f5a363bfffff", "position": [139.6464, 35.6764], "temp_c": 36.8},
-        {"hex_id": "882f5a36edfffff", "position": [139.6370, 35.6770], "temp_c": 38.9},
+        {"hex_id": "882f5a3615fffff", "position": [139.6506, 35.6690], "temp_c": 26.2},
+        {"hex_id": "882f5a3617fffff", "position": [139.6413, 35.6696], "temp_c": 26.8},
+        {"hex_id": "882f5a3631fffff", "position": [139.6515, 35.6833], "temp_c": 27.4},
+        {"hex_id": "882f5a3633fffff", "position": [139.6421, 35.6839], "temp_c": 28.0},
+        {"hex_id": "882f5a3639fffff", "position": [139.6557, 35.6758], "temp_c": 28.5},
+        {"hex_id": "882f5a363bfffff", "position": [139.6464, 35.6764], "temp_c": 28.8},
+        {"hex_id": "882f5a36edfffff", "position": [139.6370, 35.6770], "temp_c": 29.0},
     ]
+    lo, hi = compute_h3_temp_domain(hex_grid, 0.0, 29.0)
+    assert lo == pytest.approx(26.2) and hi == pytest.approx(29.0)
     with patch("climate_engine.reporting.map_fallback._stitch_basemap", new=AsyncMock(side_effect=_mock_basemap)):
         cover_url, h3_url = asyncio.run(
             render_fallback_maps(
-                lat=35.6762, lng=139.6503, city_label="Tokyo",
+                lat=35.6762, lng=139.6503, city_label="Stockholm",
                 hex_grid=hex_grid, cooling_c=0.0, need_cover=True, need_h3=True,
             )
         )
@@ -264,11 +269,11 @@ def test_fallback_h3_map_actually_paints_warm_ylorrd_pixels():
 
     h3_raw = base64.b64decode(h3_url.split(",", 1)[1])
     h3_img = Image.open(io.BytesIO(h3_raw)).convert("RGB")
-    warm_pixels = 0
+    vibrant_pixels = 0
     for r, g, b in h3_img.get_flattened_data():
-        if r >= 165 and (r - b) >= 40 and (r - g) >= 18:
-            warm_pixels += 1
-    assert warm_pixels > 5_000, f"Expected warm YlOrRd H3 pixels painted in Figure 4, found only {warm_pixels}"
+        if (max(r, g, b) - min(r, g, b)) >= 45:
+            vibrant_pixels += 1
+    assert vibrant_pixels > 50_000, f"Expected vibrant 4-stop H3 pixels even for cool city, found {vibrant_pixels}"
 
 
 @pytest.mark.parametrize("adapted", [False, True])
@@ -309,6 +314,9 @@ def test_tokyo_academic_weasyprint_dossier(adapted: bool):
     assert 6 <= pages <= 13, f"Expected continuous academic 6-13 pages, got {pages}"
     assert img_counts[0] >= 1, "Cover page must embed clean study-area map image"
     assert sum(img_counts) >= 2, f"Expected at least 2 embedded maps (Cover + H3), got {img_counts}"
+
+    qa_res = audit_pdf_bytes(f"Tokyo adapted={adapted}", pdf_bytes, expect_adapted=adapted)
+    assert not qa_res.errors, f"QA gate errors: {qa_res.errors}"
 
     # Typography audit: STIX Two embedded, zero IBM Plex Mono / DejaVuSansMono
     assert any("STIX" in f and "Two" in f for f in fonts), f"Expected STIX Two font embedded, got {sorted(fonts)}"
@@ -406,7 +414,7 @@ def test_munich_zero_macro_single_dollar_zero_and_exact_blend():
     _, text, _, _ = _extract_pdf_audit(pdf_bytes)
     assert "optimum)" in text
     assert text.count("optimum)") == 1
-    assert "$0 (T" in text
+    assert "annual mean < 13" in text
     assert "$0\n$0" not in text
     assert "$0 $0" not in text
     assert "TEMPERATE" not in text

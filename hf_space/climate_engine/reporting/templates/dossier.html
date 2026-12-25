@@ -32,9 +32,9 @@
 
     <div class="cover-bottom">
       <div class="cover-bottom-grid">
-        <div><strong>Report ID:</strong> <span class="nowrap">{{ report_id }}</span></div>
-        <div><strong>Publication Date:</strong> <span class="nowrap">{{ issued_date }}</span></div>
-        <div><strong>Engine:</strong> <span class="nowrap">{{ engine_version }}</span></div>
+        <div><strong>Report ID: </strong><span style="display:inline-block;width:3.5pt;"></span><span class="nowrap">{{ report_id }}</span></div>
+        <div><strong>Publication Date: </strong><span style="display:inline-block;width:3.5pt;"></span><span class="nowrap">{{ issued_date }}</span></div>
+        <div><strong>Engine: </strong><span style="display:inline-block;width:3.5pt;"></span><span class="nowrap">{{ engine_version }}</span></div>
       </div>
       <div>
         <strong>Dataset Baseline:</strong> EC JRC GHS-UCDB R2024A &middot; Copernicus ERA5 (2011–2020) &middot; CMIP6 HighResMIP (MRI-AGCM3-2-S, MPI-ESM1-2-XR) &middot; World Bank WDI &middot; WRI Aqueduct 4.0.<br />
@@ -120,7 +120,7 @@
   </ul>
 
   <h1 class="sec">2. City Profile and Data Provenance</h1>
-  <p class="prose">
+  <p class="prose intro-prose">
     Urban morphology, demographic exposure, and environmental constraints are drawn directly from the EC JRC Global Human Settlement Layer Urban Centre Database (GHS-UCDB R2024A), World Bank World Development Indicators, and WRI Aqueduct 4.0. Every input carries an explicit spatial resolution label distinguishing city-specific measurements from modelled downscaling or national proxies.
   </p>
 
@@ -168,7 +168,7 @@
   </p>
 
   <h1 class="sec">3. Historical Climatology (1995–2024)</h1>
-  <p class="prose">
+  <p class="prose intro-prose">
     Analytical baselines, P95 heatwave onset thresholds ({{ era5_p95_str }}), and annual mean temperatures ({{ baseline_mean_str }}) anchor strictly to the Copernicus C3S ERA5 2011–2020 reference decade to align identically with the CMIP6 delta baseline. ERA5 P95 relative humidity ({{ rh_p95_str }}) is reported strictly as seasonal context and is not paired directly with Peak TXx.
   </p>
 
@@ -262,17 +262,17 @@
   {% endif %}
 
   <h1 class="sec">5. Spatial Heat-Risk Surface</h1>
-  <p class="prose">
-    Intra-city thermal exposure is mapped across an adaptive Uber H3 hexagonal grid scaled by urban footprint and clipped to the city boundary. All H3 plates use a single fixed global five-tier ColorBrewer YlOrRd scale so heat-risk intensity remains directly comparable across all 11,117 urban centres without per-city contrast stretching.
+  <p class="prose intro-prose">
+    Intra-city thermal exposure is mapped across an adaptive Uber H3 hexagonal grid scaled by urban footprint and clipped to the city boundary. Figure 4 applies the OpenPlanet 4-stop scientific thermal ramp (Teal → Yellow → Coral → Crimson) stretched across the active city's modelled domain ({{ thermal_domain_str }}) to reveal local UHI structure even in cool high-latitude cities; absolute temperature magnitude is reported in Table 1 and the colorbar ticks below.
   </p>
 
   <div class="figure">
     <div class="map-frame">
       <img src="{{ h3_map_data_url }}" alt="Light-mode H3 heat-risk map for {{ short_city }}" />
     </div>
-    <div class="legend-bar">{{ global_legend_svg | safe }}</div>
+    <div class="legend-bar">{{ thermal_legend_svg | safe }}</div>
     <p class="caption">
-      <strong>Figure 4.</strong> Modelled spatial distribution of Peak TXx ({{ year }}, {{ ssp }}{% if is_adapted %}, active adaptation −{{ active.cooling_c_str }} °C applied{% endif %}) over {{ short_city }}, {{ country_name }}. H3 cells represent city-scale modelled estimates anchored to Peak TXx, not independent street-level measurements. Basemap: OpenStreetMap contributors (ODbL 1.0) / OpenFreeMap / OpenTopoMap (CC-BY-SA); grid: Uber H3 (Apache-2.0).
+      <strong>Figure 4.</strong> Modelled intra-city Peak TXx gradient ({{ year }}, {{ ssp }}{% if is_adapted %}, active adaptation −{{ active.cooling_c_str }} °C applied{% endif %}; domain {{ thermal_domain_str }}) over {{ short_city }}, {{ country_name }}. Cells show relative city-scale modelled gradients anchored to Peak TXx, not street-level station measurements. Basemap: OpenStreetMap contributors (ODbL 1.0) / OpenFreeMap; grid: Uber H3 (Apache-2.0).
     </p>
   </div>
 
@@ -285,11 +285,11 @@
       </tr>
     </thead>
     <tbody>
-      <tr><td>H3 Spatial Resolution</td><td>{{ h3_resolution_label }} (adaptive r7/r8/r9 by urban footprint)</td></tr>
+      <tr><td>H3 Grid Level</td><td>{{ h3_resolution_label }} (adaptive r7/r8/r9 by urban footprint)</td></tr>
       <tr><td>Rendered Cell Count</td><td>{{ h3_cell_count_str }}</td></tr>
       <tr><td>Coordinate Reference System</td><td>WGS84 (EPSG:4326) · RFC 7946 GeoJSON</td></tr>
       <tr><td>Surface UHI Intensity</td><td>{{ uhi_str }} (morphological/satellite surface delta, Oke 1973/1982)</td></tr>
-      <tr><td>Global Color Scale</td><td>Fixed 5-tier ColorBrewer YlOrRd (&lt;28 °C to ≥40 °C, uniform across 11,117 cities)</td></tr>
+      <tr><td>Thermal Color Scale</td><td>OpenPlanet 4-stop continuous ramp (#2DD4BF → #E11D48), active domain {{ thermal_domain_str }}</td></tr>
     </tbody>
   </table>
 
@@ -386,7 +386,7 @@
   </p>
 
   <h1 class="sec">8. Economic Exposure and Labor Productivity</h1>
-  <p class="prose">
+  <p class="prose intro-prose">
     Direct economic damages combine a reduced-form Burke et al. (2018) macroeconomic proxy (applied to non-heatwave days when <i>T</i><sub>mean</sub> &gt; 13 °C) with acute shaded-WBGT labor losses from Dunne et al. (2013) and Kjellstrom et al. (2018) / Parsons et al. (2021) cumulative normal work-capacity curves (Heavy 400 W, Moderate 300 W, Light 200 W), merged via the anti-double-counting blend with calibrated weight <i>w</i> = 0.35:
   </p>
   <div class="eq-row">
@@ -452,7 +452,7 @@
   <div class="figure">
     {{ adaptation_svg | safe }}
     <p class="caption">
-      <strong>Figure 8.</strong> Annual direct economic loss (USD/yr) across baseline, active user-selected, partial, and maximum physically feasible adaptation portfolios for {{ short_city }} ({{ year }}, {{ ssp }}).
+      <strong>Figure 8.</strong> Annual direct economic loss (USD/yr) across baseline, {% if is_adapted %}active user-selected, {% endif %}partial, and maximum physically feasible adaptation portfolios for {{ short_city }} ({{ year }}, {{ ssp }}).
     </p>
   </div>
 
@@ -530,16 +530,16 @@
           <td>{{ b.event }} ({{ b.year }})</td>
           <td class="num nw">{{ b.duration }}</td>
           <td class="num nw">{{ b.observed }}</td>
-          <td class="num nw">{{ b.unsat }} ({{ "%+.1f"|format(b.unsatErr) }}%)</td>
-          <td class="num nw">{{ b.prod }} ({{ "%+.1f"|format(b.prodErr) }}%)</td>
-          <td class="num nw">{{ b.sciV2 }} ({{ "%+.1f"|format(b.sciV2Err) }}%)</td>
+          <td class="num nw">{{ b.unsat }} ({{ b.unsatErr_str }})</td>
+          <td class="num nw">{{ b.prod }} ({{ b.prodErr_str }})</td>
+          <td class="num nw">{{ b.sciV2 }} ({{ b.sciV2Err_str }})</td>
         </tr>
       {% endfor %}
     </tbody>
   </table>
 
   <p class="table-caption"><strong>Table 13.</strong> Active model parameter and assumption registry.</p>
-  <table class="booktabs compact avoid-break">
+  <table class="booktabs compact tight-rows">
     <thead>
       <tr>
         <th style="width:27%;">Parameter</th>
@@ -551,7 +551,7 @@
     <tbody>
       {% for p in methodology.model_parameters %}
         <tr>
-          <td>{{ p.param }}</td>
+          <td>{{ p.param | safe }}</td>
           <td>{{ p.value | safe }}</td>
           <td>{{ p.status }}</td>
           <td>{{ p.scope }}</td>
@@ -563,7 +563,7 @@
   <h1 class="sec">11. Upstream Data Lineage, References, and Reproducibility</h1>
 
   <p class="table-caption"><strong>Table 14.</strong> Upstream scientific datasets, versions, coverage, and governing licenses.</p>
-  <table class="booktabs compact t14 avoid-break">
+  <table class="booktabs compact tight-rows t14">
     <thead>
       <tr>
         <th style="width:20%;">Dataset</th>
@@ -584,14 +584,15 @@
     </tbody>
   </table>
 
-  <h2 class="subsec">References</h2>
-  <div class="ref-cols">
-    {% for r in methodology.references %}
-      <div class="ref-item"><span class="ref-idx">[{{ loop.index }}]</span>{{ r }}</div>
-    {% endfor %}
-  </div>
+  <div class="ref-block">
+    <h2 class="subsec" style="margin-top:9pt;">References</h2>
+    <div class="ref-cols">
+      {% for r in methodology.references %}
+        <div class="ref-item"><span class="ref-idx">[{{ loop.index }}]</span>{{ r }}</div>
+      {% endfor %}
+    </div>
 
-  <div class="repro-strip">
+    <div class="repro-strip">
     <div class="qr-box">{{ qr_svg | safe }}</div>
     <div style="flex:1;min-width:0;">
       <div style="font-size:9.8pt;font-weight:700;color:#111111;margin-bottom:2pt;">Reproducibility and Verification</div>
@@ -600,9 +601,10 @@
       </p>
       <div class="id-text">{{ share_url_display | safe }}</div>
       <div class="id-text" style="margin-top:2pt;">
-        Report ID: <span class="nowrap">{{ report_id }}</span> &middot; Engine: {{ engine_version }} &middot; License: MIT (code) / CC-BY-4.0 (NC API tier)
+        Report ID:&nbsp;<span class="nowrap">{{ report_id }}</span> &middot; Engine:&nbsp;{{ engine_version }} &middot; License: MIT (code) / CC-BY-4.0 (NC API tier)
       </div>
     </div>
+  </div>
   </div>
 
 </body>

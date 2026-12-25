@@ -1,4 +1,4 @@
-.PHONY: help setup dev-backend dev-frontend test lint sync audit demo
+.PHONY: help setup dev-backend dev-frontend test lint sync audit demo qa-pdf
 
 PYTHON ?= .venv/bin/python
 PYTEST ?= .venv/bin/pytest
@@ -35,3 +35,6 @@ audit: ## Run offline 11,117-city dataset integrity & biome stress audit
 
 demo: ## Run offline Science v2 projection demo with bundled real sample fixtures (no API keys)
 	$(PYTHON) examples/run_local_demo.py --check
+
+qa-pdf: ## Run 100% offline zero-AI deterministic PDF QA gate (4-city matrix)
+	$(PYTHON) scripts/qa_pdf_gate.py

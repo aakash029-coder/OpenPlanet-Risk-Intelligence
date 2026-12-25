@@ -2,22 +2,18 @@
 climate_engine/reporting/map_fallback.py
 Zero-API-key server-side raster map renderer for the two-map PDF monograph.
 
-Uses 100% free, keyless cartography stitched concurrently with Pillow (with a
-clean light-mode offline fallback grid when external tiles are unreachable):
+Two distinct plates at 1100×680 with persistent local disk caching (`/tmp/tile_cache/`):
   1. Figure 1 (Cover — Physical/Geographic Map, NO H3 hexes):
      OpenTopoMap physical/topographic tiles (`tile.opentopomap.org`) with
      automatic fallback to OpenStreetMap Standard (`tile.openstreetmap.org`),
-     softened with a ~10% white wash + crisp charcoal urban boundary (#1F2937)
-     + crimson centroid ring/marker + haloed city label.
-  2. Figure 4 (Section 5 — Spatial Heat-Risk Map, WITH H3 hexes):
-     OpenStreetMap Standard tiles desaturated ~70% and slightly lightened so
-     rivers remain pale blue and land stays off-white, overlaid with every H3
-     hexagon in the fixed global 5-tier ColorBrewer YlOrRd scale (alpha=195)
-     with thin white cell strokes + charcoal city boundary on top.
-
-Both plates render at 1100×680 with persistent local disk tile caching in
-`/tmp/tile_cache/` (or `OPENPLANET_TILE_CACHE_DIR`) and strict 3.0s per-tile
-timeouts so total fallback generation stays fast (< 2–3s warm/cold).
+     ~10% white wash + crisp charcoal urban boundary (#1F2937) + crimson
+     centroid ring/marker + haloed city label.
+  2. Figure 4 (Section 5 — Spatial Heat-Risk Surface, WITH H3 hexes):
+     Lightly desaturated OSM Standard tiles (soft off-white land, pale blue
+     water) overlaid with the OpenPlanet signature 4-stop scientific thermal
+     ramp (#2DD4BF → #FACC15 → #FB7185 → #E11D48) interpolated smoothly across
+     the active city's live [min, max] domain (tight 10–12% framing, RGBA
+     alpha=210 ≈ 0.82, crisp white cell borders + 1.5px charcoal outline).
 """
 from __future__ import annotations
 
@@ -43,19 +39,14 @@ _OUT_W = 1100
 _OUT_H = 680
 _TILE_PX = 256  # Standard OSM & OpenTopoMap raster tiles are 256×256 px
 _TILE_TIMEOUT_S = 3.0
+_MIN_DOMAIN_SPAN_C = 1.5
 
-
-def _temp_to_ylorrd_rgba(temp_c: float, alpha: int = 195) -> tuple[int, int, int, int]:
-    """Fixed global 5-tier ColorBrewer YlOrRd scale (fill-opacity ~0.76)."""
-    if temp_c < 28.0:
-        return (254, 240, 217, alpha)  # #FEF0D9 Low
-    if temp_c < 32.0:
-        return (253, 204, 138, alpha)  # #FDCC8A Moderate
-    if temp_c < 36.0:
-        return (252, 141, 89, alpha)   # #FC8D59 High
-    if temp_c < 40.0:
-        return (227, 74, 51, alpha)    # #E34A33 Very High
-    return (179, 0, 0, alpha)          # #B30000 Extreme
+THERMAL_4STOP: tuple[tuple[float, tuple[int, int, int]], ...] = (
+    (0.00, (45, 212, 191)),   # #2DD4BF Teal
+    (0.33, (250, 204, 21)),   # #FACC15 Yellow
+    (0.66, (251, 113, 133)),  # #FB7185 Coral
+    (1.00, (225, 29, 72)),    # #E11D48 Crimson
+)
 
 
 def _extract_hex_id(item: dict[str, Any]) -> Optional[str]:
@@ -71,6 +62,47 @@ def _extract_hex_temp(item: dict[str, Any]) -> Optional[float]:
     return None
 
 
+def compute_h3_temp_domain(
+    hex_grid: list[dict[str, Any]],
+    cooling_c: float = 0.0,
+    fallback_peak_c: float = 30.0,
+) -> tuple[float, float]:
+    """Return active [min_c, max_c] intra-city domain shifted by cooling (>=1.5°C span)."""
+    cool = max(0.0, float(cooling_c))
+    vals = [t - cool for item in hex_grid if (t := _extract_hex_temp(item)) is not None]
+    if not vals:
+        top = float(fallback_peak_c) - cool
+        return (top - 2.4, top)
+    lo, hi = min(vals), max(vals)
+    if hi - lo < _MIN_DOMAIN_SPAN_C:
+        mid = (lo + hi) / 2.0
+        lo = mid - _MIN_DOMAIN_SPAN_C / 2.0
+        hi = mid + _MIN_DOMAIN_SPAN_C / 2.0
+    return (lo, hi)
+
+
+def temp_to_thermal_rgba(
+    temp_c: float,
+    min_c: float,
+    max_c: float,
+    alpha: int = 210,
+) -> tuple[int, int, int, int]:
+    """Smoothly interpolate OpenPlanet 4-stop scientific thermal ramp."""
+    span = max(_MIN_DOMAIN_SPAN_C, max_c - min_c)
+    t = max(0.0, min(1.0, (temp_c - min_c) / span))
+    for i in range(len(THERMAL_4STOP) - 1):
+        t0, c0 = THERMAL_4STOP[i]
+        t1, c1 = THERMAL_4STOP[i + 1]
+        if t <= t1:
+            k = (t - t0) / max(1e-6, t1 - t0)
+            r = round(c0[0] + (c1[0] - c0[0]) * k)
+            g = round(c0[1] + (c1[1] - c0[1]) * k)
+            b = round(c0[2] + (c1[2] - c0[2]) * k)
+            return (r, g, b, alpha)
+    r, g, b = THERMAL_4STOP[-1][1]
+    return (r, g, b, alpha)
+
+
 def _lnglat_to_world_px(lng: float, lat: float, zoom: int) -> tuple[float, float]:
     lat_c = max(-85.05112878, min(85.05112878, lat))
     n = (2 ** zoom) * _TILE_PX
@@ -80,10 +112,18 @@ def _lnglat_to_world_px(lng: float, lat: float, zoom: int) -> tuple[float, float
     return x, y
 
 
-def _choose_zoom(min_lng: float, min_lat: float, max_lng: float, max_lat: float, pad_px: int = 64) -> int:
-    avail_w = max(200.0, _OUT_W - 2 * pad_px)
-    avail_h = max(200.0, _OUT_H - 2 * pad_px)
-    for z in range(13, 7, -1):
+def _choose_zoom(
+    min_lng: float,
+    min_lat: float,
+    max_lng: float,
+    max_lat: float,
+    pad_frac: float = 0.11,
+    max_zoom: int = 14,
+) -> int:
+    """Choose tightest integer zoom where H3 bbox fits cleanly with ~10–12% padding."""
+    avail_w = _OUT_W * (1.0 - 2.0 * pad_frac)
+    avail_h = _OUT_H * (1.0 - 2.0 * pad_frac)
+    for z in range(max_zoom, 7, -1):
         x0, y0 = _lnglat_to_world_px(min_lng, max_lat, z)
         x1, y1 = _lnglat_to_world_px(max_lng, min_lat, z)
         if abs(x1 - x0) <= avail_w and abs(y1 - y0) <= avail_h:
@@ -110,7 +150,6 @@ def _hex_bounds(hex_grid: list[dict[str, Any]], lat: float, lng: float) -> tuple
             lats.append(float(pos[1]))
     if lngs and lats:
         return min(lngs), min(lats), max(lngs), max(lats)
-    # Default ~14 km viewport around centroid when no hex grid is supplied
     d_lat = 0.08
     d_lng = 0.08 / max(0.25, math.cos(math.radians(lat)))
     return lng - d_lng, lat - d_lat, lng + d_lng, lat + d_lat
@@ -161,7 +200,6 @@ async def _fetch_single_tile(
         img = await _fetch_tile_from_url(client, "otm", topo_url, z, x_wrap, y)
         if img is not None:
             return img
-        # Fallback cleanly to OSM Standard when OpenTopoMap times out
         osm_url = f"https://tile.openstreetmap.org/{z}/{x_wrap}/{y}.png"
         return await _fetch_tile_from_url(client, "osm", osm_url, z, x_wrap, y)
 
@@ -177,7 +215,8 @@ async def _stitch_basemap(
     provider: str = "osm",
 ) -> tuple[Image.Image, int, float, float]:
     """Return (RGBA canvas 1100x680, zoom, top_left_world_x, top_left_world_y)."""
-    z = _choose_zoom(min_lng, min_lat, max_lng, max_lat)
+    pad_frac = 0.14 if provider == "opentopo" else 0.10
+    z = _choose_zoom(min_lng, min_lat, max_lng, max_lat, pad_frac=pad_frac, max_zoom=13 if provider == "opentopo" else 14)
     cx, cy = _lnglat_to_world_px((min_lng + max_lng) / 2.0, (min_lat + max_lat) / 2.0, z)
     tl_x = cx - _OUT_W / 2.0
     tl_y = cy - _OUT_H / 2.0
@@ -209,7 +248,6 @@ async def _stitch_basemap(
             canvas.paste(img, (px, py))
 
     if not any_tile:
-        # Subtle atlas graticule if offline tiles could not load (e.g. sandboxed CI)
         draw = ImageDraw.Draw(canvas)
         for gx in range(0, _OUT_W, 110):
             draw.line([(gx, 0), (gx, _OUT_H)], fill=(224, 229, 235, 255), width=1)
@@ -228,12 +266,12 @@ def _soften_cover_atlas(img: Image.Image) -> Image.Image:
 
 
 def _soften_light_neutral(img: Image.Image) -> Image.Image:
-    """Desaturate 70% + lighten slightly so rivers stay pale blue and land stays off-white."""
+    """Lightly desaturate OSM standard tiles so rivers stay pale blue and land off-white."""
     rgb = img.convert("RGB")
-    rgb = ImageEnhance.Color(rgb).enhance(0.30)
+    rgb = ImageEnhance.Color(rgb).enhance(0.32)
     rgb = ImageEnhance.Brightness(rgb).enhance(1.06)
     wash = Image.new("RGB", rgb.size, (252, 252, 252))
-    return Image.blend(rgb, wash, 0.18).convert("RGBA")
+    return Image.blend(rgb, wash, 0.16).convert("RGBA")
 
 
 def _load_label_font(size: int = 22) -> ImageFont.ImageFont | ImageFont.FreeTypeFont:
@@ -261,6 +299,61 @@ def _extract_boundary_rings(hex_grid: list[dict[str, Any]]) -> list[list[tuple[f
         return rings
     except Exception:
         return []
+
+
+def _crop_and_fit_tight(
+    canvas: Image.Image,
+    min_lng: float,
+    min_lat: float,
+    max_lng: float,
+    max_lat: float,
+    z: int,
+    tl_x: float,
+    tl_y: float,
+    pad_frac: float = 0.11,
+) -> tuple[Image.Image, Any]:
+    """
+    Fine-zoom crop around the H3 bbox with symmetric 10–12% margin (preserving
+    exact 1100:680 aspect ratio) so the city hex cluster fills ~65–75% of Figure 4.
+    """
+    x0 = _lnglat_to_world_px(min_lng, max_lat, z)[0] - tl_x
+    x1 = _lnglat_to_world_px(max_lng, min_lat, z)[0] - tl_x
+    y0 = _lnglat_to_world_px(min_lng, max_lat, z)[1] - tl_y
+    y1 = _lnglat_to_world_px(max_lng, min_lat, z)[1] - tl_y
+
+    bw = max(20.0, x1 - x0)
+    bh = max(20.0, y1 - y0)
+    target_w = bw * (1.0 + 2.0 * pad_frac)
+    target_h = bh * (1.0 + 2.0 * pad_frac)
+    aspect = _OUT_W / _OUT_H
+    if target_w / target_h < aspect:
+        target_w = target_h * aspect
+    else:
+        target_h = target_w / aspect
+
+    # Only zoom in when bbox is significantly smaller than the canvas
+    if target_w < _OUT_W * 0.85:
+        cx = (x0 + x1) / 2.0
+        cy = (y0 + y1) / 2.0
+        c_left = max(0.0, min(_OUT_W - target_w, cx - target_w / 2.0))
+        c_top = max(0.0, min(_OUT_H - target_h, cy - target_h / 2.0))
+        cropped = canvas.crop((c_left, c_top, c_left + target_w, c_top + target_h)).resize(
+            (_OUT_W, _OUT_H), Image.Resampling.LANCZOS
+        )
+        sx = _OUT_W / target_w
+        sy = _OUT_H / target_h
+
+        def proj_crop(p_lng: float, p_lat: float) -> tuple[float, float]:
+            wx, wy = _lnglat_to_world_px(p_lng, p_lat, z)
+            return ((wx - tl_x - c_left) * sx, (wy - tl_y - c_top) * sy)
+
+        return cropped, proj_crop
+
+    def proj_plain(p_lng: float, p_lat: float) -> tuple[float, float]:
+        wx, wy = _lnglat_to_world_px(p_lng, p_lat, z)
+        return (wx - tl_x, wy - tl_y)
+
+    return canvas, proj_plain
 
 
 def _to_jpeg_data_url(img: Image.Image, quality: int = 90) -> str:
@@ -309,6 +402,8 @@ def _render_h3_overlay(
     hex_grid: list[dict[str, Any]],
     boundary_rings: list[list[tuple[float, float]]],
     cooling_c: float,
+    domain_min: float,
+    domain_max: float,
     proj,
 ) -> Image.Image:
     hmap = _soften_light_neutral(base)
@@ -323,16 +418,20 @@ def _render_h3_overlay(
             continue
         temp = raw_temp - max(0.0, cooling_c)
         try:
-            # h3.cell_to_boundary() returns (lat, lng) -> pass (lng, lat) to Mercator proj()
             pts = [proj(float(b_lng), float(b_lat)) for b_lat, b_lng in h3.cell_to_boundary(hx)]
             if len(pts) >= 3:
-                odraw.polygon(pts, fill=_temp_to_ylorrd_rgba(temp, alpha=195), outline=(255, 255, 255, 220), width=1)
+                odraw.polygon(
+                    pts,
+                    fill=temp_to_thermal_rgba(temp, domain_min, domain_max, alpha=210),
+                    outline=(255, 255, 255, 225),
+                    width=1,
+                )
         except Exception:
             continue
     for ring in boundary_rings:
         pts = [proj(pl, pa) for pl, pa in ring]
         if len(pts) >= 3:
-            odraw.line(pts + [pts[0]], fill=(31, 41, 55, 235), width=3)
+            odraw.line(pts + [pts[0]], fill=(31, 41, 55, 235), width=2)
     hmap = Image.alpha_composite(hmap, overlay)
     _draw_frame(hmap)
     return hmap
@@ -345,18 +444,20 @@ async def render_fallback_maps(
     city_label: str,
     hex_grid: list[dict[str, Any]],
     cooling_c: float = 0.0,
+    fallback_peak_c: float = 30.0,
     need_cover: bool = True,
     need_h3: bool = True,
 ) -> tuple[Optional[str], Optional[str]]:
     """
-    Concurrently stitch OpenTopoMap (cover) and OSM Standard (H3 heat-risk)
-    light-mode JPEG data URLs via Pillow with zero API keys.
+    Concurrently stitch OpenTopoMap (cover, no hexes) and OSM Standard (H3
+    4-stop OpenPlanet thermal ramp, tight framing) JPEG data URLs via Pillow.
     """
     if not need_cover and not need_h3:
         return None, None
 
     min_lng, min_lat, max_lng, max_lat = _hex_bounds(hex_grid, lat, lng)
     boundary_rings = _extract_boundary_rings(hex_grid)
+    domain_min, domain_max = compute_h3_temp_domain(hex_grid, cooling_c, fallback_peak_c)
 
     tasks: list[Any] = []
     if need_cover:
@@ -389,16 +490,16 @@ async def render_fallback_maps(
 
     if need_h3:
         base_h, z_h, tl_xh, tl_yh = results[idx]
-
-        def proj_h(p_lng: float, p_lat: float, _z: int = z_h, _x: float = tl_xh, _y: float = tl_yh) -> tuple[float, float]:
-            wx, wy = _lnglat_to_world_px(p_lng, p_lat, _z)
-            return (wx - _x, wy - _y)
-
+        tight_base, proj_h = _crop_and_fit_tight(
+            base_h, min_lng, min_lat, max_lng, max_lat, z_h, tl_xh, tl_yh, pad_frac=0.11
+        )
         h3_img = _render_h3_overlay(
-            base_h,
+            tight_base,
             hex_grid=hex_grid,
             boundary_rings=boundary_rings,
             cooling_c=cooling_c,
+            domain_min=domain_min,
+            domain_max=domain_max,
             proj=proj_h,
         )
         h3_url = _to_jpeg_data_url(h3_img)

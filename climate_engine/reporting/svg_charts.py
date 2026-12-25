@@ -28,11 +28,10 @@ LIMIT_DARK = "#7F1D1D"
 COL_W = 468.0  # Exact printable text width (166 mm) in pt
 
 GLOBAL_H3_TIERS: tuple[tuple[str, str, str], ...] = (
-    ("#FEF0D9", "Low", "< 28.0°C"),
-    ("#FDCC8A", "Moderate", "28.0–31.9°C"),
-    ("#FC8D59", "High", "32.0–35.9°C"),
-    ("#E34A33", "Very High", "36.0–39.9°C"),
-    ("#B30000", "Extreme", "≥ 40.0°C"),
+    ("#2DD4BF", "Coolest", "0%"),
+    ("#FACC15", "Moderate", "33%"),
+    ("#FB7185", "Elevated", "66%"),
+    ("#E11D48", "Peak Core", "100%"),
 )
 
 
@@ -68,29 +67,58 @@ def _wrap_svg(width: float, height: float, body: str, aria_label: str = "Figure"
     return (
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{width:g}pt" height="{height:g}pt" '
         f'viewBox="0 0 {width:g} {height:g}" role="img" aria-label="{_esc(aria_label)}" '
-        f'style="display:block;margin:0 auto;font-family:\'Source Sans 3\',sans-serif;">{body}</svg>'
+        f'style="display:block;margin:0 auto;font-family:\'STIX Two Text\',\'STIX Two Math\',serif;">{body}</svg>'
     )
 
 
-def render_global_h3_legend_svg(width: float = COL_W, height: float = 28.0) -> str:
-    """Discrete 5-swatch ColorBrewer YlOrRd academic legend (true pt scale)."""
-    slot = width / len(GLOBAL_H3_TIERS)
-    parts: list[str] = []
-    for i, (color, label, rng) in enumerate(GLOBAL_H3_TIERS):
-        x = i * slot + 2
-        sw = 18
+def render_thermal_colorbar_svg(
+    min_c: float,
+    max_c: float,
+    width: float = COL_W,
+    height: float = 34.0,
+) -> str:
+    """Continuous 4-stop OpenPlanet scientific thermal colorbar (#2DD4BF→#FACC15→#FB7185→#E11D48)."""
+    span = max(1.5, max_c - min_c)
+    hi_c = min_c + span
+    bar_x = 8.0
+    bar_w = width - 196.0
+    bar_y = 6.0
+    bar_h = 10.0
+    parts: list[str] = [
+        '<defs><linearGradient id="op-thermal-4stop" x1="0%" y1="0%" x2="100%" y2="0%">'
+        '<stop offset="0%" stop-color="#2DD4BF"/>'
+        '<stop offset="33%" stop-color="#FACC15"/>'
+        '<stop offset="66%" stop-color="#FB7185"/>'
+        '<stop offset="100%" stop-color="#E11D48"/>'
+        '</linearGradient></defs>',
+        f'<rect x="{bar_x:.1f}" y="{bar_y:.1f}" width="{bar_w:.1f}" height="{bar_h:.1f}" '
+        f'fill="url(#op-thermal-4stop)" stroke="#374151" stroke-width="0.5"/>',
+    ]
+    for i in range(5):
+        frac = i / 4.0
+        tx = bar_x + frac * bar_w
+        tv = min_c + frac * span
+        anchor = "start" if i == 0 else ("end" if i == 4 else "middle")
+        parts.append(f'<line x1="{tx:.1f}" y1="{bar_y + bar_h:.1f}" x2="{tx:.1f}" y2="{bar_y + bar_h + 3:.1f}" stroke="{INK}" stroke-width="0.55"/>')
         parts.append(
-            f'<rect x="{x:.1f}" y="5" width="{sw}" height="10" fill="{color}" '
-            f'stroke="#4B5563" stroke-width="0.5"/>'
+            f'<text x="{tx:.1f}" y="{bar_y + bar_h + 12:.1f}" font-size="7.8" '
+            f'font-family="\'STIX Two Text\',serif" fill="{INK}" text-anchor="{anchor}">{tv:.1f}°C</text>'
         )
-        parts.append(
-            f'<text x="{x + sw + 5:.1f}" y="13" font-size="8.2" font-weight="600" fill="{INK}">{_esc(label)}</text>'
-        )
-        parts.append(
-            f'<text x="{x + sw + 5:.1f}" y="23" font-size="7.6" fill="{MUTED}" '
-            f'font-family="\'STIX Two Text\',serif">{_esc(rng)}</text>'
-        )
-    return _wrap_svg(width, height, "".join(parts), "Global 5-tier Peak TXx heat-risk legend")
+    parts.append(
+        f'<text x="{width - 2:.1f}" y="13.5" font-size="8.0" font-weight="600" '
+        f'font-family="\'STIX Two Text\',\'STIX Two Math\',serif" fill="{INK}" text-anchor="end">'
+        f'Intra-city domain: {min_c:.1f} °C – {hi_c:.1f} °C</text>'
+    )
+    parts.append(
+        f'<text x="{width - 2:.1f}" y="26.0" font-size="7.2" '
+        f'font-family="\'STIX Two Text\',serif" fill="{MUTED}" text-anchor="end">'
+        f'OpenPlanet 4-stop ramp (relative urban gradient)</text>'
+    )
+    return _wrap_svg(width, height, "".join(parts), "OpenPlanet 4-stop intra-city thermal legend")
+
+
+def render_global_h3_legend_svg(width: float = COL_W, height: float = 34.0) -> str:
+    return render_thermal_colorbar_svg(26.0, 32.0, width=width, height=height)
 
 
 def render_historical_eras_svg(
@@ -386,7 +414,7 @@ def render_economic_channels_svg(
             val_label = fmt_usd_compact(val)
             parts.append(f'<text x="{width - 2}" y="{y + 11}" font-size="8.2" font-family="\'STIX Two Text\',serif" font-weight="600" fill="{INK}" text-anchor="end">{val_label}</text>')
         elif i == 0:
-            parts.append(f'<text x="{label_w + 6}" y="{y + 11}" font-size="7.9" fill="{MUTED}" font-family="\'STIX Two Text\',serif" font-style="italic">$0 (T&#x0304; &lt; 13 °C optimum)</text>')
+            parts.append(f'<text x="{label_w + 6}" y="{y + 11}" font-size="7.9" fill="{MUTED}" font-family="\'STIX Two Text\',serif" font-style="italic">$0 (annual mean &lt; 13 °C optimum)</text>')
         else:
             parts.append(f'<text x="{width - 2}" y="{y + 11}" font-size="8.2" font-family="\'STIX Two Text\',serif" font-weight="600" fill="{INK}" text-anchor="end">$0</text>')
     return _wrap_svg(width, height, "".join(parts), "Direct Economic Loss Channel Decomposition")

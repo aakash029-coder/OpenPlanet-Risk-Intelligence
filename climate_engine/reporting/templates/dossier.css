@@ -59,7 +59,7 @@
   margin: 21mm 22mm 21mm 22mm;
   @top-left {
     content: "OpenPlanet Risk Intelligence  ·  Urban Climate Risk Assessment";
-    font-family: "STIX Two Text", serif;
+    font-family: "STIX Two Text", "STIX Two Math", serif;
     font-size: 8pt;
     color: #555A60;
     border-bottom: 0.5pt solid #DADDE1;
@@ -70,7 +70,7 @@
   }
   @top-right {
     content: "{{ header_city }}";
-    font-family: "STIX Two Text", serif;
+    font-family: "STIX Two Text", "STIX Two Math", serif;
     font-size: 8pt;
     font-style: italic;
     color: #555A60;
@@ -82,7 +82,7 @@
   }
   @bottom-left {
     content: "{{ report_id }}";
-    font-family: "Source Sans 3", sans-serif;
+    font-family: "STIX Two Text", "Source Sans 3", sans-serif;
     font-size: 7.5pt;
     color: #555A60;
     border-top: 0.5pt solid #DADDE1;
@@ -92,7 +92,7 @@
   }
   @bottom-right {
     content: "Page " counter(page) " of " counter(pages);
-    font-family: "STIX Two Text", serif;
+    font-family: "STIX Two Text", "STIX Two Math", serif;
     font-size: 8pt;
     color: #1A1A1A;
     border-top: 0.5pt solid #DADDE1;
@@ -150,7 +150,7 @@ html, body {
 }
 
 .cover-title {
-  font-family: "STIX Two Text", serif;
+  font-family: "STIX Two Text", "STIX Two Math", serif;
   font-size: 20pt;
   font-weight: 700;
   line-height: 1.18;
@@ -218,7 +218,7 @@ html, body {
 .avoid-break { break-inside: avoid; page-break-inside: avoid; }
 
 h1.sec {
-  font-family: "STIX Two Text", serif;
+  font-family: "STIX Two Text", "STIX Two Math", serif;
   font-size: 12pt;
   font-weight: 700;
   color: #111111;
@@ -233,7 +233,7 @@ h1.sec.first-sec {
 }
 
 h2.subsec {
-  font-family: "STIX Two Text", serif;
+  font-family: "STIX Two Text", "STIX Two Math", serif;
   font-size: 10.5pt;
   font-weight: 700;
   color: #111111;
@@ -241,13 +241,25 @@ h2.subsec {
   break-after: avoid;
 }
 
+p {
+  orphans: 3;
+  widows: 3;
+}
+
 p.prose {
-  font-size: 9.6pt;
-  line-height: 1.40;
+  font-size: 9.35pt;
+  line-height: 1.38;
   color: #1A1A1A;
-  margin: 0 0 6pt 0;
+  margin: 0 0 5.5pt 0;
   text-align: justify;
   hyphens: auto;
+  orphans: 3;
+  widows: 3;
+}
+
+p.prose.intro-prose {
+  break-after: avoid;
+  page-break-after: avoid;
 }
 
 p.note {
@@ -259,7 +271,7 @@ p.note {
 }
 
 .abstract-title {
-  font-family: "STIX Two Text", serif;
+  font-family: "STIX Two Text", "STIX Two Math", serif;
   font-size: 10.5pt;
   font-weight: 700;
   text-align: center;
@@ -321,7 +333,7 @@ p.note {
 .eq-num {
   width: 26pt;
   text-align: right;
-  font-family: "STIX Two Text", serif;
+  font-family: "STIX Two Text", "STIX Two Math", serif;
   font-size: 9pt;
   color: #1A1A1A;
   flex-shrink: 0;
@@ -329,7 +341,7 @@ p.note {
 
 /* ── Figures & Captions (exact JMLR spacing) ────────────────────────────── */
 .figure {
-  margin: 12pt 0 14pt 0;
+  margin: 9pt 0 11pt 0;
   break-inside: avoid;
 }
 
@@ -340,7 +352,7 @@ p.note {
 }
 
 .caption {
-  font-family: "STIX Two Text", serif;
+  font-family: "STIX Two Text", "STIX Two Math", serif;
   font-size: 8.5pt;
   line-height: 1.36;
   color: #33373C;
@@ -355,12 +367,13 @@ p.note {
 
 /* ── LaTeX Booktabs Tables (Caption ABOVE, STIX Two Lining Numerals) ────── */
 .table-caption {
-  font-family: "STIX Two Text", serif;
+  font-family: "STIX Two Text", "STIX Two Math", serif;
   font-size: 8.5pt;
   line-height: 1.34;
   color: #1A1A1A;
-  margin: 12pt 0 5pt 0;
+  margin: 9pt 0 4pt 0;
   break-after: avoid;
+  page-break-after: avoid;
 }
 
 .table-caption strong {
@@ -372,10 +385,19 @@ table.booktabs {
   border-collapse: collapse;
   border-top: 1.1pt solid #1A1A1A;
   border-bottom: 1.1pt solid #1A1A1A;
-  margin: 0 0 13pt 0;
-  font-family: "STIX Two Text", serif;
-  font-size: 8.4pt;
+  margin: 0 0 10pt 0;
+  font-family: "STIX Two Text", "STIX Two Math", serif;
+  font-size: 8.2pt;
   font-variant-numeric: lining-nums tabular-nums;
+}
+
+table.booktabs thead {
+  display: table-header-group;
+}
+
+table.booktabs tr {
+  break-inside: avoid;
+  page-break-inside: avoid;
 }
 
 table.booktabs thead th {
@@ -429,17 +451,27 @@ table.booktabs tbody tr.active-row td {
 }
 
 table.booktabs.compact {
-  font-size: 7.7pt;
+  font-size: 7.5pt;
 }
 
 table.booktabs.compact thead th {
-  font-size: 7.6pt;
-  padding: 3pt 3.5pt;
+  font-size: 7.4pt;
+  padding: 2.6pt 3.5pt;
 }
 
 table.booktabs.compact tbody td {
-  padding: 2.4pt 3.5pt;
-  line-height: 1.25;
+  padding: 2.0pt 3.5pt;
+  line-height: 1.22;
+}
+
+table.booktabs.tight-rows tbody td {
+  padding: 1.8pt 4pt;
+  line-height: 1.20;
+}
+
+.ref-block {
+  break-inside: avoid;
+  page-break-inside: avoid;
 }
 
 /* ── Two-Column Hanging-Indent JMLR Bibliography ────────────────────────── */
@@ -486,10 +518,10 @@ table.booktabs.compact tbody td {
 }
 
 .id-text {
-  font-family: "Source Sans 3", sans-serif;
-  font-size: 7.5pt;
+  font-family: "STIX Two Text", "Source Sans 3", sans-serif;
+  font-size: 7.3pt;
   line-height: 1.34;
   color: #555A60;
   word-break: normal;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
