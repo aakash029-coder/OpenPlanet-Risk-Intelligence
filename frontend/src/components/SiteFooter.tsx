@@ -151,7 +151,7 @@ export default function SiteFooter() {
       {/* Bottom attribution line */}
       <div className="w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-5 border-t border-white/[0.08] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 sm:gap-3">
         <p className="font-sans text-[12px] text-[#8490A1]">
-          MIT / CC-BY-4.0 (non-commercial / research tier) · Open-Meteo free API (non-commercial) · WHO GHO CC BY-NC-SA 3.0 IGO · © OpenStreetMap contributors (ODbL 1.0) · Copernicus ERA5 · CMIP6 2-model mean
+          MIT / CC-BY-4.0 (non-commercial / research tier) · Open-Meteo free API (non-commercial) · WHO GHO CC BY-NC-SA 3.0 IGO · © OpenStreetMap contributors (ODbL 1.0) · Copernicus ERA5 · 7-model CMIP6 HighResMIP ensemble
         </p>
         <p className="font-sans tabular-nums text-[11px] text-[#8490A1] shrink-0">
           Gasparrini 2017 · Burke 2018 · Stull 2011

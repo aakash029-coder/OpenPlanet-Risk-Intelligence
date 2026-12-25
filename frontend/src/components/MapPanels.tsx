@@ -1020,7 +1020,7 @@ export const RightPanel = React.memo(function RightPanel({ isInitialized, isLoad
               )}
             </div>
             <p className="mt-1 text-[10.5px] font-sans text-[#8b95a5] leading-tight">
-              Days &gt; P95 · CMIP6 2-model mean
+              Days &gt; P95 · 7-model CMIP6 ensemble
             </p>
             {hwChanged && mitigatedData ? (() => {
               const hwDeltaVal = Math.max(0, Math.round(Number(heatwave) - mitigatedData.heatwaveNum));
@@ -1063,7 +1063,7 @@ export const RightPanel = React.memo(function RightPanel({ isInitialized, isLoad
               )}
             </div>
             <p className="mt-1 text-[10.5px] font-sans text-[#8b95a5] leading-tight">
-              Annual max TXx · CMIP6 2-model mean
+              Annual max TXx · 7-model CMIP6 ensemble
             </p>
             {tempChanged && mitigatedData ? (() => {
               const txxDelta = Math.max(0, Number(temp) - Number(mitigatedData.temp));

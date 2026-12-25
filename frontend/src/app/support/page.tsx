@@ -9,7 +9,7 @@ const FAQS = [
   },
   {
     q: 'Where does OpenPlanet get its climate data?',
-    a: 'The engine uses ERA5 reanalysis data via Open-Meteo for baseline climatology and P95 thresholds (2011–2020; three-decade trend cards span 1995–2024), and a CMIP6 2-model mean (MRI-AGCM3-2-S, MPI-ESM1-2-XR) for projections up to 2050. Socioeconomic attributes combine verified World Bank records with GHS-UCDB R2024A urban centres. Note: Open-Meteo free API and WHO GHO schedules (CC BY-NC-SA 3.0 IGO) restrict free-tier usage to non-commercial research.',
+    a: 'The engine uses ERA5 reanalysis data via Open-Meteo for baseline climatology and P95 thresholds (2011–2020; three-decade trend cards span 1995–2024), and the 7-model CMIP6 HighResMIP ensemble (P50 median with true P10–P90 spread; ≥5/7 quorum) for projections up to 2050. Socioeconomic attributes combine verified World Bank WDI / ILOSTAT / ICP PPP records, IEA / Pavanello (2021) AC anchors, and GHS-UCDB R2024A urban centres. Note: Open-Meteo free API and WHO GHO schedules (CC BY-NC-SA 3.0 IGO) restrict free-tier usage to non-commercial research.',
   },
   {
     q: 'Are the projections deterministic predictions of the future?',

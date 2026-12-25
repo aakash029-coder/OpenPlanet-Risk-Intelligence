@@ -32,8 +32,21 @@ logger = logging.getLogger(__name__)
 # Rate Limiter — SlowAPI
 # ---------------------------------------------------------------------------
 
+def client_ip_key(request: Request) -> str:
+    """Resolve client IP behind HF/Vercel reverse proxies safely via first X-Forwarded-For hop."""
+    xff = request.headers.get("x-forwarded-for")
+    if xff:
+        first = xff.split(",", 1)[0].strip()
+        if first:
+            return first
+    real_ip = request.headers.get("x-real-ip")
+    if real_ip and real_ip.strip():
+        return real_ip.strip()
+    return get_remote_address(request)
+
+
 limiter = Limiter(
-    key_func=get_remote_address,
+    key_func=client_ip_key,
     default_limits=[],           # We attach limits per-route for granularity
     headers_enabled=True,        # Exposes X-RateLimit-* headers to client
     swallow_errors=False,        # Let the error bubble to the global handler

@@ -174,8 +174,8 @@ export function AnalystSummaryCards({
             let text =
               aiAnalysis.scope_and_caveats ||
               aiAnalysis.mitigation ||
-              'CMIP6 2-model mean projections calibrated against ERA5 historical baselines.';
-            text = text.replace(/multi-model ensemble/gi, 'CMIP6 2-model mean');
+              'CMIP6 7-model HighResMIP ensemble projections calibrated against ERA5 historical baselines.';
+            text = text.replace(/CMIP6 2-model mean/gi, '7-model CMIP6 HighResMIP ensemble');
             if (isAdapting) {
               const updatedLead = `Baseline figures above represent unmitigated ${targetYear} forcing; active mitigation sliders (+${canopy}% canopy, +${coolRoof}% roof albedo) are reflected in the impact cards below.`;
               text = text.replace(
@@ -798,7 +798,7 @@ export const AnalyticsSection = React.memo(function AnalyticsSection({
               )}
             </div>
             <span className="font-sans tabular-nums text-[11.5px] px-2.5 py-1 rounded-md border border-white/[0.08] bg-[#131922] text-[#9AA5B4] w-fit">
-              CMIP6 2-model mean · computed projection
+              7-model CMIP6 HighResMIP ensemble · computed projection
             </span>
           </div>
 

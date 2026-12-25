@@ -7,20 +7,21 @@ physics engine (Dashboard === Excel === PDF parity).
 from __future__ import annotations
 
 import logging
-from typing import Optional
+from typing import Literal, Optional
 
 from fastapi import HTTPException, Request, Response
 from fastapi.routing import APIRouter
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from climate_engine.api._helpers import _data_unavailable
 from climate_engine.api.errors import ScientificDataUnavailableError
-from climate_engine.api.security import get_rate_limit_string, limiter
+from climate_engine.api.security import limiter
 from climate_engine.reporting import generate_dossier_pdf
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
-_rate_limit = get_rate_limit_string()
+# CPU-heavy WeasyPrint rendering: tight per-IP ceiling (12/min) protects free-tier workers.
+_PDF_RATE_LIMIT = "12/minute"
 
 
 class CompareCityItem(BaseModel):
@@ -33,11 +34,11 @@ class PdfDossierRequest(BaseModel):
     city: str = Field(..., min_length=1, max_length=200)
     lat: float = Field(..., ge=-90.0, le=90.0)
     lng: float = Field(..., ge=-180.0, le=180.0)
-    year: int = Field(2050, ge=2025, le=2050)
+    year: Literal[2030, 2040, 2050] = 2050
     ssp: str = Field("SSP2-4.5", min_length=4, max_length=20)
     canopy_pct: float = Field(0.0, ge=0.0, le=100.0)
     cool_roof_pct: float = Field(0.0, ge=0.0, le=100.0)
-    discount_rate: int = Field(0, ge=0, le=10)
+    discount_rate: Literal[0, 3, 5] = 0
     cover_map_data_url: Optional[str] = Field(None, max_length=12_000_000)
     h3_map_data_url: Optional[str] = Field(None, max_length=12_000_000)
     map_image_data_url: Optional[str] = Field(None, max_length=12_000_000)
@@ -46,9 +47,21 @@ class PdfDossierRequest(BaseModel):
     h3_cell_count: Optional[int] = Field(None, ge=0, le=100_000)
     compare_cities: Optional[list[CompareCityItem]] = Field(None, max_length=4)
 
+    @field_validator("share_url")
+    @classmethod
+    def _validate_share_url(cls, v: Optional[str]) -> Optional[str]:
+        if v is None:
+            return None
+        s = v.strip()
+        if not s:
+            return None
+        if s.startswith(("https://", "http://localhost", "http://127.0.0.1")):
+            return s
+        raise ValueError("share_url must use https:// (or localhost in development).")
+
 
 @router.post("/api/export/pdf", tags=["Export"])
-@limiter.limit(_rate_limit)
+@limiter.limit(_PDF_RATE_LIMIT)
 async def export_pdf_dossier(
     request: Request,
     req: PdfDossierRequest,

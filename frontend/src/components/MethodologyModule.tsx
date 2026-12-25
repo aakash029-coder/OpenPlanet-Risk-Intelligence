@@ -281,7 +281,7 @@ export default function MethodologyModule() {
               2-Model Mean Scope &amp; Architecture
             </p>
             <p className="font-sans text-[13.5px] leading-relaxed text-[#9AA5B4]">
-              OpenPlanet runs a paired high-resolution CMIP6 2-model mean optimized for low-latency city bias correction and quantile delta mapping against ERA5 reanalysis grids. All elevation metadata and coarse coastal grid biases are normalized prior to downstream health and economic computation.
+              OpenPlanet runs the full 7-model CMIP6 HighResMIP ensemble (≥5/7 quorum; P50 median &amp; P10–P90 spread) bias-corrected against ERA5 reanalysis grids. All elevation metadata and coarse coastal grid biases are normalized prior to downstream health and economic computation.
             </p>
           </div>
 
@@ -310,7 +310,7 @@ export default function MethodologyModule() {
           <div className="my-4 bg-[#0D1117] border border-white/[0.08] rounded-xl px-4 py-2">
             <Def sym="P" desc="Metropolitan urban agglomeration population (EC JRC GHS-UCDB R2024A)" />
             <Def sym="r" desc="Baseline crude death rate per 1,000 inhabitants (World Bank / UN WPP 2022)" />
-            <Def sym="h" desc="Projected annual days exceeding historical P95 (CMIP6 2-model mean)" />
+            <Def sym="h" desc="Projected annual days exceeding historical P95 (7-model CMIP6 HighResMIP ensemble)" />
             <Def sym="AF" desc="Saturating heat attributable fraction (Gasparrini 2017)" />
             <Def sym="V" desc="Geometric mean of AC/wealth, age structure, and baseline health exposure (physicians/1k) × climate-regime acclimatization × HDI composite capacity modifier (clamp(1.25 − 0.45·HDI, 0.80, 1.25); OSM hospital counts are excluded). TODO(science): potential collinearity between physicians/1k and HDI life expectancy inside the HDI composite capacity modifier." />
           </div>
@@ -366,7 +366,7 @@ export default function MethodologyModule() {
           {/* 04 Wet-Bulb Thermodynamics */}
           <SectionHead id="wetbulb" num="04" title="Wet-Bulb Thermodynamics" />
           <Prose>
-            Primary wet-bulb projections derive from co-occurring ERA5 daily-max wet-bulb (P95) plus the CMIP6 2-model mean warming delta (ΔWBT). When co-occurring profiles are unavailable, OpenPlanet falls back to the empirical formulation of <Cite>Stull (2011, Journal of Applied Meteorology and Climatology)</Cite> using warm-season P95 daily mean relative humidity (<Cite>relative_humidity_2m_mean</Cite>):
+            Primary wet-bulb projections derive from co-occurring ERA5 daily-max wet-bulb (P95) plus the 7-model CMIP6 ensemble warming delta (ΔWBT). When co-occurring profiles are unavailable, OpenPlanet falls back to the empirical formulation of <Cite>Stull (2011, Journal of Applied Meteorology and Climatology)</Cite> using warm-season P95 daily mean relative humidity (<Cite>relative_humidity_2m_mean</Cite>):
           </Prose>
           <Eq display math="T_{WB} = T\arctan\!\bigl[0.151977\,(RH + 8.313659)^{1/2}\bigr] + \arctan(T + RH) - \arctan(RH - 1.676331) + 0.00391838\,RH^{\,3/2}\arctan(0.023101\,RH) - 4.686035" />
           <div className="my-4 bg-[#0D1117] border border-white/[0.08] rounded-xl px-4 py-2">

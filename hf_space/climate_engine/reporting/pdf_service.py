@@ -614,12 +614,64 @@ def build_dossier_filename(
     return f"OpenPlanet_{iso_part}{safe_city}_{ssp_part}_{year}_{scen}.pdf"
 
 
+def _validate_weasyprint_url(url: str) -> None:
+    """Validate that a WeasyPrint asset URL is strictly an image data URI or bundled file."""
+    from urllib.parse import unquote, urlparse
+
+    raw = str(url or "").strip()
+    if raw.startswith("data:"):
+        header = raw.split(",", 1)[0].lower()
+        if any(mt in header for mt in ("image/png", "image/jpeg", "image/jpg", "image/svg+xml", "image/webp")):
+            return
+        raise ValueError(f"Blocked disallowed data URI media type in WeasyPrint: {header[:48]}")
+
+    parsed = urlparse(raw)
+    if parsed.scheme == "file":
+        target = Path(unquote(parsed.path)).resolve()
+        allowed_root = Path(__file__).resolve().parent
+        if target == allowed_root or allowed_root in target.parents:
+            return
+        raise ValueError(f"Blocked WeasyPrint file read outside reporting/: {target}")
+
+    raise ValueError(f"Blocked external/disallowed URL scheme in WeasyPrint: {parsed.scheme or 'unknown'}")
+
+
+def _build_safe_url_fetcher() -> Any:
+    """Build native WeasyPrint URLFetcher restricted to image data: URIs and reporting/ assets."""
+    from weasyprint.urls import URLFetcher
+
+    class _SafeReportingURLFetcher(URLFetcher):
+        def fetch(self, url: str, headers: Optional[dict[str, str]] = None) -> Any:
+            _validate_weasyprint_url(url)
+            return super().fetch(url, headers=headers)
+
+    return _SafeReportingURLFetcher(
+        allowed_protocols=("data", "file"),
+        allow_redirects=False,
+        fail_on_errors=False,
+    )
+
+
+def _safe_weasyprint_url_fetcher(url: str, *args: Any, **kwargs: Any) -> Any:
+    """Public helper for tests & direct validation using the native safe URLFetcher."""
+    return _build_safe_url_fetcher().fetch(url)
+
+
 def _render_pdf_sync(html_str: str, header_city: str, report_id: str) -> bytes:
     from weasyprint import CSS, HTML
 
     fc, static_css = _get_weasyprint_singletons()
-    dyn_css = CSS(string=_build_dynamic_page_css(header_city, report_id), font_config=fc)
-    return HTML(string=html_str, base_url=str(_TEMPLATE_DIR)).write_pdf(
+    safe_fetcher = _build_safe_url_fetcher()
+    dyn_css = CSS(
+        string=_build_dynamic_page_css(header_city, report_id),
+        font_config=fc,
+        url_fetcher=safe_fetcher,
+    )
+    return HTML(
+        string=html_str,
+        base_url=str(_TEMPLATE_DIR),
+        url_fetcher=safe_fetcher,
+    ).write_pdf(
         stylesheets=[static_css, dyn_css],
         font_config=fc,
     )
