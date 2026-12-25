@@ -298,15 +298,41 @@ def _window_stats(daily: dict, p95_threshold: float, lat: float = 0.0) -> Option
     }
 
 
-# ── SSP → model mapping ────────────────────────────────────────────────
-# MRI-AGCM3-2-S (Japan) and MPI-ESM1-2-XR (Germany) are both high-resolution
-# CMIP6 members with full SSP coverage on Open-Meteo's climate API.
+# ── SSP → 7-model HighResMIP ensemble mapping ──────────────────────────────
+# All 7 free CMIP6 HighResMIP models on Open-Meteo's Climate API.
+# Quorum requires >= 5 of 7 valid models; < 5 raises ScientificDataUnavailableError.
+CMIP6_ALL_MODELS: List[str] = [
+    "CMCC_CM2_VHR4",
+    "FGOALS_f3_H",
+    "HiRAM_SIT_HR",
+    "MRI_AGCM3_2_S",
+    "EC_Earth3P_HR",
+    "MPI_ESM1_2_XR",
+    "NICAM16_8S",
+]
+CMIP6_MIN_QUORUM = 5
+CMIP6_SPREAD_METHOD = "cmip6_highresmip_intermodel_p10_p90"
+
 CMIP6_MODELS_BY_SSP = {
-    "ssp245": ["MRI_AGCM3_2_S", "MPI_ESM1_2_XR"],
-    "ssp585": ["MRI_AGCM3_2_S", "MPI_ESM1_2_XR"],
-    "ssp126": ["MRI_AGCM3_2_S", "MPI_ESM1_2_XR"],
-    "ssp370": ["MRI_AGCM3_2_S", "MPI_ESM1_2_XR"],
+    "ssp245": list(CMIP6_ALL_MODELS),
+    "ssp585": list(CMIP6_ALL_MODELS),
+    "ssp126": list(CMIP6_ALL_MODELS),
+    "ssp370": list(CMIP6_ALL_MODELS),
 }
+
+
+def _linear_percentile(vals: List[float], pct: float) -> float:
+    """Linearly interpolated percentile (matching numpy.percentile default)."""
+    if not vals:
+        return 0.0
+    s = sorted(float(v) for v in vals)
+    if len(s) == 1:
+        return s[0]
+    rank = (max(0.0, min(100.0, pct)) / 100.0) * (len(s) - 1)
+    lo = int(math.floor(rank))
+    hi = min(len(s) - 1, lo + 1)
+    frac = rank - lo
+    return s[lo] + frac * (s[hi] - s[lo])
 
 SSP_PARAM_MAP = {
     "ssp245": "ssp245",
@@ -566,18 +592,18 @@ async def _fetch_cmip6_models_combined(
     lat: float, lng: float, models: List[str], client: httpx.AsyncClient
 ) -> dict[str, Optional[dict]]:
     """
-    Fetch ALL requested CMIP6 models in ONE single Open-Meteo Climate API HTTP
-    request (`models=MRI_AGCM3_2_S,MPI_ESM1_2_XR`), cutting Climate API call
-    volume by 50% and preventing split `1/2 models` 429 failures.
+    Fetch ALL requested CMIP6 models (all 7 HighResMIP members by default) in
+    ONE single Open-Meteo Climate API HTTP request (`models=...`), minimizing
+    rate-limit pressure and avoiding split `429` bursts.
 
-    Checks memory -> disk -> R2 -> combined HTTP request, and falls back only
-    for any model missing from the combined response while preserving strict
-    2-model completeness.
+    Checks memory -> disk -> R2 -> combined HTTP request, and retries
+    individually only if fewer than `CMIP6_MIN_QUORUM` models succeeded.
     """
     cell = _cell_key(lat, lng)
-    models_key = "_".join(models)
+    models_key = f"{len(models)}m_" + "_".join(m[:4] for m in models)
     bundle_key = f"cmip6_bundle_{cell}_{models_key}_{CMIP6_FULL_START}_{CMIP6_FULL_END}"
-    r2_key = f"cache/cmip6_v1/{cell}.json.gz"
+    r2_key = f"cache/cmip6_v2_7model/{cell}.json.gz"
+    quorum = min(len(models), CMIP6_MIN_QUORUM) if len(models) >= CMIP6_MIN_QUORUM else len(models)
 
     # 1. Serve from per-model memory/disk caches when all models are already warm
     result: dict[str, Optional[dict]] = {}
@@ -595,63 +621,66 @@ async def _fetch_cmip6_models_combined(
     async def _do_combined() -> dict[str, Optional[dict]]:
         # 2. Check optional rebuild-proof R2 cache before hitting Open-Meteo
         from_r2 = await r2_get_json(r2_key)
-        if isinstance(from_r2, dict) and all(isinstance(from_r2.get(m), dict) for m in models):
-            for m in models:
-                mk = f"cmip6_full_{cell}_{m}_{CMIP6_FULL_START}_{CMIP6_FULL_END}"
-                _CMIP6_FAIL_CACHE.pop(mk, None)
-                _cache_set(mk, from_r2[m])
-                disk_set(mk, from_r2[m])
-            return {m: from_r2[m] for m in models}
+        if isinstance(from_r2, dict):
+            r2_valid = [m for m in models if isinstance(from_r2.get(m), dict)]
+            if len(r2_valid) >= quorum:
+                for m in r2_valid:
+                    mk = f"cmip6_full_{cell}_{m}_{CMIP6_FULL_START}_{CMIP6_FULL_END}"
+                    _CMIP6_FAIL_CACHE.pop(mk, None)
+                    _cache_set(mk, from_r2[m])
+                    disk_set(mk, from_r2[m])
+                    result[m] = from_r2[m]
+                if len(r2_valid) == len(models):
+                    return result
 
         missing = [m for m in models if result.get(m) is None]
-        # Respect short cooldown on transient failures without caching 429s as data
-        if any(
+        if missing and all(
             (ts := _CMIP6_FAIL_CACHE.get(f"cmip6_full_{cell}_{m}_{CMIP6_FULL_START}_{CMIP6_FULL_END}")) is not None
             and (time.time() - ts) < _CMIP6_FAIL_TTL
             for m in missing
         ):
-            # Only short-circuit if ALL missing models are inside cooldown
-            if all(
-                (ts := _CMIP6_FAIL_CACHE.get(f"cmip6_full_{cell}_{m}_{CMIP6_FULL_START}_{CMIP6_FULL_END}")) is not None
-                and (time.time() - ts) < _CMIP6_FAIL_TTL
-                for m in missing
-            ):
-                return result
+            return result
 
         # 3. Single combined HTTP request for all missing models
-        models_csv = ",".join(missing)
-        url = (
-            f"https://climate-api.open-meteo.com/v1/climate"
-            f"?latitude={lat}&longitude={lng}"
-            f"&start_date={CMIP6_FULL_START}&end_date={CMIP6_FULL_END}"
-            f"&models={models_csv}"
-            f"&daily=temperature_2m_max,temperature_2m_mean,dew_point_2m_mean"
-            f"&timezone=auto"
-        )
-        try:
-            async with _get_upstream_sem():
-                data = await _tunnel_get(url, client, timeout=22.0, max_attempts=3)
-            daily = data.get("daily") or {}
-            parsed = _split_combined_cmip6_daily(daily, missing)
-            for m, m_daily in parsed.items():
-                mk = f"cmip6_full_{cell}_{m}_{CMIP6_FULL_START}_{CMIP6_FULL_END}"
-                _CMIP6_FAIL_CACHE.pop(mk, None)
-                _cache_set(mk, m_daily)
-                disk_set(mk, m_daily)
-                result[m] = m_daily
-        except Exception as exc:
-            logger.warning("Combined CMIP6 fetch (%s) failed: %s", models_csv, exc)
+        if missing:
+            models_csv = ",".join(missing)
+            url = (
+                f"https://climate-api.open-meteo.com/v1/climate"
+                f"?latitude={lat}&longitude={lng}"
+                f"&start_date={CMIP6_FULL_START}&end_date={CMIP6_FULL_END}"
+                f"&models={models_csv}"
+                f"&daily=temperature_2m_max,temperature_2m_mean,dew_point_2m_mean"
+                f"&timezone=auto"
+            )
+            try:
+                async with _get_upstream_sem():
+                    data = await _tunnel_get(url, client, timeout=30.0, max_attempts=3)
+                daily = data.get("daily") or {}
+                parsed = _split_combined_cmip6_daily(daily, missing)
+                for m, m_daily in parsed.items():
+                    mk = f"cmip6_full_{cell}_{m}_{CMIP6_FULL_START}_{CMIP6_FULL_END}"
+                    _CMIP6_FAIL_CACHE.pop(mk, None)
+                    _cache_set(mk, m_daily)
+                    disk_set(mk, m_daily)
+                    result[m] = m_daily
+            except Exception as exc:
+                logger.warning("Combined CMIP6 fetch (%s) failed: %s", models_csv, exc)
 
-        # 4. Graceful per-model retry ONLY for any model still missing
-        still_missing = [m for m in models if result.get(m) is None]
-        for m in still_missing:
-            single = await _fetch_cmip6_model_full(lat, lng, m, client)
-            if single is not None:
-                result[m] = single
+        # 4. Per-model fallback retry ONLY if quorum not yet satisfied
+        valid_count = sum(1 for m in models if result.get(m) is not None)
+        if valid_count < quorum:
+            for m in [m for m in models if result.get(m) is None]:
+                single = await _fetch_cmip6_model_full(lat, lng, m, client)
+                if single is not None:
+                    result[m] = single
+                    valid_count += 1
+                    if valid_count >= quorum:
+                        break
 
-        # Write full multi-model bundle to R2 only when ALL models succeeded
-        if all(result.get(m) is not None for m in models):
-            r2_schedule_put(r2_key, {m: result[m] for m in models})
+        # Persist ensemble bundle to R2 when quorum succeeded
+        valid_bundle = {m: result[m] for m in models if result.get(m) is not None}
+        if len(valid_bundle) >= quorum:
+            r2_schedule_put(r2_key, valid_bundle)
 
         return result
 
@@ -1220,12 +1249,13 @@ async def fetch_cmip6_projection(
     ssp_scale = _ssp_scale_factor(ssp_param)
     min_delta = _ipcc_minimum_delta(ssp_param, target_year, warming_factor)
 
-    cache_key = f"proj_v3_{_cell_key(lat, lng)}_{ssp_param}_{target_year}_{round(total_cooling,3)}"
+    cache_key = f"proj_v4_7m_{_cell_key(lat, lng)}_{ssp_param}_{target_year}_{round(total_cooling,3)}"
     cached = _cache_get(cache_key)
     if cached is not None:
         return cached
 
     models = CMIP6_MODELS_BY_SSP.get(ssp_param, CMIP6_MODELS_BY_SSP["ssp245"])
+    quorum = min(len(models), CMIP6_MIN_QUORUM) if len(models) >= CMIP6_MIN_QUORUM else len(models)
 
     # Wider climatological window (7–9 yrs) dampens single-year North Atlantic/ENSO noise
     # while staying anchored around target_year (2050 uses 2044–2050, 7 full years).
@@ -1239,12 +1269,13 @@ async def fetch_cmip6_projection(
     deltas_txx: List[float] = []
     deltas_hw: List[float] = []
     deltas_mean: List[float] = []
-    n_models = 0
+    models_used: List[str] = []
+    model_deltas: dict[str, float] = {}
 
     async with httpx.AsyncClient(headers=HEADERS) as client:
         combined = await _fetch_cmip6_models_combined(lat, lng, models, client)
-        fulls = [combined.get(model) for model in models]
-        for model, full in zip(models, fulls):
+        for model in models:
+            full = combined.get(model)
             if not full:
                 continue
             base_stats = _window_stats(
@@ -1255,35 +1286,69 @@ async def fetch_cmip6_projection(
             fut_stats = _window_stats(_slice_daily_by_years(full, fut_y0, fut_y1), p95_threshold, lat=lat)
             if not base_stats or not fut_stats:
                 continue
-            deltas_tx5d.append(fut_stats["tx5d_c"] - base_stats["tx5d_c"])
-            deltas_txx.append(fut_stats["txx_c"] - base_stats["txx_c"])
-            deltas_hw.append(fut_stats["hw_days"] - base_stats["hw_days"])
-            deltas_mean.append(fut_stats["mean_temp_c"] - base_stats["mean_temp_c"])
-            n_models += 1
+            d_tx5d = fut_stats["tx5d_c"] - base_stats["tx5d_c"]
+            d_txx = fut_stats["txx_c"] - base_stats["txx_c"]
+            d_hw = fut_stats["hw_days"] - base_stats["hw_days"]
+            d_mean = fut_stats["mean_temp_c"] - base_stats["mean_temp_c"]
+            deltas_tx5d.append(d_tx5d)
+            deltas_txx.append(d_txx)
+            deltas_hw.append(d_hw)
+            deltas_mean.append(d_mean)
+            models_used.append(model)
+            model_deltas[model] = round(d_txx * ssp_scale, 2)
             logger.info(
                 "CMIP6 %s %s %d: Δtxx=%+.2f°C Δtx5d=%+.2f°C (fut %.2f − base %.2f)",
-                model, ssp_param, target_year,
-                fut_stats["txx_c"] - base_stats["txx_c"],
-                fut_stats["tx5d_c"] - base_stats["tx5d_c"],
+                model, ssp_param, target_year, d_txx, d_tx5d,
                 fut_stats["txx_c"], base_stats["txx_c"],
             )
 
-    if n_models < len(models):
+    n_models = len(models_used)
+    if n_models < quorum:
         raise ScientificDataUnavailableError(
             f"Incomplete CMIP6 ensemble for ({lat:.4f}, {lng:.4f}) {ssp_param} {target_year}: "
-            f"got {n_models}/{len(models)} models. Refusing to return partial ensemble as 2-model mean."
+            f"got {n_models}/{len(models)} models (quorum requires >= {quorum})."
         )
 
-    delta_mean = max((sum(deltas_mean) / n_models) * ssp_scale, min_delta * 0.75)
-    delta_tx5d = max((sum(deltas_tx5d) / n_models) * ssp_scale, delta_mean, min_delta)
-    delta_txx = max((sum(deltas_txx) / n_models) * ssp_scale, delta_mean, min_delta)
-    delta_hw = max((sum(deltas_hw) / n_models) * ssp_scale, min_delta * 3.5)
+    # Scaled per-model deltas for true inter-model P10 / P50 (median) / P90 spread
+    s_mean = [d * ssp_scale for d in deltas_mean]
+    s_tx5d = [d * ssp_scale for d in deltas_tx5d]
+    s_txx = [d * ssp_scale for d in deltas_txx]
+    s_hw = [d * ssp_scale for d in deltas_hw]
 
-    # Anchor to ERA5 observed baseline + SSP-scaled CMIP6 warming delta.
+    mean_d_mean = sum(s_mean) / n_models
+    mean_d_tx5d = sum(s_tx5d) / n_models
+    mean_d_txx = sum(s_txx) / n_models
+    mean_d_hw = sum(s_hw) / n_models
+
+    # Primary headline = ensemble MEDIAN (P50), robust to single-GCM outliers
+    delta_mean = max(_linear_percentile(s_mean, 50.0), min_delta * 0.75)
+    delta_tx5d = max(_linear_percentile(s_tx5d, 50.0), delta_mean, min_delta)
+    delta_txx = max(_linear_percentile(s_txx, 50.0), delta_mean, min_delta)
+    delta_hw = max(_linear_percentile(s_hw, 50.0), min_delta * 3.5)
+
+    # Real inter-model P10–P90 forcing bounds (preserving low <= median <= high)
+    d_mean_lo = min(delta_mean, _linear_percentile(s_mean, 10.0))
+    d_mean_hi = max(delta_mean, _linear_percentile(s_mean, 90.0))
+    d_tx5d_lo = min(delta_tx5d, max(_linear_percentile(s_tx5d, 10.0), 0.0))
+    d_tx5d_hi = max(delta_tx5d, _linear_percentile(s_tx5d, 90.0))
+    d_txx_lo = min(delta_txx, max(_linear_percentile(s_txx, 10.0), 0.0))
+    d_txx_hi = max(delta_txx, _linear_percentile(s_txx, 90.0))
+    d_hw_lo = min(delta_hw, max(_linear_percentile(s_hw, 10.0), 0.0))
+    d_hw_hi = max(delta_hw, _linear_percentile(s_hw, 90.0))
+
     proj_tx5d = max(era5_tx5d + delta_tx5d, era5_tx5d)
     proj_txx = max(era5_txx + delta_txx, era5_txx, proj_tx5d)
     proj_hw = max(era5_hw + delta_hw, era5_hw)
     proj_mean = era5_mean + delta_mean
+
+    tx5d_lo = max(era5_tx5d, era5_tx5d + d_tx5d_lo)
+    tx5d_hi = max(proj_tx5d, era5_tx5d + d_tx5d_hi)
+    txx_lo = max(era5_txx, era5_txx + d_txx_lo, tx5d_lo)
+    txx_hi = max(proj_txx, era5_txx + d_txx_hi, tx5d_hi)
+    hw_lo = max(era5_hw, era5_hw + d_hw_lo)
+    hw_hi = max(proj_hw, era5_hw + d_hw_hi)
+    mean_lo = era5_mean + d_mean_lo
+    mean_hi = max(proj_mean, era5_mean + d_mean_hi)
 
     raw_tx5d = round(proj_tx5d, 2)
     raw_txx = round(proj_txx, 2)
@@ -1299,18 +1364,35 @@ async def fetch_cmip6_projection(
         "year": target_year,
         "tx5d_c": mitigated_tx5d,
         "tx5d_raw_c": raw_tx5d,
+        "tx5d_low_c": round(max(0.0, tx5d_lo - total_cooling), 2),
+        "tx5d_high_c": round(max(mitigated_tx5d, tx5d_hi - total_cooling), 2),
         "txx_c": mitigated_txx,
         "txx_raw_c": raw_txx,
+        "txx_low_c": round(max(0.0, txx_lo - total_cooling), 2),
+        "txx_high_c": round(max(mitigated_txx, txx_hi - total_cooling), 2),
         "delta_tx5d_c": round(delta_tx5d, 2),
         "delta_txx_c": round(delta_txx, 2),
+        "delta_txx_mean_c": round(mean_d_txx, 2),
+        "delta_tx5d_mean_c": round(mean_d_tx5d, 2),
         "hw_days": mitigated_hw_days,
         "hw_days_raw": raw_hw_days,
+        "hw_days_low": round(max(0.0, hw_lo - (total_cooling * 3.5)), 1),
+        "hw_days_high": round(max(mitigated_hw_days, hw_hi - (total_cooling * 3.5)), 1),
+        "delta_hw_mean": round(mean_d_hw, 2),
         "mean_temp_c": mitigated_mean,
         "mean_temp_raw_c": raw_mean,
+        "tmean_low_c": round(mean_lo - total_cooling, 2),
+        "tmean_high_c": round(max(mitigated_mean, mean_hi - total_cooling), 2),
         "delta_mean_c": round(delta_mean, 2),
+        "delta_mean_ensemble_mean_c": round(mean_d_mean, 2),
         "baseline_tx5d_c": era5_tx5d,
         "baseline_txx_c": era5_txx,
         "n_models": n_models,
+        "ensemble_models_used": models_used,
+        "ensemble_size": n_models,
+        "ensemble_total": len(models),
+        "spread_method": CMIP6_SPREAD_METHOD,
+        "model_deltas": model_deltas,
         "source": f"open_meteo_cmip6_delta_{n_models}models",
     }
 
@@ -1433,7 +1515,7 @@ async def fetch_wetbulb_profile(
     Raises ValueError if the gold-standard ERA5 wet-bulb series is unavailable;
     callers should fall back to the legacy estimate in that case.
     """
-    cache_key = f"wetbulb_v2_{_cell_key(lat, lng)}_{SSP_PARAM_MAP.get(ssp,'ssp245')}_{target_year}"
+    cache_key = f"wetbulb_v3_7m_{_cell_key(lat, lng)}_{SSP_PARAM_MAP.get(ssp,'ssp245')}_{target_year}"
     cached = _cache_get(cache_key)
     if cached is not None:
         return cached
@@ -1487,25 +1569,34 @@ async def fetch_wetbulb_profile(
             if p is not None:
                 fut_stull_vals.append(p)
 
-    # ── Combine: anchor to observed baseline, add full-ensemble CMIP6 delta ──
+    # ── Combine: anchor to observed baseline, add quorum CMIP6 ensemble P50 + P10–P90 ──
     ssp_scale = _ssp_scale_factor(ssp_param)
-    if len(fut_stull_vals) < len(models) or wb_base_stull is None:
+    quorum = min(len(models), CMIP6_MIN_QUORUM) if len(models) >= CMIP6_MIN_QUORUM else len(models)
+    if len(fut_stull_vals) < quorum or wb_base_stull is None:
         raise ScientificDataUnavailableError(
             f"Incomplete CMIP6 wet-bulb ensemble for ({lat:.2f}, {lng:.2f}) {ssp_param} {target_year}: "
-            f"got {len(fut_stull_vals)}/{len(models)} models."
+            f"got {len(fut_stull_vals)}/{len(models)} models (quorum requires >= {quorum})."
         )
-    wb_fut_stull = sum(fut_stull_vals) / len(fut_stull_vals)
-    delta = max(0.0, (wb_fut_stull - wb_base_stull) * ssp_scale)
+    deltas_wb = [max(0.0, (v - wb_base_stull) * ssp_scale) for v in fut_stull_vals]
+    delta = _linear_percentile(deltas_wb, 50.0)
+    delta_lo = min(delta, _linear_percentile(deltas_wb, 10.0))
+    delta_hi = max(delta, _linear_percentile(deltas_wb, 90.0))
 
     projected = wb_base_obs + delta
     capped = projected > _SURVIVABILITY_CAP_C
     projected = min(projected, _SURVIVABILITY_CAP_C)
+    wbt_lo = min(projected, min(wb_base_obs + delta_lo, _SURVIVABILITY_CAP_C))
+    wbt_hi = max(projected, min(wb_base_obs + delta_hi, _SURVIVABILITY_CAP_C))
 
     result = {
         "baseline_wb_c": round(min(wb_base_obs, _SURVIVABILITY_CAP_C), 2),
         "projected_wb_c": round(projected, 2),
+        "wbt_low_c": round(wbt_lo, 2),
+        "wbt_high_c": round(wbt_hi, 2),
         "delta_c": round(delta, 2),
         "capped": capped,
+        "ensemble_size": len(fut_stull_vals),
+        "ensemble_total": len(models),
         "source": f"{obs_source} + cmip6_stull_delta",
     }
     _cache_set(cache_key, result)

@@ -470,6 +470,59 @@ async def compute_city_projection(
             pct_over65_source=socio.get("pct_over65_source"),
         )
 
+        # ── Real inter-model P10–P90 climate forcing propagated through physics (<2ms) ──
+        tx5d_lo_yr = max(0.0, float(proj.get("tx5d_low_c", tx5d_yr)))
+        tx5d_hi_yr = max(tx5d_yr, float(proj.get("tx5d_high_c", tx5d_yr)))
+        txx_lo_yr = max(0.0, float(proj.get("txx_low_c", txx_yr)))
+        txx_hi_yr = max(txx_yr, float(proj.get("txx_high_c", txx_yr)))
+        mean_lo_yr = float(proj.get("tmean_low_c", mean_yr))
+        mean_hi_yr = max(mean_yr, float(proj.get("tmean_high_c", mean_yr)))
+        hw_lo_yr = max(0.0, float(proj.get("hw_days_low", hw_yr)))
+        hw_hi_yr = max(hw_yr, float(proj.get("hw_days_high", hw_yr)))
+        wbt_cool_c = float(biome_cooling["wbt_cooling_c"]) if total_cooling > 0 else 0.0
+        wbt_lo_yr = (
+            max(0.0, min(35.0, float(wb_yr.get("wbt_low_c", wbt_raw_yr)) - wbt_cool_c))
+            if wb_yr is not None
+            else wbt_out_yr
+        )
+        wbt_hi_yr = (
+            max(wbt_out_yr, min(35.0, float(wb_yr.get("wbt_high_c", wbt_raw_yr)) - wbt_cool_c))
+            if wb_yr is not None
+            else wbt_out_yr
+        )
+
+        deaths_lo_yr = min(
+            deaths_yr,
+            _gasparrini_mortality(pop=pop, baseline_death_rate_per1000=death_rate, temp_excess_c=max(0.0, tx5d_lo_yr - p95), hw_days=hw_lo_yr, vulnerability_multiplier=eff_vuln),
+        )
+        deaths_hi_yr = max(
+            deaths_yr,
+            _gasparrini_mortality(pop=pop, baseline_death_rate_per1000=death_rate, temp_excess_c=max(0.0, tx5d_hi_yr - p95), hw_days=hw_hi_yr, vulnerability_multiplier=eff_vuln),
+        )
+        loss_lo_yr = min(
+            loss_mit_yr,
+            float(
+                compute_hybrid_economic_breakdown(
+                    city_gdp=gdp, t_mean=mean_lo_yr, tx5d=tx5d_lo_yr, hw_days=hw_lo_yr,
+                    gdp_per_capita=gdp_pc, wbt_max_c=wbt_lo_yr, koppen_code=effective_koppen, built_up_pct=built_up_pct,
+                )["total_loss_usd"]
+            ),
+        )
+        loss_hi_yr = max(
+            loss_mit_yr,
+            float(
+                compute_hybrid_economic_breakdown(
+                    city_gdp=gdp, t_mean=mean_hi_yr, tx5d=tx5d_hi_yr, hw_days=hw_hi_yr,
+                    gdp_per_capita=gdp_pc, wbt_max_c=wbt_hi_yr, koppen_code=effective_koppen, built_up_pct=built_up_pct,
+                )["total_loss_usd"]
+            ),
+        )
+
+        ens_models_yr = list(proj.get("ensemble_models_used") or [])
+        ens_size_yr = int(proj.get("ensemble_size") or proj.get("n_models") or 1)
+        ens_total_yr = int(proj.get("ensemble_total") or 7)
+        spread_method_yr = str(proj.get("spread_method") or "cmip6_highresmip_intermodel_p10_p90")
+
         heatwave_chart.append({"year": str(yr), "val": int(round(hw_raw_yr))})
         economic_chart.append({
             "year": str(yr),
@@ -481,19 +534,59 @@ async def compute_city_projection(
             "source": proj["source"],
             "heatwave_days": round(hw_yr),
             "heatwave_days_exact": round(float(hw_yr), 4),
+            "hw_days_low": round(hw_lo_yr, 1),
+            "hw_days_median": round(float(hw_yr), 1),
+            "hw_days_high": round(hw_hi_yr, 1),
             "peak_tx5d_c": round(tx5d_yr, 2),
+            "tx5d_low": round(tx5d_lo_yr, 2),
+            "tx5d_high": round(tx5d_hi_yr, 2),
             "peak_txx_c": round(txx_yr, 2),
+            "txx_low": round(txx_lo_yr, 2),
+            "txx_high": round(txx_hi_yr, 2),
             "mean_temp_c": round(mean_yr, 2),
+            "tmean_low": round(mean_lo_yr, 2),
+            "tmean_high": round(mean_hi_yr, 2),
             "attributable_deaths": deaths_yr,
+            "deaths_low": int(deaths_lo_yr),
+            "deaths_median": int(deaths_yr),
+            "deaths_high": int(deaths_hi_yr),
             "economic_decay_usd": round(loss_mit_yr, 2),
+            "econ_loss_low": round(loss_lo_yr, 2),
+            "econ_loss_median": round(loss_mit_yr, 2),
+            "econ_loss_high": round(loss_hi_yr, 2),
             "economic_branch": econ_bd_yr["branch"],
             "loss_label": econ_scope_yr["label"],
             "loss_scope": econ_scope_yr["scope"],
             "wbt_max_c": wbt_out_yr,
+            "wbt_low": round(wbt_lo_yr, 2),
+            "wbt_high": round(wbt_hi_yr, 2),
             "uhi_intensity_c": compute_urban_uhi_delta(zone_yr.zone, pop),
             "grid_stress_factor": cdd_yr,
             "survivability_status": survivability_status,
-            "n_models": proj.get("n_models", 1),
+            "n_models": ens_size_yr,
+            "ensemble_models_used": ens_models_yr,
+            "ensemble_size": ens_size_yr,
+            "ensemble_total": ens_total_yr,
+            "spread_method": spread_method_yr,
+            "model_deltas": proj.get("model_deltas") or {},
+            "uncertainty": {
+                "source": "cmip6_highresmip_7model_spread",
+                "spread_method": spread_method_yr,
+                "ensemble_size": ens_size_yr,
+                "ensemble_total": ens_total_yr,
+                "txx_low": round(txx_lo_yr, 2),
+                "txx_high": round(txx_hi_yr, 2),
+                "tx5d_low": round(tx5d_lo_yr, 2),
+                "tx5d_high": round(tx5d_hi_yr, 2),
+                "wbt_low": round(wbt_lo_yr, 2),
+                "wbt_high": round(wbt_hi_yr, 2),
+                "hw_days_low": round(hw_lo_yr, 1),
+                "hw_days_high": round(hw_hi_yr, 1),
+                "deaths_low": int(deaths_lo_yr),
+                "deaths_high": int(deaths_hi_yr),
+                "econ_loss_low": round(loss_lo_yr, 2),
+                "econ_loss_high": round(loss_hi_yr, 2),
+            },
             "climate_zone": zone_yr.zone.value,
             "zone_confidence": zone_yr.confidence,
             "zone_diagnostics": list(zone_yr.diagnostic_flags),
@@ -596,8 +689,12 @@ async def compute_city_projection(
     pop_source = socio.get("_geocoder_source", "geocoder")
     mort_conf = mortality_confidence_level(hw_days_tgt, pop_source)
     n_models = int(tgt.get("n_models", 1) or 1)
+    ens_total = int(tgt.get("ensemble_total") or 7)
+    ens_models_used = list(tgt.get("ensemble_models_used") or [])
     has_urban_profile = socio.get("urban_profile") is not None
     gdp_is_proxy = bool(socio.get("_gdp_is_proxy", False))
+    ens_high_label = f"High — 7-Model CMIP6 HighResMIP Ensemble ({n_models}/{ens_total} active models)"
+    ens_mod_label = f"Moderate — {n_models}-Model HighResMIP Subset"
 
     if (
         any_fallback
@@ -614,8 +711,8 @@ async def compute_city_projection(
     ):
         conf_tier = "LOW_PROXY"
         input_quality = "Partial" if has_urban_profile and not any_fallback else "Proxy"
-        ensemble_tier = "MODERATE" if n_models >= 2 else "LIMITED"
-        ensemble_label = f"Moderate — {n_models}-Model HighResMIP Subset" if n_models < 5 else f"High — {n_models}-Model Ensemble"
+        ensemble_tier = "HIGH" if n_models >= 5 else ("MODERATE" if n_models >= 2 else "LIMITED")
+        ensemble_label = ens_high_label if n_models >= 5 else ens_mod_label
         conf_label = "Low Confidence · Proxy Baseline"
         conf_note = (
             "Coordinate is outside curated GHS-UCDB urban centres, lacks reported nominal GDP, "
@@ -627,28 +724,27 @@ async def compute_city_projection(
         and verification.get("status") == "verified"
         and n_models >= 2
     ):
-        # A 2-model CMIP6 HighResMIP subset cannot be labelled HIGH ensemble confidence.
         input_quality = "Verified"
         ensemble_tier = "HIGH" if n_models >= 5 else "MODERATE"
-        ensemble_label = (
-            f"High — {n_models}-Model Ensemble"
-            if n_models >= 5
-            else f"Moderate — {n_models}-Model HighResMIP Subset"
-        )
+        ensemble_label = ens_high_label if n_models >= 5 else ens_mod_label
         conf_tier = "HIGH" if n_models >= 5 else "MODERATE"
-        conf_label = f"Verified Inputs · {n_models}-Model Subset" if n_models < 5 else f"Verified · {n_models}-Model Ensemble"
+        conf_label = (
+            f"Verified · 7-Model CMIP6 Ensemble ({n_models}/{ens_total})"
+            if n_models >= 5
+            else f"Verified Inputs · {n_models}-Model Subset"
+        )
         conf_note = (
             f"Input Data Quality: Verified (GHS-UCDB R2024A + World Bank nominal GDP + observed ERA5). "
             f"Climate Model Ensemble Spread: {ensemble_label} (accuracy guard status={verification.get('status')})."
         )
     else:
         input_quality = "Verified" if (has_urban_profile and not gdp_is_proxy and not any_fallback) else "Partial"
-        ensemble_tier = "MODERATE" if n_models >= 2 else "LIMITED"
-        ensemble_label = f"Moderate — {n_models}-Model HighResMIP Subset" if n_models < 5 else f"High — {n_models}-Model Ensemble"
+        ensemble_tier = "HIGH" if n_models >= 5 else ("MODERATE" if n_models >= 2 else "LIMITED")
+        ensemble_label = ens_high_label if n_models >= 5 else ens_mod_label
         conf_tier = "MODERATE"
         conf_label = "Moderate · Historical Eras Not Fetched" if historical_data_available is None else "Regional Proxy Estimate"
         conf_note = (
-            f"Observed ERA5 baseline + CMIP6 ({n_models} model(s)); "
+            f"Observed ERA5 baseline + CMIP6 ({n_models}/{ens_total} model(s)); "
             + ("historical decadal eras were omitted on this fast endpoint." if historical_data_available is None else f"paired with regional socioeconomic baseline ({pop_source}).")
         )
 
@@ -659,6 +755,10 @@ async def compute_city_projection(
         "ensemble_tier": ensemble_tier,
         "ensemble_label": ensemble_label,
         "n_models": n_models,
+        "ensemble_size": n_models,
+        "ensemble_total": ens_total,
+        "ensemble_models_used": ens_models_used,
+        "spread_method": str(tgt.get("spread_method") or "cmip6_highresmip_intermodel_p10_p90"),
         "uncertainty_note": conf_note,
         "historical_data_available": historical_data_available,
     }
@@ -816,10 +916,10 @@ async def compute_city_projection(
             "peak_heat_season": peak_season_label,
         },
         "_data_confidence": {
-            "peak_tx5d":     {"level": "high",   "source": "CMIP6 2-model mean + ERA5 P95"},
-            "peak_txx":      {"level": "high",   "source": "CMIP6 2-model mean + ERA5 annual max daily Tmax (ETCCDI TXx)"},
-            "wet_bulb":      {"level": "high",   "source": "ERA5 co-occurring WBT + CMIP6 delta (Stull 2011 fallback)"},
-            "heatwave_days": {"level": "high",   "source": "CMIP6 2-model mean + ERA5 P95",
+            "peak_tx5d":     {"level": "high",   "source": f"CMIP6 7-model HighResMIP ensemble ({n_models}/{ens_total}, P50/P10–P90) + ERA5 P95"},
+            "peak_txx":      {"level": "high",   "source": f"CMIP6 7-model HighResMIP ensemble ({n_models}/{ens_total}, P50/P10–P90) + ERA5 TXx"},
+            "wet_bulb":      {"level": "high",   "source": "ERA5 co-occurring WBT + CMIP6 ensemble delta (Stull 2011 fallback)"},
+            "heatwave_days": {"level": "high",   "source": f"CMIP6 7-model HighResMIP ensemble ({n_models}/{ens_total}) + ERA5 P95",
                               "definition": "Days/year exceeding the 2011-2020 local 95th-percentile daily max temperature (extreme-heat days vs the city's own historical baseline), not absolute-threshold heatwaves."},
             "deaths":        mort_conf,
             "economic_loss": {"level": "medium", "source": "Burke 2018 + Dunne/Kjellstrom WBGT",
@@ -831,6 +931,14 @@ async def compute_city_projection(
         },
         "climateIntelligence": ci_dict,
         "historicalEras": historical_eras,
+        "uncertainty": tgt_record_unc if (tgt_record_unc := next((r.get("uncertainty") for r in projection_records if r["year"] == target_year), None)) else {},
+        "ensemble_spread": {
+            "source": "cmip6_highresmip_7model_spread",
+            "spread_method": str(tgt.get("spread_method") or "cmip6_highresmip_intermodel_p10_p90"),
+            "ensemble_models_used": ens_models_used,
+            "ensemble_size": n_models,
+            "ensemble_total": ens_total,
+        },
         "urban_profile": socio.get("urban_profile"),
         "hexGrid": hex_grid_data,
         "aiAnalysis": ai,

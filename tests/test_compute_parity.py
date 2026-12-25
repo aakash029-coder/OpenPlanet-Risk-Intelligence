@@ -329,11 +329,11 @@ def test_partial_cmip6_ensemble_raises_unavailable():
         "txx_baseline_c": 36.0,
         "hw_days_baseline": 10.0,
     }
-    # Combined CMIP6 fetch returns only 1 of 2 models -> MUST still raise
-    async def one_model_fails(lat, lng, models, client):
-        return {models[0]: fake_daily, models[1]: None}
+    # Combined CMIP6 fetch returns only 4 of 7 models (< 5 quorum) -> MUST still raise
+    async def below_quorum(lat, lng, models, client):
+        return {m: (fake_daily if i < 4 else None) for i, m in enumerate(models)}
 
-    with patch.object(cs, "_fetch_cmip6_models_combined", side_effect=one_model_fails):
+    with patch.object(cs, "_fetch_cmip6_models_combined", side_effect=below_quorum):
         with pytest.raises(ScientificDataUnavailableError, match="Incomplete CMIP6 ensemble"):
             asyncio.run(cs.fetch_cmip6_projection(13.04, 80.19, "SSP2-4.5", 2050, baseline))
 

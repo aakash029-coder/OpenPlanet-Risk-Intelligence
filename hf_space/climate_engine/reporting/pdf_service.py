@@ -920,15 +920,53 @@ async def generate_dossier_pdf(
         })
 
     conf_raw = primary.get("confidence") or {}
-    n_models = int(conf_raw.get("n_models") or base_proj.get("n_models") or 2)
+    n_models = int(base_proj.get("ensemble_size") or conf_raw.get("n_models") or base_proj.get("n_models") or 2)
+    ens_total = int(base_proj.get("ensemble_total") or conf_raw.get("ensemble_total") or 7)
+    ens_label = (
+        f"High — 7-Model CMIP6 HighResMIP Ensemble ({n_models}/{ens_total} active models)"
+        if n_models >= 5
+        else f"Moderate — {n_models}/{ens_total} HighResMIP Models Active"
+    )
     confidence = {
         "input_data_quality": conf_raw.get("input_data_quality") or ("Verified" if up else "Partial"),
-        "ensemble_label": conf_raw.get("ensemble_label") or f"Moderate — {n_models}-Model HighResMIP Subset",
+        "ensemble_label": ens_label,
         "n_models": n_models,
+        "ensemble_total": ens_total,
         "input_note": (
             "GHS-UCDB R2024A + World Bank nominal GDP + observed ERA5"
             if up else "regional socioeconomic fallback + observed ERA5"
         ),
+    }
+
+    # Build Table 1 real inter-model P10–P90 ensemble spread strings (shifted by active cooling if adapted)
+    cool_shift = float(active_sc["cooling_c"]) if is_adapted else 0.0
+    wbt_shift = float(active_sc["wbt_cooling_c"]) if is_adapted else 0.0
+    hw_shift = cool_shift * 3.5
+
+    def _rng_pair(lo_key: str, hi_key: str, fallback: float) -> tuple[float, float]:
+        lo_v = base_proj.get(lo_key)
+        hi_v = base_proj.get(hi_key)
+        lo_f = float(lo_v) if isinstance(lo_v, (int, float)) else fallback
+        hi_f = float(hi_v) if isinstance(hi_v, (int, float)) else fallback
+        return (min(lo_f, fallback), max(hi_f, fallback))
+
+    txx_lo, txx_hi = _rng_pair("txx_low", "txx_high", float(baseline_sc["mit_txx_num"]))
+    tx5d_lo, tx5d_hi = _rng_pair("tx5d_low", "tx5d_high", float(base_proj.get("peak_tx5d_c") or 0.0))
+    wbt_lo, wbt_hi = _rng_pair("wbt_low", "wbt_high", float(baseline_sc["mit_wbt_num"]))
+    hw_lo, hw_hi = _rng_pair("hw_days_low", "hw_days_high", float(base_proj.get("heatwave_days_exact") or base_proj.get("heatwave_days") or 0.0))
+    d_lo, d_hi = _rng_pair("deaths_low", "deaths_high", float(baseline_sc["mit_deaths_num"]))
+    l_lo, l_hi = _rng_pair("econ_loss_low", "econ_loss_high", float(baseline_sc["loss_usd"]))
+
+    d_ratio = (float(disp_sc["mit_deaths_num"]) / max(1.0, float(baseline_sc["mit_deaths_num"]))) if is_adapted else 1.0
+    l_ratio = (float(disp_sc["loss_usd"]) / max(1.0, float(baseline_sc["loss_usd"]))) if is_adapted else 1.0
+
+    spread_table = {
+        "txx": f"{max(0.0, txx_lo - cool_shift):.1f}–{max(0.0, txx_hi - cool_shift):.1f} °C",
+        "tx5d": f"{max(0.0, tx5d_lo - cool_shift):.1f}–{max(0.0, tx5d_hi - cool_shift):.1f} °C",
+        "wbt": f"{min(35.0, max(0.0, wbt_lo - wbt_shift)):.1f}–{min(35.0, max(0.0, wbt_hi - wbt_shift)):.1f} °C",
+        "hw": f"{round(max(0.0, hw_lo - hw_shift)):,}–{round(max(0.0, hw_hi - hw_shift)):,}",
+        "deaths": f"{round(max(0.0, d_lo * d_ratio)):,}–{round(max(0.0, d_hi * d_ratio)):,}",
+        "loss": f"{_fmt_usd_short(max(0.0, l_lo * l_ratio))}–{_fmt_usd_short(max(0.0, l_hi * l_ratio))}",
     }
 
     mort_audit, econ_audit, wb_audit = _format_audit_tables(
@@ -1010,7 +1048,7 @@ async def generate_dossier_pdf(
             else f"Maximum physically feasible local adaptation (+{max_c}% canopy, +{max_r}% cool roofs) avoids "
             f"{max_sc['saved_deaths']} deaths/yr and {max_sc['saved_loss_short']}/yr in screening mode. "
         )
-        + f"Input data quality is {confidence['input_data_quality'].lower()}, paired with a {n_models}-model CMIP6 HighResMIP subset."
+        + f"Input data quality is {confidence['input_data_quality'].lower()}, paired with {n_models}/{ens_total} active CMIP6 HighResMIP models."
     )
 
     key_findings = [
@@ -1027,7 +1065,7 @@ async def generate_dossier_pdf(
             f"({active_sc['loss_pct_change']})."
             if is_adapted
             else f"Baseline screening burden and ceiling: Unmitigated {year} estimates stand at {baseline_sc['deaths']} deaths/yr "
-            f"({baseline_sc['deaths_range']}, exploratory ±15% band) and {baseline_sc['loss_short']}/yr ({baseline_sc['econ_range']}, ±8% band). "
+            f"(ensemble P10–P90: {spread_table['deaths']}) and {baseline_sc['loss_short']}/yr (P10–P90: {spread_table['loss']}). "
             f"Local feasibility caps permit up to {max_sc['cooling_display']} dry-bulb cooling."
         ),
         (
@@ -1220,6 +1258,7 @@ async def generate_dossier_pdf(
         "active_canopy_pct": eff_c,
         "active_albedo_pct": eff_r,
         "confidence": confidence,
+        "spread_table": spread_table,
         "base": baseline_sc,
         "active": active_sc,
         "disp": disp_sc,
@@ -1265,8 +1304,10 @@ async def generate_dossier_pdf(
             years_list,
             [float(r.get("peak_txx_c") or r.get("peak_tx5d_c") or 0) for r in projections],
             [float(comp_map[y].get("peak_txx_c") or comp_map[y].get("peak_tx5d_c") or 0) if y in comp_map else None for y in years_list],
-            f"{ssp} (active)",
+            f"{ssp} (P50 median)",
             f"{comp_ssp} (comparison)",
+            low_pts=[float(r["txx_low"]) if isinstance(r.get("txx_low"), (int, float)) else None for r in projections],
+            high_pts=[float(r["txx_high"]) if isinstance(r.get("txx_high"), (int, float)) else None for r in projections],
         ),
         "wbt_ladder_svg": render_wbt_ladder_svg(
             years_list,
@@ -1274,6 +1315,8 @@ async def generate_dossier_pdf(
             [float(comp_map[y].get("wbt_max_c") or 0) if y in comp_map else None for y in years_list],
             f"{ssp} wet-bulb",
             f"{comp_ssp} wet-bulb",
+            low_pts=[float(r["wbt_low"]) if isinstance(r.get("wbt_low"), (int, float)) else None for r in projections],
+            high_pts=[float(r["wbt_high"]) if isinstance(r.get("wbt_high"), (int, float)) else None for r in projections],
         ),
         "mortality_bars_svg": render_mortality_bars_svg(
             years_list,

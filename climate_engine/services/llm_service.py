@@ -819,7 +819,7 @@ def build_deterministic_analyst_brief(payload: Dict[str, Any]) -> Dict[str, str]
         f"{scope_prefix} {'E' if (c_off > 0 or a_off > 0) else 'e'}conomic totals capture direct labor productivity "
         f"and reduced-form macroeconomic drag only (excluding insured infrastructure damage and public healthcare outlays). "
         f"Cooling offsets are city-scale area-averaged estimates rather than localized street-level shade or land-surface temperature (LST). "
-        f"Data lineage: EC JRC GHS-UCDB R2024A, Copernicus ERA5 & ERA5-HEAT, CMIP6 2-model mean via Open-Meteo, "
+        f"Data lineage: EC JRC GHS-UCDB R2024A, Copernicus ERA5 & ERA5-HEAT, CMIP6 7-model HighResMIP ensemble via Open-Meteo, "
         f"WRI Aqueduct 4.0, OpenStreetMap (OSM), UN WPP 2022, WHO, and World Bank."
     )
 

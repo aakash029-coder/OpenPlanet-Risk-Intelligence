@@ -37,7 +37,7 @@
         <div><strong>Engine: </strong><span style="display:inline-block;width:3.5pt;"></span><span class="nowrap">{{ engine_version }}</span></div>
       </div>
       <div>
-        <strong>Dataset Baseline:</strong> EC JRC GHS-UCDB R2024A &middot; Copernicus ERA5 (2011–2020) &middot; CMIP6 HighResMIP (MRI-AGCM3-2-S, MPI-ESM1-2-XR) &middot; World Bank WDI &middot; WRI Aqueduct 4.0.<br />
+        <strong>Dataset Baseline:</strong> EC JRC GHS-UCDB R2024A &middot; Copernicus ERA5 (2011–2020) &middot; CMIP6 HighResMIP (7 GCMs, {{ confidence.n_models }}/{{ confidence.ensemble_total }} active) &middot; World Bank WDI &middot; WRI Aqueduct 4.0.<br />
         <em>Screening-proxy notice:</em> Outputs are macro-scale directional estimates for urban research and planning. They do not constitute certified weather forecasts, engineering specifications, actuarial ratings, or medical advice.
       </div>
     </div>
@@ -51,16 +51,16 @@
   <p class="abstract-body">{{ abstract_paragraph }}</p>
 
   <p class="table-caption">
-    <strong>Table 1.</strong> Headline climate-risk indicators for {{ short_city }}, {{ country_name }} ({{ ssp }}, {{ year }}). Screening bands (±15% mortality, ±8% economic, ±18% heatwave days) are flat planning assumptions distinct from CMIP6 2-model climate spread.
+    <strong>Table 1.</strong> Headline climate-risk indicators for {{ short_city }}, {{ country_name }} ({{ ssp }}, {{ year }}). Low–high ranges reflect true CMIP6 HighResMIP inter-model ensemble spread (P10–P90, {{ confidence.n_models }}/{{ confidence.ensemble_total }} active GCMs) propagated through mortality and economic equations; structural parameter uncertainty remains separate.
   </p>
   <table class="booktabs avoid-break">
     <thead>
       <tr>
         <th style="width:31%;">Indicator</th>
-        <th class="num" style="width:17%;">Baseline (0/0)</th>
-        {% if is_adapted %}<th class="num" style="width:17%;">Active Adapted</th>{% endif %}
-        <th class="num" style="width:20%;">Screening Band</th>
-        <th style="width:{% if is_adapted %}15%{% else %}32%{% endif %};">Units / Basis</th>
+        <th class="num" style="width:16%;">Baseline (0/0)</th>
+        {% if is_adapted %}<th class="num" style="width:16%;">Active Adapted</th>{% endif %}
+        <th class="num" style="width:22%;">Ensemble Spread (P10–P90)</th>
+        <th style="width:{% if is_adapted %}15%{% else %}31%{% endif %};">Units / Basis</th>
       </tr>
     </thead>
     <tbody>
@@ -68,48 +68,48 @@
         <td>Peak annual daily max (TXx)</td>
         <td class="num">{{ base.peak_txx }}</td>
         {% if is_adapted %}<td class="num">{{ active.peak_txx }}</td>{% endif %}
-        <td class="num">±0.8 °C</td>
-        <td>ETCCDI TXx (assumed band)</td>
+        <td class="num">{{ spread_table.txx }}</td>
+        <td>ETCCDI TXx (P50 median)</td>
       </tr>
       <tr>
         <td>Peak 5-day max mean (Tx5d)</td>
         <td class="num">{{ base.peak_tx5d }}</td>
         {% if is_adapted %}<td class="num">{{ active.peak_tx5d }}</td>{% endif %}
-        <td class="num">±0.8 °C</td>
+        <td class="num">{{ spread_table.tx5d }}</td>
         <td>5-day consecutive max</td>
       </tr>
       <tr>
         <td>Peak wet-bulb temperature (WBT)</td>
         <td class="num">{{ base.wbt }}</td>
         {% if is_adapted %}<td class="num">{{ active.wbt }}</td>{% endif %}
-        <td class="num">Cap 35.0 °C</td>
+        <td class="num">{{ spread_table.wbt }}</td>
         <td>{{ wbt_tier.tier }}</td>
       </tr>
       <tr>
         <td>Heatwave days (&gt; ERA5 P95)</td>
         <td class="num">{{ base.hw_days }}</td>
         {% if is_adapted %}<td class="num">{{ active.hw_days }}</td>{% endif %}
-        <td class="num">±18%</td>
+        <td class="num">{{ spread_table.hw }}</td>
         <td>Days/yr above {{ era5_p95_str }}</td>
       </tr>
       <tr>
         <td>Heatwave-attributable mortality <em>(screening)</em></td>
         <td class="num">{{ base.deaths }}</td>
         {% if is_adapted %}<td class="num">{{ active.deaths }}</td>{% endif %}
-        <td class="num">{{ disp.deaths_range }}</td>
-        <td>Exploratory deaths/yr (±15% band)</td>
+        <td class="num">{{ spread_table.deaths }}</td>
+        <td>Exploratory deaths/yr</td>
       </tr>
       <tr>
         <td>Direct labor &amp; macro economic loss</td>
         <td class="num">{{ base.loss_short }}</td>
         {% if is_adapted %}<td class="num">{{ active.loss_short }}</td>{% endif %}
-        <td class="num">{{ disp.econ_range }}</td>
-        <td>USD/yr (±8% band)</td>
+        <td class="num">{{ spread_table.loss }}</td>
+        <td>USD/yr (P10–P90 climate)</td>
       </tr>
     </tbody>
   </table>
   <p class="note">
-    <strong>Confidence disclosure.</strong> Input Data Quality is rated <em>{{ confidence.input_data_quality }}</em> ({{ confidence.input_note }}). Climate Model Ensemble Spread is rated <em>{{ confidence.ensemble_label }}</em>; because only two HighResMIP models are paired, overall confidence is not classified as High.
+    <strong>Confidence disclosure.</strong> Input Data Quality is rated <em>{{ confidence.input_data_quality }}</em> ({{ confidence.input_note }}). Climate Model Ensemble Spread is rated <em>{{ confidence.ensemble_label }}</em>; reported P10–P90 ranges capture inter-GCM forcing variance, distinct from structural health/economic parameter uncertainty.
   </p>
 
   <h2 class="subsec">1.1 Principal Findings</h2>
@@ -160,7 +160,7 @@
       {% if utci_summary %}
         <tr><td>ERA5-HEAT UTCI &gt; 32 °C</td><td>{{ utci_summary }}</td><td>Di Napoli et al. (2020)</td><td>City-Specific</td></tr>
       {% endif %}
-      <tr><td>Forward Heat Projections</td><td><span class="nowrap">{{ confidence.n_models }}-model HighResMIP</span></td><td>MRI-AGCM3-2-S / MPI-ESM1-2-XR</td><td>Modelled</td></tr>
+      <tr><td>Forward Heat Projections</td><td><span class="nowrap">{{ confidence.n_models }}/{{ confidence.ensemble_total }} HighResMIP</span></td><td>CMIP6 7-model ensemble (P50 / P10–P90)</td><td>Modelled</td></tr>
     </tbody>
   </table>
   <p class="note">
@@ -185,7 +185,7 @@
 
   <h1 class="sec">4. Future Climate Projections (2030–2050)</h1>
   <p class="prose">
-    Forward projections employ the paired CMIP6 HighResMIP two-model subset (MRI-AGCM3-2-S and MPI-ESM1-2-XR). Because HighResMIP runs near SSP5-8.5 forcing, SSP2-4.5 deltas are pattern-scaled relative to 2011–2020 by the global warming ratio:
+    Forward projections employ the 7-model CMIP6 HighResMIP multi-model ensemble (CMCC-CM2-VHR4, FGOALS-f3-H, HiRAM-SIT-HR, MRI-AGCM3-2-S, EC-Earth3P-HR, MPI-ESM1-2-XR, NICAM16-8S; {{ confidence.n_models }}/{{ confidence.ensemble_total }} active). Headline trajectories report the ensemble median (P50), with shaded P10–P90 inter-model spread. Because HighResMIP runs near SSP5-8.5 forcing, SSP2-4.5 deltas are pattern-scaled relative to 2011–2020:
   </p>
   <div class="eq-row">
     <div class="eq-main">Δ<i>T</i><sub class="rm">SSP</sub>(<i>y</i>) = Δ<i>T</i><sub class="rm">HighResMIP</sub>(<i>y</i>) · (Δ<i>T</i><sub class="rm">global,SSP</sub> / Δ<i>T</i><sub class="rm">global,SSP5-8.5</sub>)</div>
@@ -195,7 +195,7 @@
   <div class="figure">
     {{ dual_ssp_svg | safe }}
     <p class="caption">
-      <strong>Figure 3.</strong> Projected peak annual daily maximum temperature (TXx) under {{ ssp }} (solid blue) and {{ comp_ssp }} (dashed crimson) across 2030–2050. Values denote unmitigated baseline forcing relative to ERA5 2011–2020.
+      <strong>Figure 3.</strong> Projected peak annual daily maximum temperature (TXx) ensemble median (P50) under {{ ssp }} (solid blue, shaded P10–P90 inter-model spread) and {{ comp_ssp }} (dashed crimson) across 2030–2050 relative to ERA5 2011–2020.
     </p>
   </div>
 
@@ -308,7 +308,7 @@
   <div class="figure">
     {{ wbt_ladder_svg | safe }}
     <p class="caption">
-      <strong>Figure 5.</strong> Projected peak wet-bulb temperature under {{ ssp }} and {{ comp_ssp }} relative to operational labor-stress (28 °C), empirical uncompensable (31 °C, Vecellio et al. 2022), and theoretical survivability (35 °C, Sherwood &amp; Huber 2010) thresholds.
+      <strong>Figure 5.</strong> Projected peak wet-bulb temperature under {{ ssp }} (with shaded P10–P90 inter-model spread) and {{ comp_ssp }} relative to operational labor-stress (28 °C), empirical uncompensable (31 °C, Vecellio et al. 2022), and theoretical survivability (35 °C, Sherwood &amp; Huber 2010) thresholds.
     </p>
   </div>
 

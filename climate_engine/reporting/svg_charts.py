@@ -179,11 +179,17 @@ def render_dual_ssp_svg(
     primary_label: str,
     comp_label: str,
     unit: str = "Peak annual daily maximum, TXx (°C)",
+    low_pts: Optional[list[Optional[float]]] = None,
+    high_pts: Optional[list[Optional[float]]] = None,
     width: float = COL_W,
     height: float = 158.0,
 ) -> str:
-    """Figure 3: Projected Peak TXx under SSP2-4.5 vs SSP5-8.5 (collision-free labels)."""
-    all_v = [float(v) for v in (*primary_pts, *comp_pts) if isinstance(v, (int, float))]
+    """Figure 3: Projected Peak TXx under SSP2-4.5 vs SSP5-8.5 with P10–P90 spread ribbon."""
+    all_v = [
+        float(v)
+        for v in (*primary_pts, *comp_pts, *(low_pts or ()), *(high_pts or ()))
+        if isinstance(v, (int, float))
+    ]
     if not years or not all_v:
         return ""
 
@@ -229,6 +235,13 @@ def render_dual_ssp_svg(
             parts.append(f'<text x="{x:.1f}" y="{ly:.1f}" font-size="8.2" font-family="\'STIX Two Text\',serif" font-weight="600" fill="{color}" text-anchor="middle">{v:.1f}°C</text>')
 
     has_comp = any(isinstance(v, (int, float)) for v in comp_pts)
+    # Subtle shaded P10–P90 inter-model spread ribbon around primary SSP curve
+    if low_pts and high_pts:
+        up_poly = [(x_of(i), y_of(v)) for i, v in enumerate(high_pts) if isinstance(v, (int, float))]
+        lo_poly = [(x_of(i), y_of(v)) for i, v in enumerate(low_pts) if isinstance(v, (int, float))]
+        if len(up_poly) >= 2 and len(lo_poly) >= 2:
+            ribbon = " ".join(f"{x:.1f},{y:.1f}" for x, y in (*up_poly, *reversed(lo_poly)))
+            parts.append(f'<polygon points="{ribbon}" fill="{BLUE}" opacity="0.14"/>')
     draw_series(primary_pts, BLUE, False, False)
     if has_comp:
         draw_series(comp_pts, CRIMSON, True, True)
@@ -248,11 +261,17 @@ def render_wbt_ladder_svg(
     comp_wbt: list[Optional[float]],
     primary_label: str,
     comp_label: str,
+    low_pts: Optional[list[Optional[float]]] = None,
+    high_pts: Optional[list[Optional[float]]] = None,
     width: float = COL_W,
     height: float = 172.0,
 ) -> str:
-    """Figure 5: Peak wet-bulb vs physiological limits (>=2.5°C bottom axis padding)."""
-    all_v = [float(v) for v in (*primary_wbt, *comp_wbt) if isinstance(v, (int, float))]
+    """Figure 5: Peak wet-bulb vs physiological limits with P10–P90 uncertainty ribbon."""
+    all_v = [
+        float(v)
+        for v in (*primary_wbt, *comp_wbt, *(low_pts or ()), *(high_pts or ()))
+        if isinstance(v, (int, float))
+    ]
     if not years or not all_v:
         return ""
 
@@ -310,6 +329,12 @@ def render_wbt_ladder_svg(
             parts.append(f'<text x="{x:.1f}" y="{ly:.1f}" font-size="8" font-family="\'STIX Two Text\',serif" font-weight="600" fill="{color}" text-anchor="middle">{v:.1f}°</text>')
 
     has_comp = any(isinstance(v, (int, float)) for v in comp_wbt)
+    if low_pts and high_pts:
+        up_poly = [(x_of(i), y_of(v)) for i, v in enumerate(high_pts) if isinstance(v, (int, float))]
+        lo_poly = [(x_of(i), y_of(v)) for i, v in enumerate(low_pts) if isinstance(v, (int, float))]
+        if len(up_poly) >= 2 and len(lo_poly) >= 2:
+            ribbon = " ".join(f"{x:.1f},{y:.1f}" for x, y in (*up_poly, *reversed(lo_poly)))
+            parts.append(f'<polygon points="{ribbon}" fill="{BLUE}" opacity="0.14"/>')
     draw_curve(primary_wbt, BLUE, False, False)
     if has_comp:
         draw_curve(comp_wbt, CRIMSON, True, True)
