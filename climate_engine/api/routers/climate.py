@@ -12,12 +12,62 @@ from fastapi.routing import APIRouter
 from climate_engine.api._helpers import _data_unavailable
 from climate_engine.api.compute import compute_city_projection
 from climate_engine.api.errors import ScientificDataUnavailableError
+from climate_engine.api.physics.hex_grid import get_city_hexagons
+from climate_engine.api.physics.uhi_field import fetch_dem_elevation_grid
 from climate_engine.api.schemas import ClimateRiskRequest
 from climate_engine.api.security import get_rate_limit_string, limiter
 from climate_engine.services.socioeconomic.ucdb_store import get_ucdb_store
+from climate_engine.services.worldcover_service import get_or_build_worldcover_h3
 
 router = APIRouter()
 _rate_limit = get_rate_limit_string()
+
+
+@router.get("/api/spatial-grid", tags=["Spatial"])
+@limiter.limit(_rate_limit)
+async def get_spatial_grid(
+    request: Request,
+    response: Response,
+    city: str,
+    lat: float,
+    lng: float,
+    res: int = 8,
+):
+    """Return cached water-masked, ESA WorldCover 10m land-cover-scored H3 cells."""
+    if not city.strip() or not (-90.0 <= lat <= 90.0) or not (-180.0 <= lng <= 180.0):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="Provide valid city, lat [-90,90], and lng [-180,180].",
+        )
+    safe_res = max(6, min(9, int(res)))
+    hex_cov = await get_city_hexagons(city.strip(), safe_res, center_lat=lat, center_lng=lng)
+    hex_ids = list(hex_cov.hexagons)
+    if not hex_ids:
+        return {"res": safe_res, "cells": [], "source": "unavailable"}
+
+    import h3
+    coords = [h3.cell_to_latlng(hx) for hx in hex_ids]
+    lats = [c[0] for c in coords]
+    lngs = [c[1] for c in coords]
+    dem_pts, has_dem = await fetch_dem_elevation_grid(min(lats), min(lngs), max(lats), max(lngs))
+    wc = await get_or_build_worldcover_h3(
+        city_name=city.strip(),
+        lat=hex_cov.center_lat,
+        lng=hex_cov.center_lng,
+        hex_ids=hex_ids,
+        res=hex_cov.resolution_used,
+        dem_points=dem_pts if has_dem else None,
+    )
+    response.headers["Cache-Control"] = "public, max-age=86400"
+    if wc is None:
+        return {"res": hex_cov.resolution_used, "cells": [], "source": "fallback_unavailable"}
+    return {
+        "res": wc.res,
+        "cells": [[hx, round(u, 3)] for hx, u in wc.cells],
+        "source": wc.source,
+        "water_masked_count": wc.water_masked_count,
+        "from_cache": wc.from_cache,
+    }
 
 
 @router.post("/api/climate-risk", tags=["Simulation"])

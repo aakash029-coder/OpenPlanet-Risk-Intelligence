@@ -275,7 +275,7 @@
     </div>
     <div class="legend-bar">{{ thermal_legend_svg | safe }}</div>
     <p class="caption">
-      <strong>Figure 4.</strong> Five equal-interval intra-city Peak TXx risk classes ({{ year }}, {{ ssp }}{% if is_adapted %}, active adaptation −{{ active.cooling_c_str }} °C applied{% endif %}; domain {{ thermal_domain_str }}) over {{ short_city }}, {{ country_name }}. Anchored to Table 1 Peak TXx; modelled morphological &amp; topographic UHI gradient (polygon interiority + DEM elevation, not street-level LST). Basemap: OpenStreetMap contributors (ODbL 1.0); grid: Uber H3 (Apache-2.0).
+      <strong>Figure 4.</strong> Five equal-interval intra-city Peak TXx risk classes ({{ year }}, {{ ssp }}{% if is_adapted %}, active adaptation −{{ active.cooling_c_str }} °C applied{% endif %}; domain {{ thermal_domain_str }}) over {{ short_city }}, {{ country_name }}. Anchored to Table 1 Peak TXx; modelled UHI weighted by ESA WorldCover 10 m land cover &amp; DEM elevation (permanent water masked; not direct satellite LST). Basemap: OpenStreetMap contributors (ODbL 1.0); land cover: ESA WorldCover 2021 v200 (CC BY 4.0); grid: Uber H3 (Apache-2.0).
     </p>
   </div>
 
@@ -291,7 +291,7 @@
       <tr><td>H3 Grid Level</td><td>{{ h3_resolution_label }} (adaptive r7/r8/r9 by urban footprint)</td></tr>
       <tr><td>Rendered Cell Count</td><td>{{ h3_cell_count_str }}</td></tr>
       <tr><td>Coordinate Reference System</td><td>WGS84 (EPSG:4326) · RFC 7946 GeoJSON</td></tr>
-      <tr><td>Surface UHI Intensity</td><td>{{ uhi_str }} (morphological + DEM elevation gradient, Oke 1973/1982)</td></tr>
+      <tr><td>Surface UHI Intensity</td><td>{{ uhi_str }} (ESA WorldCover 10 m + DEM elevation; water masked)</td></tr>
       <tr><td>Thermal Color Scale</td><td>5 discrete equal-interval classes (#CFEAE2 → #B52B38), domain {{ thermal_domain_str }}</td></tr>
     </tbody>
   </table>

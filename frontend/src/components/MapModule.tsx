@@ -986,7 +986,7 @@ const MapModule = React.memo(function MapModule({
           </summary>
           <div className="px-4 pb-4 space-y-2 border-t border-white/[0.06] pt-3 text-[11px] font-sans text-[#8B95A5] leading-relaxed">
             <p>
-              <strong className="text-[#CBD5E1]">H3 &amp; Coordinate Metadata:</strong> Coordinates {selectedCity?.lat?.toFixed(4) ?? '—'}, {selectedCity?.lng?.toFixed(4) ?? '—'} · Modelled morphological &amp; topographic UHI gradient (polygon interiority + DEM elevation, not street-level LST) on dynamic H3 lattice (r7/r8/r9 by city footprint), calibrated to Copernicus ERA5 (0.25°) &amp; CMIP6 7-model HighResMIP ensemble.
+              <strong className="text-[#CBD5E1]">H3 &amp; Coordinate Metadata:</strong> Coordinates {selectedCity?.lat?.toFixed(4) ?? '—'}, {selectedCity?.lng?.toFixed(4) ?? '—'} · Modelled UHI weighted by ESA WorldCover 10 m land cover &amp; DEM elevation (permanent water masked; not direct satellite LST) on dynamic H3 lattice (r7/r8/r9 by city footprint), calibrated to Copernicus ERA5 (0.25°) &amp; CMIP6 7-model HighResMIP ensemble.
             </p>
             <p>
               <strong className="text-[#CBD5E1]">Decadal Masking Note:</strong> 10-year ERA5 daytime maxima can exhibit short-term regional variability (aerosols, irrigation, ENSO/NAO) before forced radiative warming accelerates post-2030.

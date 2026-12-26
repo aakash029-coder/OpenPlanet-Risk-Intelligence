@@ -1,0 +1,832 @@
+"""
+climate_engine/services/worldcover_service.py — ESA WorldCover 10m (2021, v200) COG Reader.
+
+Zero-GDAL, zero-API-key, low-bandwidth HTTP Range reader for the public AWS Open Data
+Cloud-Optimized GeoTIFF bucket (CC BY 4.0):
+  https://esa-worldcover.s3.eu-central-1.amazonaws.com/v200/2021/map/ESA_WorldCover_10m_2021_v200_{TILE}_Map.tif
+
+Uses Python stdlib `struct` + `zlib` + `numpy` + `httpx` because ESA WorldCover 2021
+v200 COGs use DEFLATE compression (tag 259=8) with predictor=1 and 1024x1024 internal
+tiles across 7 built-in overview levels (IFD 0..6: 36000x36000 down to 562x562).
+
+Capabilities:
+  1. Exact 3°x3° tile math across all 4 hemispheres (HTTP 404 ocean tiles = pure water).
+  2. Overview-aware byte-range window reads (~30-80 m spacing, <= 512x512 px, <150 KB).
+  3. Strict permanent-water masking (Class 80 river/lake/sea + Class 0 NoData).
+  4. Real land-cover surface thermal index (Built-up vs Tree/Park vs Bare vs Veg +
+     1-ring urban-fabric smoothing + water-edge breeze cooling + DEM lapse rate).
+  5. Compact Cloudflare R2 + local disk cache (`cache/worldcover_h3_v1/{city}_r{res}.json.gz`).
+  6. Graceful offline/timeout fallback (never raises into API callers).
+"""
+from __future__ import annotations
+
+import asyncio
+import gzip
+import hashlib
+import json
+import logging
+import math
+import os
+import re
+import struct
+import zlib
+from collections import OrderedDict
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, Optional
+
+import h3
+import httpx
+import numpy as np
+
+from climate_engine.services.r2_cache import (
+    is_r2_read_enabled,
+    is_r2_write_enabled,
+    r2_get_json,
+    r2_schedule_put,
+)
+
+logger = logging.getLogger(__name__)
+
+WORLDCOVER_BASE_URL = "https://esa-worldcover.s3.eu-central-1.amazonaws.com/v200/2021/map"
+WORLDCOVER_SOURCE_TAG = "esa_worldcover_10m_2021_v200"
+
+_CACHE_DIR = Path(os.environ.get("OPENPLANET_WORLDCOVER_CACHE_DIR", "/tmp/worldcover_cache"))
+_HEADER_BYTES = 32768
+_MAX_WINDOW_PX = 512
+_HTTP_TIMEOUT_S = 4.0
+_LAPSE_RATE_C_PER_M = 0.0065
+_MAX_TOPO_COOL_C = 2.4
+
+_HDR_MEM_CACHE: "OrderedDict[str, dict[str, Any]]" = OrderedDict()
+_TILE_MEM_CACHE: "OrderedDict[str, np.ndarray]" = OrderedDict()
+_GRID_MEM_CACHE: "OrderedDict[str, dict[str, Any]]" = OrderedDict()
+_MEM_CACHE_MAX = 128
+
+# ESA WorldCover 10m v200 discrete class codes
+_CLASS_NODATA = 0
+_CLASS_TREE = 10
+_CLASS_SHRUB = 20
+_CLASS_GRASS = 30
+_CLASS_CROP = 40
+_CLASS_BUILT = 50
+_CLASS_BARE = 60
+_CLASS_WATER = 80
+_CLASS_WETLAND = 90
+_CLASS_MANGROVE = 95
+
+_TIFF_TYPE_SIZES = {1: 1, 2: 1, 3: 2, 4: 4, 5: 8, 12: 8, 16: 8}
+_TIFF_TYPE_FMTS = {1: "B", 3: "H", 4: "I", 12: "d", 16: "Q"}
+
+
+@dataclass(frozen=True)
+class CogOverview:
+    index: int
+    width: int
+    height: int
+    tile_w: int
+    tile_h: int
+    compression: int
+    predictor: int
+    tile_offsets: tuple[int, ...]
+    tile_byte_counts: tuple[int, ...]
+
+    @property
+    def tiles_across(self) -> int:
+        return (self.width + self.tile_w - 1) // self.tile_w
+
+
+@dataclass(frozen=True)
+class CogHeader:
+    tile_id: str
+    origin_lng: float
+    origin_lat: float
+    span_lng: float
+    span_lat: float
+    overviews: tuple[CogOverview, ...]
+
+
+@dataclass
+class WorldCoverGridResult:
+    cells: list[tuple[str, float]]  # [(h3_id, u_norm in [0, 1]), ...]
+    res: int
+    source: str
+    water_masked_count: int = 0
+    kept_count: int = 0
+    water_edge_cells: int = 0
+    from_cache: bool = False
+
+
+# ── Exact 3°×3° Tile Math ─────────────────────────────────────────────────────
+
+def tile_bounds(lat_tile: int, lng_tile: int) -> tuple[float, float, float, float]:
+    """Return (min_lat, min_lng, max_lat, max_lng) for a 3°×3° lower-left corner."""
+    return (float(lat_tile), float(lng_tile), float(lat_tile + 3), float(lng_tile + 3))
+
+
+def tile_id_for_latlng(lat: float, lng: float) -> str:
+    """
+    Snap (lat, lng) to its ESA WorldCover 3°×3° lower-left corner tile ID.
+    Examples:
+      (55.7558, 37.6173)  -> 'N54E036'
+      (19.0760, 72.8777)  -> 'N18E072'
+      (-36.8485, 174.763) -> 'S39E174'
+      (40.7128, -74.0060) -> 'N39W075'
+    """
+    lat_c = max(-90.0, min(89.9999, float(lat)))
+    lng_c = max(-180.0, min(179.9999, float(lng)))
+    lat_tile = int(math.floor(lat_c / 3.0) * 3)
+    lng_tile = int(math.floor(lng_c / 3.0) * 3)
+    ns = "N" if lat_tile >= 0 else "S"
+    ew = "E" if lng_tile >= 0 else "W"
+    return f"{ns}{abs(lat_tile):02d}{ew}{abs(lng_tile):03d}"
+
+
+def tiles_for_bbox(
+    min_lat: float,
+    min_lng: float,
+    max_lat: float,
+    max_lng: float,
+) -> list[tuple[str, float, float, float, float]]:
+    """Return unique (tile_id, t_min_lat, t_min_lng, t_max_lat, t_max_lng) covering bbox."""
+    la0 = int(math.floor(max(-90.0, min_lat) / 3.0) * 3)
+    la1 = int(math.floor(min(89.9999, max_lat) / 3.0) * 3)
+    lo0 = int(math.floor(max(-180.0, min_lng) / 3.0) * 3)
+    lo1 = int(math.floor(min(179.9999, max_lng) / 3.0) * 3)
+    out: list[tuple[str, float, float, float, float]] = []
+    for lt in range(la0, la1 + 1, 3):
+        for lg in range(lo0, lo1 + 1, 3):
+            ns = "N" if lt >= 0 else "S"
+            ew = "E" if lg >= 0 else "W"
+            tid = f"{ns}{abs(lt):02d}{ew}{abs(lg):03d}"
+            out.append((tid, float(lt), float(lg), float(lt + 3), float(lg + 3)))
+    return out
+
+
+def tile_url(tid: str) -> str:
+    return f"{WORLDCOVER_BASE_URL}/ESA_WorldCover_10m_2021_v200_{tid}_Map.tif"
+
+
+def city_cache_key(city_name: str, lat: float, lng: float) -> str:
+    norm = re.sub(r"[^a-z0-9]+", "_", city_name.strip().lower()).strip("_")[:48] or "city"
+    digest = hashlib.sha256(f"{norm}|{lat:.3f}|{lng:.3f}".encode("utf-8")).hexdigest()[:10]
+    return f"{norm}_{digest}"
+
+
+# ── Pure-Python TIFF/COG Header & Tile Decoder ────────────────────────────────
+
+def _read_tag_values(buf: bytes, endian: str, typ: int, cnt: int, raw_field: int) -> list[Any]:
+    size = _TIFF_TYPE_SIZES.get(typ)
+    fmt = _TIFF_TYPE_FMTS.get(typ)
+    if size is None or fmt is None or cnt <= 0:
+        return []
+    total = size * cnt
+    if total <= 4:
+        data = struct.pack(endian + "I", raw_field)[:total]
+    else:
+        if raw_field + total > len(buf):
+            raise ValueError(f"TIFF tag array out of header bounds ({raw_field + total} > {len(buf)})")
+        data = buf[raw_field : raw_field + total]
+    return list(struct.unpack(endian + (fmt * cnt), data))
+
+
+def parse_cog_header(buf: bytes, tile_id: str, fallback_min_lng: float = 0.0, fallback_max_lat: float = 0.0) -> CogHeader:
+    """Parse classic TIFF/COG IFDs and geo-transform strictly from raw header bytes."""
+    if len(buf) < 16:
+        raise ValueError("TIFF header too short")
+    byte_order = buf[:2]
+    if byte_order == b"II":
+        endian = "<"
+    elif byte_order == b"MM":
+        endian = ">"
+    else:
+        raise ValueError(f"Invalid TIFF byte order: {byte_order!r}")
+
+    magic, first_ifd = struct.unpack(endian + "HI", buf[2:8])
+    if magic != 42:
+        raise ValueError(f"Unsupported TIFF magic (expected classic 42, got {magic})")
+
+    ifds: list[dict[int, tuple[int, int, int]]] = []
+    off = first_ifd
+    while off and len(ifds) < 12:
+        if off + 2 > len(buf):
+            raise ValueError(f"IFD offset {off} exceeds header length {len(buf)}")
+        cnt = struct.unpack(endian + "H", buf[off : off + 2])[0]
+        pos = off + 2
+        tags: dict[int, tuple[int, int, int]] = {}
+        for _ in range(cnt):
+            if pos + 12 > len(buf):
+                raise ValueError("Truncated IFD entry")
+            tag, typ, n_vals, raw_val = struct.unpack(endian + "HHII", buf[pos : pos + 12])
+            tags[tag] = (typ, n_vals, raw_val)
+            pos += 12
+        ifds.append(tags)
+        off = struct.unpack(endian + "I", buf[pos : pos + 4])[0] if pos + 4 <= len(buf) else 0
+
+    if not ifds:
+        raise ValueError("No IFDs found in COG")
+
+    # GeoTransform from IFD 0 (ModelPixelScaleTag 33550, ModelTiepointTag 33922)
+    origin_lng, origin_lat = float(fallback_min_lng), float(fallback_max_lat)
+    span_lng, span_lat = 3.0, 3.0
+    t0 = ifds[0]
+    w0 = int(_read_tag_values(buf, endian, *t0[256])[0]) if 256 in t0 else 36000
+    h0 = int(_read_tag_values(buf, endian, *t0[257])[0]) if 257 in t0 else 36000
+    if 33922 in t0:
+        tp = _read_tag_values(buf, endian, *t0[33922])
+        if len(tp) >= 6:
+            origin_lng = float(tp[3])
+            origin_lat = float(tp[4])
+    if 33550 in t0:
+        ps = _read_tag_values(buf, endian, *t0[33550])
+        if len(ps) >= 2 and ps[0] > 0 and ps[1] > 0:
+            span_lng = float(ps[0]) * w0
+            span_lat = float(ps[1]) * h0
+
+    overviews: list[CogOverview] = []
+    for idx, t in enumerate(ifds):
+        if not ({256, 257, 322, 323, 324, 325} <= set(t.keys())):
+            continue
+        w = int(_read_tag_values(buf, endian, *t[256])[0])
+        h = int(_read_tag_values(buf, endian, *t[257])[0])
+        tw = int(_read_tag_values(buf, endian, *t[322])[0])
+        th = int(_read_tag_values(buf, endian, *t[323])[0])
+        comp = int(_read_tag_values(buf, endian, *t[259])[0]) if 259 in t else 1
+        pred = int(_read_tag_values(buf, endian, *t[317])[0]) if 317 in t else 1
+        offs = tuple(int(v) for v in _read_tag_values(buf, endian, *t[324]))
+        bcnts = tuple(int(v) for v in _read_tag_values(buf, endian, *t[325]))
+        if comp in (1, 8) and pred == 1 and offs and len(offs) == len(bcnts):
+            overviews.append(
+                CogOverview(
+                    index=idx,
+                    width=w,
+                    height=h,
+                    tile_w=tw,
+                    tile_h=th,
+                    compression=comp,
+                    predictor=pred,
+                    tile_offsets=offs,
+                    tile_byte_counts=bcnts,
+                )
+            )
+
+    if not overviews:
+        raise ValueError("No supported DEFLATE/uncompressed tiled overviews in COG")
+
+    return CogHeader(
+        tile_id=tile_id,
+        origin_lng=origin_lng,
+        origin_lat=origin_lat,
+        span_lng=span_lng,
+        span_lat=span_lat,
+        overviews=tuple(overviews),
+    )
+
+
+def select_overview(
+    header: CogHeader,
+    min_lat: float,
+    min_lng: float,
+    max_lat: float,
+    max_lng: float,
+    max_window_px: int = _MAX_WINDOW_PX,
+) -> CogOverview:
+    """
+    Pick the finest internal overview whose city bounding-box window fits within
+    `max_window_px` (~30-80 m spacing for typical cities, minimal S3 byte transfer).
+    """
+    lat_frac = max(1e-4, (max_lat - min_lat) / max(1e-4, header.span_lat))
+    lng_frac = max(1e-4, (max_lng - min_lng) / max(1e-4, header.span_lng))
+    # Sort finest -> coarsest
+    ordered = sorted(header.overviews, key=lambda o: o.width, reverse=True)
+    # Prefer ~40m (width ~9000) or coarser over IFD 0/1 to keep S3 range reads fast (<150 KB)
+    for ov in ordered:
+        est_w = lng_frac * ov.width
+        est_h = lat_frac * ov.height
+        if ov.width <= 18000 and max(est_w, est_h) <= max_window_px:
+            return ov
+    return ordered[-1]
+
+
+def decode_tile_bytes(raw: bytes, ov: CogOverview) -> np.ndarray:
+    """Decompress a single uint8 TIFF tile into shape `(tile_h, tile_w)`."""
+    if ov.compression == 8:
+        data = zlib.decompress(raw)
+    elif ov.compression == 1:
+        data = raw
+    else:
+        raise ValueError(f"Unsupported TIFF compression: {ov.compression}")
+    expected = ov.tile_w * ov.tile_h
+    if len(data) < expected:
+        raise ValueError(f"Decoded tile too short: {len(data)} < {expected}")
+    return np.frombuffer(data[:expected], dtype=np.uint8).reshape((ov.tile_h, ov.tile_w))
+
+
+# ── Asynchronous S3 Range Fetching (with Mem + Disk Cache) ───────────────────
+
+async def _fetch_cog_header(
+    client: httpx.AsyncClient,
+    tid: str,
+    t_min_lat: float,
+    t_min_lng: float,
+) -> Optional[CogHeader]:
+    """Fetch and cache COG header bytes; returns None on HTTP 404 (ocean-only tile)."""
+    cached = _HDR_MEM_CACHE.get(tid)
+    if cached is not None:
+        _HDR_MEM_CACHE.move_to_end(tid)
+        return cached["header"]
+
+    hdr_path = _CACHE_DIR / f"hdr_{tid}.bin"
+    try:
+        if hdr_path.exists():
+            raw = hdr_path.read_bytes()
+            if raw == b"404":
+                _HDR_MEM_CACHE[tid] = {"header": None}
+                return None
+            hdr = parse_cog_header(raw, tid, fallback_min_lng=t_min_lng, fallback_max_lat=t_min_lat + 3.0)
+            _HDR_MEM_CACHE[tid] = {"header": hdr}
+            return hdr
+    except Exception:
+        pass
+
+    url = tile_url(tid)
+    resp = await client.get(url, headers={"Range": f"bytes=0-{_HEADER_BYTES - 1}"}, timeout=_HTTP_TIMEOUT_S)
+    if resp.status_code == 404:
+        _HDR_MEM_CACHE[tid] = {"header": None}
+        try:
+            _CACHE_DIR.mkdir(parents=True, exist_ok=True)
+            hdr_path.write_bytes(b"404")
+        except Exception:
+            pass
+        return None
+    if resp.status_code not in (200, 206):
+        raise httpx.HTTPStatusError(f"WorldCover header HTTP {resp.status_code}", request=resp.request, response=resp)
+
+    raw = resp.content
+    hdr = parse_cog_header(raw, tid, fallback_min_lng=t_min_lng, fallback_max_lat=t_min_lat + 3.0)
+    _HDR_MEM_CACHE[tid] = {"header": hdr}
+    if len(_HDR_MEM_CACHE) > _MEM_CACHE_MAX:
+        _HDR_MEM_CACHE.popitem(last=False)
+    try:
+        _CACHE_DIR.mkdir(parents=True, exist_ok=True)
+        hdr_path.write_bytes(raw)
+    except Exception:
+        pass
+    return hdr
+
+
+async def _fetch_single_cog_tile(
+    client: httpx.AsyncClient,
+    tid: str,
+    ov: CogOverview,
+    tx: int,
+    ty: int,
+) -> Optional[np.ndarray]:
+    tidx = ty * ov.tiles_across + tx
+    if tidx < 0 or tidx >= len(ov.tile_offsets):
+        return None
+    offset = ov.tile_offsets[tidx]
+    byte_cnt = ov.tile_byte_counts[tidx]
+    if byte_cnt <= 0:
+        return np.zeros((ov.tile_h, ov.tile_w), dtype=np.uint8)
+
+    key = f"{tid}_i{ov.index}_{tx}_{ty}"
+    mem = _TILE_MEM_CACHE.get(key)
+    if mem is not None:
+        _TILE_MEM_CACHE.move_to_end(key)
+        return mem
+
+    tile_path = _CACHE_DIR / f"tile_{key}.bin"
+    try:
+        if tile_path.exists():
+            arr = decode_tile_bytes(tile_path.read_bytes(), ov)
+            _TILE_MEM_CACHE[key] = arr
+            if len(_TILE_MEM_CACHE) > _MEM_CACHE_MAX:
+                _TILE_MEM_CACHE.popitem(last=False)
+            return arr
+    except Exception:
+        pass
+
+    url = tile_url(tid)
+    resp = await client.get(
+        url,
+        headers={"Range": f"bytes={offset}-{offset + byte_cnt - 1}"},
+        timeout=_HTTP_TIMEOUT_S,
+    )
+    if resp.status_code not in (200, 206):
+        raise httpx.HTTPStatusError(f"WorldCover tile HTTP {resp.status_code}", request=resp.request, response=resp)
+
+    raw = resp.content
+    arr = decode_tile_bytes(raw, ov)
+    _TILE_MEM_CACHE[key] = arr
+    if len(_TILE_MEM_CACHE) > _MEM_CACHE_MAX:
+        _TILE_MEM_CACHE.popitem(last=False)
+    try:
+        _CACHE_DIR.mkdir(parents=True, exist_ok=True)
+        tile_path.write_bytes(raw)
+    except Exception:
+        pass
+    return arr
+
+
+@dataclass
+class RasterPatch:
+    """In-memory subset of a WorldCover raster tile (or synthetic test raster)."""
+    data: np.ndarray  # shape (H, W), uint8 class codes
+    origin_lng: float
+    origin_lat: float
+    pixel_w_deg: float
+    pixel_h_deg: float
+
+    def sample_cell_pixels(self, hx: str) -> tuple[int, np.ndarray]:
+        """Return `(centroid_class, pixels_in_cell_footprint)` from this patch."""
+        c_lat, c_lng = h3.cell_to_latlng(hx)
+        boundary = h3.cell_to_boundary(hx)
+        b_lats = [p[0] for p in boundary]
+        b_lngs = [p[1] for p in boundary]
+        h, w = self.data.shape
+
+        col_c = int((c_lng - self.origin_lng) / self.pixel_w_deg)
+        row_c = int((self.origin_lat - c_lat) / self.pixel_h_deg)
+        c_cls = int(self.data[row_c, col_c]) if (0 <= row_c < h and 0 <= col_c < w) else -1
+
+        r0 = max(0, int(math.floor((self.origin_lat - max(b_lats)) / self.pixel_h_deg)))
+        r1 = min(h, int(math.ceil((self.origin_lat - min(b_lats)) / self.pixel_h_deg)))
+        c0 = max(0, int(math.floor((min(b_lngs) - self.origin_lng) / self.pixel_w_deg)))
+        c1 = min(w, int(math.ceil((max(b_lngs) - self.origin_lng) / self.pixel_w_deg)))
+        if r1 <= r0 or c1 <= c0:
+            if c_cls >= 0:
+                return c_cls, np.array([c_cls], dtype=np.uint8)
+            return -1, np.empty(0, dtype=np.uint8)
+
+        sub = self.data[r0:r1, c0:c1].ravel()
+        return c_cls, sub
+
+
+async def fetch_worldcover_patches_for_bbox(
+    min_lat: float,
+    min_lng: float,
+    max_lat: float,
+    max_lng: float,
+) -> Optional[list[RasterPatch]]:
+    """
+    Fetch minimal overview-window WorldCover patches spanning `[min_lat..max_lat, min_lng..max_lng]`.
+    Returns None on network failure / timeout (graceful offline fallback).
+    """
+    if os.environ.get("OPENPLANET_DISABLE_LIVE_WORLDCOVER") == "1":
+        return None
+
+    tile_specs = tiles_for_bbox(min_lat, min_lng, max_lat, max_lng)
+    if not tile_specs or len(tile_specs) > 4:
+        return None
+
+    patches: list[RasterPatch] = []
+    try:
+        async with httpx.AsyncClient(timeout=_HTTP_TIMEOUT_S, trust_env=False) as client:
+            for tid, t_min_lat, t_min_lng, t_max_lat, t_max_lng in tile_specs:
+                hdr = await _fetch_cog_header(client, tid, t_min_lat, t_min_lng)
+                if hdr is None:
+                    # HTTP 404 ocean-only tile -> represent as pure Class 0 NoData patch
+                    patches.append(
+                        RasterPatch(
+                            data=np.zeros((16, 16), dtype=np.uint8),
+                            origin_lng=t_min_lng,
+                            origin_lat=t_max_lat,
+                            pixel_w_deg=3.0 / 16.0,
+                            pixel_h_deg=3.0 / 16.0,
+                        )
+                    )
+                    continue
+
+                sub_min_lat = max(t_min_lat, min_lat)
+                sub_max_lat = min(t_max_lat, max_lat)
+                sub_min_lng = max(t_min_lng, min_lng)
+                sub_max_lng = min(t_max_lng, max_lng)
+                ov = select_overview(hdr, sub_min_lat, sub_min_lng, sub_max_lat, sub_max_lng)
+
+                pw_deg = hdr.span_lng / ov.width
+                ph_deg = hdr.span_lat / ov.height
+                px0 = max(0, int(math.floor((sub_min_lng - hdr.origin_lng) / pw_deg)))
+                px1 = min(ov.width, int(math.ceil((sub_max_lng - hdr.origin_lng) / pw_deg)) + 1)
+                py0 = max(0, int(math.floor((hdr.origin_lat - sub_max_lat) / ph_deg)))
+                py1 = min(ov.height, int(math.ceil((hdr.origin_lat - sub_min_lat) / ph_deg)) + 1)
+
+                tx0, tx1 = px0 // ov.tile_w, max(px0, px1 - 1) // ov.tile_w
+                ty0, ty1 = py0 // ov.tile_h, max(py0, py1 - 1) // ov.tile_h
+
+                coords = [(tx, ty) for ty in range(ty0, ty1 + 1) for tx in range(tx0, tx1 + 1)]
+                if len(coords) > 6:
+                    # Fallback one overview coarser if bbox somehow straddles too many tiles
+                    coarser = sorted(hdr.overviews, key=lambda o: o.width)
+                    ov = coarser[min(len(coarser) - 1, 2)]
+                    pw_deg = hdr.span_lng / ov.width
+                    ph_deg = hdr.span_lat / ov.height
+                    px0 = max(0, int(math.floor((sub_min_lng - hdr.origin_lng) / pw_deg)))
+                    px1 = min(ov.width, int(math.ceil((sub_max_lng - hdr.origin_lng) / pw_deg)) + 1)
+                    py0 = max(0, int(math.floor((hdr.origin_lat - sub_max_lat) / ph_deg)))
+                    py1 = min(ov.height, int(math.ceil((hdr.origin_lat - sub_min_lat) / ph_deg)) + 1)
+                    tx0, tx1 = px0 // ov.tile_w, max(px0, px1 - 1) // ov.tile_w
+                    ty0, ty1 = py0 // ov.tile_h, max(py0, py1 - 1) // ov.tile_h
+                    coords = [(tx, ty) for ty in range(ty0, ty1 + 1) for tx in range(tx0, tx1 + 1)]
+
+                tiles = await asyncio.gather(
+                    *[_fetch_single_cog_tile(client, tid, ov, tx, ty) for tx, ty in coords],
+                    return_exceptions=False,
+                )
+                for (tx, ty), arr in zip(coords, tiles):
+                    if arr is None:
+                        continue
+                    patches.append(
+                        RasterPatch(
+                            data=arr,
+                            origin_lng=hdr.origin_lng + tx * ov.tile_w * pw_deg,
+                            origin_lat=hdr.origin_lat - ty * ov.tile_h * ph_deg,
+                            pixel_w_deg=pw_deg,
+                            pixel_h_deg=ph_deg,
+                        )
+                    )
+    except Exception as exc:
+        logger.debug("[worldcover] S3 fetch fallback (%s)", exc)
+        return None
+
+    return patches if patches else None
+
+
+# ── Strict Permanent-Water Mask + Real Land-Cover Thermal Scoring ─────────────
+
+def _idw_elev(lat: float, lng: float, dem_pts: list[tuple[float, float, float]], cos_lat: float) -> float:
+    num = 0.0
+    den = 0.0
+    for s_lat, s_lng, s_el in dem_pts:
+        dy = lat - s_lat
+        dx = (lng - s_lng) * cos_lat
+        d2 = dx * dx + dy * dy
+        if d2 < 1e-10:
+            return s_el
+        w = 1.0 / d2
+        num += w * s_el
+        den += w
+    return num / den if den > 0.0 else 0.0
+
+
+def compute_worldcover_h3_scores(
+    hex_ids: list[str],
+    patches: list[RasterPatch],
+    *,
+    dem_points: Optional[list[tuple[float, float, float]]] = None,
+) -> Optional[WorldCoverGridResult]:
+    """
+    Pure, deterministic WorldCover water-masking & thermal scoring over candidate H3 cells.
+    Zero radial bullseye term and zero random/hash noise.
+    """
+    if not hex_ids or not patches:
+        return None
+
+    # Sample exact class fractions across every candidate H3 cell
+    cell_stats: list[dict[str, Any]] = []
+    for hx in hex_ids:
+        pix_parts: list[np.ndarray] = []
+        centroid_cls = -1
+        for p in patches:
+            cc, sub = p.sample_cell_pixels(hx)
+            if cc >= 0 and centroid_cls < 0:
+                centroid_cls = cc
+            if sub.size > 0:
+                pix_parts.append(sub)
+
+        if not pix_parts:
+            continue
+        pix = pix_parts[0] if len(pix_parts) == 1 else np.concatenate(pix_parts)
+        n = float(pix.size)
+        if n <= 0:
+            continue
+
+        water_frac = float(np.count_nonzero((pix == _CLASS_WATER) | (pix == _CLASS_NODATA))) / n
+        built_frac = float(np.count_nonzero(pix == _CLASS_BUILT)) / n
+        tree_frac = float(np.count_nonzero((pix == _CLASS_TREE) | (pix == _CLASS_MANGROVE))) / n
+        veg_frac = float(
+            np.count_nonzero(
+                (pix == _CLASS_SHRUB) | (pix == _CLASS_GRASS) | (pix == _CLASS_CROP) | (pix == _CLASS_WETLAND)
+            )
+        ) / n
+        bare_frac = float(np.count_nonzero(pix == _CLASS_BARE)) / n
+
+        drop_water = (water_frac >= 0.50) or (centroid_cls == _CLASS_WATER and water_frac >= 0.35)
+        cell_stats.append({
+            "hx": hx,
+            "water_frac": water_frac,
+            "built_frac": built_frac,
+            "tree_frac": tree_frac,
+            "veg_frac": veg_frac,
+            "bare_frac": bare_frac,
+            "centroid_cls": centroid_cls,
+            "drop_water": drop_water,
+        })
+
+    if not cell_stats:
+        return None
+
+    kept = [s for s in cell_stats if not s["drop_water"]]
+    dropped_water_ids = {s["hx"] for s in cell_stats if s["drop_water"]}
+
+    # Safety guard for tiny coastal/island cities: never return an empty grid
+    total_candidates = len(cell_stats)
+    if len(kept) < 10 or (total_candidates > 0 and len(kept) < 0.05 * total_candidates):
+        fallback_land = sorted(
+            (s for s in cell_stats if s["water_frac"] < 0.90),
+            key=lambda s: s["water_frac"],
+        )
+        if fallback_land:
+            kept = fallback_land[: max(10, len(kept))]
+            kept_ids = {s["hx"] for s in kept}
+            dropped_water_ids = {s["hx"] for s in cell_stats if s["hx"] not in kept_ids}
+
+    if not kept:
+        return None
+
+    # 1. Surface thermal index strictly from real ESA WorldCover 10m fractions
+    surf_heat: dict[str, float] = {}
+    for s in kept:
+        surf_heat[s["hx"]] = (
+            1.00 * s["built_frac"]
+            + 0.55 * s["bare_frac"]
+            + 0.15 * s["veg_frac"]
+            - 0.65 * s["tree_frac"]
+            - 0.35 * s["water_frac"]
+        )
+
+    kept_set = set(surf_heat.keys())
+
+    # 2. Neighborhood urban-fabric smoothing (1-ring H3 average, ~35% blend) + water-edge cooling
+    smoothed: dict[str, float] = {}
+    water_edge_count = 0
+    for hx, base_h in surf_heat.items():
+        nb_vals: list[float] = []
+        adj_water = False
+        try:
+            for nb in h3.grid_ring(hx, 1):
+                if nb in kept_set:
+                    nb_vals.append(surf_heat[nb])
+                elif nb in dropped_water_ids:
+                    adj_water = True
+        except Exception:
+            pass
+        nb_mean = (sum(nb_vals) / len(nb_vals)) if nb_vals else base_h
+        h_val = 0.65 * base_h + 0.35 * nb_mean
+        if adj_water:
+            h_val -= 0.12  # Subtle waterfront breeze cooling along rivers/coasts/lakes
+            water_edge_count += 1
+        smoothed[hx] = h_val
+
+    # 3. Optional real DEM elevation lapse-rate modulation (−0.65 °C / 100 m above P10 valley floor)
+    if dem_points and len(dem_points) >= 4:
+        coords = {hx: h3.cell_to_latlng(hx) for hx in kept_set}
+        mean_lat = sum(la for la, _ in coords.values()) / len(coords)
+        cos_lat = max(0.15, math.cos(math.radians(mean_lat)))
+        elevs = {hx: _idw_elev(la, lo, dem_points, cos_lat) for hx, (la, lo) in coords.items()}
+        sorted_e = sorted(elevs.values())
+        p10 = sorted_e[max(0, int(0.10 * (len(sorted_e) - 1)))]
+        for hx in kept_set:
+            dz = max(0.0, elevs[hx] - p10)
+            cool_c = min(_MAX_TOPO_COOL_C, dz * _LAPSE_RATE_C_PER_M)
+            # Scale relative to typical ~3°C urban UHI range
+            smoothed[hx] -= (cool_c / 3.0) * 0.55
+
+    # 4. Robust P2–P98 normalization to [0.0, 1.0] (zero radial bullseye, zero hash noise)
+    vals_sorted = sorted(smoothed.values())
+    if len(vals_sorted) >= 20:
+        p2 = vals_sorted[max(0, int(0.02 * (len(vals_sorted) - 1)))]
+        p98 = vals_sorted[min(len(vals_sorted) - 1, int(0.98 * (len(vals_sorted) - 1)))]
+    else:
+        p2, p98 = vals_sorted[0], vals_sorted[-1]
+    span = p98 - p2
+
+    cells_out: list[tuple[str, float]] = []
+    for hx in sorted(smoothed.keys()):
+        if span > 1e-6:
+            u_norm = max(0.0, min(1.0, (smoothed[hx] - p2) / span))
+        else:
+            u_norm = 0.5
+        cells_out.append((hx, round(u_norm, 3)))
+
+    res_used = h3.get_resolution(cells_out[0][0]) if cells_out else 8
+    return WorldCoverGridResult(
+        cells=cells_out,
+        res=res_used,
+        source=WORLDCOVER_SOURCE_TAG,
+        water_masked_count=len(dropped_water_ids),
+        kept_count=len(cells_out),
+        water_edge_cells=water_edge_count,
+        from_cache=False,
+    )
+
+
+# ── Compact Persistent Cache (Memory -> Disk -> R2 -> AWS S3 COG) ─────────────
+
+def _read_disk_grid_cache(cache_name: str) -> Optional[dict[str, Any]]:
+    path = _CACHE_DIR / f"{cache_name}.json.gz"
+    try:
+        if path.exists():
+            return json.loads(gzip.decompress(path.read_bytes()).decode("utf-8"))
+    except Exception:
+        pass
+    return None
+
+
+def _write_disk_grid_cache(cache_name: str, payload: dict[str, Any]) -> None:
+    try:
+        _CACHE_DIR.mkdir(parents=True, exist_ok=True)
+        gz = gzip.compress(json.dumps(payload, separators=(",", ":")).encode("utf-8"), compresslevel=6)
+        (_CACHE_DIR / f"{cache_name}.json.gz").write_bytes(gz)
+    except Exception:
+        pass
+
+
+async def get_or_build_worldcover_h3(
+    *,
+    city_name: str,
+    lat: float,
+    lng: float,
+    hex_ids: list[str],
+    res: int,
+    dem_points: Optional[list[tuple[float, float, float]]] = None,
+) -> Optional[WorldCoverGridResult]:
+    """
+    Resolve compact WorldCover H3 scores via:
+      1. Memory LRU
+      2. Local disk cache (/tmp/worldcover_cache)
+      3. Cloudflare R2 (`cache/worldcover_h3_v1/{city_key}_r{res}.json.gz`)
+      4. Live AWS Open Data S3 COG overview Range read
+    Returns None cleanly when offline or unavailable.
+    """
+    if not hex_ids:
+        return None
+    ckey = f"{city_cache_key(city_name, lat, lng)}_r{res}"
+    r2_key = f"cache/worldcover_h3_v1/{ckey}.json.gz"
+
+    # Tier 1: memory
+    mem = _GRID_MEM_CACHE.get(ckey)
+    if mem is not None:
+        _GRID_MEM_CACHE.move_to_end(ckey)
+        return WorldCoverGridResult(
+            cells=[(str(c[0]), float(c[1])) for c in mem["cells"]],
+            res=int(mem["res"]),
+            source=str(mem.get("source", WORLDCOVER_SOURCE_TAG)),
+            kept_count=len(mem["cells"]),
+            from_cache=True,
+        )
+
+    # Tier 2: local disk
+    disk = _read_disk_grid_cache(ckey)
+    if isinstance(disk, dict) and disk.get("cells"):
+        _GRID_MEM_CACHE[ckey] = disk
+        return WorldCoverGridResult(
+            cells=[(str(c[0]), float(c[1])) for c in disk["cells"]],
+            res=int(disk["res"]),
+            source=str(disk.get("source", WORLDCOVER_SOURCE_TAG)),
+            kept_count=len(disk["cells"]),
+            from_cache=True,
+        )
+
+    # Tier 3: Cloudflare R2
+    if is_r2_read_enabled():
+        r2_data = await r2_get_json(r2_key)
+        if isinstance(r2_data, dict) and r2_data.get("cells"):
+            _GRID_MEM_CACHE[ckey] = r2_data
+            _write_disk_grid_cache(ckey, r2_data)
+            return WorldCoverGridResult(
+                cells=[(str(c[0]), float(c[1])) for c in r2_data["cells"]],
+                res=int(r2_data["res"]),
+                source=str(r2_data.get("source", WORLDCOVER_SOURCE_TAG)),
+                kept_count=len(r2_data["cells"]),
+                from_cache=True,
+            )
+
+    # Tier 4: Live AWS S3 COG overview read
+    lats = [h3.cell_to_latlng(hx)[0] for hx in hex_ids]
+    lngs = [h3.cell_to_latlng(hx)[1] for hx in hex_ids]
+    patches = await fetch_worldcover_patches_for_bbox(min(lats), min(lngs), max(lats), max(lngs))
+    if not patches:
+        return None
+
+    result = compute_worldcover_h3_scores(hex_ids, patches, dem_points=dem_points)
+    if result is None or not result.cells:
+        return None
+
+    payload = {
+        "res": result.res,
+        "cells": [[hx, round(u, 3)] for hx, u in result.cells],
+        "source": WORLDCOVER_SOURCE_TAG,
+    }
+    _GRID_MEM_CACHE[ckey] = payload
+    if len(_GRID_MEM_CACHE) > _MEM_CACHE_MAX:
+        _GRID_MEM_CACHE.popitem(last=False)
+    _write_disk_grid_cache(ckey, payload)
+    if is_r2_write_enabled():
+        r2_schedule_put(r2_key, payload)
+
+    logger.info(
+        "[worldcover] '%s' r%d: kept=%d land cells, masked=%d water cells, edge=%d",
+        city_name, result.res, result.kept_count, result.water_masked_count, result.water_edge_cells,
+    )
+    return result

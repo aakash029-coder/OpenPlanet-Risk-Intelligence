@@ -252,7 +252,7 @@
       "num": "05",
       "title": "Urban Heat Island, H3 Spatial Decay & Adaptation Physics",
       "paragraphs": [
-        "Intra-city heat gradients map onto adaptive Uber H3 hexagonal grids (r7/r8/r9 scaled by urban footprint) clipped to OpenStreetMap administrative boundaries with coastal land-masking. Surface UHI intensity represents morphological/satellite surface delta (Oke 1973, 1982)—not 2 m weather-station air temperature delta—and is a city-scale modelled gradient, not street-level LST.",
+        "Intra-city heat gradients map onto adaptive Uber H3 hexagonal grids (r7/r8/r9 scaled by urban footprint) clipped to OpenStreetMap administrative boundaries and masked strictly against ESA WorldCover 10 m 2021 v200 permanent water (Class 80 rivers/lakes/coasts and Class 0 ocean). Modelled UHI weights reflect real built-up vs. tree/park/bare land-cover fractions, 1-ring urban-fabric smoothing, water-edge cooling, and DEM elevation lapse rate—not direct satellite LST.",
         "Adaptation cooling sliders (tree canopy per Bowler et al. 2010; reflective cool roofs per Santamouris 2015) apply biome-gated dry-bulb cooling directly to temperature inputs (TXx, Tx5d, T_mean, HW_days) and humidity-dampened cooling to wet-bulb, then re-evaluate Gasparrini mortality and Burke/WBGT economics. Sliders respect city open-land and paintable-roof caps; 30-year ROI defaults to 0% discount rate (undiscounted nominal) with 3% (19.60×) and 5% (15.37×) PV toggles."
       ]
     },
@@ -316,6 +316,13 @@
       "license": "CC BY 4.0"
     },
     {
+      "dataset": "ESA WorldCover 10 m (2021 v200)",
+      "version": "v200 (AWS Open Data COGs)",
+      "scope": "10 m land cover (built, tree, water mask)",
+      "url": "https://doi.org/10.5281/zenodo.7254221",
+      "license": "CC BY 4.0"
+    },
+    {
       "dataset": "OpenStreetMap & Uber H3",
       "version": "ODbL 1.0 / H3 v4.x (r7–r9)",
       "scope": "Admin boundaries, basemap & hex spatial index",
@@ -340,6 +347,7 @@
     "Zippenfenig P. (2023). Open-Meteo.com Weather API. Zenodo. Concept doi:10.5281/zenodo.7970649 (v14582479).",
     "Pavanello F., De Cian E., Davide M. et al. (2021). Air-conditioning and the adaptation cooling deficit in emerging economies. Nature Communications 12: 6460. doi:10.1038/s41467-021-26592-2.",
     "IEA (2018). The Future of Cooling: Opportunities for energy-efficient air conditioning. International Energy Agency, Paris.",
-    "IPCC (2021). Climate Change 2021: The Physical Science Basis (AR6 WG1). Cambridge University Press."
+    "IPCC (2021). Climate Change 2021: The Physical Science Basis (AR6 WG1). Cambridge University Press.",
+    "Zanaga D., Van De Kerchove R., Daems D., De Keersmaecker W., Brockmann C. et al. (2022). ESA WorldCover 10 m 2021 v200. Zenodo. doi:10.5281/zenodo.7254221 (CC BY 4.0)."
   ]
 }

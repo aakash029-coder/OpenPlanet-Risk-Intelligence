@@ -169,6 +169,10 @@ from climate_engine.api.physics.uhi_field import (
     compute_morphological_uhi_temps,
     fetch_dem_elevation_grid,
 )
+from climate_engine.services.worldcover_service import (
+    WORLDCOVER_SOURCE_TAG,
+    get_or_build_worldcover_h3,
+)
 
 
 def _compute_color_scale_domain(temps: list[float], min_span_c: float = 5.0) -> list[float]:
@@ -248,35 +252,75 @@ async def _generate_hex_grid_data(
             min(cell_lats), min(cell_lngs), max(cell_lats), max(cell_lngs)
         )
 
-        uhi_cells = compute_morphological_uhi_temps(
-            active_cells,
-            center_lat=center_lat,
-            center_lng=center_lng,
-            peak_temp_c=city_temp,
-            uhi_drop_max_c=uhi_drop_max,
+        # Prefer real ESA WorldCover 10m land cover & strict permanent-water masking (cached in R2 + disk)
+        wc_res = await get_or_build_worldcover_h3(
+            city_name=city_name,
+            lat=center_lat,
+            lng=center_lng,
+            hex_ids=[hx for hx, _, _ in active_cells],
+            res=hex_coverage.resolution_used,
             dem_points=dem_pts if has_dem else None,
         )
 
         hex_grid_data: list[dict] = []
         hex_temps: list[float] = []
-        for item in uhi_cells:
-            hex_temp_c = float(item["temp_c"])
-            hex_temps.append(hex_temp_c)
-            norm = float(item["norm"])
-            final_risk = min(1.0, max(0.05, base_intensity + (norm - 0.35) * (uhi_core + 0.25)))
-            hex_grid_data.append({
-                "position": [float(item["lng"]), float(item["lat"])],
-                "temp_c": hex_temp_c,
-                "risk_weight": round(final_risk, 3),
-                "hex_id": str(item["hex_id"]),
-            })
+        water_masked_cells = 0
+        if wc_res is not None and wc_res.cells:
+            water_masked_cells = wc_res.water_masked_count
+            spread = max(1.5, float(uhi_drop_max))
+            for hx, u_norm in wc_res.cells:
+                la, lo = h3.cell_to_latlng(hx)
+                hex_temp_c = round(float(city_temp) - (1.0 - float(u_norm)) * spread, 2)
+                hex_temps.append(hex_temp_c)
+                final_risk = min(1.0, max(0.05, base_intensity + (float(u_norm) - 0.35) * (uhi_core + 0.25)))
+                hex_grid_data.append({
+                    "position": [float(lo), float(la)],
+                    "temp_c": hex_temp_c,
+                    "risk_weight": round(final_risk, 3),
+                    "hex_id": str(hx),
+                })
+            # Enforce strict peak anchor: max(temp_c) == round(city_temp, 2)
+            if hex_grid_data:
+                target_peak = round(float(city_temp), 2)
+                cur_peak = max(float(it["temp_c"]) for it in hex_grid_data)
+                if abs(target_peak - cur_peak) > 1e-6:
+                    shift = target_peak - cur_peak
+                    for it in hex_grid_data:
+                        it["temp_c"] = round(float(it["temp_c"]) + shift, 2)
+                    hex_temps = [float(it["temp_c"]) for it in hex_grid_data]
+            uhi_model = "esa_worldcover_10m_dem" if has_dem else "esa_worldcover_10m"
+            uhi_source = WORLDCOVER_SOURCE_TAG
+        else:
+            uhi_cells = compute_morphological_uhi_temps(
+                active_cells,
+                center_lat=center_lat,
+                center_lng=center_lng,
+                peak_temp_c=city_temp,
+                uhi_drop_max_c=uhi_drop_max,
+                dem_points=dem_pts if has_dem else None,
+            )
+            for item in uhi_cells:
+                hex_temp_c = float(item["temp_c"])
+                hex_temps.append(hex_temp_c)
+                norm = float(item["norm"])
+                final_risk = min(1.0, max(0.05, base_intensity + (norm - 0.35) * (uhi_core + 0.25)))
+                hex_grid_data.append({
+                    "position": [float(item["lng"]), float(item["lat"])],
+                    "temp_c": hex_temp_c,
+                    "risk_weight": round(final_risk, 3),
+                    "hex_id": str(item["hex_id"]),
+                })
+            uhi_model = "morphological_topographic_dem" if has_dem else "morphological_pca"
+            uhi_source = "morphological_dem_fallback"
 
         domain = _compute_color_scale_domain(hex_temps)
         grid_meta = {
             "grid_temp_min": round(min(hex_temps), 2) if hex_temps else None,
             "grid_temp_max": round(max(hex_temps), 2) if hex_temps else None,
             "color_scale_domain": domain,
-            "uhi_model": "morphological_topographic_dem" if has_dem else "morphological_pca",
+            "uhi_model": uhi_model,
+            "uhi_source": uhi_source,
+            "water_masked_cells": water_masked_cells,
             "dem_elevation_used": has_dem,
         }
 
