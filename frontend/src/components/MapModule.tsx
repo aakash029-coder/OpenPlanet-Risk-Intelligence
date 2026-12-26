@@ -16,7 +16,7 @@ import type { DerivationSectionData } from './ui/DerivationModal';
 const DerivationModal = dynamic(() => import('./ui/DerivationModal'), { ssr: false });
 
 const INITIAL_MAP_VIEW_STATE = { longitude: 0, latitude: 20, zoom: 1.8, pitch: 0, bearing: 0 };
-import { buildHexGeometryBase, computeColorScaleDomain, recolorHexGeoJson, type H3Datum } from './map/hexLayer';
+import { buildHexGeometryBase, computeColorScaleDomain, recolorHexGeoJson, type H3Datum, type RawHexInput } from './map/hexLayer';
 import type { ExportOpenDataPayload } from '@/lib/exportOpenData';
 import { mergeDashboardUrlInPlace, parseDashboardUrlState } from '@/lib/urlState';
 import { computeMitigatedImpacts, resolveCityMitigationCaps } from '@/lib/adaptationPhysics';
@@ -137,7 +137,8 @@ const MapModule = React.memo(function MapModule({
   }, [unlockMap]);
 
   const [pdfBusy, setPdfBusy] = useState(false);
-  const [hexData, setHexData] = useState<Array<{ hex_id: string; position: [number, number]; risk_weight?: number; temp_c?: number }>>([]);
+  const legendRef = useRef<HTMLDivElement | null>(null);
+  const [hexData, setHexData] = useState<Array<RawHexInput & { position: [number, number]; risk_weight?: number }>>([]);
   const [backendDomain, setBackendDomain] = useState<[number, number] | null>(null);
   const [hoveredHex, setHoveredHex] = useState<{ object: H3Datum; x: number; y: number } | null>(null);
   const [predictClimateIntel, setPredictClimateIntel] = useState<Record<string, unknown> | null>(null);
@@ -351,27 +352,47 @@ const MapModule = React.memo(function MapModule({
 
   useEffect(() => {
     if (hexData && hexData.length > 0) {
-      let minLng = Infinity, maxLng = -Infinity, minLat = Infinity, maxLat = -Infinity;
+      const lngs: number[] = [];
+      const lats: number[] = [];
       for (const h of hexData) {
         const lng = h.position[0], lat = h.position[1];
         if (!Number.isFinite(lng) || !Number.isFinite(lat)) continue;
-        if (lng < minLng) minLng = lng; if (lng > maxLng) maxLng = lng;
-        if (lat < minLat) minLat = lat; if (lat > maxLat) maxLat = lat;
+        lngs.push(lng);
+        lats.push(lat);
       }
-      if (!Number.isFinite(minLng) || !Number.isFinite(minLat)) return;
+      if (lngs.length === 0 || lats.length === 0) return;
+
+      // Clip extreme rural/island speckles (P1–P99) when > 50 cells so core city fills frame cleanly
+      lngs.sort((a, b) => a - b);
+      lats.sort((a, b) => a - b);
+      const loIdx = lngs.length > 50 ? Math.floor(lngs.length * 0.01) : 0;
+      const hiIdx = lngs.length > 50 ? Math.min(lngs.length - 1, Math.ceil(lngs.length * 0.99)) : lngs.length - 1;
+      const padDeg = 0.008; // ~1 hex radius margin
+      const minLng = lngs[loIdx] - padDeg;
+      const maxLng = lngs[hiIdx] + padDeg;
+      const minLat = lats[loIdx] - padDeg;
+      const maxLat = lats[hiIdx] + padDeg;
+
       const raf = requestAnimationFrame(() => {
-        try {
-          mapRef.current?.fitBounds(
-            [[minLng, minLat], [maxLng, maxLat]],
-            {
-              // Extra top clearance prevents northern urban edges from clipping under chrome
-              padding: { top: 64, right: 32, bottom: 38, left: 32 },
-              maxZoom: 12.5,
-              duration: 580,
-              essential: true,
-            },
-          );
-        } catch { /* fitBounds failed */ }
+        const innerRaf = requestAnimationFrame(() => {
+          try {
+            const mlMap = mapRef.current?.getMap?.();
+            mlMap?.resize();
+            const legendH = legendRef.current?.offsetHeight ?? 68;
+            mapRef.current?.fitBounds(
+              [[minLng, minLat], [maxLng, maxLat]],
+              {
+                // Slightly lower optical centering + guaranteed clearance above bottom-left legend
+                padding: { top: 68, right: 32, bottom: legendH + 28, left: 32 },
+                minZoom: 8.0,
+                maxZoom: 13.8,
+                duration: 580,
+                essential: true,
+              },
+            );
+          } catch { /* fitBounds failed */ }
+        });
+        return () => cancelAnimationFrame(innerRaf);
       });
       return () => cancelAnimationFrame(raf);
     }
@@ -475,7 +496,7 @@ const MapModule = React.memo(function MapModule({
       const resolvedLng = typeof (resolved?.lng ?? resolved?.longitude) === 'number' ? (resolved?.lng ?? resolved?.longitude)! : requestLng;
       const lockedCity: SelectedCity = { ...cityToLoad, locationQuery: cleanName, lat: resolvedLat, lng: resolvedLng, name: cityToLoad.name || cleanName.split(',')[0]?.trim() || cleanName };
       setSelectedCity(lockedCity); setSearchQuery(cleanName); writeShareUrl(cleanName, resolvedLat, resolvedLng);
-      const hexList = (data.hexGrid as Array<{ hex_id: string; position: [number, number]; risk_weight?: number; temp_c?: number }>) || [];
+      const hexList = (data.hexGrid as Array<RawHexInput & { position: [number, number]; risk_weight?: number }>) || [];
       if (hexList.length === 0 && resolvedLat !== 0 && resolvedLng !== 0) {
         mapRef.current?.flyTo({ center: [resolvedLng, resolvedLat], zoom: 11, duration: 580, essential: true });
       }
@@ -671,6 +692,15 @@ const MapModule = React.memo(function MapModule({
       hex: d.hex_id,
       risk: (d.risk_weight || 0) * riskReductionMultiplier,
       temp_c: Math.max(-50, (typeof d.temp_c === 'number' ? d.temp_c : fallbackTxx) - cooling),
+      built_pct: d.built_pct ?? null,
+      tree_pct: d.tree_pct ?? null,
+      veg_pct: d.veg_pct ?? null,
+      bare_pct: d.bare_pct ?? null,
+      water_pct: d.water_pct ?? null,
+      water_edge: Boolean(d.water_edge),
+      elev_m: d.elev_m ?? null,
+      lc_source: d.lc_source ?? null,
+      local_uhi_delta_c: d.local_uhi_delta_c ?? null,
     }));
   }, [hexData, activeCoolingOffset, currentProjection]);
 
@@ -937,7 +967,7 @@ const MapModule = React.memo(function MapModule({
         />
         <div className="order-1 lg:order-2 flex-1 flex flex-col min-w-0 min-h-0 w-full h-[52vh] min-h-[340px] lg:h-auto lg:min-h-[600px]">
           <MapCanvas
-            mapRef={mapRef} initialViewState={INITIAL_MAP_VIEW_STATE}
+            mapRef={mapRef} legendRef={legendRef} initialViewState={INITIAL_MAP_VIEW_STATE}
             isVisible={isVisible}
             isLoading={isLoading} isInitialized={isInitialized} isMobile={isMobile}
             mapInteractive={mapInteractive} hexGeoJson={hexGeoJson} onHexHover={setHoveredHex} selectedCity={selectedCity}
@@ -959,6 +989,7 @@ const MapModule = React.memo(function MapModule({
           openAudit={openAudit}
           lossLabel={predictLossMeta?.label}
           confidence={predictConfidence}
+          climateIntelligence={scientificNoteClimateIntel}
         />
       </div>
 

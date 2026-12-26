@@ -24,6 +24,7 @@ const EMPTY_FC: HexGeoJsonCollection = { type: 'FeatureCollection', features: []
 
 export interface MapCanvasProps {
   mapRef: React.RefObject<MapRef | null>;
+  legendRef?: React.RefObject<HTMLDivElement | null>;
   initialViewState: ViewState;
   isVisible?: boolean;
   isLoading: boolean;
@@ -47,6 +48,7 @@ export interface MapCanvasProps {
 
 const MapCanvas = React.memo(function MapCanvas({
   mapRef,
+  legendRef,
   initialViewState,
   isVisible = true,
   isLoading,
@@ -170,8 +172,8 @@ const MapCanvas = React.memo(function MapCanvas({
             source: HEX_SOURCE_ID,
             filter: ['==', ['get', 'h3'], ''],
             paint: {
-              'line-color': 'rgba(248, 250, 252, 0.85)',
-              'line-width': 1.6,
+              'line-color': 'rgba(248, 250, 252, 0.90)',
+              'line-width': 1.8,
             },
           },
           firstLabelLayerId,
@@ -219,6 +221,28 @@ const MapCanvas = React.memo(function MapCanvas({
           onHexHoverRef.current(pendingHover);
         };
 
+        const extractHexDatum = (props: Record<string, unknown>): H3Datum => {
+          const toNumOrNull = (v: unknown): number | null => {
+            if (v === null || v === undefined || v === '' || v === 'null') return null;
+            const n = Number(v);
+            return Number.isFinite(n) ? n : null;
+          };
+          return {
+            hex: String(props.h3 ?? ''),
+            risk: 0,
+            temp_c: Number(props.temp_c ?? 0),
+            built_pct: toNumOrNull(props.built_pct),
+            tree_pct: toNumOrNull(props.tree_pct),
+            veg_pct: toNumOrNull(props.veg_pct),
+            bare_pct: toNumOrNull(props.bare_pct),
+            water_pct: toNumOrNull(props.water_pct),
+            water_edge: props.water_edge === true || props.water_edge === 'true',
+            elev_m: toNumOrNull(props.elev_m),
+            lc_source: typeof props.lc_source === 'string' && props.lc_source && props.lc_source !== 'null' ? props.lc_source : null,
+            local_uhi_delta_c: toNumOrNull(props.local_uhi_delta_c),
+          };
+        };
+
         const onMouseMove = (e: MapLayerMouseEvent) => {
           const feat = e.features?.[0];
           if (!feat || !feat.properties) {
@@ -227,25 +251,55 @@ const MapCanvas = React.memo(function MapCanvas({
             if (!hoverRaf) hoverRaf = requestAnimationFrame(flushHover);
             return;
           }
-          const h3Id = String(feat.properties.h3 ?? '');
-          const tempC = Number(feat.properties.temp_c ?? 0);
-          if (h3Id !== lastHoverHex) {
-            lastHoverHex = h3Id;
+          const datum = extractHexDatum(feat.properties as Record<string, unknown>);
+          if (datum.hex !== lastHoverHex) {
+            lastHoverHex = datum.hex;
             mlMap.getCanvas().style.cursor = 'pointer';
             try {
               if (mlMap.getLayer(HEX_HOVER_LAYER_ID)) {
-                mlMap.setFilter(HEX_HOVER_LAYER_ID, ['==', ['get', 'h3'], h3Id]);
+                mlMap.setFilter(HEX_HOVER_LAYER_ID, ['==', ['get', 'h3'], datum.hex]);
               }
             } catch {
               // Safe guard during style transitions
             }
           }
           pendingHover = {
-            object: { hex: h3Id, risk: 0, temp_c: tempC },
+            object: datum,
             x: e.point.x,
             y: e.point.y,
           };
           if (!hoverRaf) hoverRaf = requestAnimationFrame(flushHover);
+        };
+
+        const onHexClick = (e: MapLayerMouseEvent) => {
+          const feat = e.features?.[0];
+          if (!feat || !feat.properties) {
+            onHexHoverRef.current(null);
+            return;
+          }
+          const datum = extractHexDatum(feat.properties as Record<string, unknown>);
+          try {
+            if (mlMap.getLayer(HEX_HOVER_LAYER_ID)) {
+              mlMap.setFilter(HEX_HOVER_LAYER_ID, ['==', ['get', 'h3'], datum.hex]);
+            }
+          } catch {
+            // Safe guard
+          }
+          onHexHoverRef.current({ object: datum, x: e.point.x, y: e.point.y });
+        };
+
+        const onMapClickEmpty = (e: MapLayerMouseEvent) => {
+          try {
+            const feats = mlMap.queryRenderedFeatures(e.point, { layers: [HEX_FILL_LAYER_ID] });
+            if (!feats || feats.length === 0) {
+              onHexHoverRef.current(null);
+              if (mlMap.getLayer(HEX_HOVER_LAYER_ID)) {
+                mlMap.setFilter(HEX_HOVER_LAYER_ID, ['==', ['get', 'h3'], '']);
+              }
+            }
+          } catch {
+            // Safe guard
+          }
         };
 
         const onMouseLeave = () => {
@@ -271,6 +325,8 @@ const MapCanvas = React.memo(function MapCanvas({
         mlMap.on('style.load', onStyleReady);
         mlMap.on('wheel', onWheelInteract);
         mlMap.on('mousemove', HEX_FILL_LAYER_ID, onMouseMove);
+        mlMap.on('click', HEX_FILL_LAYER_ID, onHexClick);
+        mlMap.on('click', onMapClickEmpty);
         mlMap.on('mouseleave', HEX_FILL_LAYER_ID, onMouseLeave);
       }
       syncHexData(mlMap);
@@ -462,49 +518,49 @@ const MapCanvas = React.memo(function MapCanvas({
         >−</button>
       </div>
 
-      {/* Risk legend */}
+      {/* Slim bottom-left Risk Legend (measured via legendRef for collision-safe fitBounds) */}
       {isInitialized && (
         <div
+          ref={legendRef}
           draggable={false}
           onDragStart={(e) => e.preventDefault()}
-          className="absolute bottom-7 left-3 z-[45] bg-[#0B0F17]/95 px-2.5 py-2 md:px-3 md:py-2.5 pb-2.5 md:pb-3 rounded-[4px] origin-bottom-left scale-90 md:scale-100 border border-white/[0.12] shadow-xl select-none"
+          className="absolute bottom-3 left-3 z-[45] max-w-[268px] bg-[#0B1018]/90 backdrop-blur-sm px-2.5 py-1.5 rounded-[4px] origin-bottom-left border border-white/[0.12] shadow-lg select-none"
         >
-          <p className="font-sans font-medium tabular-nums mb-1 text-[11px] text-slate-200">
-            Peak TXx (°C) · {year} · {ssp}
-          </p>
-          <p className="font-sans mb-1.5 text-[10px] text-[#9AA5B4]">
-            ESA WorldCover 10 m + DEM UHI (Water Masked · Not Street LST)
-          </p>
-          <div className="w-[168px]">
+          <div className="flex items-center justify-between gap-2 mb-1">
+            <p className="font-sans font-medium tabular-nums text-[10.5px] text-slate-200 truncate">
+              Peak TXx (°C) · {year} · {ssp}
+            </p>
+            {selectedCity && (
+              <span className="font-sans tabular-nums text-[10px] text-[#8b95a5] shrink-0">
+                H3 r{(() => {
+                  const id = hexGeoJson?.features?.[0]?.properties?.h3;
+                  if (typeof id !== 'string') return 9;
+                  try {
+                    return getResolution(id);
+                  } catch {
+                    return id.length === 15 ? parseInt(id[1], 16) || 9 : 9;
+                  }
+                })()}
+              </span>
+            )}
+          </div>
+          <div className="w-full min-w-[216px]">
             <div
-              className="w-full h-2.5 rounded-full"
+              className="w-full h-2 rounded-full"
               style={{ background: THERMAL_GRADIENT_CSS }}
               aria-hidden="true"
             />
-            <div className="flex items-center justify-between mt-1">
+            <div className="flex items-center justify-between mt-0.5">
               {getLegendStops(colorScaleDomain).map(({ label }, idx) => (
-                <span key={`${idx}-${label}`} className="font-sans tabular-nums text-[10px] text-slate-300">
+                <span key={`${idx}-${label}`} className="font-sans tabular-nums text-[9.5px] text-slate-300">
                   {label}
                 </span>
               ))}
             </div>
           </div>
-          {selectedCity && (
-            <p className="font-sans tabular-nums mt-2 pt-1.5 text-[10.5px] text-[#8b95a5] border-t border-[#1f2630]">
-              H3 r{(() => {
-                const id = hexGeoJson?.features?.[0]?.properties?.h3;
-                if (typeof id !== 'string') return 9;
-                try {
-                  return getResolution(id);
-                } catch {
-                  return id.length === 15 ? parseInt(id[1], 16) || 9 : 9;
-                }
-              })()} · WGS84 ·{' '}
-              {selectedCity.lat !== undefined
-                ? `${Math.abs(selectedCity.lat).toFixed(2)}°${selectedCity.lat >= 0 ? 'N' : 'S'} ${selectedCity.lng !== undefined ? Math.abs(selectedCity.lng).toFixed(2) : ''}°${(selectedCity.lng ?? 0) >= 0 ? 'E' : 'W'}`
-                : ''}
-            </p>
-          )}
+          <p className="font-sans mt-0.5 text-[9px] text-[#8b95a5] leading-tight truncate">
+            ESA WorldCover 10 m + DEM UHI (Water Masked · Not Street LST)
+          </p>
         </div>
       )}
 
@@ -546,24 +602,113 @@ const MapCanvas = React.memo(function MapCanvas({
         </button>
       </div>
 
-      {/* Hex hover tooltip */}
-      {hoveredHex?.object && (
-        <div
-          className="absolute z-[60] pointer-events-none select-none px-2.5 py-1.5 bg-[#08080A]/95 rounded-[4px] font-sans"
-          style={{
-            left: Math.min(hoveredHex.x + 12, 260),
-            top: Math.max(hoveredHex.y - 42, 8),
-            border: '1px solid var(--hairline-strong)',
-          }}
-        >
-          <p className="text-[11.5px] font-semibold tabular-nums" style={{ color: 'var(--text)' }}>
-            {hoveredHex.object.temp_c.toFixed(1)}°C
-          </p>
-          <p className="text-[10px] tabular-nums" style={{ color: 'var(--muted)' }}>
-            H3 {hoveredHex.object.hex.slice(0, 9)}
-          </p>
-        </div>
-      )}
+      {/* Scientifically Honest Per-Hex Local Cell Inspector */}
+      {hoveredHex?.object && (() => {
+        const d = hoveredHex.object;
+        const cw = containerRef.current?.clientWidth ?? 640;
+        const ch = containerRef.current?.clientHeight ?? 520;
+        const tipW = 248;
+        const tipH = d.built_pct != null ? 172 : 104;
+        const legendH = legendRef?.current?.offsetHeight ?? 68;
+        const flipLeft = hoveredHex.x + 16 + tipW > cw - 8;
+        const left = flipLeft ? Math.max(8, hoveredHex.x - tipW - 14) : Math.min(cw - tipW - 8, hoveredHex.x + 14);
+        const maxTop = Math.max(8, ch - tipH - (left < 280 ? legendH + 20 : 12));
+        const top = Math.max(8, Math.min(maxTop, hoveredHex.y - tipH / 2));
+
+        let res = 8;
+        try {
+          res = getResolution(d.hex);
+        } catch {
+          res = 8;
+        }
+        const areaKm2 = res === 7 ? '~5.16 km²' : res === 8 ? '~0.74 km²' : res === 9 ? '~0.11 km²' : '';
+        const hasLc = typeof d.built_pct === 'number' && typeof d.tree_pct === 'number';
+        const builtP = d.built_pct ?? 0;
+        const treeP = d.tree_pct ?? 0;
+        const vegP = d.veg_pct ?? 0;
+        const bareP = d.bare_pct ?? 0;
+        const waterP = d.water_pct ?? 0;
+
+        return (
+          <div
+            className={`absolute z-[60] ${isMobile ? 'pointer-events-auto' : 'pointer-events-none'} select-none w-[248px] px-3 py-2.5 bg-[#0B1018]/95 backdrop-blur-sm rounded-[6px] font-sans shadow-2xl`}
+            style={{
+              left,
+              top,
+              border: '1px solid var(--hairline-strong)',
+            }}
+          >
+            {/* 1. Modelled Heat */}
+            <div className="flex items-start justify-between gap-2 pb-1.5 border-b border-white/[0.08]">
+              <div>
+                <p className="text-[9.5px] uppercase tracking-wider text-[#8b95a5]">
+                  Modelled · Not Station Reading
+                </p>
+                <div className="flex items-baseline gap-2 mt-0.5">
+                  <span className="text-[16px] font-semibold tabular-nums text-[#F3F6FA]">
+                    {d.temp_c.toFixed(1)} °C
+                  </span>
+                  {typeof d.local_uhi_delta_c === 'number' && (
+                    <span className="text-[11px] font-medium tabular-nums text-amber-300">
+                      +{d.local_uhi_delta_c.toFixed(1)} °C UHI
+                    </span>
+                  )}
+                </div>
+              </div>
+              {isMobile && (
+                <button
+                  type="button"
+                  onClick={() => onHexHover(null)}
+                  aria-label="Close cell inspector"
+                  className="text-slate-400 hover:text-white text-xs px-1 leading-none cursor-pointer"
+                >
+                  ×
+                </button>
+              )}
+            </div>
+
+            {/* 2. Observed Land Cover (ESA WorldCover 2021) — ONLY when real data exists */}
+            {hasLc && (
+              <div className="py-2 border-b border-white/[0.08] space-y-1.5">
+                <div className="flex items-center justify-between gap-1">
+                  <span className="text-[9.5px] uppercase tracking-wider text-[#9AA5B4]">
+                    Observed · WorldCover 2021
+                  </span>
+                  {d.water_edge && (
+                    <span className="text-[9px] font-medium px-1.5 py-0.5 rounded bg-teal-500/15 text-teal-300 border border-teal-400/25">
+                      Waterfront cooling
+                    </span>
+                  )}
+                </div>
+                <div className="flex w-full h-2 rounded-full overflow-hidden bg-white/[0.06]" aria-hidden="true">
+                  {builtP > 0 && <div style={{ width: `${builtP}%`, background: '#E11D48' }} />}
+                  {treeP > 0 && <div style={{ width: `${treeP}%`, background: '#16A34A' }} />}
+                  {vegP > 0 && <div style={{ width: `${vegP}%`, background: '#84CC16' }} />}
+                  {bareP > 0 && <div style={{ width: `${bareP}%`, background: '#D4A373' }} />}
+                  {waterP > 0 && <div style={{ width: `${waterP}%`, background: '#38BDF8' }} />}
+                </div>
+                <p className="text-[10px] tabular-nums text-slate-300 leading-snug">
+                  Built {builtP}% · Tree {treeP}% · Veg {vegP}% · Bare {bareP}%{waterP > 0 ? ` · Water ${waterP}%` : ''}
+                </p>
+              </div>
+            )}
+
+            {/* 3. Elevation (Open-Meteo DEM) — ONLY when real DEM exists */}
+            {typeof d.elev_m === 'number' && (
+              <div className="flex items-center justify-between py-1.5 border-b border-white/[0.08] text-[10.5px]">
+                <span className="text-[#9AA5B4]">Ground Elevation (DEM)</span>
+                <span className="font-medium tabular-nums text-[#F3F6FA]">{Math.round(d.elev_m)} m</span>
+              </div>
+            )}
+
+            {/* 4. Cell Metadata */}
+            <div className="pt-1.5 flex items-center justify-between text-[9.5px] tabular-nums text-[#8b95a5]">
+              <span>H3 {d.hex.slice(0, 10)}</span>
+              <span>r{res}{areaKm2 ? ` · ${areaKm2}` : ''}</span>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* Error Banner */}
       {apiError && (

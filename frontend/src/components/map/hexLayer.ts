@@ -19,6 +19,15 @@ export type H3Datum = {
   risk: number;
   temp_c: number;
   uhi_delta?: number;
+  built_pct?: number | null;
+  tree_pct?: number | null;
+  veg_pct?: number | null;
+  bare_pct?: number | null;
+  water_pct?: number | null;
+  water_edge?: boolean;
+  elev_m?: number | null;
+  lc_source?: string | null;
+  local_uhi_delta_c?: number | null;
 };
 
 type Rgb = [number, number, number];
@@ -155,6 +164,15 @@ export interface HexFeatureProperties {
   h3: string;
   temp_c: number;
   fillColor: string;
+  built_pct?: number | null;
+  tree_pct?: number | null;
+  veg_pct?: number | null;
+  bare_pct?: number | null;
+  water_pct?: number | null;
+  water_edge?: boolean;
+  elev_m?: number | null;
+  lc_source?: string | null;
+  local_uhi_delta_c?: number | null;
 }
 
 export interface HexGeoJsonFeature {
@@ -175,6 +193,29 @@ export interface HexGeometryEntry {
   h3: string;
   baseTempC: number;
   ring: Array<[number, number]>;
+  built_pct?: number | null;
+  tree_pct?: number | null;
+  veg_pct?: number | null;
+  bare_pct?: number | null;
+  water_pct?: number | null;
+  water_edge?: boolean;
+  elev_m?: number | null;
+  lc_source?: string | null;
+  local_uhi_delta_c?: number | null;
+}
+
+export interface RawHexInput {
+  hex_id: string;
+  temp_c?: number;
+  built_pct?: number | null;
+  tree_pct?: number | null;
+  veg_pct?: number | null;
+  bare_pct?: number | null;
+  water_pct?: number | null;
+  water_edge?: boolean;
+  elev_m?: number | null;
+  lc_source?: string | null;
+  local_uhi_delta_c?: number | null;
 }
 
 /**
@@ -182,7 +223,7 @@ export interface HexGeometryEntry {
  * only recolor existing geometries in <5ms instead of re-running h3.cellToBoundary.
  */
 export function buildHexGeometryBase(
-  hexes: Array<{ hex_id: string; temp_c?: number }>,
+  hexes: RawHexInput[],
   fallbackTempC: number,
 ): HexGeometryEntry[] {
   const entries: HexGeometryEntry[] = [];
@@ -199,6 +240,18 @@ export function buildHexGeometryBase(
         h3: d.hex_id,
         baseTempC: typeof d.temp_c === 'number' && Number.isFinite(d.temp_c) ? d.temp_c : fallbackTempC,
         ring,
+        built_pct: d.built_pct ?? null,
+        tree_pct: d.tree_pct ?? null,
+        veg_pct: d.veg_pct ?? null,
+        bare_pct: d.bare_pct ?? null,
+        water_pct: d.water_pct ?? null,
+        water_edge: Boolean(d.water_edge),
+        elev_m: typeof d.elev_m === 'number' && Number.isFinite(d.elev_m) ? Math.round(d.elev_m) : null,
+        lc_source: d.lc_source ?? null,
+        local_uhi_delta_c:
+          typeof d.local_uhi_delta_c === 'number' && Number.isFinite(d.local_uhi_delta_c)
+            ? d.local_uhi_delta_c
+            : null,
       });
     } catch {
       // Skip malformed cell IDs safely
@@ -209,6 +262,7 @@ export function buildHexGeometryBase(
 
 /**
  * Fast O(N) in-place color/temperature update for precomputed H3 polygon geometries.
+ * Never mutates observed 2021 satellite land-cover %, elevation, or intra-city delta.
  */
 export function recolorHexGeoJson(
   entries: HexGeometryEntry[],
@@ -224,6 +278,15 @@ export function recolorHexGeoJson(
         h3: entry.h3,
         temp_c: Number(effTemp.toFixed(2)),
         fillColor: tempToCssColor(effTemp, domain),
+        built_pct: entry.built_pct ?? null,
+        tree_pct: entry.tree_pct ?? null,
+        veg_pct: entry.veg_pct ?? null,
+        bare_pct: entry.bare_pct ?? null,
+        water_pct: entry.water_pct ?? null,
+        water_edge: Boolean(entry.water_edge),
+        elev_m: entry.elev_m ?? null,
+        lc_source: entry.lc_source ?? null,
+        local_uhi_delta_c: entry.local_uhi_delta_c ?? null,
       },
       geometry: {
         type: 'Polygon',

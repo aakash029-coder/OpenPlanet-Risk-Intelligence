@@ -265,19 +265,29 @@ async def _generate_hex_grid_data(
         hex_grid_data: list[dict] = []
         hex_temps: list[float] = []
         water_masked_cells = 0
+        spread = max(1.5, float(uhi_drop_max))
         if wc_res is not None and wc_res.cells:
             water_masked_cells = wc_res.water_masked_count
-            spread = max(1.5, float(uhi_drop_max))
+            meta_map = wc_res.cell_meta or {}
             for hx, u_norm in wc_res.cells:
                 la, lo = h3.cell_to_latlng(hx)
                 hex_temp_c = round(float(city_temp) - (1.0 - float(u_norm)) * spread, 2)
                 hex_temps.append(hex_temp_c)
                 final_risk = min(1.0, max(0.05, base_intensity + (float(u_norm) - 0.35) * (uhi_core + 0.25)))
+                m = meta_map.get(hx) or {}
                 hex_grid_data.append({
                     "position": [float(lo), float(la)],
                     "temp_c": hex_temp_c,
                     "risk_weight": round(final_risk, 3),
                     "hex_id": str(hx),
+                    "built_pct": m.get("built_pct"),
+                    "tree_pct": m.get("tree_pct"),
+                    "veg_pct": m.get("veg_pct"),
+                    "bare_pct": m.get("bare_pct"),
+                    "water_pct": m.get("water_pct"),
+                    "water_edge": bool(m.get("water_edge", False)),
+                    "elev_m": m.get("elev_m"),  # Strictly None when DEM missing
+                    "lc_source": m.get("lc_source"),
                 })
             # Enforce strict peak anchor: max(temp_c) == round(city_temp, 2)
             if hex_grid_data:
@@ -291,6 +301,9 @@ async def _generate_hex_grid_data(
             uhi_model = "esa_worldcover_10m_dem" if has_dem else "esa_worldcover_10m"
             uhi_source = WORLDCOVER_SOURCE_TAG
         else:
+            from climate_engine.api.physics.uhi_field import _idw_interpolate_elevation
+
+            cos_lat_fb = max(0.15, math.cos(math.radians(center_lat)))
             uhi_cells = compute_morphological_uhi_temps(
                 active_cells,
                 center_lat=center_lat,
@@ -304,14 +317,33 @@ async def _generate_hex_grid_data(
                 hex_temps.append(hex_temp_c)
                 norm = float(item["norm"])
                 final_risk = min(1.0, max(0.05, base_intensity + (norm - 0.35) * (uhi_core + 0.25)))
+                elev_val = (
+                    int(round(_idw_interpolate_elevation(float(item["lat"]), float(item["lng"]), dem_pts, cos_lat_fb)))
+                    if has_dem
+                    else None
+                )
                 hex_grid_data.append({
                     "position": [float(item["lng"]), float(item["lat"])],
                     "temp_c": hex_temp_c,
                     "risk_weight": round(final_risk, 3),
                     "hex_id": str(item["hex_id"]),
+                    "built_pct": None,
+                    "tree_pct": None,
+                    "veg_pct": None,
+                    "bare_pct": None,
+                    "water_pct": None,
+                    "water_edge": False,
+                    "elev_m": elev_val,
+                    "lc_source": None,
                 })
             uhi_model = "morphological_topographic_dem" if has_dem else "morphological_pca"
             uhi_source = "morphological_dem_fallback"
+
+        # Populate immutable intra-city thermal delta: clamped [0.0, spread]
+        if hex_temps:
+            min_t = min(hex_temps)
+            for it in hex_grid_data:
+                it["local_uhi_delta_c"] = round(max(0.0, min(spread, float(it["temp_c"]) - min_t)), 2)
 
         domain = _compute_color_scale_domain(hex_temps)
         grid_meta = {

@@ -64,6 +64,7 @@ async def get_spatial_grid(
     return {
         "res": wc.res,
         "cells": [[hx, round(u, 3)] for hx, u in wc.cells],
+        "cell_meta": wc.cell_meta or {},
         "source": wc.source,
         "water_masked_count": wc.water_masked_count,
         "from_cache": wc.from_cache,

@@ -9,80 +9,80 @@ import { MapPin, X, Loader2, SlidersHorizontal } from 'lucide-react';
 import { formatCityCountry, cleanCityName, searchLocalCities, type KoppenFilter, type RegionFilter } from '@/lib/citySearch';
 
 export interface SuggestionCity {
-  id:           string | number;
-  name:         string;
-  country:      string;
-  latitude:     number;
-  longitude:    number;
+  id: string | number;
+  name: string;
+  country: string;
+  latitude: number;
+  longitude: number;
   display_name?: string;
-  state?:       string;
-  source?:      string;
+  state?: string;
+  source?: string;
   koppenGroup?: 'A' | 'B' | 'C' | 'D' | 'E';
-  climateTag?:  string;
-  region?:      'Asia' | 'Europe' | 'Americas' | 'Africa' | 'Oceania';
-  hemisphere?:  'N' | 'S';
-  areaKm2?:     number;
-  population?:  number;
+  climateTag?: string;
+  region?: 'Asia' | 'Europe' | 'Americas' | 'Africa' | 'Oceania';
+  hemisphere?: 'N' | 'S';
+  areaKm2?: number;
+  population?: number;
 }
 
 export interface PanelSelectedCity {
   locationQuery: string;
-  name?:         string;
-  country?:      string;
-  lat?:          number;
-  lng?:          number;
-  latitude?:     number;
-  longitude?:    number;
-  areaKm2?:      number;
-  koppenGroup?:  string;
-  climateTag?:   string;
+  name?: string;
+  country?: string;
+  lat?: number;
+  lng?: number;
+  latitude?: number;
+  longitude?: number;
+  areaKm2?: number;
+  koppenGroup?: string;
+  climateTag?: string;
 }
 
 export interface MitigatedData {
-  temp:           string;
-  tempDelta:      string;
-  tempNum:        number;
-  wbt:            string;
-  wbtDelta:       string;
-  heatwave:       string;
-  hwDelta:        string;
-  heatwaveNum:    number;
-  deaths:         string;
-  savedDeaths:    string;
+  temp: string;
+  tempDelta: string;
+  tempNum: number;
+  wbt: string;
+  wbtDelta: string;
+  heatwave: string;
+  hwDelta: string;
+  heatwaveNum: number;
+  deaths: string;
+  savedDeaths: string;
   savedDeathsNum: number;
-  deathsNum:      number;
-  loss:           string;
-  savedLoss:      string;
-  savedLossNum:   number;
-  lossNum:        number;
+  deathsNum: number;
+  loss: string;
+  savedLoss: string;
+  savedLossNum: number;
+  lossNum: number;
 }
 
 interface LeftPanelProps {
-  selectedCity:          PanelSelectedCity | null;
-  searchQuery:           string;
-  setSearchQuery:        (v: string) => void;
-  suggestions:           SuggestionCity[];
-  setSuggestions:        (v: SuggestionCity[]) => void;
-  setSelectedCity:       (v: PanelSelectedCity | null) => void;
-  koppenFilter?:         KoppenFilter;
-  setKoppenFilter?:      (v: KoppenFilter) => void;
-  regionFilter?:         RegionFilter;
-  setRegionFilter?:      (v: RegionFilter) => void;
-  year:                  string;
-  setYear:               (v: string) => void;
-  ssp:                   string;
-  setSsp:                (v: string) => void;
-  handleInitialize:      () => void;
-  isLoading:             boolean;
-  isInitialized:         boolean;
-  canGenerate:           boolean;
-  canopy:                number;
-  coolRoof:              number;
-  handleMitigationChange:(type: 'canopy' | 'coolRoof', value: number) => void;
-  isSimulating:          boolean;
-  isSearchingRemote?:    boolean;
-  climateIntelligence?:  Record<string, unknown> | null;
-  urbanProfile?:         UrbanProfileData | null;
+  selectedCity: PanelSelectedCity | null;
+  searchQuery: string;
+  setSearchQuery: (v: string) => void;
+  suggestions: SuggestionCity[];
+  setSuggestions: (v: SuggestionCity[]) => void;
+  setSelectedCity: (v: PanelSelectedCity | null) => void;
+  koppenFilter?: KoppenFilter;
+  setKoppenFilter?: (v: KoppenFilter) => void;
+  regionFilter?: RegionFilter;
+  setRegionFilter?: (v: RegionFilter) => void;
+  year: string;
+  setYear: (v: string) => void;
+  ssp: string;
+  setSsp: (v: string) => void;
+  handleInitialize: () => void;
+  isLoading: boolean;
+  isInitialized: boolean;
+  canGenerate: boolean;
+  canopy: number;
+  coolRoof: number;
+  handleMitigationChange: (type: 'canopy' | 'coolRoof', value: number) => void;
+  isSimulating: boolean;
+  isSearchingRemote?: boolean;
+  climateIntelligence?: Record<string, unknown> | null;
+  urbanProfile?: UrbanProfileData | null;
 }
 
 /* ─── Shared sub-components ─── */
@@ -174,13 +174,13 @@ export const LeftPanel = React.memo(function LeftPanel({
   const maxRoofCap =
     urbanProfile?.paintable_roof_fraction_cap != null
       ? Math.max(
-          0,
-          Math.round(
-            urbanProfile.paintable_roof_fraction_cap <= 1
-              ? urbanProfile.paintable_roof_fraction_cap * 100
-              : urbanProfile.paintable_roof_fraction_cap,
-          ),
-        )
+        0,
+        Math.round(
+          urbanProfile.paintable_roof_fraction_cap <= 1
+            ? urbanProfile.paintable_roof_fraction_cap * 100
+            : urbanProfile.paintable_roof_fraction_cap,
+        ),
+      )
       : 100;
   const [slowLoad, setSlowLoad] = useState(false);
   const [highlightedIndex, setHighlightedIndex] = useState(-1);
@@ -192,9 +192,9 @@ export const LeftPanel = React.memo(function LeftPanel({
   const hasActiveFilter = koppenFilter !== 'ALL' || regionFilter !== 'GLOBAL';
   const filteredDrawerCities = filtersOpen
     ? searchLocalCities(searchQuery.trim() && !selectedCity ? searchQuery.trim() : '', 10, {
-        koppenGroup: koppenFilter,
-        region: regionFilter,
-      })
+      koppenGroup: koppenFilter,
+      region: regionFilter,
+    })
     : [];
 
   useEffect(() => {
@@ -225,13 +225,13 @@ export const LeftPanel = React.memo(function LeftPanel({
     const label = formatCityCountry(cleanName, city.country);
     setSelectedCity({
       locationQuery: label,
-      name:          cleanName,
-      country:       city.country,
-      lat:           city.latitude,
-      lng:           city.longitude,
-      areaKm2:       city.areaKm2,
-      koppenGroup:   city.koppenGroup,
-      climateTag:    city.climateTag,
+      name: cleanName,
+      country: city.country,
+      lat: city.latitude,
+      lng: city.longitude,
+      areaKm2: city.areaKm2,
+      koppenGroup: city.koppenGroup,
+      climateTag: city.climateTag,
     });
     setSearchQuery(label);
     setSuggestions([]);
@@ -256,11 +256,10 @@ export const LeftPanel = React.memo(function LeftPanel({
             onClick={() => setFiltersOpen((o) => !o)}
             aria-expanded={filtersOpen}
             aria-controls="left-filters-drawer"
-            className={`inline-flex items-center gap-1.5 px-2 py-1 rounded border font-sans text-[11px] font-medium transition-colors ${
-              filtersOpen || hasActiveFilter
+            className={`inline-flex items-center gap-1.5 px-2 py-1 rounded border font-sans text-[11px] font-medium transition-colors ${filtersOpen || hasActiveFilter
                 ? 'border-white/[0.25] bg-[#19212D] text-[#F3F6FA]'
                 : 'border-white/[0.10] bg-[#131922] text-[#9AA5B4] hover:text-[#F3F6FA] hover:border-white/[0.18]'
-            }`}
+              }`}
           >
             <SlidersHorizontal size={11} />
             <span>Filters</span>
@@ -312,11 +311,10 @@ export const LeftPanel = React.memo(function LeftPanel({
                   key={c.id}
                   type="button"
                   onClick={() => setKoppenFilter(c.id)}
-                  className={`px-2 py-1 rounded text-[11px] font-sans font-medium border transition-colors ${
-                    koppenFilter === c.id
+                  className={`px-2 py-1 rounded text-[11px] font-sans font-medium border transition-colors ${koppenFilter === c.id
                       ? 'bg-[#F8FAFC] text-[#07090D] border-[#F8FAFC]'
                       : 'bg-[#131922] text-[#9AA5B4] border-white/[0.08] hover:text-[#F3F6FA]'
-                  }`}
+                    }`}
                 >
                   {c.label}
                 </button>
@@ -332,11 +330,10 @@ export const LeftPanel = React.memo(function LeftPanel({
                   key={r.id}
                   type="button"
                   onClick={() => setRegionFilter(r.id)}
-                  className={`px-2 py-1 rounded text-[11px] font-sans font-medium border transition-colors ${
-                    regionFilter === r.id
+                  className={`px-2 py-1 rounded text-[11px] font-sans font-medium border transition-colors ${regionFilter === r.id
                       ? 'bg-[#F8FAFC] text-[#07090D] border-[#F8FAFC]'
                       : 'bg-[#131922] text-[#9AA5B4] border-white/[0.08] hover:text-[#F3F6FA]'
-                  }`}
+                    }`}
                 >
                   {r.label}
                 </button>
@@ -480,11 +477,10 @@ export const LeftPanel = React.memo(function LeftPanel({
                         aria-selected={isHighlighted}
                         onMouseEnter={() => setHighlightedIndex(idx)}
                         onClick={() => selectCity(city)}
-                        className={`flex items-center justify-between gap-2 px-3 py-2 cursor-pointer border-b border-[#1f2630] last:border-0 transition-colors duration-100 ${
-                          isHighlighted
+                        className={`flex items-center justify-between gap-2 px-3 py-2 cursor-pointer border-b border-[#1f2630] last:border-0 transition-colors duration-100 ${isHighlighted
                             ? 'bg-[#1a212c] text-[#eef2f6]'
                             : 'text-slate-200 hover:bg-[#141922]'
-                        }`}
+                          }`}
                       >
                         <div className="flex items-center gap-2 min-w-0 flex-1">
                           <MapPin size={12} className="text-[#8b95a5] shrink-0" />
@@ -617,7 +613,7 @@ export const LeftPanel = React.memo(function LeftPanel({
           {/* Cold-start notice — shown after 8 s of loading */}
           {isLoading && slowLoad && (
             <div className="px-3 py-2 border rounded-[4px] mt-2 animate-fadeIn"
-                 style={{ background: 'rgba(176,141,87,0.06)', borderColor: 'rgba(176,141,87,0.25)' }}>
+              style={{ background: 'rgba(176,141,87,0.06)', borderColor: 'rgba(176,141,87,0.25)' }}>
               <p className="font-sans text-[11px] leading-snug text-[#d4b37a]">
                 Taking longer than usual — loading ERA5 and CMIP6 data.
               </p>
@@ -688,11 +684,10 @@ export const LeftPanel = React.memo(function LeftPanel({
                         handleMitigationChange('coolRoof', preset.a);
                       }}
                       title={`${preset.label} (${preset.sub})`}
-                      className={`px-1.5 py-1 rounded-[3px] text-[10px] font-sans font-medium leading-tight border transition-colors ${
-                        active
+                      className={`px-1.5 py-1 rounded-[3px] text-[10px] font-sans font-medium leading-tight border transition-colors ${active
                           ? 'border-white/[0.26] bg-white/[0.09] text-[#F3F6FA]'
                           : 'border-white/[0.08] bg-[#0D1117] text-[#9AA5B4] hover:text-[#F3F6FA] hover:border-white/[0.16]'
-                      }`}
+                        }`}
                     >
                       <span className="block truncate">{preset.label}</span>
                       <span className="block text-[9px] tabular-nums text-[#8B95A5]">{preset.sub}</span>
@@ -729,9 +724,8 @@ export const LeftPanel = React.memo(function LeftPanel({
                     </div>
                     {canopyCopy.helperText && (
                       <p
-                        className={`text-[10px] font-sans leading-snug ${
-                          canopyCopy.helperTone === 'warn' ? 'text-amber-300/90' : 'text-[#9AA5B4]'
-                        }`}
+                        className={`text-[10px] font-sans leading-snug ${canopyCopy.helperTone === 'warn' ? 'text-amber-300/90' : 'text-[#9AA5B4]'
+                          }`}
                       >
                         {canopyCopy.helperText}
                       </p>
@@ -815,33 +809,6 @@ export const LeftPanel = React.memo(function LeftPanel({
                 </div>
               );
             })()}
-
-            {/* Biome-calibrated scientific adaptation note */}
-            {(() => {
-              const koppenCode = typeof climateIntelligence?.koppen_class === 'string'
-                ? climateIntelligence.koppen_class.trim()
-                : '';
-              const normalizedIntel = koppenCode
-                ? { ...climateIntelligence, koppen_class: koppenCode }
-                : climateIntelligence;
-              return (
-                <div className="p-2.5 border border-white/[0.08] rounded-[4px]" style={{ background: 'var(--raised)' }}>
-                  <div className="flex items-center justify-between gap-2 mb-1">
-                    <p className="text-[11px] font-sans font-semibold text-[#F3F6FA]">
-                      Scientific Note
-                    </p>
-                    {koppenCode && (
-                      <span className="text-[10.5px] font-sans tabular-nums px-1.5 py-0.5 rounded-[2px] text-[#CBD5E1] border border-white/[0.08] bg-[#0D1117]">
-                        {koppenCode}
-                      </span>
-                    )}
-                  </div>
-                  <p className="text-xs font-sans leading-relaxed text-[#9AA5B4]">
-                    {getBiomeAdaptationNote(normalizedIntel)}
-                  </p>
-                </div>
-              );
-            })()}
           </div>
         )}
       </div>
@@ -863,7 +830,7 @@ const LineageBadge = ({ metadata }: { metadata: { data_lineage: 'empirical_api' 
 };
 
 /* ─── RIGHT PANEL ─── */
-export const RightPanel = React.memo(function RightPanel({ isInitialized, isLoading = false, selectedCity, year, isSimulating, mitigatedData, openAudit, lossLabel, confidence }: {
+export const RightPanel = React.memo(function RightPanel({ isInitialized, isLoading = false, selectedCity, year, isSimulating, mitigatedData, openAudit, lossLabel, confidence, climateIntelligence }: {
   isInitialized: boolean;
   isLoading?: boolean;
   selectedCity?: PanelSelectedCity | null;
@@ -873,6 +840,7 @@ export const RightPanel = React.memo(function RightPanel({ isInitialized, isLoad
   openAudit: (k: 'mortality' | 'economics' | 'wetbulb') => void;
   lossLabel?: string;
   confidence?: { tier?: string; label?: string; uncertainty_note?: string } | null;
+  climateIntelligence?: Record<string, unknown> | null;
 }) {
   const { primaryData, primaryLoading } = useClimateData();
 
@@ -887,14 +855,14 @@ export const RightPanel = React.memo(function RightPanel({ isInitialized, isLoad
   // Always read from the single source of truth — same data as DeepDive and Compare
   const projection = (!showLoading && primaryData?.projections?.length)
     ? (primaryData.projections.find(p => p.year === year) ??
-       primaryData.projections.reduce((c, p) => Math.abs(p.year - year) < Math.abs(c.year - year) ? p : c))
+      primaryData.projections.reduce((c, p) => Math.abs(p.year - year) < Math.abs(c.year - year) ? p : c))
     : null;
 
-  const deaths   = projection ? Math.round(projection.attributable_deaths).toLocaleString() : '--';
-  const loss     = projection ? fmtLoss(projection.economic_decay_usd) : '--';
+  const deaths = projection ? Math.round(projection.attributable_deaths).toLocaleString() : '--';
+  const loss = projection ? fmtLoss(projection.economic_decay_usd) : '--';
   const heatwave = projection ? Math.round(projection.heatwave_days).toString() : '--';
   const peakTxxVal = projection ? (projection.peak_txx_c ?? projection.peak_tx5d_c) : null;
-  const temp     = peakTxxVal != null ? peakTxxVal.toFixed(1) : '--';
+  const temp = peakTxxVal != null ? peakTxxVal.toFixed(1) : '--';
   const resolvedLossLabel = compactLossLabel(projection?.loss_label ?? lossLabel ?? 'Direct labor & macro loss only');
 
   const isReady = isInitialized && !showLoading && projection != null;
@@ -919,22 +887,22 @@ export const RightPanel = React.memo(function RightPanel({ isInitialized, isLoad
   const confBadge =
     confTier === 'HIGH'
       ? {
-          text: 'Calibrated · ERA5 + CMIP6',
-          cls: 'text-[#82C093] border-[#82C093]/35 bg-[#82C093]/10',
-        }
+        text: 'Calibrated · ERA5 + CMIP6',
+        cls: 'text-[#82C093] border-[#82C093]/35 bg-[#82C093]/10',
+      }
       : confTier === 'LOW_PROXY'
-      ? {
+        ? {
           text: 'Low confidence · Proxy baseline',
           cls: 'text-amber-300 border-amber-500/30 bg-amber-500/10',
         }
-      : {
+        : {
           text: 'Moderate · Model screening',
           cls: 'text-slate-300 border-white/[0.12] bg-white/[0.04]',
         };
 
   return (
     <div className="order-3 w-full lg:w-[288px] lg:min-w-[288px] flex flex-col lg:h-full pointer-events-auto overflow-hidden border-t lg:border-t-0 lg:border-l border-[#1f2630]"
-         style={{ background: 'var(--panel)' }}>
+      style={{ background: 'var(--panel)' }}>
       {/* Header */}
       <div className="flex items-center justify-between gap-2 px-4 py-2.5 shrink-0 border-b border-[#1f2630]">
         <span className="text-xs font-sans font-semibold tracking-normal text-[#eef2f6]">
@@ -994,9 +962,9 @@ export const RightPanel = React.memo(function RightPanel({ isInitialized, isLoad
                 <p className="mt-0.5 font-sans text-[11px] text-[#8b95a5] tabular-nums">
                   {typeof projection.deaths_low === 'number' && typeof projection.deaths_high === 'number' && projection.attributable_deaths > 0
                     ? (() => {
-                        const scale = deathsChanged && mitigatedData ? mitigatedData.deathsNum / projection.attributable_deaths : 1;
-                        return `P10–P90 · ${Math.round(projection.deaths_low * scale).toLocaleString()}–${Math.round(projection.deaths_high * scale).toLocaleString()} est/yr`;
-                      })()
+                      const scale = deathsChanged && mitigatedData ? mitigatedData.deathsNum / projection.attributable_deaths : 1;
+                      return `P10–P90 · ${Math.round(projection.deaths_low * scale).toLocaleString()}–${Math.round(projection.deaths_high * scale).toLocaleString()} est/yr`;
+                    })()
                     : `${formatDeathsRange(effDeathsVal)} est/yr`}
                 </p>
               )}
@@ -1037,9 +1005,9 @@ export const RightPanel = React.memo(function RightPanel({ isInitialized, isLoad
                 <p className="mt-0.5 font-sans text-[11px] text-[#8b95a5] tabular-nums">
                   {typeof projection.econ_loss_low === 'number' && typeof projection.econ_loss_high === 'number' && projection.economic_decay_usd > 0
                     ? (() => {
-                        const scale = lossChanged && mitigatedData ? mitigatedData.lossNum / projection.economic_decay_usd : 1;
-                        return `P10–P90 · ${fmtLoss(projection.econ_loss_low * scale)} – ${fmtLoss(projection.econ_loss_high * scale)}`;
-                      })()
+                      const scale = lossChanged && mitigatedData ? mitigatedData.lossNum / projection.economic_decay_usd : 1;
+                      return `P10–P90 · ${fmtLoss(projection.econ_loss_low * scale)} – ${fmtLoss(projection.econ_loss_high * scale)}`;
+                    })()
                     : `Assumed ±8% band · ${formatEconomicRange(effLossVal)}`}
                 </p>
               )}
@@ -1147,6 +1115,28 @@ export const RightPanel = React.memo(function RightPanel({ isInitialized, isLoad
 
       {isInitialized && !primaryLoading && (
         <div className="shrink-0">
+          {(() => {
+            const ci = climateIntelligence ?? primaryData?.climateIntelligence;
+            const koppenCode = typeof ci?.koppen_class === 'string' ? ci.koppen_class.trim() : '';
+            const normalizedIntel = koppenCode ? { ...ci, koppen_class: koppenCode } : ci;
+            return (
+              <div className="px-4 py-2.5 border-t border-[#1f2630]" style={{ background: 'var(--raised)' }}>
+                <div className="flex items-center justify-between gap-2 mb-1">
+                  <p className="text-[11px] font-sans font-semibold text-[#F3F6FA]">
+                    Scientific Note
+                  </p>
+                  {koppenCode && (
+                    <span className="text-[10.5px] font-sans tabular-nums px-1.5 py-0.5 rounded-[2px] text-[#CBD5E1] border border-white/[0.08] bg-[#0D1117]">
+                      {koppenCode}
+                    </span>
+                  )}
+                </div>
+                <p className="text-[11px] font-sans leading-relaxed text-[#9AA5B4]">
+                  {getBiomeAdaptationNote(normalizedIntel)}
+                </p>
+              </div>
+            );
+          })()}
           <LineageBadge metadata={primaryData?.metadata} />
         </div>
       )}

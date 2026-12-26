@@ -71,9 +71,14 @@ _CLASS_GRASS = 30
 _CLASS_CROP = 40
 _CLASS_BUILT = 50
 _CLASS_BARE = 60
+_CLASS_SNOW = 70
 _CLASS_WATER = 80
 _CLASS_WETLAND = 90
 _CLASS_MANGROVE = 95
+_CLASS_MOSS = 100
+
+WORLDCOVER_LC_SOURCE = "esa_worldcover_2021_v200"
+WORLDCOVER_CACHE_PREFIX = "cache/worldcover_h3_v2"
 
 _TIFF_TYPE_SIZES = {1: 1, 2: 1, 3: 2, 4: 4, 5: 8, 12: 8, 16: 8}
 _TIFF_TYPE_FMTS = {1: "B", 3: "H", 4: "I", 12: "d", 16: "Q"}
@@ -115,6 +120,27 @@ class WorldCoverGridResult:
     kept_count: int = 0
     water_edge_cells: int = 0
     from_cache: bool = False
+    cell_meta: dict[str, dict[str, Any]] | None = None
+
+
+def largest_remainder_pcts(counts: list[float]) -> list[int]:
+    """Round non-negative category counts to integer percentages summing to EXACTLY 100."""
+    total = float(sum(max(0.0, c) for c in counts))
+    if total <= 0.0:
+        return [0] * len(counts)
+    raw = [(max(0.0, c) / total) * 100.0 for c in counts]
+    floors = [int(math.floor(v)) for v in raw]
+    remainder = 100 - sum(floors)
+    if remainder > 0:
+        order = sorted(range(len(raw)), key=lambda i: (raw[i] - floors[i], raw[i]), reverse=True)
+        for idx in order[:remainder]:
+            floors[idx] += 1
+    elif remainder < 0:
+        order = sorted(range(len(raw)), key=lambda i: (raw[i] - floors[i], -raw[i]))
+        for idx in order[: (-remainder)]:
+            if floors[idx] > 0:
+                floors[idx] -= 1
+    return floors
 
 
 # ── Exact 3°×3° Tile Math ─────────────────────────────────────────────────────
@@ -601,15 +627,29 @@ def compute_worldcover_h3_scores(
         if n <= 0:
             continue
 
-        water_frac = float(np.count_nonzero((pix == _CLASS_WATER) | (pix == _CLASS_NODATA))) / n
-        built_frac = float(np.count_nonzero(pix == _CLASS_BUILT)) / n
-        tree_frac = float(np.count_nonzero((pix == _CLASS_TREE) | (pix == _CLASS_MANGROVE))) / n
-        veg_frac = float(
+        water_raw = int(np.count_nonzero(pix == _CLASS_WATER))
+        nodata_raw = int(np.count_nonzero(pix == _CLASS_NODATA))
+        built_raw = int(np.count_nonzero(pix == _CLASS_BUILT))
+        tree_raw = int(np.count_nonzero((pix == _CLASS_TREE) | (pix == _CLASS_MANGROVE)))
+        veg_raw = int(
             np.count_nonzero(
-                (pix == _CLASS_SHRUB) | (pix == _CLASS_GRASS) | (pix == _CLASS_CROP) | (pix == _CLASS_WETLAND)
+                (pix == _CLASS_SHRUB)
+                | (pix == _CLASS_GRASS)
+                | (pix == _CLASS_CROP)
+                | (pix == _CLASS_WETLAND)
+                | (pix == _CLASS_MOSS)
             )
-        ) / n
-        bare_frac = float(np.count_nonzero(pix == _CLASS_BARE)) / n
+        )
+        bare_raw = int(np.count_nonzero((pix == _CLASS_BARE) | (pix == _CLASS_SNOW)))
+
+        water_frac = float(water_raw + nodata_raw) / n
+        built_frac = float(built_raw) / n
+        tree_frac = float(tree_raw) / n
+        veg_frac = float(veg_raw) / n
+        bare_frac = float(bare_raw) / n
+
+        valid_n = built_raw + tree_raw + veg_raw + bare_raw + water_raw
+        pcts = largest_remainder_pcts([built_raw, tree_raw, veg_raw, bare_raw, water_raw]) if valid_n > 0 else None
 
         drop_water = (water_frac >= 0.50) or (centroid_cls == _CLASS_WATER and water_frac >= 0.35)
         cell_stats.append({
@@ -619,6 +659,7 @@ def compute_worldcover_h3_scores(
             "tree_frac": tree_frac,
             "veg_frac": veg_frac,
             "bare_frac": bare_frac,
+            "pcts": pcts,
             "centroid_cls": centroid_cls,
             "drop_water": drop_water,
         })
@@ -659,6 +700,7 @@ def compute_worldcover_h3_scores(
 
     # 2. Neighborhood urban-fabric smoothing (1-ring H3 average, ~35% blend) + water-edge cooling
     smoothed: dict[str, float] = {}
+    adj_water_map: dict[str, bool] = {}
     water_edge_count = 0
     for hx, base_h in surf_heat.items():
         nb_vals: list[float] = []
@@ -676,9 +718,11 @@ def compute_worldcover_h3_scores(
         if adj_water:
             h_val -= 0.12  # Subtle waterfront breeze cooling along rivers/coasts/lakes
             water_edge_count += 1
+        adj_water_map[hx] = adj_water
         smoothed[hx] = h_val
 
     # 3. Optional real DEM elevation lapse-rate modulation (−0.65 °C / 100 m above P10 valley floor)
+    elev_by_cell: dict[str, int] = {}
     if dem_points and len(dem_points) >= 4:
         coords = {hx: h3.cell_to_latlng(hx) for hx in kept_set}
         mean_lat = sum(la for la, _ in coords.values()) / len(coords)
@@ -691,6 +735,7 @@ def compute_worldcover_h3_scores(
             cool_c = min(_MAX_TOPO_COOL_C, dz * _LAPSE_RATE_C_PER_M)
             # Scale relative to typical ~3°C urban UHI range
             smoothed[hx] -= (cool_c / 3.0) * 0.55
+            elev_by_cell[hx] = int(round(elevs[hx]))
 
     # 4. Robust P2–P98 normalization to [0.0, 1.0] (zero radial bullseye, zero hash noise)
     vals_sorted = sorted(smoothed.values())
@@ -701,13 +746,28 @@ def compute_worldcover_h3_scores(
         p2, p98 = vals_sorted[0], vals_sorted[-1]
     span = p98 - p2
 
+    kept_by_id = {s["hx"]: s for s in kept}
     cells_out: list[tuple[str, float]] = []
+    cell_meta_out: dict[str, dict[str, Any]] = {}
     for hx in sorted(smoothed.keys()):
         if span > 1e-6:
             u_norm = max(0.0, min(1.0, (smoothed[hx] - p2) / span))
         else:
             u_norm = 0.5
         cells_out.append((hx, round(u_norm, 3)))
+        pcts = kept_by_id[hx].get("pcts")
+        water_pct = int(pcts[4]) if pcts is not None else None
+        is_water_edge = bool(adj_water_map.get(hx) or (water_pct is not None and water_pct >= 5))
+        cell_meta_out[hx] = {
+            "built_pct": int(pcts[0]) if pcts is not None else None,
+            "tree_pct": int(pcts[1]) if pcts is not None else None,
+            "veg_pct": int(pcts[2]) if pcts is not None else None,
+            "bare_pct": int(pcts[3]) if pcts is not None else None,
+            "water_pct": water_pct,
+            "water_edge": is_water_edge,
+            "elev_m": elev_by_cell.get(hx),  # Strictly None when DEM missing (never fake 0)
+            "lc_source": WORLDCOVER_LC_SOURCE if pcts is not None else None,
+        }
 
     res_used = h3.get_resolution(cells_out[0][0]) if cells_out else 8
     return WorldCoverGridResult(
@@ -718,6 +778,7 @@ def compute_worldcover_h3_scores(
         kept_count=len(cells_out),
         water_edge_cells=water_edge_count,
         from_cache=False,
+        cell_meta=cell_meta_out,
     )
 
 
@@ -742,6 +803,37 @@ def _write_disk_grid_cache(cache_name: str, payload: dict[str, Any]) -> None:
         pass
 
 
+def _decode_cached_result(data: dict[str, Any]) -> WorldCoverGridResult:
+    cells: list[tuple[str, float]] = []
+    cell_meta: dict[str, dict[str, Any]] = {}
+    src = str(data.get("source", WORLDCOVER_SOURCE_TAG))
+    for row in data.get("cells") or []:
+        hx = str(row[0])
+        u = float(row[1])
+        cells.append((hx, u))
+        if len(row) >= 9:
+            built_v = row[2]
+            has_lc = built_v is not None
+            cell_meta[hx] = {
+                "built_pct": int(row[2]) if has_lc else None,
+                "tree_pct": int(row[3]) if has_lc else None,
+                "veg_pct": int(row[4]) if has_lc else None,
+                "bare_pct": int(row[5]) if has_lc else None,
+                "water_pct": int(row[6]) if has_lc else None,
+                "water_edge": bool(row[7]),
+                "elev_m": int(row[8]) if row[8] is not None else None,
+                "lc_source": WORLDCOVER_LC_SOURCE if has_lc else None,
+            }
+    return WorldCoverGridResult(
+        cells=cells,
+        res=int(data["res"]),
+        source=src,
+        kept_count=len(cells),
+        from_cache=True,
+        cell_meta=cell_meta if cell_meta else None,
+    )
+
+
 async def get_or_build_worldcover_h3(
     *,
     city_name: str,
@@ -752,41 +844,29 @@ async def get_or_build_worldcover_h3(
     dem_points: Optional[list[tuple[float, float, float]]] = None,
 ) -> Optional[WorldCoverGridResult]:
     """
-    Resolve compact WorldCover H3 scores via:
+    Resolve compact WorldCover v2 H3 scores + real per-hex attributes via:
       1. Memory LRU
-      2. Local disk cache (/tmp/worldcover_cache)
-      3. Cloudflare R2 (`cache/worldcover_h3_v1/{city_key}_r{res}.json.gz`)
+      2. Local disk cache (/tmp/worldcover_cache/v2_*)
+      3. Cloudflare R2 (`cache/worldcover_h3_v2/{city_key}_r{res}.json.gz`)
       4. Live AWS Open Data S3 COG overview Range read
     Returns None cleanly when offline or unavailable.
     """
     if not hex_ids:
         return None
-    ckey = f"{city_cache_key(city_name, lat, lng)}_r{res}"
-    r2_key = f"cache/worldcover_h3_v1/{ckey}.json.gz"
+    ckey = f"v2_{city_cache_key(city_name, lat, lng)}_r{res}"
+    r2_key = f"{WORLDCOVER_CACHE_PREFIX}/{city_cache_key(city_name, lat, lng)}_r{res}.json.gz"
 
     # Tier 1: memory
     mem = _GRID_MEM_CACHE.get(ckey)
     if mem is not None:
         _GRID_MEM_CACHE.move_to_end(ckey)
-        return WorldCoverGridResult(
-            cells=[(str(c[0]), float(c[1])) for c in mem["cells"]],
-            res=int(mem["res"]),
-            source=str(mem.get("source", WORLDCOVER_SOURCE_TAG)),
-            kept_count=len(mem["cells"]),
-            from_cache=True,
-        )
+        return _decode_cached_result(mem)
 
     # Tier 2: local disk
     disk = _read_disk_grid_cache(ckey)
     if isinstance(disk, dict) and disk.get("cells"):
         _GRID_MEM_CACHE[ckey] = disk
-        return WorldCoverGridResult(
-            cells=[(str(c[0]), float(c[1])) for c in disk["cells"]],
-            res=int(disk["res"]),
-            source=str(disk.get("source", WORLDCOVER_SOURCE_TAG)),
-            kept_count=len(disk["cells"]),
-            from_cache=True,
-        )
+        return _decode_cached_result(disk)
 
     # Tier 3: Cloudflare R2
     if is_r2_read_enabled():
@@ -794,13 +874,7 @@ async def get_or_build_worldcover_h3(
         if isinstance(r2_data, dict) and r2_data.get("cells"):
             _GRID_MEM_CACHE[ckey] = r2_data
             _write_disk_grid_cache(ckey, r2_data)
-            return WorldCoverGridResult(
-                cells=[(str(c[0]), float(c[1])) for c in r2_data["cells"]],
-                res=int(r2_data["res"]),
-                source=str(r2_data.get("source", WORLDCOVER_SOURCE_TAG)),
-                kept_count=len(r2_data["cells"]),
-                from_cache=True,
-            )
+            return _decode_cached_result(r2_data)
 
     # Tier 4: Live AWS S3 COG overview read
     lats = [h3.cell_to_latlng(hx)[0] for hx in hex_ids]
@@ -813,9 +887,28 @@ async def get_or_build_worldcover_h3(
     if result is None or not result.cells:
         return None
 
+    compact_cells: list[list[Any]] = []
+    meta_map = result.cell_meta or {}
+    for hx, u in result.cells:
+        m = meta_map.get(hx)
+        if m and m.get("built_pct") is not None:
+            compact_cells.append([
+                hx,
+                round(u, 3),
+                m["built_pct"],
+                m["tree_pct"],
+                m["veg_pct"],
+                m["bare_pct"],
+                m["water_pct"],
+                1 if m["water_edge"] else 0,
+                m["elev_m"],
+            ])
+        else:
+            compact_cells.append([hx, round(u, 3), None, None, None, None, None, 0, m.get("elev_m") if m else None])
+
     payload = {
         "res": result.res,
-        "cells": [[hx, round(u, 3)] for hx, u in result.cells],
+        "cells": compact_cells,
         "source": WORLDCOVER_SOURCE_TAG,
     }
     _GRID_MEM_CACHE[ckey] = payload

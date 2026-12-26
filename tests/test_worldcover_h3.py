@@ -150,3 +150,53 @@ def test_offline_s3_timeout_graceful_fallback() -> None:
     ):
         patches = asyncio.run(fetch_worldcover_patches_for_bbox(55.6, 37.4, 55.9, 37.8))
     assert patches is None
+
+
+def test_per_hex_land_cover_sums_to_100_and_strict_nulls_without_dem() -> None:
+    """All 11 WorldCover classes sum to 100%, built > tree in core, tree > built in park, elev_m is None without DEM."""
+    h, w = 160, 160
+    origin_lat, origin_lng = 55.83, 37.49
+    pw, ph = 0.0016, 0.0010
+    data = np.full((h, w), 50, dtype=np.uint8)  # Built-up
+    data[70:92, :] = 80                         # River (Class 80)
+    data[25:62, 40:125] = 10                    # Urban park (Class 10)
+    # Include Class 70 (snow/ice), Class 95 (mangrove), Class 100 (moss/lichen), Class 60 (bare)
+    data[110:120, 40:55] = 70
+    data[110:120, 55:70] = 100
+    data[110:120, 70:85] = 60
+    data[110:120, 85:100] = 95
+
+    patch_obj = RasterPatch(data=data, origin_lng=origin_lng, origin_lat=origin_lat, pixel_w_deg=pw, pixel_h_deg=ph)
+    c_cell = h3.latlng_to_cell(55.75, 37.62, 8)
+    candidates = sorted(h3.grid_disk(c_cell, 5))
+
+    # Without DEM -> elev_m MUST be None (never fake 0!)
+    res = compute_worldcover_h3_scores(candidates, [patch_obj], dem_points=None)
+    assert res is not None and res.cell_meta is not None
+    found_park = False
+    found_built = False
+    found_edge = False
+    for hx, _ in res.cells:
+        m = res.cell_meta[hx]
+        total = m["built_pct"] + m["tree_pct"] + m["veg_pct"] + m["bare_pct"] + m["water_pct"]
+        assert total == 100, f"Cell {hx} summed to {total}%, expected 100%: {m}"
+        assert m["lc_source"] == "esa_worldcover_2021_v200"
+        assert m["elev_m"] is None, f"Expected None elev_m when DEM unavailable, got {m['elev_m']}"
+        if m["tree_pct"] >= 80 and m["built_pct"] < 15:
+            found_park = True
+            assert m["tree_pct"] > m["built_pct"]
+        if m["built_pct"] >= 80 and m["tree_pct"] < 15:
+            found_built = True
+            assert m["built_pct"] > m["tree_pct"]
+        if m["water_edge"]:
+            found_edge = True
+
+    assert found_park and found_built and found_edge
+
+    # With DEM -> elev_m MUST be integer meters (never None)
+    dem_pts = [(55.70, 37.50, 140.0), (55.80, 37.50, 145.0), (55.70, 37.75, 160.0), (55.80, 37.75, 155.0)]
+    res_dem = compute_worldcover_h3_scores(candidates, [patch_obj], dem_points=dem_pts)
+    assert res_dem is not None and res_dem.cell_meta is not None
+    for hx, _ in res_dem.cells:
+        ev = res_dem.cell_meta[hx]["elev_m"]
+        assert isinstance(ev, int) and 130 <= ev <= 170
