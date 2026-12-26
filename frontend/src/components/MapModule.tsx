@@ -1103,8 +1103,8 @@ const MapModule = React.memo(function MapModule({
   }, []);
 
   return (
-    <div className="w-full flex flex-col items-center px-2 sm:px-3 py-2 bg-[var(--canvas)] flex-1 min-h-0 gap-2">
-      <div className="w-full max-w-[1680px] flex flex-col lg:flex-row lg:items-stretch lg:h-[72vh] lg:min-h-[540px] lg:max-h-[760px] gap-0 relative z-10 overflow-visible border border-white/[0.08]">
+    <div className="w-full flex flex-col items-center px-2 sm:px-3 py-2 bg-[var(--canvas)] h-auto gap-2">
+      <div className="w-full max-w-[1680px] grid grid-cols-1 lg:grid-cols-[310px_minmax(0,1fr)_320px] items-stretch h-auto min-h-[640px] gap-0 relative z-10 overflow-visible border border-white/[0.08]">
         <LeftPanel
           selectedCity={selectedCity}
           committedSearchLabel={committedSearchLabel}
@@ -1120,7 +1120,8 @@ const MapModule = React.memo(function MapModule({
           climateIntelligence={scientificNoteClimateIntel}
           urbanProfile={activeUrbanProfile}
         />
-        <div className="order-1 lg:order-2 flex-1 flex flex-col min-w-0 min-h-0 w-full h-[52vh] min-h-[340px] lg:h-[72vh] lg:min-h-[540px] lg:max-h-[760px]">
+        <div className="order-1 lg:order-2 relative min-w-0 w-full h-[52vh] min-h-[360px] lg:h-auto lg:min-h-[640px] self-stretch">
+          <div className="lg:absolute lg:inset-0 flex flex-col w-full h-full min-h-[360px]">
           <MapCanvas
             mapRef={mapRef} legendRef={legendRef} initialViewState={INITIAL_MAP_VIEW_STATE}
             isVisible={isVisible}
@@ -1142,6 +1143,7 @@ const MapModule = React.memo(function MapModule({
             onLockMap={lockMap} handleOverlayTouchStart={handleOverlayTouchStart}
             handleOverlayTouchEnd={handleOverlayTouchEnd}
           />
+          </div>
         </div>
         <RightPanel
           isInitialized={isInitialized}

@@ -122,7 +122,7 @@ const MetricRow = ({
 );
 
 const SavedBadge = ({ value }: { value: string }) => (
-  <div className="inline-flex items-center px-2 py-0.5 mt-0.5 rounded-[4px] bg-[var(--raised)]" style={{ border: '1px solid var(--hairline)' }}>
+  <div className="inline-flex items-center self-start px-2 py-0.5 rounded-[4px] bg-[var(--raised)] shrink-0" style={{ border: '1px solid var(--hairline)' }}>
     <span className="text-[11px] font-sans font-medium" style={{ color: 'var(--positive)' }}>
       Saved <span className="font-sans tabular-nums font-semibold">{value}</span>
     </span>
@@ -131,8 +131,9 @@ const SavedBadge = ({ value }: { value: string }) => (
 
 const AuditButton = ({ label, onClick }: { label: string; onClick: () => void }) => (
   <button
+    type="button"
     onClick={onClick}
-    className="w-full mt-1 flex items-center gap-1 font-sans text-[11px] font-medium text-slate-300 hover:text-white transition-colors duration-150 text-left"
+    className="w-full flex items-center gap-1 pt-0.5 font-sans text-[11px] font-medium text-slate-300 hover:text-white transition-colors duration-150 text-left shrink-0 cursor-pointer"
   >
     {label}
   </button>
@@ -552,9 +553,9 @@ export const LeftPanel = React.memo(function LeftPanel({
   };
 
   return (
-    /* Mobile & Tablet: natural vertical stack; Desktop (>= lg): locked 310px width & 72vh height (zero shift). */
+    /* Natural height across all breakpoints — zero nested scrollbar, zero clipping. */
     <div
-      className="order-2 lg:order-1 relative w-full lg:w-[310px] lg:min-w-[310px] lg:max-w-[310px] shrink-0 lg:h-[72vh] lg:min-h-[540px] lg:max-h-[760px] flex flex-col overflow-visible pb-2 pointer-events-auto border-t lg:border-t-0 lg:border-r border-white/[0.08]"
+      className="order-2 lg:order-1 relative w-full lg:w-[310px] lg:min-w-[310px] lg:max-w-[310px] shrink-0 h-auto flex flex-col overflow-visible pb-3 pointer-events-auto border-t lg:border-t-0 lg:border-r border-white/[0.08]"
       style={{ background: 'var(--panel)' }}
     >
       {/* Panel header */}
@@ -702,7 +703,7 @@ export const LeftPanel = React.memo(function LeftPanel({
         />
       </div>
 
-      <div className="flex flex-col gap-2.5 flex-1 min-h-0 overflow-y-auto custom-scrollbar pb-2">
+      <div className="flex flex-col gap-2.5 h-auto overflow-visible pb-2">
         {/* Primary Control Form — tightly stacked in natural visual flow */}
         <div className="px-3.5">
           {/* SELECTS */}
@@ -1080,7 +1081,7 @@ export const RightPanel = React.memo(function RightPanel({ isInitialized, isLoad
         };
 
   return (
-    <div className="order-3 w-full lg:w-[320px] lg:min-w-[320px] lg:max-w-[320px] shrink-0 lg:h-[72vh] lg:min-h-[540px] lg:max-h-[760px] flex flex-col pointer-events-auto overflow-hidden border-t lg:border-t-0 lg:border-l border-[#1f2630]"
+    <div className="order-3 w-full lg:w-[320px] lg:min-w-[320px] lg:max-w-[320px] shrink-0 h-auto flex flex-col pointer-events-auto overflow-visible border-t lg:border-t-0 lg:border-l border-[#1f2630]"
       style={{ background: 'var(--panel)' }}>
       {/* Header */}
       <div className="flex items-center justify-between gap-2 px-4 py-2.5 shrink-0 border-b border-[#1f2630]">
@@ -1111,7 +1112,7 @@ export const RightPanel = React.memo(function RightPanel({ isInitialized, isLoad
       </div>
 
       {!isInitialized && !showLoading ? (
-        <div className="grid grid-cols-1 divide-y divide-[#1f2630] sm:grid-cols-2 sm:divide-y-0 lg:flex lg:flex-1 lg:min-h-0 lg:flex-col lg:justify-between lg:divide-y lg:divide-[#1f2630] pt-0.5">
+        <div className="grid grid-cols-1 divide-y divide-[#1f2630] sm:grid-cols-2 sm:divide-y-0 lg:flex lg:flex-col lg:divide-y lg:divide-[#1f2630] h-auto overflow-visible">
           {[
             { label: 'Attributable Deaths', sub: 'Gasparrini (2017) · LOOCV S=∞, AF≤0.65' },
             { label: 'Economic Impact', sub: 'Burke (2018) + WBGT labor blend' },
@@ -1120,12 +1121,12 @@ export const RightPanel = React.memo(function RightPanel({ isInitialized, isLoad
           ].map((card, idx) => (
             <div
               key={card.label}
-              className={`px-4 py-3 lg:py-2.5 lg:flex-1 lg:min-h-0 flex flex-col justify-center ${idx < 2 ? 'sm:border-b' : ''
+              className={`relative h-auto shrink-0 flex flex-col gap-1.5 px-4 py-3.5 ${idx < 2 ? 'sm:border-b' : ''
                 } ${idx % 2 === 0 ? 'sm:border-r lg:border-r-0' : ''} lg:border-b-0 border-[#1f2630]`}
             >
               <span className="text-[11px] font-sans font-medium text-[#8b95a5]">{card.label}</span>
-              <p className="mt-1 text-2xl leading-tight font-sans font-semibold tabular-nums text-[#475569]">—</p>
-              <p className="mt-1 text-[10.5px] font-sans text-[#64748b] leading-tight">{card.sub}</p>
+              <p className="text-2xl leading-tight font-sans font-semibold tabular-nums text-[#475569]">—</p>
+              <p className="text-[10.5px] font-sans text-[#64748b] leading-snug">{card.sub}</p>
             </div>
           ))}
         </div>
@@ -1133,66 +1134,62 @@ export const RightPanel = React.memo(function RightPanel({ isInitialized, isLoad
         <div
           aria-live="polite"
           aria-busy="true"
-          className="grid grid-cols-1 divide-y divide-[#1f2630] sm:grid-cols-2 sm:divide-y-0 lg:flex lg:flex-1 lg:min-h-0 lg:flex-col lg:justify-between lg:divide-y lg:divide-[#1f2630] pt-0.5"
+          className="grid grid-cols-1 divide-y divide-[#1f2630] sm:grid-cols-2 sm:divide-y-0 lg:flex lg:flex-col lg:divide-y lg:divide-[#1f2630] h-auto overflow-visible"
         >
           {['Attributable Deaths', 'Economic Impact', 'Heatwave Days', 'Peak TXx'].map((lbl, idx) => (
             <div
               key={lbl}
-              className={`px-4 py-3 lg:py-2.5 lg:flex-1 lg:min-h-0 flex flex-col justify-center ${idx < 2 ? 'sm:border-b' : ''
+              className={`relative h-auto shrink-0 flex flex-col gap-1.5 px-4 py-3.5 ${idx < 2 ? 'sm:border-b' : ''
                 } ${idx % 2 === 0 ? 'sm:border-r lg:border-r-0' : ''} lg:border-b-0 border-[#1f2630]`}
             >
               <span className="text-[11px] font-sans font-medium text-[#8b95a5]">{lbl}</span>
-              <div className="mt-1.5 space-y-1.5">
-                <div className="h-7 w-24 bg-white/[0.07] animate-pulse rounded" />
-                <div className="h-3 w-32 bg-white/[0.04] animate-pulse rounded" />
-                <div className="h-2.5 w-28 bg-white/[0.03] animate-pulse rounded" />
-              </div>
+              <div className="h-7 w-24 bg-white/[0.07] animate-pulse rounded" />
+              <div className="h-3 w-32 bg-white/[0.04] animate-pulse rounded" />
+              <div className="h-2.5 w-28 bg-white/[0.03] animate-pulse rounded" />
             </div>
           ))}
         </div>
       ) : (
         <div
           aria-live="polite"
-          className="grid grid-cols-1 divide-y divide-[#1f2630] sm:grid-cols-2 sm:divide-y-0 lg:flex lg:flex-1 lg:min-h-0 lg:flex-col lg:justify-between lg:divide-y lg:divide-[#1f2630] lg:overflow-y-auto pt-0.5 [@media(max-height:660px)]:overflow-y-auto custom-scrollbar animate-fadeIn"
+          className="grid grid-cols-1 divide-y divide-[#1f2630] sm:grid-cols-2 sm:divide-y-0 lg:flex lg:flex-col lg:divide-y lg:divide-[#1f2630] h-auto overflow-visible animate-fadeIn"
         >
 
           {/* ── 1. ATTRIBUTABLE DEATHS ── */}
-          <div className="px-4 py-3 lg:py-2.5 lg:flex-1 lg:min-h-0 flex flex-col justify-center sm:border-b sm:border-r lg:border-b-0 lg:border-r-0 border-[#1f2630]">
+          <div className="relative h-auto shrink-0 flex flex-col gap-1.5 px-4 py-3.5 sm:border-b sm:border-r lg:border-b-0 lg:border-r-0 border-[#1f2630]">
             <span className="text-[11px] font-sans font-medium text-[#8b95a5]">
               Attributable Deaths
             </span>
-            <div className="mt-1">
-              {showLoading ? (
-                <div className="space-y-1 py-0.5">
-                  <div className="h-7 w-24 bg-white/[0.06] animate-pulse rounded" />
-                  <div className="h-3 w-20 bg-white/[0.03] animate-pulse rounded" />
-                </div>
-              ) : deathsChanged && mitigatedData ? (
-                <div>
-                  <p className="text-[11px] font-sans tabular-nums text-[#8b95a5]">{deaths} <span className="text-[10px]">unmitigated</span></p>
-                  <p className="text-2xl leading-tight font-sans font-semibold tabular-nums" style={{ color: 'var(--positive)' }}>↓ {mitigatedData.deaths}</p>
-                </div>
-              ) : (
-                <p className="text-2xl leading-tight font-sans font-semibold tabular-nums" data-metric-value="deaths" style={{ color: 'var(--heat-4)' }}>{deaths}</p>
-              )}
-              {!showLoading && projection && (
-                <p className="mt-0.5 font-sans text-[11px] text-[#8b95a5] tabular-nums">
-                  {typeof projection.deaths_low === 'number' && typeof projection.deaths_high === 'number' && projection.attributable_deaths > 0
-                    ? (() => {
-                      const scale = deathsChanged && mitigatedData ? mitigatedData.deathsNum / projection.attributable_deaths : 1;
-                      return `P10–P90 · ${Math.round(projection.deaths_low * scale).toLocaleString()}–${Math.round(projection.deaths_high * scale).toLocaleString()} est/yr`;
-                    })()
-                    : `${formatDeathsRange(effDeathsVal)} est/yr`}
-                </p>
-              )}
-            </div>
-            <p className="mt-1 text-[10.5px] font-sans text-[#8b95a5] leading-tight">
+            {showLoading ? (
+              <div className="flex flex-col gap-1.5 py-0.5">
+                <div className="h-7 w-24 bg-white/[0.06] animate-pulse rounded" />
+                <div className="h-3 w-20 bg-white/[0.03] animate-pulse rounded" />
+              </div>
+            ) : deathsChanged && mitigatedData ? (
+              <div className="flex flex-col gap-0.5">
+                <p className="text-[11px] font-sans tabular-nums text-[#8b95a5] leading-snug">{deaths} <span className="text-[10px]">unmitigated</span></p>
+                <p className="text-2xl leading-tight font-sans font-semibold tabular-nums" style={{ color: 'var(--positive)' }}>↓ {mitigatedData.deaths}</p>
+              </div>
+            ) : (
+              <p className="text-2xl leading-tight font-sans font-semibold tabular-nums" data-metric-value="deaths" style={{ color: 'var(--heat-4)' }}>{deaths}</p>
+            )}
+            {!showLoading && projection && (
+              <p className="font-sans text-[11px] text-[#8b95a5] tabular-nums leading-snug">
+                {typeof projection.deaths_low === 'number' && typeof projection.deaths_high === 'number' && projection.attributable_deaths > 0
+                  ? (() => {
+                    const scale = deathsChanged && mitigatedData ? mitigatedData.deathsNum / projection.attributable_deaths : 1;
+                    return `P10–P90 · ${Math.round(projection.deaths_low * scale).toLocaleString()}–${Math.round(projection.deaths_high * scale).toLocaleString()} est/yr`;
+                  })()
+                  : `${formatDeathsRange(effDeathsVal)} est/yr`}
+              </p>
+            )}
+            <p className="text-[10.5px] font-sans text-[#8b95a5] leading-snug">
               Acute heat-only proxy · Gasparrini 2017
             </p>
             {deathsChanged && mitigatedData ? (
               <SavedBadge value={mitigatedData.savedDeaths} />
             ) : isSimulating && !showLoading ? (
-              <div className="inline-flex items-center self-start px-2 py-0.5 mt-0.5 rounded-[4px] bg-[var(--raised)]" style={{ border: '1px solid var(--hairline)' }}>
+              <div className="inline-flex items-center self-start px-2 py-0.5 rounded-[4px] bg-[var(--raised)] shrink-0" style={{ border: '1px solid var(--hairline)' }}>
                 <span className="text-[11px] font-sans font-medium text-[#8B95A5]">No shift</span>
               </div>
             ) : null}
@@ -1200,42 +1197,40 @@ export const RightPanel = React.memo(function RightPanel({ isInitialized, isLoad
           </div>
 
           {/* ── 2. ECONOMIC IMPACT ── */}
-          <div className="px-4 py-3 lg:py-2.5 lg:flex-1 lg:min-h-0 flex flex-col justify-center sm:border-b lg:border-b-0 border-[#1f2630]">
+          <div className="relative h-auto shrink-0 flex flex-col gap-1.5 px-4 py-3.5 sm:border-b lg:border-b-0 border-[#1f2630]">
             <span className="text-[11px] font-sans font-medium text-[#8b95a5]">
               Economic Impact
             </span>
-            <div className="mt-1">
-              {showLoading ? (
-                <div className="space-y-1 py-0.5">
-                  <div className="h-7 w-24 bg-white/[0.06] animate-pulse rounded" />
-                  <div className="h-3 w-16 bg-white/[0.03] animate-pulse rounded" />
-                </div>
-              ) : lossChanged && mitigatedData ? (
-                <div>
-                  <p className="text-[11px] font-sans tabular-nums text-[#8b95a5]">{loss}/yr <span className="text-[10px]">unmitigated</span></p>
-                  <p className="text-2xl leading-tight font-sans font-semibold tabular-nums" style={{ color: 'var(--positive)' }}>↓ {mitigatedData.loss}/yr</p>
-                </div>
-              ) : (
-                <p className="text-2xl leading-tight font-sans font-semibold tabular-nums" data-metric-value="loss" style={{ color: 'var(--heat-2)' }}>{loss}/yr</p>
-              )}
-              {!showLoading && projection && (
-                <p className="mt-0.5 font-sans text-[11px] text-[#8b95a5] tabular-nums">
-                  {typeof projection.econ_loss_low === 'number' && typeof projection.econ_loss_high === 'number' && projection.economic_decay_usd > 0
-                    ? (() => {
-                      const scale = lossChanged && mitigatedData ? mitigatedData.lossNum / projection.economic_decay_usd : 1;
-                      return `P10–P90 · ${fmtLoss(projection.econ_loss_low * scale)} – ${fmtLoss(projection.econ_loss_high * scale)}`;
-                    })()
-                    : `Assumed ±8% band · ${formatEconomicRange(effLossVal)}`}
-                </p>
-              )}
-            </div>
-            <p className="mt-1 text-[10.5px] font-sans text-[#8b95a5] leading-tight">
+            {showLoading ? (
+              <div className="flex flex-col gap-1.5 py-0.5">
+                <div className="h-7 w-24 bg-white/[0.06] animate-pulse rounded" />
+                <div className="h-3 w-16 bg-white/[0.03] animate-pulse rounded" />
+              </div>
+            ) : lossChanged && mitigatedData ? (
+              <div className="flex flex-col gap-0.5">
+                <p className="text-[11px] font-sans tabular-nums text-[#8b95a5] leading-snug">{loss}/yr <span className="text-[10px]">unmitigated</span></p>
+                <p className="text-2xl leading-tight font-sans font-semibold tabular-nums" style={{ color: 'var(--positive)' }}>↓ {mitigatedData.loss}/yr</p>
+              </div>
+            ) : (
+              <p className="text-2xl leading-tight font-sans font-semibold tabular-nums" data-metric-value="loss" style={{ color: 'var(--heat-2)' }}>{loss}/yr</p>
+            )}
+            {!showLoading && projection && (
+              <p className="font-sans text-[11px] text-[#8b95a5] tabular-nums leading-snug">
+                {typeof projection.econ_loss_low === 'number' && typeof projection.econ_loss_high === 'number' && projection.economic_decay_usd > 0
+                  ? (() => {
+                    const scale = lossChanged && mitigatedData ? mitigatedData.lossNum / projection.economic_decay_usd : 1;
+                    return `P10–P90 · ${fmtLoss(projection.econ_loss_low * scale)} – ${fmtLoss(projection.econ_loss_high * scale)}`;
+                  })()
+                  : `Assumed ±8% band · ${formatEconomicRange(effLossVal)}`}
+              </p>
+            )}
+            <p className="text-[10.5px] font-sans text-[#8b95a5] leading-snug">
               {resolvedLossLabel} (excl. infrastructure/health)
             </p>
             {lossChanged && mitigatedData ? (
               <SavedBadge value={`${mitigatedData.savedLoss}/yr`} />
             ) : isSimulating && !showLoading ? (
-              <div className="inline-flex items-center self-start px-2 py-0.5 mt-0.5 rounded-[4px] bg-[var(--raised)]" style={{ border: '1px solid var(--hairline)' }}>
+              <div className="inline-flex items-center self-start px-2 py-0.5 rounded-[4px] bg-[var(--raised)] shrink-0" style={{ border: '1px solid var(--hairline)' }}>
                 <span className="text-[11px] font-sans font-medium text-[#8B95A5]">No shift</span>
               </div>
             ) : null}
@@ -1243,86 +1238,82 @@ export const RightPanel = React.memo(function RightPanel({ isInitialized, isLoad
           </div>
 
           {/* ── 3. HEATWAVE DAYS ── */}
-          <div className="px-4 py-3 lg:py-2.5 lg:flex-1 lg:min-h-0 flex flex-col justify-center sm:border-r lg:border-r-0 border-[#1f2630]">
+          <div className="relative h-auto shrink-0 flex flex-col gap-1.5 px-4 py-3.5 sm:border-r lg:border-r-0 border-[#1f2630]">
             <span className="text-[11px] font-sans font-medium text-[#8b95a5]">
               Heatwave Days
             </span>
-            <div className="mt-1">
-              {showLoading ? (
-                <div className="space-y-1 py-0.5">
-                  <div className="h-7 w-20 bg-white/[0.06] animate-pulse rounded" />
-                </div>
-              ) : hwChanged && mitigatedData ? (
-                <div>
-                  <p className="text-[11px] font-sans tabular-nums text-[#8b95a5]">{heatwave}d <span className="text-[10px]">unmitigated</span></p>
-                  <p className="text-2xl leading-tight font-sans font-semibold tabular-nums" style={{ color: 'var(--positive)' }}>↓ {mitigatedData.heatwave}d</p>
-                </div>
-              ) : (
-                <p className="text-2xl leading-tight font-sans font-semibold tabular-nums" data-metric-value="heatwave" style={{ color: 'var(--heat-3)' }}>{heatwave}d</p>
-              )}
-              {!showLoading && projection && (
-                <p className="mt-0.5 font-sans text-[11px] text-[#8b95a5] tabular-nums">
-                  {Math.round(effHwVal * (1 - ASSUMED_BANDS.heatwave_days_display_band_pct / 100))}–{Math.round(effHwVal * (1 + ASSUMED_BANDS.heatwave_days_display_band_pct / 100))} d/yr
-                </p>
-              )}
-            </div>
-            <p className="mt-1 text-[10.5px] font-sans text-[#8b95a5] leading-tight">
+            {showLoading ? (
+              <div className="flex flex-col gap-1.5 py-0.5">
+                <div className="h-7 w-20 bg-white/[0.06] animate-pulse rounded" />
+              </div>
+            ) : hwChanged && mitigatedData ? (
+              <div className="flex flex-col gap-0.5">
+                <p className="text-[11px] font-sans tabular-nums text-[#8b95a5] leading-snug">{heatwave}d <span className="text-[10px]">unmitigated</span></p>
+                <p className="text-2xl leading-tight font-sans font-semibold tabular-nums" style={{ color: 'var(--positive)' }}>↓ {mitigatedData.heatwave}d</p>
+              </div>
+            ) : (
+              <p className="text-2xl leading-tight font-sans font-semibold tabular-nums" data-metric-value="heatwave" style={{ color: 'var(--heat-3)' }}>{heatwave}d</p>
+            )}
+            {!showLoading && projection && (
+              <p className="font-sans text-[11px] text-[#8b95a5] tabular-nums leading-snug">
+                {Math.round(effHwVal * (1 - ASSUMED_BANDS.heatwave_days_display_band_pct / 100))}–{Math.round(effHwVal * (1 + ASSUMED_BANDS.heatwave_days_display_band_pct / 100))} d/yr
+              </p>
+            )}
+            <p className="text-[10.5px] font-sans text-[#8b95a5] leading-snug">
               Days &gt; P95 · 7-model CMIP6 ensemble
             </p>
             {hwChanged && mitigatedData ? (() => {
               const hwDeltaVal = Math.max(0, Math.round(Number(heatwave) - mitigatedData.heatwaveNum));
               return (
-                <div className="inline-flex items-center px-2 py-0.5 mt-0.5 rounded-[4px] bg-[var(--raised)]" style={{ border: '1px solid var(--hairline)' }}>
+                <div className="inline-flex items-center self-start px-2 py-0.5 rounded-[4px] bg-[var(--raised)] shrink-0" style={{ border: '1px solid var(--hairline)' }}>
                   <span className="text-[11px] font-sans font-medium tabular-nums" style={{ color: 'var(--positive)' }}>
                     −{hwDeltaVal} {hwDeltaVal === 1 ? 'day/yr' : 'days/yr'}
                   </span>
                 </div>
               );
             })() : isSimulating && !showLoading ? (
-              <div className="inline-flex items-center self-start px-2 py-0.5 mt-0.5 rounded-[4px] bg-[var(--raised)]" style={{ border: '1px solid var(--hairline)' }}>
+              <div className="inline-flex items-center self-start px-2 py-0.5 rounded-[4px] bg-[var(--raised)] shrink-0" style={{ border: '1px solid var(--hairline)' }}>
                 <span className="text-[11px] font-sans font-medium text-[#8B95A5]">No shift</span>
               </div>
             ) : null}
           </div>
 
           {/* ── 4. PEAK TXx ── */}
-          <div className="px-4 py-3 lg:py-2.5 lg:flex-1 lg:min-h-0 flex flex-col justify-center">
+          <div className="relative h-auto shrink-0 flex flex-col gap-1.5 px-4 py-3.5">
             <span className="text-[11px] font-sans font-medium text-[#8b95a5]">
               Peak TXx
             </span>
-            <div className="mt-1">
-              {showLoading ? (
-                <div className="space-y-1 py-0.5">
-                  <div className="h-7 w-20 bg-white/[0.06] animate-pulse rounded" />
-                </div>
-              ) : tempChanged && mitigatedData ? (
-                <div>
-                  <p className="text-[11px] font-sans tabular-nums text-[#8b95a5]">{temp}°C <span className="text-[10px]">unmitigated</span></p>
-                  <p className="text-2xl leading-tight font-sans font-semibold tabular-nums" style={{ color: 'var(--positive)' }}>↓ {mitigatedData.temp}°C</p>
-                </div>
-              ) : (
-                <p className="text-2xl leading-tight font-sans font-semibold tabular-nums" data-metric-value="temp" style={{ color: 'var(--heat-2)' }}>{temp}°C</p>
-              )}
-              {!showLoading && peakTxxVal != null && (
-                <p className="mt-0.5 font-sans text-[11px] text-[#8b95a5] tabular-nums">
-                  {(peakTxxVal + txxShift - ASSUMED_BANDS.peak_txx_display_band_c).toFixed(1)}–{(peakTxxVal + txxShift + ASSUMED_BANDS.peak_txx_display_band_c).toFixed(1)}°C
-                </p>
-              )}
-            </div>
-            <p className="mt-1 text-[10.5px] font-sans text-[#8b95a5] leading-tight">
+            {showLoading ? (
+              <div className="flex flex-col gap-1.5 py-0.5">
+                <div className="h-7 w-20 bg-white/[0.06] animate-pulse rounded" />
+              </div>
+            ) : tempChanged && mitigatedData ? (
+              <div className="flex flex-col gap-0.5">
+                <p className="text-[11px] font-sans tabular-nums text-[#8b95a5] leading-snug">{temp}°C <span className="text-[10px]">unmitigated</span></p>
+                <p className="text-2xl leading-tight font-sans font-semibold tabular-nums" style={{ color: 'var(--positive)' }}>↓ {mitigatedData.temp}°C</p>
+              </div>
+            ) : (
+              <p className="text-2xl leading-tight font-sans font-semibold tabular-nums" data-metric-value="temp" style={{ color: 'var(--heat-2)' }}>{temp}°C</p>
+            )}
+            {!showLoading && peakTxxVal != null && (
+              <p className="font-sans text-[11px] text-[#8b95a5] tabular-nums leading-snug">
+                {(peakTxxVal + txxShift - ASSUMED_BANDS.peak_txx_display_band_c).toFixed(1)}–{(peakTxxVal + txxShift + ASSUMED_BANDS.peak_txx_display_band_c).toFixed(1)}°C
+              </p>
+            )}
+            <p className="text-[10.5px] font-sans text-[#8b95a5] leading-snug">
               Annual max TXx · 7-model CMIP6 ensemble
             </p>
             {tempChanged && mitigatedData ? (() => {
               const txxDelta = Math.max(0, Number(temp) - Number(mitigatedData.temp));
               return (
-                <div className="inline-flex items-center px-2 py-0.5 mt-0.5 rounded-[4px] bg-[var(--raised)]" style={{ border: '1px solid var(--hairline)' }}>
+                <div className="inline-flex items-center self-start px-2 py-0.5 rounded-[4px] bg-[var(--raised)] shrink-0" style={{ border: '1px solid var(--hairline)' }}>
                   <span className="text-[11px] font-sans font-medium tabular-nums" style={{ color: 'var(--positive)' }}>
                     {txxDelta < 0.05 ? '0.0°C' : `−${txxDelta.toFixed(1)}°C`}
                   </span>
                 </div>
               );
             })() : isSimulating && !showLoading ? (
-              <div className="inline-flex items-center self-start px-2 py-0.5 mt-0.5 rounded-[4px] bg-[var(--raised)]" style={{ border: '1px solid var(--hairline)' }}>
+              <div className="inline-flex items-center self-start px-2 py-0.5 rounded-[4px] bg-[var(--raised)] shrink-0" style={{ border: '1px solid var(--hairline)' }}>
                 <span className="text-[11px] font-sans font-medium text-[#8B95A5]">No shift</span>
               </div>
             ) : null}
@@ -1331,14 +1322,14 @@ export const RightPanel = React.memo(function RightPanel({ isInitialized, isLoad
       )}
 
       {isInitialized && !primaryLoading && (
-        <div className="shrink-0">
+        <div className="relative h-auto shrink-0 flex flex-col">
           {(() => {
             const ci = climateIntelligence ?? primaryData?.climateIntelligence;
             const koppenCode = typeof ci?.koppen_class === 'string' ? ci.koppen_class.trim() : '';
             const normalizedIntel = koppenCode ? { ...ci, koppen_class: koppenCode } : ci;
             return (
-              <div className="px-4 py-2.5 border-t border-[#1f2630]" style={{ background: 'var(--raised)' }}>
-                <div className="flex items-center justify-between gap-2 mb-1">
+              <div className="relative h-auto shrink-0 flex flex-col gap-1.5 px-4 py-3 border-t border-[#1f2630]" style={{ background: 'var(--raised)' }}>
+                <div className="flex items-center justify-between gap-2">
                   <p className="text-[11px] font-sans font-semibold text-[#F3F6FA]">
                     Scientific Note
                   </p>
