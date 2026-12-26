@@ -1,8 +1,8 @@
 """
 climate_engine/reporting/svg_charts.py
-JMLR / Nature / UNEP inline SVG figures sized explicitly in true print points (pt).
+Publication-grade inline SVG figures sized explicitly in true print points (pt).
 
-Width matches the exact A4 JMLR text block (210mm - 44mm = 166mm ≈ 468pt), so
+Width matches the exact A4 printable text block (210mm - 44mm = 166mm ≈ 468pt), so
 `font-size="8.5"` inside SVG renders at genuine 8.5pt — ZERO shrunken micro-text.
 Uses `Source Sans 3` for crisp axis labels and `STIX Two Text` for numeric data.
 """
@@ -18,7 +18,7 @@ import segno
 INK = "#1A1A1A"
 CHARCOAL = "#1F2937"
 MUTED = "#555A60"
-GRID = "#E5E7EB"
+GRID = "#E2E8F0"
 CRIMSON = "#B91C1C"
 BLUE = "#1D4ED8"
 TEAL = "#0F766E"
@@ -156,12 +156,12 @@ def render_historical_eras_svg(
             y = y_of(peak)
             x = cx - bar_w - 3
             parts.append(f'<rect x="{x:.1f}" y="{y:.1f}" width="{bar_w:.1f}" height="{max(1, pad_t + ph - y):.1f}" fill="{CRIMSON}"/>')
-            parts.append(f'<text x="{x + bar_w / 2:.1f}" y="{y - 4:.1f}" font-size="8.2" font-family="\'STIX Two Text\',serif" fill="{INK}" text-anchor="middle">{peak:.1f}°</text>')
+            parts.append(f'<text x="{x + bar_w / 2:.1f}" y="{y - 7:.1f}" font-size="8.2" font-family="\'STIX Two Text\',serif" fill="{INK}" text-anchor="middle">{peak:.1f}°</text>')
         if isinstance(mean, (int, float)):
             y = y_of(mean)
             x = cx + 3
             parts.append(f'<rect x="{x:.1f}" y="{y:.1f}" width="{bar_w:.1f}" height="{max(1, pad_t + ph - y):.1f}" fill="{CHARCOAL}" opacity="0.72"/>')
-            parts.append(f'<text x="{x + bar_w / 2:.1f}" y="{y - 4:.1f}" font-size="8.2" font-family="\'STIX Two Text\',serif" fill="{INK}" text-anchor="middle">{mean:.1f}°</text>')
+            parts.append(f'<text x="{x + bar_w / 2:.1f}" y="{y - 7:.1f}" font-size="8.2" font-family="\'STIX Two Text\',serif" fill="{INK}" text-anchor="middle">{mean:.1f}°</text>')
         parts.append(f'<text x="{cx:.1f}" y="{pad_t + ph + 13:.1f}" font-size="8.2" fill="{INK}" text-anchor="middle">{_esc(e.get("label", ""))}</text>')
 
     ly = height - 8
@@ -193,13 +193,13 @@ def render_dual_ssp_svg(
     if not years or not all_v:
         return ""
 
-    pad_l, pad_r, pad_t, pad_b = 44, 28, 22, 38
+    pad_l, pad_r, pad_t, pad_b = 44, 108, 22, 38
     pw, ph = width - pad_l - pad_r, height - pad_t - pad_b
     min_v = math.floor(min(all_v) - 2.0)
     max_v = math.ceil(max(all_v) + 2.0)
     span = max(4.0, max_v - min_v)
     n = len(years)
-    inner_x = 26.0
+    inner_x = 24.0
     usable_w = max(10.0, pw - 2 * inner_x)
 
     def x_of(i: int) -> float:
@@ -212,11 +212,11 @@ def render_dual_ssp_svg(
     for i in range(5):
         yv = min_v + (i / 4.0) * span
         y = y_of(yv)
-        parts.append(f'<line x1="{pad_l}" y1="{y:.1f}" x2="{width - pad_r}" y2="{y:.1f}" stroke="{GRID}" stroke-width="0.65" stroke-dasharray="2.5,2.5"/>')
+        parts.append(f'<line x1="{pad_l}" y1="{y:.1f}" x2="{pad_l + pw}" y2="{y:.1f}" stroke="{GRID}" stroke-width="0.7" stroke-dasharray="2.5,2.5"/>')
         parts.append(f'<text x="{pad_l - 7}" y="{y + 2.8:.1f}" font-size="8" fill="{MUTED}" text-anchor="end">{yv:.1f}</text>')
 
     parts.append(f'<line x1="{pad_l}" y1="{pad_t}" x2="{pad_l}" y2="{pad_t + ph}" stroke="{INK}" stroke-width="0.75"/>')
-    parts.append(f'<line x1="{pad_l}" y1="{pad_t + ph}" x2="{width - pad_r}" y2="{pad_t + ph}" stroke="{INK}" stroke-width="0.75"/>')
+    parts.append(f'<line x1="{pad_l}" y1="{pad_t + ph}" x2="{pad_l + pw}" y2="{pad_t + ph}" stroke="{INK}" stroke-width="0.75"/>')
 
     for i, yr in enumerate(years):
         parts.append(f'<text x="{x_of(i):.1f}" y="{pad_t + ph + 13:.1f}" font-size="8.4" fill="{INK}" text-anchor="middle">{yr}</text>')
@@ -230,12 +230,11 @@ def render_dual_ssp_svg(
         for x, y, idx, v in coords:
             other = (primary_pts if dashed else comp_pts)[idx] if idx < len(primary_pts) and idx < len(comp_pts) else None
             above = (v >= other) if (isinstance(other, (int, float)) and abs(v - other) > 0.05) else upper_bias
-            ly = y - 8 if above else y + 13.5
+            ly = y - 10.5 if above else y + 15.5
             parts.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="2.9" fill="#FFFFFF" stroke="{color}" stroke-width="1.6"/>')
             parts.append(f'<text x="{x:.1f}" y="{ly:.1f}" font-size="8.2" font-family="\'STIX Two Text\',serif" font-weight="600" fill="{color}" text-anchor="middle">{v:.1f}°C</text>')
 
     has_comp = any(isinstance(v, (int, float)) for v in comp_pts)
-    # Subtle shaded P10–P90 inter-model spread ribbon around primary SSP curve
     if low_pts and high_pts:
         up_poly = [(x_of(i), y_of(v)) for i, v in enumerate(high_pts) if isinstance(v, (int, float))]
         lo_poly = [(x_of(i), y_of(v)) for i, v in enumerate(low_pts) if isinstance(v, (int, float))]
@@ -245,6 +244,18 @@ def render_dual_ssp_svg(
     draw_series(primary_pts, BLUE, False, False)
     if has_comp:
         draw_series(comp_pts, CRIMSON, True, True)
+        p_last = primary_pts[-1]
+        c_last = comp_pts[-1]
+        if isinstance(p_last, (int, float)) and isinstance(c_last, (int, float)):
+            gap = c_last - p_last
+            if abs(gap) >= 0.05:
+                gx = pad_l + pw + 8
+                gy = 0.5 * (y_of(p_last) + y_of(c_last))
+                gap_s = f"{gap:+.1f} °C".replace("-", "\u2212")
+                parts.append(f'<line x1="{x_of(n - 1) + 5:.1f}" y1="{y_of(p_last):.1f}" x2="{gx - 3:.1f}" y2="{y_of(p_last):.1f}" stroke="{MUTED}" stroke-width="0.6" stroke-dasharray="1.5,1.5"/>')
+                parts.append(f'<line x1="{x_of(n - 1) + 5:.1f}" y1="{y_of(c_last):.1f}" x2="{gx - 3:.1f}" y2="{y_of(c_last):.1f}" stroke="{MUTED}" stroke-width="0.6" stroke-dasharray="1.5,1.5"/>')
+                parts.append(f'<text x="{gx:.1f}" y="{gy + 1:.1f}" font-size="7.6" font-weight="600" fill="{CRIMSON if gap > 0 else BLUE}">{gap_s}</text>')
+                parts.append(f'<text x="{gx:.1f}" y="{gy + 10.5:.1f}" font-size="7.2" fill="{MUTED}">SSP5-8.5 vs SSP2-4.5</text>')
 
     leg_y = height - 8
     parts.append(f'<line x1="{pad_l}" y1="{leg_y - 3}" x2="{pad_l + 18}" y2="{leg_y - 3}" stroke="{BLUE}" stroke-width="1.8"/>')
@@ -296,7 +307,7 @@ def render_wbt_ladder_svg(
     tick = math.ceil(min_v / step) * step
     while tick <= max_v:
         y = y_of(tick)
-        parts.append(f'<line x1="{pad_l}" y1="{y:.1f}" x2="{pad_l + pw}" y2="{y:.1f}" stroke="{GRID}" stroke-width="0.6" stroke-dasharray="2.5,2.5"/>')
+        parts.append(f'<line x1="{pad_l}" y1="{y:.1f}" x2="{pad_l + pw}" y2="{y:.1f}" stroke="{GRID}" stroke-width="0.7" stroke-dasharray="2.5,2.5"/>')
         parts.append(f'<text x="{pad_l - 7}" y="{y + 2.8:.1f}" font-size="7.8" fill="{MUTED}" text-anchor="end">{tick:.0f}°</text>')
         tick += step
 
@@ -324,7 +335,10 @@ def render_wbt_ladder_svg(
         for x, y, idx, v in coords:
             other = (primary_wbt if dashed else comp_wbt)[idx] if idx < len(primary_wbt) and idx < len(comp_wbt) else None
             above = (v >= other) if (isinstance(other, (int, float)) and abs(v - other) > 0.05) else bias_up
-            ly = y - 7.5 if above else y + 13.0
+            # Avoid crowding 28/31/35°C threshold lines: place primary label cleanly below when within 0.6°C
+            if not dashed and any(abs(v - th) <= 0.6 for th in (28.0, 31.0, 35.0)):
+                above = False
+            ly = y - 10.5 if above else y + 15.5
             parts.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="2.8" fill="#FFFFFF" stroke="{color}" stroke-width="1.6"/>')
             parts.append(f'<text x="{x:.1f}" y="{ly:.1f}" font-size="8" font-family="\'STIX Two Text\',serif" font-weight="600" fill="{color}" text-anchor="middle">{v:.1f}°</text>')
 
@@ -382,12 +396,14 @@ def render_mortality_bars_svg(
         x1 = cx - bw - 2 if has_pair else cx - bw / 2
         y1 = y_of(d)
         parts.append(f'<rect x="{x1:.1f}" y="{y1:.1f}" width="{bw:.1f}" height="{max(1, pad_t + ph - y1):.1f}" fill="{CRIMSON}"/>')
-        parts.append(f'<text x="{x1 + bw / 2:.1f}" y="{y1 - 4:.1f}" font-size="8.2" font-family="\'STIX Two Text\',serif" fill="{INK}" text-anchor="middle">{round(d):,}</text>')
+        parts.append(f'<text x="{x1 + bw / 2:.1f}" y="{y1 - 7:.1f}" font-size="8.2" font-family="\'STIX Two Text\',serif" fill="{INK}" text-anchor="middle">{round(d):,}</text>')
         if has_pair and active_deaths_mit is not None:
             y2 = y_of(active_deaths_mit)
             x2 = cx + 2
+            pct_d = ((active_deaths_mit - d) / d * 100.0) if d > 0 else 0.0
+            mit_lbl = f"{round(active_deaths_mit):,}" + (f" ({f'{pct_d:+.1f}%'.replace('-', chr(0x2212))})" if abs(pct_d) >= 0.05 else "")
             parts.append(f'<rect x="{x2:.1f}" y="{y2:.1f}" width="{bw:.1f}" height="{max(1, pad_t + ph - y2):.1f}" fill="{TEAL}"/>')
-            parts.append(f'<text x="{x2 + bw / 2:.1f}" y="{y2 - 4:.1f}" font-size="8.2" font-family="\'STIX Two Text\',serif" fill="{TEAL}" text-anchor="middle">{round(active_deaths_mit):,}</text>')
+            parts.append(f'<text x="{x2 + bw / 2:.1f}" y="{y2 - 7:.1f}" font-size="8.0" font-family="\'STIX Two Text\',serif" font-weight="600" fill="{TEAL}" text-anchor="middle">{mit_lbl}</text>')
         parts.append(f'<text x="{cx:.1f}" y="{pad_t + ph + 13:.1f}" font-size="8.4" fill="{INK}" text-anchor="middle">{yr}</text>')
 
     ly = height - 8

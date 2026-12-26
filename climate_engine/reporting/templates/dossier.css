@@ -1,4 +1,4 @@
-/* OpenPlanet Urban Climate Risk Assessment — Authentic JMLR / LaTeX Monograph
+/* OpenPlanet Urban Climate Risk Assessment — Academic Monograph Stylesheet
  * Typography: STIX Two Text + STIX Two Math (clean open oval 0, zero dotted zeros).
  * Zero IBM Plex Mono, zero DejaVu fallback, zero forced gaps between sections.
  */
@@ -253,7 +253,7 @@ body {
   font-weight: 600;
 }
 
-/* ── Continuous JMLR Headings, Prose & Abstract ─────────────────────────── */
+/* ── Continuous Headings, Prose & Abstract ──────────────────────────────── */
 .avoid-break {
   break-inside: avoid;
   page-break-inside: avoid;
@@ -381,7 +381,7 @@ p.note {
   flex-shrink: 0;
 }
 
-/* ── Figures & Captions (exact JMLR spacing) ────────────────────────────── */
+/* ── Figures & Captions ───────────────────────────────────────────────── */
 p.note.meth-intro {
   break-after: avoid;
   page-break-after: avoid;
@@ -521,7 +521,7 @@ table.booktabs.tight-rows tbody td {
   page-break-inside: avoid;
 }
 
-/* ── Two-Column Hanging-Indent JMLR Bibliography ────────────────────────── */
+/* ── Two-Column Hanging-Indent Bibliography ─────────────────────────────── */
 .ref-cols {
   column-count: 2;
   column-gap: 18pt;

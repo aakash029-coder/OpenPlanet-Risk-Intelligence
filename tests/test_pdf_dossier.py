@@ -1,6 +1,6 @@
 """
 tests/test_pdf_dossier.py
-End-to-end tests for the JMLR / LaTeX / UNEP academic WeasyPrint PDF dossier.
+End-to-end tests for the academic WeasyPrint PDF dossier.
 
 Verifies (offline, deterministic):
 - Valid %PDF- bytes for Tokyo Baseline ($1.37T scale) and Adapted (+15% / +6%)
@@ -349,7 +349,7 @@ def test_tokyo_academic_weasyprint_dossier(adapted: bool):
                 cool_roof_pct=6.0 if adapted else 0.0,
                 h3_resolution=8,
                 h3_cell_count=412,
-                share_url="https://openplanetrisk.com/dashboard?city=Tokyo&lat=35.6762&lng=139.6503&year=2050&ssp=SSP2-4.5&canopy=15&coolRoof=6",
+                share_url="https://openplanetrisk.com/dashboard?city=Tokyo&lat=35.6762&lng=139.6503&year=2050&ssp=SSP2-4.5&canopy=15&albedo=6",
             )
         )
     elapsed = time.perf_counter() - t0
@@ -378,6 +378,7 @@ def test_tokyo_academic_weasyprint_dossier(adapted: bool):
         "&minus;", "&amp;", "&lt;", "BASELINE 0/0", "AI-GENERATED", "— / —",
         "{{", "}}", "TODO(science)", "not attached", "API KEY REQUIRED",
         "socio_vault", "High ResMIP", "e^(", "RH^1.5", "pop_2025", "CARTO Positron",
+        "JMLR", "coolRoof=",
     ):
         assert bad not in text, f"Forbidden artifact '{bad}' leaked into PDF"
 

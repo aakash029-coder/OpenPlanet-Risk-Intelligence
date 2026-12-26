@@ -43,7 +43,7 @@
     </div>
   </section>
 
-  <!-- ══════════════════ CONTINUOUS JMLR ARTICLE BODY ══════════════════ -->
+  <!-- ══════════════════ CONTINUOUS ARTICLE BODY ══════════════════ -->
 
   <h1 class="sec first-sec">1. Executive Summary</h1>
 
@@ -59,7 +59,7 @@
         <th style="width:31%;">Indicator</th>
         <th class="num" style="width:16%;">Baseline (0/0)</th>
         {% if is_adapted %}<th class="num" style="width:16%;">Active Adapted</th>{% endif %}
-        <th class="num" style="width:22%;">Ensemble Spread (P10–P90)</th>
+        <th class="num" style="width:22%;">{% if is_adapted %}Ensemble Spread (P10–P90, Active){% else %}Ensemble Spread (P10–P90){% endif %}</th>
         <th style="width:{% if is_adapted %}15%{% else %}31%{% endif %};">Units / Basis</th>
       </tr>
     </thead>
@@ -291,7 +291,7 @@
       <tr><td>H3 Grid Level</td><td>{{ h3_resolution_label }} (adaptive r7/r8/r9 by urban footprint)</td></tr>
       <tr><td>Rendered Cell Count</td><td>{{ h3_cell_count_str }}</td></tr>
       <tr><td>Coordinate Reference System</td><td>WGS84 (EPSG:4326) · RFC 7946 GeoJSON</td></tr>
-      <tr><td>Surface UHI Intensity</td><td>{{ uhi_str }} (ESA WorldCover 10 m + DEM elevation; water masked)</td></tr>
+      <tr><td>Surface UHI Intensity</td><td>{{ uhi_str }} magnitude (Oke 1973/1982); spatial weights via ESA WorldCover 10 m + DEM (water masked)</td></tr>
       <tr><td>Thermal Color Scale</td><td>5 discrete equal-interval classes (#CFEAE2 → #B52B38), domain {{ thermal_domain_str }}</td></tr>
     </tbody>
   </table>
@@ -455,7 +455,7 @@
   <div class="figure">
     {{ adaptation_svg | safe }}
     <p class="caption">
-      <strong>Figure 8.</strong> Annual direct economic loss (USD/yr) across baseline, {% if is_adapted %}active user-selected, {% endif %}partial, and maximum physically feasible adaptation portfolios for {{ short_city }} ({{ year }}, {{ ssp }}).
+      <strong>Figure 8.</strong> {{ fig8_caption }}
     </p>
   </div>
 
@@ -538,9 +538,6 @@
   {% endif %}
 
   <h1 class="sec">{{ meth_sec }}. Methodology, Validation Backtests, and Limitations</h1>
-  <p class="note meth-intro">
-    Typeset verbatim in single-column JMLR format from the canonical specification shared with the OpenPlanet web platform.
-  </p>
 
   {% for sec in methodology.sections %}
     <div class="meth-sec">
@@ -566,12 +563,11 @@
   <table class="booktabs compact avoid-break">
     <thead>
       <tr>
-        <th style="width:24%;">Historical Event</th>
-        <th class="num nw" style="width:10%;">Duration</th>
-        <th class="num nw" style="width:11%;">Observed</th>
-        <th class="num nw" style="width:18%;">Unsat. Acute</th>
-        <th class="num nw" style="width:19%;">Prod. Saturated</th>
-        <th class="num nw" style="width:18%;">Science v2</th>
+        <th style="width:28%;">Historical Event</th>
+        <th class="num nw" style="width:11%;">Duration</th>
+        <th class="num nw" style="width:12%;">Observed</th>
+        <th class="num nw" style="width:24%;">Legacy (<i>S</i>=6, 0.35)</th>
+        <th class="num nw" style="width:25%;">Calibrated (<i>S</i>=∞, 0.65)</th>
       </tr>
     </thead>
     <tbody>
@@ -580,35 +576,41 @@
           <td>{{ b.event }} ({{ b.year }})</td>
           <td class="num nw">{{ b.duration }}</td>
           <td class="num nw">{{ b.observed }}</td>
-          <td class="num nw">{{ b.unsat }} ({{ b.unsatErr_str }})</td>
-          <td class="num nw">{{ b.prod }} ({{ b.prodErr_str }})</td>
-          <td class="num nw">{{ b.sciV2 }} ({{ b.sciV2Err_str }})</td>
+          <td class="num nw">{{ b.legacy }} ({{ b.legacyErr_str }})</td>
+          <td class="num nw">{{ b.cal }} ({{ b.calErr_str }})</td>
         </tr>
       {% endfor %}
+      <tr style="border-top:0.8pt solid #94A3B8;font-weight:600;background:#F8FAFC;">
+        <td colspan="3">Full 20-event all-cause LOOCV summary</td>
+        <td class="num nw">MAPE 60.4% · MdAPE 59.8% (8/20 ≤2×)</td>
+        <td class="num nw">MAPE 54.3% · MdAPE 54.0% (9/20 ≤2×)</td>
+      </tr>
     </tbody>
   </table>
 
-  <p class="table-caption"><strong>Table {{ t_params }}.</strong> Active model parameter and assumption registry.</p>
-  <table class="booktabs compact tight-rows">
-    <thead>
-      <tr>
-        <th style="width:27%;">Parameter</th>
-        <th style="width:24%;">Value</th>
-        <th style="width:34%;">Status / Source</th>
-        <th style="width:15%;">Scope</th>
-      </tr>
-    </thead>
-    <tbody>
-      {% for p in methodology.model_parameters %}
+  <div class="avoid-break">
+    <p class="table-caption"><strong>Table {{ t_params }}.</strong> Active model parameter and assumption registry.</p>
+    <table class="booktabs compact tight-rows">
+      <thead>
         <tr>
-          <td>{{ p.param | safe }}</td>
-          <td>{{ p.value | safe }}</td>
-          <td>{{ p.status }}</td>
-          <td>{{ p.scope }}</td>
+          <th style="width:27%;">Parameter</th>
+          <th style="width:24%;">Value</th>
+          <th style="width:34%;">Status / Source</th>
+          <th style="width:15%;">Scope</th>
         </tr>
-      {% endfor %}
-    </tbody>
-  </table>
+      </thead>
+      <tbody>
+        {% for p in methodology.model_parameters %}
+          <tr>
+            <td>{{ p.param | safe }}</td>
+            <td>{{ p.value | safe }}</td>
+            <td>{{ p.status }}</td>
+            <td>{{ p.scope }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
 
   <div class="avoid-break">
     <h1 class="sec">{{ lineage_sec }}. Upstream Data Lineage, References, and Reproducibility</h1>

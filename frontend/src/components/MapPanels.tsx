@@ -4,6 +4,7 @@ import { useClimateData, formatDeathsRange, formatEconomicRange, getBiomeAdaptat
 import type { UrbanProfileData } from '@/types/climate';
 import { formatCoord } from '@/lib/format';
 import { ASSUMED_BANDS } from '@/lib/assumedBands';
+import { computeMitigatedImpacts } from '@/lib/adaptationPhysics';
 import { MapPin, X, Loader2, SlidersHorizontal } from 'lucide-react';
 import { formatCityCountry, cleanCityName, searchLocalCities, type KoppenFilter, type RegionFilter } from '@/lib/citySearch';
 
@@ -165,6 +166,7 @@ export const LeftPanel = React.memo(function LeftPanel({
   year, setYear, ssp, setSsp, handleInitialize, isLoading, isInitialized, canGenerate,
   canopy, coolRoof, handleMitigationChange, isSimulating, isSearchingRemote, climateIntelligence, urbanProfile,
 }: LeftPanelProps) {
+  const { primaryData } = useClimateData();
   const maxCanopyCap =
     urbanProfile?.max_feasible_canopy_increase_pct != null
       ? Math.max(0, Math.round(urbanProfile.max_feasible_canopy_increase_pct))
@@ -764,6 +766,56 @@ export const LeftPanel = React.memo(function LeftPanel({
               </div>
             </div>
 
+            {/* Compact Adaptation Ceiling Explainer Box */}
+            {(() => {
+              const ciParams = (climateIntelligence?.adaptation_params as { canopy_max_c?: number; albedo_max_c?: number; wbt_efficiency?: number } | undefined);
+              const cMax = ciParams?.canopy_max_c ?? 1.2;
+              const aMax = ciParams?.albedo_max_c ?? 0.8;
+              const refProj = primaryData?.projections?.find((p) => p.year === Number(year)) ?? primaryData?.projections?.[primaryData.projections.length - 1];
+              let maxCoolStr = '—';
+              let mortPctStr = '';
+              if (refProj) {
+                const maxImp = computeMitigatedImpacts({
+                  canopy: maxCanopyCap,
+                  albedo: maxRoofCap,
+                  canopyMax: cMax,
+                  albedoMax: aMax,
+                  lat: selectedCity?.lat ?? selectedCity?.latitude ?? 0,
+                  koppen: typeof climateIntelligence?.koppen_class === 'string' ? climateIntelligence.koppen_class : undefined,
+                  rhP95: primaryData?.era5_humidity_p95,
+                  baseWbtEff: ciParams?.wbt_efficiency ?? 0.75,
+                  baseTxx: refProj.peak_txx_c ?? refProj.peak_tx5d_c,
+                  baseTx5d: refProj.peak_tx5d_c,
+                  baseTmean: refProj.mean_temp_c,
+                  baseP95: primaryData?.threshold_c,
+                  baseHwDays: refProj.heatwave_days,
+                  heatwave_days_exact: refProj.heatwave_days_exact,
+                  baseWbt: refProj.wbt_max_c,
+                  baseDeaths: refProj.attributable_deaths,
+                  baseLossUsd: refProj.economic_decay_usd,
+                  baseUhi: refProj.uhi_intensity_c,
+                  gdpUsd: primaryData?.gdp_usd,
+                  population: primaryData?.population,
+                  builtUpPct: urbanProfile?.built_pct ?? null,
+                });
+                maxCoolStr = `−${maxImp.cooling.toFixed(2)} °C`;
+                if (refProj.attributable_deaths > 0 && maxImp.savedDeaths > 0) {
+                  mortPctStr = `~${((maxImp.savedDeaths / refProj.attributable_deaths) * 100).toFixed(1)}%`;
+                }
+              }
+              return (
+                <div className="p-2.5 border border-white/[0.08] rounded-[4px] bg-[#101620]">
+                  <p className="text-[11px] font-sans font-semibold text-[#F3F6FA] mb-1">
+                    Adaptation Ceiling
+                  </p>
+                  <p className="text-[11px] font-sans leading-relaxed text-[#9AA5B4]">
+                    Max feasible cooling ({maxCoolStr})
+                    {mortPctStr ? ` offsets ${mortPctStr} of heatwave mortality` : ''} under canopy ({maxCanopyCap}%) and roof ({maxRoofCap}%) caps. Remaining risk requires global decarbonization, indoor cooling, and heat-action alerts.
+                  </p>
+                </div>
+              );
+            })()}
+
             {/* Biome-calibrated scientific adaptation note */}
             {(() => {
               const koppenCode = typeof climateIntelligence?.koppen_class === 'string'
@@ -916,7 +968,7 @@ export const RightPanel = React.memo(function RightPanel({ isInitialized, isLoad
       ) : (
         <div
           aria-live="polite"
-          className="grid grid-cols-1 divide-y divide-[#1f2630] sm:grid-cols-2 sm:divide-y-0 lg:flex lg:flex-1 lg:min-h-0 lg:flex-col lg:justify-between lg:divide-y lg:divide-[#1f2630] lg:overflow-hidden [@media(max-height:660px)]:overflow-y-auto custom-scrollbar animate-fadeIn"
+          className="grid grid-cols-1 divide-y divide-[#1f2630] sm:grid-cols-2 sm:divide-y-0 lg:flex lg:flex-1 lg:min-h-0 lg:flex-col lg:justify-between lg:divide-y lg:divide-[#1f2630] lg:overflow-y-auto pt-0.5 [@media(max-height:660px)]:overflow-y-auto custom-scrollbar animate-fadeIn"
         >
 
           {/* ── 1. ATTRIBUTABLE DEATHS ── */}
@@ -940,7 +992,12 @@ export const RightPanel = React.memo(function RightPanel({ isInitialized, isLoad
               )}
               {!showLoading && projection && (
                 <p className="mt-0.5 font-sans text-[11px] text-[#8b95a5] tabular-nums">
-                  {formatDeathsRange(effDeathsVal)} est/yr
+                  {typeof projection.deaths_low === 'number' && typeof projection.deaths_high === 'number' && projection.attributable_deaths > 0
+                    ? (() => {
+                        const scale = deathsChanged && mitigatedData ? mitigatedData.deathsNum / projection.attributable_deaths : 1;
+                        return `P10–P90 · ${Math.round(projection.deaths_low * scale).toLocaleString()}–${Math.round(projection.deaths_high * scale).toLocaleString()} est/yr`;
+                      })()
+                    : `${formatDeathsRange(effDeathsVal)} est/yr`}
                 </p>
               )}
             </div>

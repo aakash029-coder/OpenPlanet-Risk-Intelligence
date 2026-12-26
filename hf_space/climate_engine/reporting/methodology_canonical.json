@@ -110,60 +110,50 @@
       "year": "2015",
       "duration": "12 days",
       "observed": "4,620",
-      "unsat": "5,075",
-      "unsatErr": 9.8,
-      "prod": "3,533",
-      "prodErr": -23.5,
-      "sciV2": "3,075",
-      "sciV2Err": -33.4
+      "legacy": "3,534",
+      "legacyErr": -23.5,
+      "cal": "4,416",
+      "calErr": -4.4
     },
     {
       "event": "England, United Kingdom",
       "year": "2022",
       "duration": "5 days",
       "observed": "3,271",
-      "unsat": "2,725",
-      "unsatErr": -16.7,
-      "prod": "1,788",
-      "prodErr": -45.3,
-      "sciV2": "1,701",
-      "sciV2Err": -48
+      "legacy": "1,789",
+      "legacyErr": -45.3,
+      "cal": "2,591",
+      "calErr": -20.8
     },
     {
       "event": "Moscow, Russia",
       "year": "2010",
       "duration": "44 days",
       "observed": "11,300",
-      "unsat": "8,104",
-      "unsatErr": -28.3,
-      "prod": "5,105",
-      "prodErr": -54.8,
-      "sciV2": "5,275",
-      "sciV2Err": -53.3
+      "legacy": "5,105",
+      "legacyErr": -54.8,
+      "cal": "8,374",
+      "calErr": -25.9
     },
     {
       "event": "Paris, France",
       "year": "2003",
       "duration": "9 days",
       "observed": "4,500",
-      "unsat": "1,196",
-      "unsatErr": -73.4,
-      "prod": "680",
-      "prodErr": -84.9,
-      "sciV2": "676",
-      "sciV2Err": -85
+      "legacy": "681",
+      "legacyErr": -84.9,
+      "cal": "1,123",
+      "calErr": -75.0
     },
     {
       "event": "Chicago, United States",
       "year": "1995",
       "duration": "5 days",
       "observed": "739",
-      "unsat": "184",
-      "unsatErr": -75.1,
-      "prod": "126",
-      "prodErr": -82.9,
-      "sciV2": "124",
-      "sciV2Err": -83.2
+      "legacy": "127",
+      "legacyErr": -82.8,
+      "cal": "181",
+      "calErr": -75.5
     }
   ],
   "wbt_threshold_ladder": [

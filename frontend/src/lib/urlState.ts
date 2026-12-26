@@ -64,7 +64,8 @@ export function parseDashboardUrlState(search: string | URLSearchParams): Dashbo
       ? Math.min(50, canopyParsed)
       : null;
 
-  const albedoRaw = params.get('albedo');
+  // Accept canonical `albedo` and legacy `coolRoof` from older exported PDFs/links
+  const albedoRaw = params.get('albedo') ?? params.get('coolRoof');
   const albedoParsed = albedoRaw != null && albedoRaw !== '' ? Number.parseInt(albedoRaw, 10) : NaN;
   const albedo =
     Number.isFinite(albedoParsed) && albedoParsed >= 0

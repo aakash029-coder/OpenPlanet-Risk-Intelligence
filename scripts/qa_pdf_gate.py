@@ -482,6 +482,7 @@ def audit_pdf_bytes(
         "TODO(science)", "fallback_estimated", "reproducible backtest script (",
         "High ResMIP", "\u0304", "API KEY REQUIRED", "map image was not attached",
         "CARTO Positron", "TEMPERATE", "five-event backtest", "Five-event backtest",
+        "JMLR", "coolRoof=", "Prod. Saturated",
     ]
     for tok in literal_bans:
         if tok in full_text:
@@ -531,6 +532,16 @@ def audit_pdf_bytes(
         c_p, r_p = act_pair.group(1), act_pair.group(2)
         if re.search(rf"(?:Max Feasible|Partial)\s*\(\+{c_p}%\s*/\s*\+{r_p}%", full_text):
             errors.append(f"[Check 5: Table10] Duplicate Active and Max/Partial row for (+{c_p}% / +{r_p}%)!")
+
+    # Guard: Table 12 stale 3,075 saturated value or legacy 'Science v2' column header
+    t12_slice = full_text[full_text.find("Representative 5-event slice") : full_text.find("Active model parameter")] if "Representative 5-event slice" in full_text else ""
+    if "3,075" in t12_slice or re.search(r"Science v2(?!\.\d)", t12_slice):
+        errors.append("[Check 5: Table12] Stale Science v2 column or '3,075' found in backtest table!")
+
+    # Guard: Table 13 caption + single row orphaned at bottom of a page
+    for i, pg_txt in enumerate(full_text_pages[:-1]):
+        if "Active model parameter and assumption registry" in pg_txt and "Excess-heat asymptote" not in pg_txt:
+            errors.append(f"[Check 3: Table13Orphan] Table 13 caption orphaned on p{i + 1} without body rows!")
 
     # Guard: Table 11 caption & body split across different pages
     t11_cap_pg = next((i for i, t in enumerate(full_text_pages) if "Table 11." in t), None)

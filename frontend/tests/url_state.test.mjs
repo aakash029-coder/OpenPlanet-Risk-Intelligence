@@ -76,3 +76,14 @@ test('URL state parser normalizes tab casing and rejects invalid values safely',
   assert.equal(p.canopy, 50);
   assert.equal(p.albedo, null);
 });
+
+test('URL state parses legacy coolRoof param and serializes canonically as albedo', () => {
+  const legacy = urlState.parseDashboardUrlState('city=Moscow&canopy=5&coolRoof=8');
+  assert.equal(legacy.canopy, 5);
+  assert.equal(legacy.albedo, 8);
+  const canonical = urlState.parseDashboardUrlState('city=Moscow&canopy=5&albedo=9');
+  assert.equal(canonical.albedo, 9);
+  const qs = urlState.serializeDashboardUrlParams('', { city: 'Moscow', canopy: 5, albedo: 8 }).toString();
+  assert.match(qs, /\balbedo=8\b/);
+  assert.doesNotMatch(qs, /coolRoof=/);
+});

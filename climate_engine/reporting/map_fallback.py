@@ -502,11 +502,30 @@ def _render_cover_with_inset(
     cx, cy = proj(lng, lat)
     odraw.ellipse([(cx - 13, cy - 13), (cx + 13, cy + 13)], fill=(181, 43, 56, 52), outline=(181, 43, 56, 235), width=2)
     odraw.ellipse([(cx - 5.2, cy - 5.2), (cx + 5.2, cy + 5.2)], fill=(181, 43, 56, 255), outline=(255, 255, 255, 255), width=2)
-    font = _load_label_font(22)
-    tx, ty = cx + 18, cy - 14
-    for dx, dy in ((-2, 0), (2, 0), (0, -2), (0, 2), (-1, -1), (1, 1), (-1, 1), (1, -1)):
-        odraw.text((tx + dx, ty + dy), city_label, font=font, fill=(255, 255, 255, 248))
-    odraw.text((tx, ty), city_label, font=font, fill=(22, 26, 32, 255))
+    font = _load_label_font(19)
+    bbox = odraw.textbbox((0, 0), city_label, font=font)
+    tw = bbox[2] - bbox[0]
+    th = bbox[3] - bbox[1]
+    pad_x, pad_y = 6, 4
+    # Opaque white pill badge offset cleanly northeast so it never collides with OSM city labels
+    bx0 = cx + 10
+    by1 = cy - 16
+    by0 = by1 - th - pad_y * 2
+    bx1 = bx0 + tw + pad_x * 2
+    if bx1 > _OUT_W - 12:
+        bx1 = cx - 10
+        bx0 = bx1 - tw - pad_x * 2
+    if by0 < 12:
+        by0 = cy + 16
+        by1 = by0 + th + pad_y * 2
+    odraw.rounded_rectangle(
+        [(bx0, by0), (bx1, by1)],
+        radius=4,
+        fill=(255, 255, 255, 240),
+        outline=(203, 213, 225, 255),
+        width=1,
+    )
+    odraw.text((bx0 + pad_x - bbox[0], by0 + pad_y - bbox[1]), city_label, font=font, fill=(22, 26, 32, 255))
     cov = Image.alpha_composite(cov, overlay)
 
     # Bottom-right miniature H3 risk-map inset (~28% width, crisp white mat + #94A3B8 border)

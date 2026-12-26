@@ -364,7 +364,8 @@ const MapModule = React.memo(function MapModule({
           mapRef.current?.fitBounds(
             [[minLng, minLat], [maxLng, maxLat]],
             {
-              padding: { top: 28, right: 28, bottom: 76, left: 28 },
+              // Extra top clearance prevents northern urban edges from clipping under chrome
+              padding: { top: 64, right: 32, bottom: 38, left: 32 },
               maxZoom: 12.5,
               duration: 580,
               essential: true,
@@ -712,7 +713,7 @@ const MapModule = React.memo(function MapModule({
         year: String(year),
         ssp,
         canopy: String(effCanopy),
-        coolRoof: String(effAlbedo),
+        albedo: String(effAlbedo),
       });
       const origin = typeof window !== 'undefined' ? window.location.origin : 'https://openplanetrisk.com';
       const shareUrl = `${origin}/dashboard?${params.toString()}`;

@@ -473,7 +473,7 @@ const MapCanvas = React.memo(function MapCanvas({
             Peak TXx (°C) · {year} · {ssp}
           </p>
           <p className="font-sans mb-1.5 text-[10px] text-[#9AA5B4]">
-            City-Scale Modelled Gradient (Not Street-Level LST)
+            ESA WorldCover 10 m + DEM UHI (Water Masked · Not Street LST)
           </p>
           <div className="w-[168px]">
             <div

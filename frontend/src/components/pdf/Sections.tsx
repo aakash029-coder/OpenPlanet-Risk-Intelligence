@@ -192,7 +192,7 @@ export function ClimateReport({
   const compMap = new Map(m.comparisonProjections.map((p) => [p.year, p]));
   const deepLink =
     m.deepLinkUrl ??
-    `https://openplanetrisk.com/dashboard?city=${encodeURIComponent(m.cityName)}&lat=${m.lat.toFixed(4)}&lng=${m.lng.toFixed(4)}&year=${m.focusYear}&ssp=${encodeURIComponent(m.ssp)}&canopy=${m.activeCanopyPct}&coolRoof=${m.activeAlbedoPct}`;
+    `https://openplanetrisk.com/dashboard?city=${encodeURIComponent(m.cityName)}&lat=${m.lat.toFixed(4)}&lng=${m.lng.toFixed(4)}&year=${m.focusYear}&ssp=${encodeURIComponent(m.ssp)}&canopy=${m.activeCanopyPct}&albedo=${m.activeAlbedoPct}`;
 
   const confBg = m.confidence.tier === 'LOW_PROXY' ? AMBER_SOFT : SKY_SOFT;
   const confFg = m.confidence.tier === 'LOW_PROXY' ? AMBER : SKY;

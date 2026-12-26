@@ -1,6 +1,6 @@
 """
 climate_engine/reporting/pdf_service.py
-Canonical WeasyPrint + Jinja2 academic PDF dossier generator (JMLR / LaTeX / UNEP style).
+Canonical WeasyPrint + Jinja2 academic PDF dossier generator.
 
 Guarantees Dashboard === Excel === PDF parity by invoking `compute_city_projection()`
 and exact backend mortality/economics/biome-cooling physics for both active and
@@ -331,7 +331,7 @@ def _sanitize_methodology_for_pdf(methodology: dict[str, Any]) -> dict[str, Any]
 
     # Clean backtest signed percentages with true Unicode minus (\u2212)
     for b in cleaned.get("backtests") or []:
-        for k in ("unsatErr", "prodErr", "sciV2Err"):
+        for k in ("legacyErr", "calErr", "unsatErr", "prodErr", "sciV2Err"):
             v = b.get(k)
             if isinstance(v, (int, float)):
                 s = f"{v:+.1f}%"
@@ -829,7 +829,7 @@ async def generate_dossier_pdf(
     h3_cell_count: Optional[int] = None,
     compare_cities: Optional[list[dict[str, Any]]] = None,
 ) -> tuple[bytes, str]:
-    """Generate the JMLR / LaTeX / UNEP academic PDF report and filename."""
+    """Generate the academic PDF report and filename."""
     t_start = time.perf_counter()
     methodology = _sanitize_methodology_for_pdf(load_canonical_methodology())
     comp_ssp = "SSP2-4.5" if "5-8.5" in ssp else "SSP5-8.5"
@@ -1302,7 +1302,7 @@ async def generate_dossier_pdf(
     issued_date = dt.datetime.now(dt.timezone.utc).strftime("%B %d, %Y")
     resolved_share = share_url or (
         f"https://openplanetrisk.com/dashboard?city={short_city}&lat={lat:.4f}&lng={lng:.4f}"
-        f"&year={year}&ssp={ssp}&canopy={eff_c}&coolRoof={eff_r}"
+        f"&year={year}&ssp={ssp}&canopy={eff_c}&albedo={eff_r}"
     )
 
     utci_summary = None
@@ -1332,8 +1332,28 @@ async def generate_dossier_pdf(
     header_city = f"{short_city}, {country_name}"
 
     h3_res_label = f"Resolution {h3_resolution}" if h3_resolution else "r7–r9 Adaptive"
+    def _fig8_bar_desc(sc: dict[str, Any]) -> str:
+        lbl = str(sc.get("label") or "")
+        if sc.get("is_baseline"):
+            return "baseline"
+        if "Max Feasible" in lbl:
+            return "maximum physically feasible (active)" if sc.get("is_active") else "maximum physically feasible"
+        if "Partial" in lbl:
+            return "partial (active)" if sc.get("is_active") else "partial"
+        if sc.get("is_active"):
+            return "active user-selected"
+        return lbl.lower()
+
+    _f8_parts = [_fig8_bar_desc(s) for s in scenarios]
+    if len(_f8_parts) >= 2:
+        _f8_list = ", ".join(_f8_parts[:-1]) + f", and {_f8_parts[-1]}"
+    else:
+        _f8_list = _f8_parts[0] if _f8_parts else "baseline"
+    fig8_caption = f"Annual direct economic loss (USD/yr) across {_f8_list} adaptation portfolios for {short_city} ({year}, {ssp})."
+
     context: dict[str, Any] = {
         "css_content": "",
+        "fig8_caption": fig8_caption,
         "report_id": report_id,
         "issued_date": issued_date,
         "engine_version": methodology["version"]["engine"],
