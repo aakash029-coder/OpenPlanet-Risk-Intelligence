@@ -20,6 +20,7 @@ import uuid
 import httpx
 from fastapi import FastAPI, HTTPException, Request, Response, status
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
@@ -80,6 +81,7 @@ def create_app() -> FastAPI:
     app.state.limiter = limiter
 
     # ── Middleware (order matters: outermost wraps first) ─────────────────────
+    app.add_middleware(GZipMiddleware, minimum_size=1000)
     app.add_middleware(SlowAPIMiddleware)
 
     app.add_middleware(
@@ -88,7 +90,7 @@ def create_app() -> FastAPI:
         allow_credentials="*" not in settings.cors_origin_list,
         allow_methods=["GET", "POST", "OPTIONS"],
         allow_headers=["*"],
-        expose_headers=["X-Request-ID", "X-RateLimit-Limit", "X-RateLimit-Remaining"],
+        expose_headers=["X-Request-ID", "X-RateLimit-Limit", "X-RateLimit-Remaining", "X-Compute-Timing"],
     )
 
     app.middleware("http")(inject_request_id)

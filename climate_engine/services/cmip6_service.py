@@ -98,6 +98,7 @@ class _BoundedCache:
 _CACHE = _BoundedCache(maxsize=_CACHE_MAX, ttl=_CACHE_TTL)
 _IN_FLIGHT_TASKS: dict[str, asyncio.Task] = {}
 _ERA5_FAIL_CACHE: dict[str, tuple[float, str]] = {}
+_CMIP6_LAST_WAS_429: dict[str, bool] = {}
 _ERA5_FAIL_TTL = 45.0
 _CMIP6_FAIL_CACHE: dict[str, float] = {}
 _CMIP6_FAIL_TTL = 45.0
@@ -656,6 +657,7 @@ async def _fetch_cmip6_models_combined(
             return result
 
         # 3. Single combined HTTP request for all missing models
+        combined_rate_limited = False
         if missing:
             models_csv = ",".join(missing)
             url = (
@@ -668,7 +670,8 @@ async def _fetch_cmip6_models_combined(
             )
             try:
                 async with _get_upstream_sem():
-                    data = await _tunnel_get(url, client, timeout=30.0, max_attempts=3)
+                    # At most 1 retry on combined fetch (avoid 48-request 429 storms).
+                    data = await _tunnel_get(url, client, timeout=30.0, max_attempts=2)
                 daily = data.get("daily") or {}
                 parsed = _split_combined_cmip6_daily(daily, missing)
                 for m, m_daily in parsed.items():
@@ -683,17 +686,33 @@ async def _fetch_cmip6_models_combined(
                     if m not in parsed:
                         _CMIP6_FAIL_CACHE[f"cmip6_full_{cell}_{m}_{CMIP6_FULL_START}_{CMIP6_FULL_END}"] = fail_now
             except Exception as exc:
-                logger.warning("Combined CMIP6 fetch (%s) failed: %s", models_csv, exc)
+                msg = str(exc)
+                if "429" in msg or "too many requests" in msg.lower():
+                    combined_rate_limited = True
+                    fail_now = time.time()
+                    for m in missing:
+                        _CMIP6_FAIL_CACHE[f"cmip6_full_{cell}_{m}_{CMIP6_FULL_START}_{CMIP6_FULL_END}"] = fail_now
+                    logger.warning(
+                        "Combined CMIP6 fetch (%s) hit HTTP 429 — aborting per-model fallback to prevent retry storm.",
+                        models_csv,
+                    )
+                else:
+                    logger.warning("Combined CMIP6 fetch (%s) failed: %s", models_csv, exc)
 
-        # 4. Per-model fallback retry ONLY if quorum not yet satisfied
+        # 4. Per-model fallback retry ONLY for non-429 failures when quorum not yet satisfied
         valid_count = sum(1 for m in models if result.get(m) is not None)
-        if valid_count < quorum:
+        if not combined_rate_limited and valid_count < quorum:
             for m in [m for m in models if result.get(m) is None]:
                 single = await _fetch_cmip6_model_full(lat, lng, m, client)
                 if single is not None:
                     result[m] = single
                     valid_count += 1
                     if valid_count >= quorum:
+                        break
+                elif _CMIP6_FAIL_CACHE.get(f"cmip6_full_{cell}_{m}_{CMIP6_FULL_START}_{CMIP6_FULL_END}") is not None:
+                    # Stop immediately if rate-limit triggered mid-loop
+                    if _CMIP6_LAST_WAS_429.get(f"cmip6_full_{cell}_{m}_{CMIP6_FULL_START}_{CMIP6_FULL_END}"):
+                        logger.warning("Per-model CMIP6 fetch hit HTTP 429 on %s — aborting remaining models.", m)
                         break
 
         # Persist ensemble bundle to R2 when quorum succeeded
@@ -736,17 +755,22 @@ async def _fetch_cmip6_model_full(
         )
         try:
             async with _get_upstream_sem():
-                data = await _tunnel_get(url, client, timeout=18.0, max_attempts=3)
+                data = await _tunnel_get(url, client, timeout=18.0, max_attempts=2)
             daily = data.get("daily")
             if not daily or not daily.get("time"):
                 logger.warning("CMIP6 %s: no daily data in full series", model)
                 _CMIP6_FAIL_CACHE[cache_key] = time.time()
+                _CMIP6_LAST_WAS_429[cache_key] = False
                 return None
             _CMIP6_FAIL_CACHE.pop(cache_key, None)
+            _CMIP6_LAST_WAS_429.pop(cache_key, None)
             _cache_set(cache_key, daily)
             disk_set(cache_key, daily)
             return daily
         except Exception as e:
+            msg = str(e)
+            is_429 = "429" in msg or "too many requests" in msg.lower()
+            _CMIP6_LAST_WAS_429[cache_key] = is_429
             logger.warning("CMIP6 full series %s failed: %s", model, e)
             _CMIP6_FAIL_CACHE[cache_key] = time.time()
             return None

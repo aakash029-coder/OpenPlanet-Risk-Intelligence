@@ -144,8 +144,14 @@ def is_r2_write_enabled() -> bool:
     return bool(cfg["endpoint"] and cfg["bucket"] and cfg["access_key"] and cfg["secret_key"])
 
 
+def _decode_r2_json_payload(raw: bytes) -> Any:
+    """Decode either gzip-compressed (.json.gz) or already-decompressed JSON bytes."""
+    body = gzip.decompress(raw) if raw[:2] == b"\x1f\x8b" else raw
+    return json.loads(body.decode("utf-8"))
+
+
 async def r2_get_json(object_key: str) -> Optional[Any]:
-    """Read and decompress a gzipped JSON bundle from Cloudflare R2. Never raises."""
+    """Read and decode a JSON bundle from Cloudflare R2. Never raises."""
     cfg = _get_r2_config()
     _log_startup_status_once(cfg)
     clean_key = object_key.lstrip("/")
@@ -155,8 +161,7 @@ async def r2_get_json(object_key: str) -> Optional[Any]:
             async with httpx.AsyncClient(timeout=_READ_TIMEOUT_S, trust_env=False) as client:
                 resp = await client.get(url)
             if resp.status_code == 200:
-                raw = gzip.decompress(resp.content)
-                return json.loads(raw.decode("utf-8"))
+                return _decode_r2_json_payload(resp.content)
             if resp.status_code != 404:
                 logger.warning("[r2_cache] public GET %s -> HTTP %d", clean_key, resp.status_code)
             return None
@@ -175,8 +180,7 @@ async def r2_get_json(object_key: str) -> Optional[Any]:
         async with httpx.AsyncClient(timeout=_READ_TIMEOUT_S, trust_env=False) as client:
             resp = await client.get(url, headers=headers)
         if resp.status_code == 200:
-            raw = gzip.decompress(resp.content)
-            return json.loads(raw.decode("utf-8"))
+            return _decode_r2_json_payload(resp.content)
         if resp.status_code != 404:
             logger.warning("[r2_cache] GET %s -> HTTP %d", clean_key, resp.status_code)
         return None
@@ -186,7 +190,7 @@ async def r2_get_json(object_key: str) -> Optional[Any]:
 
 
 async def r2_put_json(object_key: str, data: Any) -> bool:
-    """Compress and upload a JSON bundle to Cloudflare R2. Never raises."""
+    """Compress and upload a raw .json.gz bundle to Cloudflare R2. Never raises."""
     cfg = _get_r2_config()
     _log_startup_status_once(cfg)
     if not (cfg["endpoint"] and cfg["bucket"] and cfg["access_key"] and cfg["secret_key"]):
@@ -202,8 +206,8 @@ async def r2_put_json(object_key: str, data: Any) -> bool:
             access_key=cfg["access_key"],
             secret_key=cfg["secret_key"],
             extra_headers={
-                "Content-Type": "application/json",
-                "Content-Encoding": "gzip",
+                # Store raw gzip bytes WITHOUT Content-Encoding so HTTP clients never auto-decode twice
+                "Content-Type": "application/gzip",
             },
         )
         async with httpx.AsyncClient(timeout=_WRITE_TIMEOUT_S, trust_env=False) as client:
