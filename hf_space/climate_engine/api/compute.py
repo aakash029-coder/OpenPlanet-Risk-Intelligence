@@ -233,16 +233,21 @@ async def compute_city_projection(
         historical_eras = None
 
     # ── 3b. Köppen-Geiger & biome-gated adaptation cooling ───────────────────
+    # Prefer authoritative GHS-UCDB R2024A / Beck et al. code locally (0 extra API calls)
+    # so a secondary monthly-normals timeout/429 never fails a verified city with 503.
+    _ucdb_koppen = str(urban_prof.get("koppen_code") or "").strip()
     koppen = await classify_koppen_live(
         res_lat, res_lng,
         ann_mean_c=ann_mean,
         rh_p95=rh_p95,
         p95_temp_c=p95,
+        fallback_koppen_code=_ucdb_koppen or None,
+        prefer_fallback=bool(_ucdb_koppen),
     )
     koppen_code = koppen["koppen_code"]
     koppen_source = koppen["source"]
     city_climate_intelligence = koppen["macro"]
-    effective_koppen = urban_prof.get("koppen_code") or koppen_code
+    effective_koppen = _ucdb_koppen or koppen_code
 
     biome_cooling = compute_biome_cooling(
         city_climate_intelligence,

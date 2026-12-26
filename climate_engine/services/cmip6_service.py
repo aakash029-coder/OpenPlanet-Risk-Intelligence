@@ -618,6 +618,19 @@ async def _fetch_cmip6_models_combined(
     if all(result.get(m) is not None for m in models):
         return result
 
+    # Fast path for SSP5-8.5 immediately after SSP2-4.5: if disk/memory already
+    # satisfies the quorum and every remaining missing model is in the short fail
+    # cache, return immediately with ZERO R2 or Open-Meteo round-trips.
+    now_ts = time.time()
+    pre_missing = [m for m in models if result.get(m) is None]
+    pre_valid = len(models) - len(pre_missing)
+    if pre_valid >= quorum and all(
+        (ts := _CMIP6_FAIL_CACHE.get(f"cmip6_full_{cell}_{m}_{CMIP6_FULL_START}_{CMIP6_FULL_END}")) is not None
+        and (now_ts - ts) < _CMIP6_FAIL_TTL
+        for m in pre_missing
+    ):
+        return result
+
     async def _do_combined() -> dict[str, Optional[dict]]:
         # 2. Check optional rebuild-proof R2 cache before hitting Open-Meteo
         from_r2 = await r2_get_json(r2_key)
@@ -630,8 +643,9 @@ async def _fetch_cmip6_models_combined(
                     _cache_set(mk, from_r2[m])
                     disk_set(mk, from_r2[m])
                     result[m] = from_r2[m]
-                if len(r2_valid) == len(models):
-                    return result
+                # Return the warm R2 quorum bundle immediately without re-burning Open-Meteo quota
+                # for a single absent/slow ensemble member.
+                return result
 
         missing = [m for m in models if result.get(m) is None]
         if missing and all(
@@ -663,6 +677,11 @@ async def _fetch_cmip6_models_combined(
                     _cache_set(mk, m_daily)
                     disk_set(mk, m_daily)
                     result[m] = m_daily
+                # Remember temporarily unavailable members so SSP5-8.5 reuses the quorum bundle.
+                fail_now = time.time()
+                for m in missing:
+                    if m not in parsed:
+                        _CMIP6_FAIL_CACHE[f"cmip6_full_{cell}_{m}_{CMIP6_FULL_START}_{CMIP6_FULL_END}"] = fail_now
             except Exception as exc:
                 logger.warning("Combined CMIP6 fetch (%s) failed: %s", models_csv, exc)
 

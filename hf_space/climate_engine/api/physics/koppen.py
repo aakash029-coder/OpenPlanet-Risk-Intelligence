@@ -274,15 +274,34 @@ async def classify_koppen_live(
     ann_mean_c: Optional[float] = None,
     rh_p95: Optional[float] = None,
     p95_temp_c: Optional[float] = None,
+    fallback_koppen_code: Optional[str] = None,
+    prefer_fallback: bool = False,
 ) -> dict:
     """
-    Classify a location's true Köppen class from ERA5 monthly normals and return
-    both the precise code and the narrative macro zone.
+    Classify a location's Köppen-Geiger class.
 
-    On ERA5 failure, falls back to the latitude+humidity heuristic
-    (classify_climate_intelligence) when the annual stats are supplied — so the
-    site stays up — but flags the lower-confidence source.
+    Priority order (zero unnecessary Open-Meteo calls):
+      1. Authoritative local GHS-UCDB R2024A / Beck et al. code when supplied
+         with `prefer_fallback=True` (e.g. Ahmedabad BSh, Mumbai Am, Cairo BWh).
+      2. ERA5 2011–2020 monthly normals (from the shared cached ERA5 bundle).
+      3. Graceful degradation to `fallback_koppen_code` (or ERA5 annual-mean
+         derived macro regime) if a secondary monthly-normals fetch hits 429/timeout.
     """
+    fb_code = (fallback_koppen_code or "").strip()
+    if prefer_fallback and fb_code:
+        macro = koppen_to_macro(fb_code)
+        logger.debug(
+            "[koppen] (%.3f, %.3f) -> %s (%s) from GHS-UCDB R2024A (0 API calls)",
+            lat, lng, fb_code, macro.koppen_label,
+        )
+        return {
+            "koppen_code": fb_code,
+            "main_group": koppen_main_group(fb_code),
+            "macro": macro,
+            "source": "ghs_ucdb_r2024a",
+            "confidence": "high",
+        }
+
     try:
         tmean, precip = await fetch_era5_monthly_normals(lat, lng, client=client)
         code = classify_koppen(tmean, precip, southern_hemisphere=(lat < 0))
@@ -303,6 +322,15 @@ async def classify_koppen_live(
             "[koppen] ERA5 monthly classification failed for (%.3f, %.3f): %s",
             lat, lng, exc,
         )
+        if fb_code:
+            macro = koppen_to_macro(fb_code)
+            return {
+                "koppen_code": fb_code,
+                "main_group": koppen_main_group(fb_code),
+                "macro": macro,
+                "source": "ghs_ucdb_r2024a_fallback",
+                "confidence": "high",
+            }
         raise ScientificDataUnavailableError(
             f"ERA5 monthly normals unavailable for Köppen-Geiger classification at ({lat:.3f}, {lng:.3f}): {exc}"
         ) from exc

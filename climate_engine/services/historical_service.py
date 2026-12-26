@@ -582,8 +582,11 @@ async def fetch_historical_eras(
                     used. Data integrity is non-negotiable.
     """
     from climate_engine.services.cmip6_service import _cell_key
+    from climate_engine.services.r2_cache import r2_get_json, r2_schedule_put
+    cell = _cell_key(lat, lng)
     elev_tag = int(round(target_elevation_m, -1)) if target_elevation_m is not None else "raw"
-    cache_key = f"hist_eras_v12_{_cell_key(lat, lng)}_{elev_tag}"
+    cache_key = f"hist_eras_v12_{cell}_{elev_tag}"
+    r2_key = f"cache/hist_eras_v1/{cell}_{elev_tag}.json.gz"
     cached = _cache_get(cache_key)
     if cached:
         return cached
@@ -591,6 +594,11 @@ async def fetch_historical_eras(
     if on_disk:
         _cache_set(cache_key, on_disk)
         return on_disk
+    from_r2 = await r2_get_json(r2_key)
+    if isinstance(from_r2, dict) and from_r2:
+        _cache_set(cache_key, from_r2)
+        disk_set(cache_key, from_r2)
+        return from_r2
 
     # ── Tier 1: ERA5 primary ──────────────────────────────────────────────────
     result = await _fetch_open_meteo_era5(lat, lng, target_elevation_m=target_elevation_m)
@@ -638,4 +646,5 @@ async def fetch_historical_eras(
 
     _cache_set(cache_key, result)
     disk_set(cache_key, result)
+    r2_schedule_put(r2_key, result)
     return result

@@ -55,20 +55,22 @@ async def _post_with_backoff(
     url: str,
     payload: dict,
     *,
-    delay_s: float,
-    max_retries: int = 3,
+    retry_wait_s: float = 90.0,
+    max_attempts: int = 2,
 ) -> tuple[bool, float, bool]:
-    """Return (ok, elapsed_s, likely_cached)."""
-    for attempt in range(1, max_retries + 1):
+    """Return (ok, elapsed_s, likely_cached). Retries once after 90s on 503/429."""
+    for attempt in range(1, max_attempts + 1):
         t0 = time.monotonic()
         resp = await client.post(url, json=payload)
         elapsed = time.monotonic() - t0
         if resp.status_code == 200:
             return True, elapsed, elapsed < 2.0
-        if resp.status_code == 429 and attempt < max_retries:
-            wait_s = max(delay_s, 30.0 * attempt)
-            print(f"  [429] rate-limited on {payload.get('city')} ({payload.get('ssp')}); backing off {wait_s:.0f}s…")
-            await asyncio.sleep(wait_s)
+        if resp.status_code in (429, 503) and attempt < max_attempts:
+            print(
+                f"  [{resp.status_code}] transient error on {payload.get('city')} "
+                f"({payload.get('ssp')}); waiting {retry_wait_s:.0f}s and retrying once…"
+            )
+            await asyncio.sleep(retry_wait_s)
             continue
         print(f"  [err {resp.status_code}] {url} {payload.get('city')} ({payload.get('ssp')}): {resp.text[:120]}")
         return False, elapsed, False
@@ -114,7 +116,6 @@ async def run_prewarm(base_url: str, delay_s: float, only: Optional[list[str]]) 
     async with httpx.AsyncClient(timeout=120.0, follow_redirects=True) as client:
         for idx, (city, lat, lng) in enumerate(cities, start=1):
             print(f"[{idx:02d}/{len(cities):02d}] {city}")
-            had_cold = False
 
             # PredictionRequest requires year as a string ("2030"|"2040"|"2050")
             year_str = str(2050)
@@ -122,29 +123,31 @@ async def run_prewarm(base_url: str, delay_s: float, only: Optional[list[str]]) 
                 client,
                 f"{base}/api/compute",
                 {"city": city, "lat": lat, "lng": lng, "ssp": "SSP2-4.5", "year": year_str, "canopy": 0, "coolRoof": 0},
-                delay_s=delay_s,
+                retry_wait_s=90.0,
             )
-            had_cold = had_cold or (c1_ok and not c1_cached)
             print(f"  compute SSP2-4.5: {'HIT' if c1_cached else 'WARM' if c1_ok else 'FAIL'} ({c1_s:.1f}s)")
 
-            c2_ok, c2_s, c2_cached = await _post_with_backoff(
-                client,
-                f"{base}/api/compute",
-                {"city": city, "lat": lat, "lng": lng, "ssp": "SSP5-8.5", "year": year_str, "canopy": 0, "coolRoof": 0},
-                delay_s=delay_s,
-            )
-            had_cold = had_cold or (c2_ok and not c2_cached)
-            print(f"  compute SSP5-8.5: {'HIT' if c2_cached else 'WARM' if c2_ok else 'FAIL'} ({c2_s:.1f}s)")
+            if not c1_ok:
+                print("  skipping SSP5-8.5 for this city after SSP2-4.5 failure to protect quota.")
+                c2_ok, c2_cached = False, False
+            else:
+                c2_ok, c2_s, c2_cached = await _post_with_backoff(
+                    client,
+                    f"{base}/api/compute",
+                    {"city": city, "lat": lat, "lng": lng, "ssp": "SSP5-8.5", "year": year_str, "canopy": 0, "coolRoof": 0},
+                    retry_wait_s=90.0,
+                )
+                print(f"  compute SSP5-8.5: {'HIT' if c2_cached else 'WARM' if c2_ok else 'FAIL'} ({c2_s:.1f}s)")
 
             sg_ok, sg_s, sg_cached = await _warm_spatial_grid(client, base, city, lat, lng)
-            had_cold = had_cold or (sg_ok and not sg_cached)
             print(f"  spatial-grid v2 : {'HIT' if sg_cached else 'WARM' if sg_ok else 'FAIL'} ({sg_s:.1f}s)")
 
             if c1_ok and c2_ok and sg_ok:
                 ok_cities += 1
 
-            # Skip the 65s sleep when every endpoint was cached/fast or failed with 4xx (not cold-fetched)
-            if had_cold and idx < len(cities) and delay_s > 0:
+            # Skip the 65s sleep whenever BOTH SSP2-4.5 and SSP5-8.5 were already cache HITs
+            both_compute_hits = c1_ok and c1_cached and c2_ok and c2_cached
+            if not both_compute_hits and (c1_ok or c2_ok) and idx < len(cities) and delay_s > 0:
                 print(f"  sleeping {delay_s:.0f}s before next uncached city…")
                 await asyncio.sleep(delay_s)
 

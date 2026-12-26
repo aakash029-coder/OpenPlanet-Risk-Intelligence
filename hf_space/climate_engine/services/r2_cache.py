@@ -39,6 +39,21 @@ logger = logging.getLogger(__name__)
 _READ_TIMEOUT_S = 2.0
 _WRITE_TIMEOUT_S = 8.0
 _BG_TASKS: set[asyncio.Task] = set()
+_STATUS_LOGGED = False
+
+
+def _log_startup_status_once(cfg: dict[str, str]) -> None:
+    global _STATUS_LOGGED
+    if _STATUS_LOGGED:
+        return
+    _STATUS_LOGGED = True
+    read_on = bool(
+        cfg["public_url"]
+        or (cfg["endpoint"] and cfg["bucket"] and cfg["access_key"] and cfg["secret_key"])
+    )
+    write_on = bool(cfg["endpoint"] and cfg["bucket"] and cfg["access_key"] and cfg["secret_key"])
+    bucket = cfg["bucket"] or "(none)"
+    logger.info("[r2_cache] initialized read=%s write=%s bucket=%s", read_on, write_on, bucket)
 
 
 def _hmac_sha256(key: bytes, msg: str) -> bytes:
@@ -132,6 +147,7 @@ def is_r2_write_enabled() -> bool:
 async def r2_get_json(object_key: str) -> Optional[Any]:
     """Read and decompress a gzipped JSON bundle from Cloudflare R2. Never raises."""
     cfg = _get_r2_config()
+    _log_startup_status_once(cfg)
     clean_key = object_key.lstrip("/")
     try:
         if cfg["public_url"]:
@@ -142,7 +158,7 @@ async def r2_get_json(object_key: str) -> Optional[Any]:
                 raw = gzip.decompress(resp.content)
                 return json.loads(raw.decode("utf-8"))
             if resp.status_code != 404:
-                logger.debug("[r2_cache] public GET %s -> HTTP %d", clean_key, resp.status_code)
+                logger.warning("[r2_cache] public GET %s -> HTTP %d", clean_key, resp.status_code)
             return None
 
         if not (cfg["endpoint"] and cfg["bucket"] and cfg["access_key"] and cfg["secret_key"]):
@@ -161,15 +177,18 @@ async def r2_get_json(object_key: str) -> Optional[Any]:
         if resp.status_code == 200:
             raw = gzip.decompress(resp.content)
             return json.loads(raw.decode("utf-8"))
+        if resp.status_code != 404:
+            logger.warning("[r2_cache] GET %s -> HTTP %d", clean_key, resp.status_code)
         return None
     except Exception as exc:
-        logger.debug("[r2_cache] read skipped for %s: %s", clean_key, exc)
+        logger.warning("[r2_cache] read failed for %s: %s", clean_key, exc)
         return None
 
 
 async def r2_put_json(object_key: str, data: Any) -> bool:
     """Compress and upload a JSON bundle to Cloudflare R2. Never raises."""
     cfg = _get_r2_config()
+    _log_startup_status_once(cfg)
     if not (cfg["endpoint"] and cfg["bucket"] and cfg["access_key"] and cfg["secret_key"]):
         return False
     clean_key = object_key.lstrip("/")
@@ -191,10 +210,10 @@ async def r2_put_json(object_key: str, data: Any) -> bool:
             resp = await client.put(url, content=payload, headers=headers)
         ok = 200 <= resp.status_code < 300
         if not ok:
-            logger.debug("[r2_cache] PUT %s -> HTTP %d", clean_key, resp.status_code)
+            logger.warning("[r2_cache] PUT %s -> HTTP %d", clean_key, resp.status_code)
         return ok
     except Exception as exc:
-        logger.debug("[r2_cache] write skipped for %s: %s", clean_key, exc)
+        logger.warning("[r2_cache] write failed for %s: %s", clean_key, exc)
         return False
 
 
@@ -208,4 +227,12 @@ def r2_schedule_put(object_key: str, data: Any) -> None:
         return
     task = loop.create_task(r2_put_json(object_key, data))
     _BG_TASKS.add(task)
-    task.add_done_callback(_BG_TASKS.discard)
+
+    def _on_done(t: asyncio.Task) -> None:
+        _BG_TASKS.discard(t)
+        if not t.cancelled():
+            exc = t.exception()
+            if exc is not None:
+                logger.warning("[r2_cache] background write task failed for %s: %s", object_key, exc)
+
+    task.add_done_callback(_on_done)
