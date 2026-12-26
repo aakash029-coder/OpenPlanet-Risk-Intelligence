@@ -40,6 +40,8 @@ export interface MapCanvasProps {
   year: string;
   ssp: string;
   apiError: string | null;
+  onRetryError?: () => void;
+  onDismissError?: () => void;
   colorScaleDomain: [number, number];
   hoveredHex: { object: H3Datum; x: number; y: number } | null;
   pendingCityName?: string | null;
@@ -71,6 +73,8 @@ const MapCanvas = React.memo(function MapCanvas({
   year,
   ssp,
   apiError,
+  onRetryError,
+  onDismissError,
   colorScaleDomain,
   hoveredHex,
   pendingCityName,
@@ -410,32 +414,38 @@ const MapCanvas = React.memo(function MapCanvas({
     const el = containerRef.current;
     if (!el) return;
     let rafId = 0;
+    let debounceId = 0;
     const ro = new ResizeObserver((entries) => {
       const entry = entries[0];
       if (!entry) return;
       const w = Math.round(entry.contentRect.width);
       const h = Math.round(entry.contentRect.height);
       const prev = lastSizeRef.current;
-      // Only resize when container dimensions genuinely changed by >= 2px (prevents reflow loops)
+      // Only resize when dimensions genuinely changed by >= 4px (prevents heartbeat/reflow loops)
       if (
         w > 0 &&
         h > 0 &&
-        (prev.w === 0 || prev.h === 0 || Math.abs(w - prev.w) >= 2 || Math.abs(h - prev.h) >= 2)
+        (prev.w === 0 || prev.h === 0 || Math.abs(w - prev.w) >= 4 || Math.abs(h - prev.h) >= 4)
       ) {
         lastSizeRef.current = { w, h };
-        if (rafId) cancelAnimationFrame(rafId);
-        rafId = requestAnimationFrame(() => {
-          rafId = 0;
-          const mlMap = mapRef.current?.getMap?.();
-          if (!mlMap) return;
-          const rect = el.getBoundingClientRect();
-          if (rect.width <= 0 || rect.height <= 0) return;
-          mlMap.resize();
-        });
+        if (debounceId) window.clearTimeout(debounceId);
+        debounceId = window.setTimeout(() => {
+          debounceId = 0;
+          if (rafId) cancelAnimationFrame(rafId);
+          rafId = requestAnimationFrame(() => {
+            rafId = 0;
+            const mlMap = mapRef.current?.getMap?.();
+            if (!mlMap) return;
+            const rect = el.getBoundingClientRect();
+            if (rect.width <= 0 || rect.height <= 0) return;
+            mlMap.resize();
+          });
+        }, 100);
       }
     });
     ro.observe(el);
     return () => {
+      if (debounceId) window.clearTimeout(debounceId);
       if (rafId) cancelAnimationFrame(rafId);
       ro.disconnect();
     };
@@ -464,7 +474,7 @@ const MapCanvas = React.memo(function MapCanvas({
           mlMap.stop();
         }
       }}
-      className="map-canvas-container transition-gpu overflow-hidden relative flex-1 w-full h-full min-h-[340px] select-none"
+      className="map-canvas-container overflow-hidden relative flex-1 w-full h-full min-h-[340px] select-none"
       style={{
         background: '#0E141D',
         border: '1px solid var(--hairline)',
@@ -851,15 +861,44 @@ const MapCanvas = React.memo(function MapCanvas({
         );
       })()}
 
-      {/* Error Banner */}
+      {/* Error Banner — floating overlay (zero layout shift, clean human-readable copy) */}
       {apiError && (
         <div
-          className="absolute top-4 left-1/2 -translate-x-1/2 z-20 max-w-md px-4 py-2.5 flex items-center gap-3 rounded"
-          style={{ background: 'rgba(13,17,23,0.95)', border: '1px solid rgba(224,82,82,0.45)' }}
+          role="alert"
+          aria-live="assertive"
+          className="absolute top-4 left-1/2 -translate-x-1/2 z-[55] w-[calc(100%-24px)] max-w-md px-3.5 py-2.5 flex items-start gap-2.5 rounded-md shadow-2xl select-none"
+          style={{
+            background: 'rgba(13,17,23,0.96)',
+            border: '1px solid rgba(232,155,60,0.45)',
+          }}
         >
-          <span className="font-sans text-[12px] font-medium" style={{ color: '#F3F6FA' }}>
-            {apiError}
-          </span>
+          <span className="mt-0.5 w-2 h-2 rounded-full bg-[#E89B3C] shrink-0" aria-hidden="true" />
+          <div className="flex-1 min-w-0 space-y-1.5">
+            <p className="font-sans text-[12px] leading-snug text-[#F3F6FA]">
+              {apiError}
+            </p>
+            {onRetryError && (
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={onRetryError}
+                  className="px-2.5 py-1 rounded-[4px] text-[11px] font-sans font-semibold bg-[#E89B3C]/15 hover:bg-[#E89B3C]/25 border border-[#E89B3C]/45 text-[#F6C47B] transition-colors cursor-pointer"
+                >
+                  Retry
+                </button>
+              </div>
+            )}
+          </div>
+          {onDismissError && (
+            <button
+              type="button"
+              onClick={onDismissError}
+              aria-label="Dismiss error"
+              className="text-slate-400 hover:text-white text-sm leading-none px-1 py-0.5 transition-colors cursor-pointer shrink-0"
+            >
+              ×
+            </button>
+          )}
         </div>
       )}
     </div>

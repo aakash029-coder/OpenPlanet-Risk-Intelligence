@@ -85,3 +85,63 @@ def test_app_enables_gzip_and_compute_lru_cache_works():
         assert predict_router._lru_get(key) == sample
     finally:
         predict_router._COMPUTE_LRU.pop(key, None)
+
+
+def test_cmip6_429_fail_cache_ttl_is_capped_at_45s():
+    assert cmip6_service._CMIP6_FAIL_TTL_429 == 45.0
+    assert cmip6_service._CMIP6_FAIL_TTL <= 45.0
+    k = "cmip6_full_test_429_ttl"
+    cmip6_service._CMIP6_LAST_WAS_429[k] = True
+    try:
+        assert cmip6_service._cmip6_fail_ttl_for_key(k) == 45.0
+    finally:
+        cmip6_service._CMIP6_LAST_WAS_429.pop(k, None)
+
+
+@pytest.mark.asyncio
+async def test_cmip6_429_maps_to_upstream_rate_limit_error_and_http_429():
+    import time
+
+    from fastapi.testclient import TestClient
+
+    from climate_engine.api.errors import UpstreamRateLimitError
+
+    lat, lng = 48.1351, 11.5820  # Munich
+    cell = cmip6_service._cell_key(lat, lng)
+    models = list(cmip6_service.CMIP6_ALL_MODELS)
+    now = time.time()
+    for m in models:
+        mk = f"cmip6_full_{cell}_{m}_{cmip6_service.CMIP6_FULL_START}_{cmip6_service.CMIP6_FULL_END}"
+        cmip6_service._CMIP6_FAIL_CACHE[mk] = now
+        cmip6_service._CMIP6_LAST_WAS_429[mk] = True
+    try:
+        assert cmip6_service._bundle_was_rate_limited(lat, lng, models) is True
+        err = UpstreamRateLimitError(
+            "Upstream climate projection API is temporarily rate-limited. Please retry in ~45 seconds.",
+            retry_after_s=45,
+        )
+        app = create_app()
+        client = TestClient(app)
+        with patch.object(predict_router, "compute_city_projection", new=AsyncMock(side_effect=err)):
+            resp = client.post(
+                "/api/compute",
+                json={
+                    "city": "Munich, Germany",
+                    "lat": lat,
+                    "lng": lng,
+                    "ssp": "SSP2-4.5",
+                    "year": "2050",
+                    "canopy": 0,
+                    "coolRoof": 0,
+                },
+            )
+        assert resp.status_code == 429
+        assert resp.headers.get("retry-after") == "45"
+        detail = resp.json()["detail"]
+        assert "rate-limited" in detail.lower()
+        assert "http" not in detail.lower()
+    finally:
+        for m in models:
+            mk = f"cmip6_full_{cell}_{m}_{cmip6_service.CMIP6_FULL_START}_{cmip6_service.CMIP6_FULL_END}"
+            cmip6_service._CMIP6_FAIL_CACHE.pop(mk, None)
+            cmip6_service._CMIP6_LAST_WAS_429.pop(mk, None)

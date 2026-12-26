@@ -785,6 +785,7 @@ async def compute_city_projection(
             resolution=9,
             center_lat_hint=res_lat,
             center_lng_hint=res_lng,
+            ucdb_area_km2=float(urban_prof["area_km2"]) if urban_prof.get("area_km2") is not None else None,
         )
     else:
         hex_grid_data, hex_coverage_method, hex_grid_meta = [], "skipped", {}

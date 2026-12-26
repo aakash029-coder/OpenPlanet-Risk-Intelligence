@@ -9,9 +9,9 @@ from typing import Optional
 from fastapi import HTTPException, Request, Response, status
 from fastapi.routing import APIRouter
 
-from climate_engine.api._helpers import _data_unavailable
+from climate_engine.api._helpers import _data_unavailable, _rate_limited
 from climate_engine.api.compute import compute_city_projection
-from climate_engine.api.errors import ScientificDataUnavailableError
+from climate_engine.api.errors import ScientificDataUnavailableError, UpstreamRateLimitError
 from climate_engine.api.physics.hex_grid import get_city_hexagons
 from climate_engine.api.physics.uhi_field import fetch_dem_elevation_grid
 from climate_engine.api.schemas import ClimateRiskRequest
@@ -111,6 +111,8 @@ async def climate_risk(request: Request, req: ClimateRiskRequest, response: Resp
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail=str(exc),
         ) from exc
+    except UpstreamRateLimitError as exc:
+        raise _rate_limited(str(exc), exc.retry_after_s) from exc
     except ScientificDataUnavailableError as exc:
         raise _data_unavailable(str(exc)) from exc
 

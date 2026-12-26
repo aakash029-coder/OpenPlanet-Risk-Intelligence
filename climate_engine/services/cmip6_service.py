@@ -24,7 +24,7 @@ from typing import Dict, List, Optional
 
 import httpx
 
-from climate_engine.api.errors import ScientificDataUnavailableError
+from climate_engine.api.errors import ScientificDataUnavailableError, UpstreamRateLimitError
 from climate_engine.services.disk_cache import disk_get, disk_set
 from climate_engine.services.r2_cache import r2_get_json, r2_schedule_put
 from climate_engine.settings import settings
@@ -102,7 +102,26 @@ _CMIP6_LAST_WAS_429: dict[str, bool] = {}
 _ERA5_FAIL_TTL = 45.0
 _CMIP6_FAIL_CACHE: dict[str, float] = {}
 _CMIP6_FAIL_TTL = 45.0
+_CMIP6_FAIL_TTL_429 = 45.0
 _UPSTREAM_SEMS: dict[int, asyncio.Semaphore] = {}
+
+
+def _cmip6_fail_ttl_for_key(key: str) -> float:
+    return _CMIP6_FAIL_TTL_429 if _CMIP6_LAST_WAS_429.get(key) else _CMIP6_FAIL_TTL
+
+
+def _bundle_was_rate_limited(lat: float, lng: float, models: List[str]) -> bool:
+    """Return True if any missing model in `models` hit HTTP 429 within the 45s window."""
+    cell = _cell_key(lat, lng)
+    now_ts = time.time()
+    for m in models:
+        mk = f"cmip6_full_{cell}_{m}_{CMIP6_FULL_START}_{CMIP6_FULL_END}"
+        if not _CMIP6_LAST_WAS_429.get(mk):
+            continue
+        ts = _CMIP6_FAIL_CACHE.get(mk)
+        if ts is not None and (now_ts - ts) < _CMIP6_FAIL_TTL_429:
+            return True
+    return False
 
 
 def _get_upstream_sem() -> asyncio.Semaphore:
@@ -641,6 +660,7 @@ async def _fetch_cmip6_models_combined(
                 for m in r2_valid:
                     mk = f"cmip6_full_{cell}_{m}_{CMIP6_FULL_START}_{CMIP6_FULL_END}"
                     _CMIP6_FAIL_CACHE.pop(mk, None)
+                    _CMIP6_LAST_WAS_429.pop(mk, None)
                     _cache_set(mk, from_r2[m])
                     disk_set(mk, from_r2[m])
                     result[m] = from_r2[m]
@@ -677,6 +697,7 @@ async def _fetch_cmip6_models_combined(
                 for m, m_daily in parsed.items():
                     mk = f"cmip6_full_{cell}_{m}_{CMIP6_FULL_START}_{CMIP6_FULL_END}"
                     _CMIP6_FAIL_CACHE.pop(mk, None)
+                    _CMIP6_LAST_WAS_429.pop(mk, None)
                     _cache_set(mk, m_daily)
                     disk_set(mk, m_daily)
                     result[m] = m_daily
@@ -684,14 +705,18 @@ async def _fetch_cmip6_models_combined(
                 fail_now = time.time()
                 for m in missing:
                     if m not in parsed:
-                        _CMIP6_FAIL_CACHE[f"cmip6_full_{cell}_{m}_{CMIP6_FULL_START}_{CMIP6_FULL_END}"] = fail_now
+                        mk = f"cmip6_full_{cell}_{m}_{CMIP6_FULL_START}_{CMIP6_FULL_END}"
+                        _CMIP6_FAIL_CACHE[mk] = fail_now
+                        _CMIP6_LAST_WAS_429[mk] = False
             except Exception as exc:
                 msg = str(exc)
                 if "429" in msg or "too many requests" in msg.lower():
                     combined_rate_limited = True
                     fail_now = time.time()
                     for m in missing:
-                        _CMIP6_FAIL_CACHE[f"cmip6_full_{cell}_{m}_{CMIP6_FULL_START}_{CMIP6_FULL_END}"] = fail_now
+                        mk = f"cmip6_full_{cell}_{m}_{CMIP6_FULL_START}_{CMIP6_FULL_END}"
+                        _CMIP6_FAIL_CACHE[mk] = fail_now
+                        _CMIP6_LAST_WAS_429[mk] = True
                     logger.warning(
                         "Combined CMIP6 fetch (%s) hit HTTP 429 — aborting per-model fallback to prevent retry storm.",
                         models_csv,
@@ -740,9 +765,10 @@ async def _fetch_cmip6_model_full(
 
     fail_ts = _CMIP6_FAIL_CACHE.get(cache_key)
     if fail_ts is not None:
-        if (time.time() - fail_ts) < _CMIP6_FAIL_TTL:
+        if (time.time() - fail_ts) < _cmip6_fail_ttl_for_key(cache_key):
             return None
         _CMIP6_FAIL_CACHE.pop(cache_key, None)
+        _CMIP6_LAST_WAS_429.pop(cache_key, None)
 
     async def _do_cmip6_fetch() -> Optional[dict]:
         url = (
@@ -1347,6 +1373,11 @@ async def fetch_cmip6_projection(
 
     n_models = len(models_used)
     if n_models < quorum:
+        if _bundle_was_rate_limited(lat, lng, models):
+            raise UpstreamRateLimitError(
+                "Upstream climate projection API is temporarily rate-limited. Please retry in ~45 seconds.",
+                retry_after_s=int(_CMIP6_FAIL_TTL_429),
+            )
         raise ScientificDataUnavailableError(
             f"Incomplete CMIP6 ensemble for ({lat:.4f}, {lng:.4f}) {ssp_param} {target_year}: "
             f"got {n_models}/{len(models)} models (quorum requires >= {quorum})."
@@ -1616,6 +1647,11 @@ async def fetch_wetbulb_profile(
     ssp_scale = _ssp_scale_factor(ssp_param)
     quorum = min(len(models), CMIP6_MIN_QUORUM) if len(models) >= CMIP6_MIN_QUORUM else len(models)
     if len(fut_stull_vals) < quorum or wb_base_stull is None:
+        if len(fut_stull_vals) < quorum and _bundle_was_rate_limited(lat, lng, models):
+            raise UpstreamRateLimitError(
+                "Upstream climate projection API is temporarily rate-limited. Please retry in ~45 seconds.",
+                retry_after_s=int(_CMIP6_FAIL_TTL_429),
+            )
         raise ScientificDataUnavailableError(
             f"Incomplete CMIP6 wet-bulb ensemble for ({lat:.2f}, {lng:.2f}) {ssp_param} {target_year}: "
             f"got {len(fut_stull_vals)}/{len(models)} models (quorum requires >= {quorum})."

@@ -32,6 +32,7 @@
 html {
   overflow-y: auto;
   height: auto;
+  scrollbar-gutter: stable;
   scroll-behavior: smooth;
   scrollbar-width: thin;
   scrollbar-color: #334155 #0B1018;

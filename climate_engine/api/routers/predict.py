@@ -12,9 +12,9 @@ from collections import OrderedDict
 from fastapi import HTTPException, Request, Response
 from fastapi.routing import APIRouter
 
-from climate_engine.api._helpers import _data_unavailable
+from climate_engine.api._helpers import _data_unavailable, _rate_limited
 from climate_engine.api.compute import compute_city_projection
-from climate_engine.api.errors import ScientificDataUnavailableError
+from climate_engine.api.errors import ScientificDataUnavailableError, UpstreamRateLimitError
 from climate_engine.api.schemas import PredictionRequest, SimulationResponse
 from climate_engine.api.security import get_rate_limit_string, limiter
 from climate_engine.api.single_flight import single_flight_run
@@ -81,6 +81,8 @@ async def compute_numbers(request: Request, req: PredictionRequest, response: Re
         )
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except UpstreamRateLimitError as exc:
+        raise _rate_limited(str(exc), exc.retry_after_s) from exc
     except ScientificDataUnavailableError as exc:
         raise _data_unavailable(str(exc)) from exc
 
@@ -110,5 +112,7 @@ async def predict(request: Request, req: PredictionRequest, response: Response):
         )
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except UpstreamRateLimitError as exc:
+        raise _rate_limited(str(exc), exc.retry_after_s) from exc
     except ScientificDataUnavailableError as exc:
         raise _data_unavailable(str(exc)) from exc

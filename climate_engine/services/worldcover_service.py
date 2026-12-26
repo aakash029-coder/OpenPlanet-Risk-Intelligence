@@ -23,6 +23,7 @@ from __future__ import annotations
 import asyncio
 import gzip
 import hashlib
+import heapq
 import json
 import logging
 import math
@@ -780,6 +781,149 @@ def compute_worldcover_h3_scores(
         from_cache=False,
         cell_meta=cell_meta_out,
     )
+
+
+# ── Tier-3 Satellite Urban Footprint Flood-Fill (Zero-Circle Fallback) ────────
+
+def _extract_satellite_urban_footprint(
+    center_lat: float,
+    center_lng: float,
+    ucdb_area_km2: Optional[float],
+    patches: list[RasterPatch],
+    res: int = 8,
+    min_built_frac: float = 0.12,
+) -> list[str]:
+    """
+    Derive an organic, water-masked urban footprint directly from ESA WorldCover 10m
+    built-up pixels using a max-heap BFS connected-component flood-fill anchored at
+    (center_lat, center_lng). Eliminates artificial circular disk fallbacks when
+    Nominatim /search and /reverse both fail or return tiny inner wards.
+    """
+    if not patches:
+        return []
+
+    area_ref = max(1.0, float(ucdb_area_km2) if ucdb_area_km2 and ucdb_area_km2 > 0 else 25.0)
+    r_km = max(5.0, min(28.0, 1.6 * math.sqrt(area_ref / math.pi)))
+    edge_km = float(h3.average_hexagon_edge_length(res, unit="km"))
+    k = max(4, min(35, int(math.ceil(r_km / max(0.05, edge_km * 1.65)))))
+
+    center_cell = h3.latlng_to_cell(center_lat, center_lng, res)
+    candidate_ids = set(h3.grid_disk(center_cell, k))
+
+    cos_lat = max(0.15, math.cos(math.radians(center_lat)))
+    built_map: dict[str, float] = {}
+    water_set: set[str] = set()
+    dist_map: dict[str, float] = {}
+
+    for hx in candidate_ids:
+        pix_parts: list[np.ndarray] = []
+        centroid_cls = -1
+        for p in patches:
+            cc, sub = p.sample_cell_pixels(hx)
+            if cc >= 0 and centroid_cls < 0:
+                centroid_cls = cc
+            if sub.size > 0:
+                pix_parts.append(sub)
+        if not pix_parts:
+            continue
+        pix = pix_parts[0] if len(pix_parts) == 1 else np.concatenate(pix_parts)
+        n = float(pix.size)
+        if n <= 0:
+            continue
+        water_frac = float(np.count_nonzero((pix == _CLASS_WATER) | (pix == _CLASS_NODATA))) / n
+        if (water_frac >= 0.50) or (centroid_cls == _CLASS_WATER and water_frac >= 0.35):
+            water_set.add(hx)
+            continue
+        built_frac = float(np.count_nonzero(pix == _CLASS_BUILT)) / n
+        built_map[hx] = built_frac
+        h_lat, h_lng = h3.cell_to_latlng(hx)
+        dist_map[hx] = math.hypot(h_lat - center_lat, (h_lng - center_lng) * cos_lat) * 111.0
+
+    if not built_map:
+        return []
+
+    # Choose seed in the core 3-ring (handles centroids falling on rivers, bridges, or parks)
+    seed_ring = [hx for hx in h3.grid_disk(center_cell, 3) if hx in built_map]
+    if seed_ring:
+        urban_seeds = [hx for hx in seed_ring if built_map[hx] >= min_built_frac]
+        seed = (
+            max(urban_seeds, key=lambda h: (built_map[h], -dist_map.get(h, 0.0)))
+            if urban_seeds
+            else max(seed_ring, key=lambda h: (built_map[h], -dist_map.get(h, 0.0)))
+        )
+    else:
+        seed = min(built_map.keys(), key=lambda h: (dist_map.get(h, 999.0), -built_map[h]))
+
+    cell_area_km2 = float(h3.average_hexagon_area(res, unit="km^2"))
+    max_area_km2 = max(1.6 * float(ucdb_area_km2 or 0.0), 40.0)
+    max_cells = min(4000, max(19, int(math.ceil(max_area_km2 / max(0.01, cell_area_km2)))))
+
+    # Max-heap BFS expanding across connected built-up land hexes (>= 12% built-up)
+    selected: set[str] = {seed}
+    seen: set[str] = {seed}
+    heap: list[tuple[float, float, str]] = [(-built_map[seed], dist_map.get(seed, 0.0), seed)]
+
+    while heap and len(selected) < max_cells:
+        _neg_b, _d, cur = heapq.heappop(heap)
+        try:
+            nbs = h3.grid_ring(cur, 1)
+        except Exception:
+            continue
+        for nb in nbs:
+            if nb in seen or nb in water_set or nb not in built_map:
+                continue
+            seen.add(nb)
+            bf = built_map[nb]
+            if bf >= min_built_frac:
+                selected.add(nb)
+                heapq.heappush(heap, (-bf, dist_map.get(nb, 0.0), nb))
+                if len(selected) >= max_cells:
+                    break
+
+    # Safety floor for very sparse imagery: expand to nearest land cells around core
+    if len(selected) < min(19, len(built_map)):
+        for hx in sorted(built_map.keys(), key=lambda h: (dist_map.get(h, 999.0), -built_map[h])):
+            selected.add(hx)
+            if len(selected) >= min(19, len(built_map)):
+                break
+
+    # Fill 1-cell interior park/courtyard holes (>= 4 of 6 neighbors urban, permanent water masked)
+    holes_to_fill: list[str] = []
+    for hx in built_map:
+        if hx in selected or hx in water_set:
+            continue
+        try:
+            nbs = h3.grid_ring(hx, 1)
+        except Exception:
+            continue
+        if sum(1 for nb in nbs if nb in selected) >= 4:
+            holes_to_fill.append(hx)
+    selected.update(holes_to_fill)
+
+    return sorted(selected)
+
+
+async def extract_satellite_urban_footprint_live(
+    center_lat: float,
+    center_lng: float,
+    ucdb_area_km2: Optional[float] = None,
+    res: int = 8,
+) -> Optional[list[str]]:
+    """Fetch minimal ESA WorldCover 10m overview window and extract organic urban footprint."""
+    area_ref = max(1.0, float(ucdb_area_km2) if ucdb_area_km2 and ucdb_area_km2 > 0 else 25.0)
+    r_km = max(5.0, min(28.0, 1.6 * math.sqrt(area_ref / math.pi)))
+    d_lat = r_km / 110.5
+    d_lng = r_km / (111.0 * max(0.15, math.cos(math.radians(center_lat))))
+    patches = await fetch_worldcover_patches_for_bbox(
+        center_lat - d_lat,
+        center_lng - d_lng,
+        center_lat + d_lat,
+        center_lng + d_lng,
+    )
+    if not patches:
+        return None
+    cells = _extract_satellite_urban_footprint(center_lat, center_lng, ucdb_area_km2, patches, res=res)
+    return cells if cells else None
 
 
 # ── Compact Persistent Cache (Memory -> Disk -> R2 -> AWS S3 COG) ─────────────

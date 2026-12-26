@@ -128,6 +128,16 @@ def _data_unavailable(detail: str) -> HTTPException:
     )
 
 
+def _rate_limited(detail: str, retry_after_s: int = 45) -> HTTPException:
+    retry_s = max(5, int(retry_after_s))
+    logger.warning("UPSTREAM RATE LIMITED 429 (retry_after=%ds): %s", retry_s, detail)
+    return HTTPException(
+        status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+        detail=detail or "Upstream climate projection API is temporarily rate-limited. Please retry in ~45 seconds.",
+        headers={"Retry-After": str(retry_s)},
+    )
+
+
 # ─────────────────────────────────────────────────────────────────────────────
 # Köppen-Calibrated UHI Spatial Decay Parameters
 # Sources:
@@ -201,6 +211,7 @@ async def _generate_hex_grid_data(
     resolution: int = 9,
     center_lat_hint: Optional[float] = None,
     center_lng_hint: Optional[float] = None,
+    ucdb_area_km2: Optional[float] = None,
 ) -> tuple[list[dict], str, dict]:
     """
     Generate H3 hex grid with Köppen-calibrated UHI distance-decay modelling and
@@ -214,7 +225,11 @@ async def _generate_hex_grid_data(
     """
     try:
         hex_coverage: H3CoverageResult = await get_city_hexagons(
-            city_name, resolution, center_lat=center_lat_hint, center_lng=center_lng_hint
+            city_name,
+            resolution,
+            center_lat=center_lat_hint,
+            center_lng=center_lng_hint,
+            ucdb_area_km2=ucdb_area_km2,
         )
         center_lat = hex_coverage.center_lat
         center_lng = hex_coverage.center_lng

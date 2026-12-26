@@ -4,7 +4,7 @@ import dynamic from 'next/dynamic';
 import { useClimateData, type CityClimateData } from '@/context/ClimateDataContext';
 import { type MapRef } from 'react-map-gl/maplibre';
 import { fmtLoss } from './MapHelpers';
-import { LeftPanel, RightPanel, type SuggestionCity, type PanelSelectedCity, type MitigatedData } from './MapPanels';
+import { LeftPanel, RightPanel, type PanelSelectedCity, type MitigatedData } from './MapPanels';
 import { AnalyticsSection } from './MapCharts';
 import { detectH3Resolution } from './pdf/mapCapture';
 import MapCanvas from './map/MapCanvas';
@@ -30,13 +30,29 @@ import { mergeDashboardUrlInPlace, parseDashboardUrlState } from '@/lib/urlState
 import { computeMitigatedImpacts, resolveCityMitigationCaps } from '@/lib/adaptationPhysics';
 import {
   searchLocalCities,
-  fetchRemoteGeocodeCandidates,
-  mergeSuggestions,
-  getCachedSuggestions,
-  setCachedSuggestions,
   type KoppenFilter,
   type RegionFilter,
 } from '@/lib/citySearch';
+
+const FRIENDLY_RATE_LIMIT_MSG =
+  'Climate data server is momentarily busy for uncached cities. Retry in ~45 seconds, or explore one of our 25 instant pre-loaded cities.';
+
+function sanitizeErrorForUi(status: number, raw: string): string {
+  if (status === 429 || /rate[- ]?limit|too many requests|429/i.test(raw)) {
+    return FRIENDLY_RATE_LIMIT_MSG;
+  }
+  const stripped = raw.replace(/^Engine\s+\d+\s*(\([^)]*\))?:\s*/i, '').trim();
+  if (/https?:\/\//i.test(stripped) || stripped.startsWith('{') || stripped.includes('"detail"')) {
+    if (status === 503) {
+      return 'Climate data is temporarily unavailable for this city. Please retry shortly or pick a pre-loaded city.';
+    }
+    return `Unable to load projection right now (HTTP ${status || 500}). Please retry.`;
+  }
+  if (/location not found/i.test(stripped)) {
+    return 'Location not found—please select from dropdown.';
+  }
+  return stripped || 'Unable to load projection right now. Please retry.';
+}
 
 type SelectedCity = PanelSelectedCity;
 type ViewState = { longitude: number; latitude: number; zoom: number; pitch: number; bearing: number };
@@ -66,18 +82,16 @@ const MapModule = React.memo(function MapModule({
   const [pendingCityName, setPendingCityName] = useState<string | null>(null);
   const [hexMapMode, setHexMapMode] = useState<HexMapMode>('txx');
   const [apiError, setApiError] = useState<string | null>(null);
-  const [searchQuery, setSearchQuery] = useState('');
+  const [committedSearchLabel, setCommittedSearchLabel] = useState('');
   const [koppenFilter, setKoppenFilter] = useState<KoppenFilter>('ALL');
   const [regionFilter, setRegionFilter] = useState<RegionFilter>('GLOBAL');
-  const [suggestions, setSuggestions] = useState<SuggestionCity[]>([]);
   const [selectedCity, setSelectedCity] = useState<SelectedCity | null>(null);
-  const [isSearchingRemote, setIsSearchingRemote] = useState(false);
-  const remoteAbortRef = useRef<AbortController | null>(null);
   const predictAbortRef = useRef<AbortController | null>(null);
-  const activeQueryRef = useRef<string>('');
+  const requestIdRef = useRef(0);
+  const lastFailedCityRef = useRef<SelectedCity | null>(null);
   const previousSnapshotRef = useRef<{
     selectedCity: SelectedCity;
-    searchQuery: string;
+    committedSearchLabel: string;
     hexData: Array<RawHexInput & { position: [number, number]; risk_weight?: number }>;
     backendDomain: [number, number] | null;
     auditTrail: Record<string, unknown> | null;
@@ -297,90 +311,6 @@ const MapModule = React.memo(function MapModule({
   const baseDeathsNum = currentProjection?.attributable_deaths ?? 0;
 
   useEffect(() => {
-    const lockedQuery = selectedCity?.locationQuery?.trim();
-    if (isInitialized && lockedQuery && searchQuery.trim() && searchQuery.trim() !== lockedQuery) {
-      setIsInitialized(false); setHistoricalEras(null); setSelectedCity(null); setHexData([]);
-    }
-  }, [searchQuery, isInitialized, selectedCity?.locationQuery]);
-
-  useEffect(() => {
-    const q = searchQuery.trim();
-    activeQueryRef.current = q;
-    const hasFilter = koppenFilter !== 'ALL' || regionFilter !== 'GLOBAL';
-
-    // If user already locked a city matching current query and no browse filter is active, hide dropdown
-    const lockedMatches = Boolean(
-      selectedCity && (selectedCity.locationQuery?.trim() === q || selectedCity.name?.toLowerCase() === q.toLowerCase()),
-    );
-    if ((!q && !hasFilter) || (!hasFilter && lockedMatches)) {
-      setSuggestions([]);
-      setIsSearchingRemote(false);
-      if (remoteAbortRef.current) {
-        remoteAbortRef.current.abort();
-        remoteAbortRef.current = null;
-      }
-      return;
-    }
-
-    if (hasFilter) {
-      const localMatches = searchLocalCities(q, 12, {
-        koppenGroup: koppenFilter,
-        region: regionFilter,
-      });
-      setSuggestions(localMatches);
-      setIsSearchingRemote(false);
-      return;
-    }
-
-    if (!q || q.length < 2) {
-      setSuggestions([]);
-      setIsSearchingRemote(false);
-      return;
-    }
-
-    // Tier 1: 0ms synchronous local suggestions so dropdown responds immediately
-    const cached = getCachedSuggestions(q);
-    if (cached) {
-      setSuggestions(cached);
-      setIsSearchingRemote(false);
-      return;
-    }
-
-    const localMatches = searchLocalCities(q, 8);
-    setSuggestions(localMatches);
-
-    // Tier 2: debounced background remote merge from 11,117-city UCDB search
-    if (remoteAbortRef.current) {
-      remoteAbortRef.current.abort();
-    }
-    const controller = new AbortController();
-    remoteAbortRef.current = controller;
-
-    const timer = setTimeout(async () => {
-      setIsSearchingRemote(true);
-      try {
-        const remoteResults = await fetchRemoteGeocodeCandidates(q, controller.signal);
-        if (activeQueryRef.current === q && !controller.signal.aborted) {
-          const merged = mergeSuggestions(localMatches, remoteResults, 8);
-          setSuggestions(merged);
-          setCachedSuggestions(q, merged);
-        }
-      } catch {
-        // Keep Tier 1 local matches intact on network error/abort
-      } finally {
-        if (activeQueryRef.current === q) {
-          setIsSearchingRemote(false);
-        }
-      }
-    }, 150);
-
-    return () => {
-      clearTimeout(timer);
-      controller.abort();
-    };
-  }, [searchQuery, selectedCity, koppenFilter, regionFilter]);
-
-  useEffect(() => {
     if (!hexData || hexData.length === 0) return;
     const firstHex = hexData[0]?.hex_id ?? '';
     const lastHex = hexData[hexData.length - 1]?.hex_id ?? '';
@@ -409,30 +339,24 @@ const MapModule = React.memo(function MapModule({
     const minLat = lats[loIdx] - padDeg;
     const maxLat = lats[hiIdx] + padDeg;
 
-    let innerRaf = 0;
     const raf = requestAnimationFrame(() => {
-      innerRaf = requestAnimationFrame(() => {
-        try {
-          const mlMap = mapRef.current?.getMap?.();
-          mlMap?.resize();
-          const legendH = legendRef.current?.offsetHeight ?? 68;
-          mapRef.current?.fitBounds(
-            [[minLng, minLat], [maxLng, maxLat]],
-            {
-              // Slightly lower optical centering + guaranteed clearance above bottom-left legend
-              padding: { top: 68, right: 32, bottom: legendH + 28, left: 32 },
-              minZoom: 8.0,
-              maxZoom: 13.8,
-              duration: 580,
-              essential: true,
-            },
-          );
-        } catch { /* fitBounds failed */ }
-      });
+      try {
+        const legendH = legendRef.current?.offsetHeight ?? 68;
+        mapRef.current?.fitBounds(
+          [[minLng, minLat], [maxLng, maxLat]],
+          {
+            // Single smooth fit per city grid key with guaranteed clearance above legend
+            padding: { top: 68, right: 32, bottom: legendH + 28, left: 32 },
+            minZoom: 8.0,
+            maxZoom: 13.8,
+            duration: 500,
+            essential: true,
+          },
+        );
+      } catch { /* fitBounds failed */ }
     });
     return () => {
       cancelAnimationFrame(raf);
-      if (innerRaf) cancelAnimationFrame(innerRaf);
     };
   }, [hexData, selectedCity?.locationQuery]);
 
@@ -443,7 +367,7 @@ const MapModule = React.memo(function MapModule({
         ? (passedCity as SelectedCity)
         : null;
 
-    const locationQuery = (validPassedCity?.locationQuery || selectedCity?.locationQuery || searchQuery).trim();
+    const locationQuery = (validPassedCity?.locationQuery || selectedCity?.locationQuery || committedSearchLabel).trim();
     if (!locationQuery) return;
 
     let cityToLoad: SelectedCity = validPassedCity || selectedCity || { locationQuery };
@@ -478,12 +402,13 @@ const MapModule = React.memo(function MapModule({
     }
     const controller = new AbortController();
     predictAbortRef.current = controller;
+    const reqId = ++requestIdRef.current;
 
-    // Snapshot last loaded city so Cancel rolls back cleanly with zero flash
+    // Snapshot last loaded city so Cancel or Error rolls back cleanly with zero flash/mismatch
     if (isInitialized && selectedCity) {
       previousSnapshotRef.current = {
         selectedCity,
-        searchQuery,
+        committedSearchLabel,
         hexData,
         backendDomain,
         auditTrail,
@@ -522,28 +447,18 @@ const MapModule = React.memo(function MapModule({
           body: JSON.stringify({ endpoint: '/api/compute', payload: { city: locationQuery, lat: requestLat, lng: requestLng, ssp, year, canopy: 0, coolRoof: 0 } }),
         });
         if (!res.ok) {
-          let errorDetail = `HTTP ${res.status}`;
+          let errorDetail = '';
           try {
             const errData = await res.json();
-            if (errData.error) errorDetail = errData.error;
-            else if (errData.detail) errorDetail = typeof errData.detail === 'string' ? errData.detail : JSON.stringify(errData.detail);
-          } catch { /* use status code */ }
-
-          if (res.status === 503) {
-            throw new Error(`Data unavailable for this city — ${errorDetail}`);
-          }
-          if (errorDetail.toLowerCase().includes("location not found")) {
-            throw new Error("Location not found—please select from dropdown.");
-          }
-          throw new Error(errorDetail);
+            if (typeof errData.error === 'string') errorDetail = errData.error;
+            else if (typeof errData.detail === 'string') errorDetail = errData.detail;
+          } catch { /* fallback to status code */ }
+          throw new Error(sanitizeErrorForUi(res.status, errorDetail));
         }
         data = await res.json();
         if (!data) throw new Error('Empty engine response');
         if (data.error) {
-          if (typeof data.error === 'string' && data.error.toLowerCase().includes('location not found')) {
-            throw new Error("Location not found—please select from dropdown.");
-          }
-          throw new Error(String(data.error));
+          throw new Error(sanitizeErrorForUi(500, String(data.error)));
         }
         if (PREDICT_CACHE.size >= MAX_PREDICT_CACHE) {
           const oldestKey = PREDICT_CACHE.keys().next().value;
@@ -551,13 +466,14 @@ const MapModule = React.memo(function MapModule({
         }
         PREDICT_CACHE.set(cacheKey, data);
       }
-      if (controller.signal.aborted) return;
+      if (controller.signal.aborted || requestIdRef.current !== reqId) return;
 
+      lastFailedCityRef.current = null;
       const resolved = data.resolvedLocation as { lat?: number; latitude?: number; lng?: number; longitude?: number; elevation?: number } | undefined;
       const resolvedLat = typeof (resolved?.lat ?? resolved?.latitude) === 'number' ? (resolved?.lat ?? resolved?.latitude)! : requestLat;
       const resolvedLng = typeof (resolved?.lng ?? resolved?.longitude) === 'number' ? (resolved?.lng ?? resolved?.longitude)! : requestLng;
       const lockedCity: SelectedCity = { ...cityToLoad, locationQuery: cleanName, lat: resolvedLat, lng: resolvedLng, name: cityToLoad.name || cleanName.split(',')[0]?.trim() || cleanName };
-      setSelectedCity(lockedCity); setSearchQuery(cleanName); writeShareUrl(cleanName, resolvedLat, resolvedLng);
+      setSelectedCity(lockedCity); setCommittedSearchLabel(cleanName); writeShareUrl(cleanName, resolvedLat, resolvedLng);
       const hexList = (data.hexGrid as Array<RawHexInput & { position: [number, number]; risk_weight?: number }>) || [];
       if (hexList.length === 0 && resolvedLat !== 0 && resolvedLng !== 0) {
         mapRef.current?.flyTo({ center: [resolvedLng, resolvedLat], zoom: 11, duration: 580, essential: true });
@@ -664,11 +580,35 @@ const MapModule = React.memo(function MapModule({
       }
       if (onTargetLocked) onTargetLocked(cleanName);
     } catch (err: unknown) {
-      if ((err instanceof DOMException && err.name === 'AbortError') || controller.signal.aborted) return;
-      setApiError(err instanceof Error ? err.message : 'Unknown error');
-      setIsInitialized(Boolean(previousSnapshotRef.current));
+      if ((err instanceof DOMException && err.name === 'AbortError') || controller.signal.aborted || requestIdRef.current !== reqId) return;
+      lastFailedCityRef.current = cityToLoad;
+      const rawMsg = err instanceof Error ? err.message : 'Unable to load projection right now. Please retry.';
+      setApiError(sanitizeErrorForUi(0, rawMsg));
+      // Restore previous city cleanly so KPIs, header pill, and map never desync or shimmer forever
+      const snap = previousSnapshotRef.current;
+      if (snap) {
+        setSelectedCity(snap.selectedCity);
+        setCommittedSearchLabel(snap.committedSearchLabel);
+        setHexData(snap.hexData);
+        setBackendDomain(snap.backendDomain);
+        setAuditTrail(snap.auditTrail);
+        setAiAnalysis(snap.aiAnalysis);
+        setPrimaryAiAnalysis(snap.aiAnalysis);
+        setHistoricalEras(snap.historicalEras);
+        setPredictClimateIntel(snap.predictClimateIntel);
+        setPredictUrbanProfile(snap.predictUrbanProfile);
+        setPredictLossMeta(snap.predictLossMeta);
+        setPredictConfidence(snap.predictConfidence);
+        setChartData(snap.chartData);
+        setCanopy(snap.canopy);
+        setCoolRoof(snap.coolRoof);
+        if (snap.primaryData) hydratePrimaryData(snap.primaryData);
+        setIsInitialized(true);
+      } else {
+        setIsInitialized(false);
+      }
     } finally {
-      if (predictAbortRef.current === controller) {
+      if (requestIdRef.current === reqId) {
         predictAbortRef.current = null;
         setIsLoading(false);
         setPendingCityName(null);
@@ -676,7 +616,7 @@ const MapModule = React.memo(function MapModule({
       }
     }
   }, [
-    selectedCity, searchQuery, ssp, year, onTargetLocked, onLoadingCityChange, hydratePrimaryData,
+    selectedCity, committedSearchLabel, ssp, year, onTargetLocked, onLoadingCityChange, hydratePrimaryData,
     writeShareUrl, setCanopy, setCoolRoof, setPrimaryAiAnalysis, isInitialized, hexData,
     backendDomain, auditTrail, aiAnalysis, historicalEras, predictClimateIntel,
     predictUrbanProfile, predictLossMeta, predictConfidence, chartData, canopy, coolRoof, primaryData,
@@ -686,17 +626,19 @@ const MapModule = React.memo(function MapModule({
     if (predictAbortRef.current) {
       const active = predictAbortRef.current;
       predictAbortRef.current = null;
+      requestIdRef.current += 1;
       active.abort();
     }
     const snap = previousSnapshotRef.current;
     setIsLoading(false);
     setPendingCityName(null);
     setApiError(null);
+    lastFailedCityRef.current = null;
     onLoadingCityChange?.({ isLoading: false, cityName: null });
 
     if (snap) {
       setSelectedCity(snap.selectedCity);
-      setSearchQuery(snap.searchQuery);
+      setCommittedSearchLabel(snap.committedSearchLabel);
       setHexData(snap.hexData);
       setBackendDomain(snap.backendDomain);
       setAuditTrail(snap.auditTrail);
@@ -767,7 +709,7 @@ const MapModule = React.memo(function MapModule({
       ...(Number.isFinite(lat) ? { lat, latitude: lat } : {}),
       ...(Number.isFinite(lng) ? { lng, longitude: lng } : {}),
     };
-    setSearchQuery(parsed.city); setSelectedCity(seeded); handleInitialize(seeded);
+    setCommittedSearchLabel(parsed.city); setSelectedCity(seeded); handleInitialize(seeded);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -1131,19 +1073,43 @@ const MapModule = React.memo(function MapModule({
         latitude: preset.lat,
         longitude: preset.lng,
       };
-      setSearchQuery(label);
+      setCommittedSearchLabel(label);
       setSelectedCity(seeded);
       void handleInitialize(seeded);
     },
     [handleInitialize],
   );
 
+  const handleSelectCityFromPanel = useCallback((city: SelectedCity) => {
+    setSelectedCity(city);
+    setCommittedSearchLabel(city.locationQuery || city.name || '');
+    setApiError(null);
+  }, []);
+
+  const handleClearCityFromPanel = useCallback(() => {
+    setSelectedCity(null);
+    setCommittedSearchLabel('');
+  }, []);
+
+  const handleRetryError = useCallback(() => {
+    const retryTarget = lastFailedCityRef.current ?? selectedCity;
+    if (!retryTarget) return;
+    setApiError(null);
+    void handleInitialize(retryTarget);
+  }, [selectedCity, handleInitialize]);
+
+  const handleDismissError = useCallback(() => {
+    setApiError(null);
+  }, []);
+
   return (
     <div className="w-full flex flex-col items-center px-2 sm:px-3 py-2 bg-[var(--canvas)] flex-1 min-h-0 gap-2">
-      <div className="w-full max-w-[1680px] flex flex-col lg:flex-row lg:items-stretch lg:min-h-[600px] gap-0 relative z-10 overflow-visible border border-white/[0.08]">
+      <div className="w-full max-w-[1680px] flex flex-col lg:flex-row lg:items-stretch lg:h-[72vh] lg:min-h-[540px] lg:max-h-[760px] gap-0 relative z-10 overflow-visible border border-white/[0.08]">
         <LeftPanel
-          selectedCity={selectedCity} searchQuery={searchQuery} setSearchQuery={setSearchQuery}
-          suggestions={suggestions} setSuggestions={setSuggestions} setSelectedCity={setSelectedCity}
+          selectedCity={selectedCity}
+          committedSearchLabel={committedSearchLabel}
+          onSelectCity={handleSelectCityFromPanel}
+          onClearCity={handleClearCityFromPanel}
           koppenFilter={koppenFilter} setKoppenFilter={setKoppenFilter}
           regionFilter={regionFilter} setRegionFilter={setRegionFilter}
           year={year} setYear={setYear} ssp={ssp} setSsp={setSsp}
@@ -1151,17 +1117,18 @@ const MapModule = React.memo(function MapModule({
           canGenerate={canGenerate} canopy={canopy} coolRoof={coolRoof}
           handleMitigationChange={handleMitigationChange}
           isSimulating={isSimulating}
-          isSearchingRemote={isSearchingRemote}
           climateIntelligence={scientificNoteClimateIntel}
           urbanProfile={activeUrbanProfile}
         />
-        <div className="order-1 lg:order-2 flex-1 flex flex-col min-w-0 min-h-0 w-full h-[52vh] min-h-[340px] lg:h-auto lg:min-h-[600px]">
+        <div className="order-1 lg:order-2 flex-1 flex flex-col min-w-0 min-h-0 w-full h-[52vh] min-h-[340px] lg:h-[72vh] lg:min-h-[540px] lg:max-h-[760px]">
           <MapCanvas
             mapRef={mapRef} legendRef={legendRef} initialViewState={INITIAL_MAP_VIEW_STATE}
             isVisible={isVisible}
             isLoading={isLoading} isInitialized={isInitialized} isMobile={isMobile}
             mapInteractive={mapInteractive} hexGeoJson={hexGeoJson} onHexHover={setHoveredHex} selectedCity={selectedCity}
             year={year} ssp={ssp} apiError={apiError}
+            onRetryError={handleRetryError}
+            onDismissError={handleDismissError}
             colorScaleDomain={colorScaleDomain}
             hoveredHex={hoveredHex}
             pendingCityName={pendingCityName}

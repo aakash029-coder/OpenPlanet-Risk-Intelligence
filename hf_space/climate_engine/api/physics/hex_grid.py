@@ -564,20 +564,60 @@ def _write_boundary_cache(key: str, res: H3CoverageResult) -> None:
         pass
 
 
+async def _try_satellite_urban_footprint(
+    city_name: str,
+    center_lat: float,
+    center_lng: float,
+    ucdb_area_km2: Optional[float],
+    resolution: int,
+) -> Optional[H3CoverageResult]:
+    """Tier-3 ESA WorldCover 10m satellite urban flood-fill (organic, zero-circle fallback)."""
+    try:
+        from climate_engine.services.worldcover_service import (
+            extract_satellite_urban_footprint_live,
+        )
+
+        flood_res = 8 if (ucdb_area_km2 or 0.0) >= 60.0 else min(resolution, 9)
+        cells = await extract_satellite_urban_footprint_live(
+            center_lat, center_lng, ucdb_area_km2=ucdb_area_km2, res=flood_res
+        )
+        if cells and _hexagons_cover_center(cells, center_lat, center_lng, max_km=5.0):
+            cell_area = _H3_CELL_AREA_KM2.get(flood_res, 0.7373)
+            logger.info(
+                "[hex_grid] Satellite WorldCover urban footprint for '%s': %d hexagons (res %d, ~%.1f km²)",
+                city_name, len(cells), flood_res, len(cells) * cell_area,
+            )
+            return H3CoverageResult(
+                hexagons=tuple(cells),
+                coverage_method="satellite_worldcover_footprint",
+                center_lat=center_lat,
+                center_lng=center_lng,
+                boundary_source="satellite_worldcover_footprint",
+                coverage_area_km2=round(len(cells) * cell_area, 2),
+                resolution_used=flood_res,
+            )
+    except Exception as exc:
+        logger.debug("[hex_grid] Satellite WorldCover footprint unavailable for '%s': %s", city_name, exc)
+    return None
+
+
 async def get_city_hexagons(
     city_name: str,
     resolution: int = 9,
     center_lat: Optional[float] = None,
     center_lng: Optional[float] = None,
+    ucdb_area_km2: Optional[float] = None,
 ) -> H3CoverageResult:
     """
     Generate H3 hexagons covering a city boundary (with memory + disk cache so
     revisits and PDF exports never re-hit Nominatim).
 
-    Three-tier live resolution cascade:
-      1. Nominatim OSM polygon / bounding-box → _adaptive_polyfill
-      2. Authoritative (center_lat, center_lng) or Open-Meteo coordinate → h3.grid_disk
-      3. All geocoders fail → ValueError propagated to caller
+    Resolution cascade:
+      0. Verified organic city polygon (local cache)
+      1. Nominatim /search → strict centroid-containment gate
+      2. Nominatim /reverse (zoom=10/11) → strict centroid-containment gate
+      3. ESA WorldCover 10m satellite built-up flood-fill (organic, water-masked)
+      4. Authoritative UCDB-centered urban disk fallback (last resort if offline)
     """
     cache_key = _boundary_cache_key(city_name, resolution, center_lat, center_lng)
     cached = _read_boundary_cache(cache_key, center_lat=center_lat, center_lng=center_lng)
@@ -646,20 +686,30 @@ async def get_city_hexagons(
     if not results:
         if has_auth_center:
             c_lat, c_lng = float(center_lat), float(center_lng)
-            center_cell = h3.latlng_to_cell(c_lat, c_lng, resolution)
-            hex_collection = _cap_hexagons(list(h3.grid_disk(center_cell, 25)))
-            logger.info(
-                "[hex_grid] Authoritative grid_disk fallback for '%s': %d hexagons at (%.4f, %.4f)",
-                city_name, len(hex_collection), c_lat, c_lng,
-            )
-            return H3CoverageResult(
-                hexagons=tuple(hex_collection),
-                coverage_method="dynamic_hex_mesh_generation",
-                center_lat=c_lat,
-                center_lng=c_lng,
-                boundary_source="authoritative_coords",
-                resolution_used=resolution,
-            )
+            rev_hit = await _fetch_nominatim_reverse_boundary(c_lat, c_lng, headers)
+            if rev_hit is not None:
+                results = [rev_hit]
+            else:
+                sat_res = await _try_satellite_urban_footprint(
+                    city_name, c_lat, c_lng, ucdb_area_km2, resolution
+                )
+                if sat_res is not None:
+                    _write_boundary_cache(cache_key, sat_res)
+                    return sat_res
+                center_cell = h3.latlng_to_cell(c_lat, c_lng, resolution)
+                hex_collection = _cap_hexagons(list(h3.grid_disk(center_cell, 25)))
+                logger.info(
+                    "[hex_grid] Authoritative grid_disk fallback for '%s': %d hexagons at (%.4f, %.4f)",
+                    city_name, len(hex_collection), c_lat, c_lng,
+                )
+                return H3CoverageResult(
+                    hexagons=tuple(hex_collection),
+                    coverage_method="dynamic_hex_mesh_generation",
+                    center_lat=c_lat,
+                    center_lng=c_lng,
+                    boundary_source="authoritative_coords",
+                    resolution_used=resolution,
+                )
 
         logger.warning(
             "Nominatim returned no results for '%s' — shifting to Open-Meteo dynamic mesh router",
@@ -763,8 +813,14 @@ async def get_city_hexagons(
             if rev_hit is not None:
                 best_result = rev_hit
             else:
+                sat_res = await _try_satellite_urban_footprint(
+                    city_name, c_lat_auth, c_lng_auth, ucdb_area_km2, resolution
+                )
+                if sat_res is not None:
+                    _write_boundary_cache(cache_key, sat_res)
+                    return sat_res
                 logger.warning(
-                    "[hex_grid] /reverse returned no valid city polygon for '%s' (%.4f, %.4f); "
+                    "[hex_grid] /reverse + WorldCover returned no valid footprint for '%s' (%.4f, %.4f); "
                     "using UCDB-centered urban disk fallback.",
                     city_name, c_lat_auth, c_lng_auth,
                 )
@@ -824,11 +880,17 @@ async def get_city_hexagons(
                 sub_set, res_used = _adaptive_polyfill(geo_dict, ring, resolution)
                 combined_hex.update(sub_set)
             hexagons = _ensure_minimum_hex_disk(combined_hex, c_lat, c_lng, res_used)
-            # If Nominatim returned only a tiny inner municipal ward (e.g. NDMC New Delhi
-            # 42 km² / City of London 2.9 km²) inside a verified metropolitan city bounds box,
-            # upgrade to full metropolitan H3 coverage so maps represent the urban area accurately.
+            # If Nominatim returned only a tiny inner municipal ward (< 15% of UCDB area, or
+            # < 800 hexes inside verified metro bounds), upgrade to verified metro bounds or
+            # Tier-3 ESA WorldCover 10m satellite urban flood-fill.
+            primary_ring_area = max((_estimate_polygon_area_km2(r) for r in rings), default=0.0)
+            is_tiny_ward = bool(
+                ucdb_area_km2 is not None
+                and ucdb_area_km2 >= 20.0
+                and primary_ring_area < 0.15 * float(ucdb_area_km2)
+            )
             metro_box = _find_verified_metro_bounds(city_name, c_lat, c_lng)
-            if metro_box and len(hexagons) < 800:
+            if metro_box and (len(hexagons) < 800 or is_tiny_ward):
                 b_coords = [
                     [float(metro_box["lng_min"]), float(metro_box["lat_min"])],
                     [float(metro_box["lng_max"]), float(metro_box["lat_min"])],
@@ -852,6 +914,13 @@ async def get_city_hexagons(
                         boundary_source="verified_metro_bounds",
                         resolution_used=box_res,
                     )
+            if is_tiny_ward and has_auth_center:
+                sat_res = await _try_satellite_urban_footprint(
+                    city_name, c_lat, c_lng, ucdb_area_km2, resolution
+                )
+                if sat_res is not None and len(sat_res.hexagons) > len(hexagons):
+                    _write_boundary_cache(cache_key, sat_res)
+                    return sat_res
 
             if hexagons:
                 logger.info(

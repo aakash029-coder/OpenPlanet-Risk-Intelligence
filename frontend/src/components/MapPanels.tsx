@@ -6,7 +6,17 @@ import { formatCoord } from '@/lib/format';
 import { ASSUMED_BANDS } from '@/lib/assumedBands';
 import { computeMitigatedImpacts } from '@/lib/adaptationPhysics';
 import { MapPin, X, Loader2, SlidersHorizontal } from 'lucide-react';
-import { formatCityCountry, cleanCityName, searchLocalCities, type KoppenFilter, type RegionFilter } from '@/lib/citySearch';
+import {
+  formatCityCountry,
+  cleanCityName,
+  searchLocalCities,
+  fetchRemoteGeocodeCandidates,
+  mergeSuggestions,
+  getCachedSuggestions,
+  setCachedSuggestions,
+  type KoppenFilter,
+  type RegionFilter,
+} from '@/lib/citySearch';
 
 export interface SuggestionCity {
   id: string | number;
@@ -59,11 +69,9 @@ export interface MitigatedData {
 
 interface LeftPanelProps {
   selectedCity: PanelSelectedCity | null;
-  searchQuery: string;
-  setSearchQuery: (v: string) => void;
-  suggestions: SuggestionCity[];
-  setSuggestions: (v: SuggestionCity[]) => void;
-  setSelectedCity: (v: PanelSelectedCity | null) => void;
+  committedSearchLabel: string;
+  onSelectCity: (city: PanelSelectedCity) => void;
+  onClearCity: () => void;
   koppenFilter?: KoppenFilter;
   setKoppenFilter?: (v: KoppenFilter) => void;
   regionFilter?: RegionFilter;
@@ -81,7 +89,6 @@ interface LeftPanelProps {
   coolRoof: number;
   handleMitigationChange: (type: 'canopy' | 'coolRoof', value: number) => void;
   isSimulating: boolean;
-  isSearchingRemote?: boolean;
   climateIntelligence?: Record<string, unknown> | null;
   urbanProfile?: UrbanProfileData | null;
 }
@@ -160,12 +167,339 @@ const REGION_CHIPS: ReadonlyArray<{ id: RegionFilter; label: string }> = [
   { id: 'Oceania', label: 'Oceania' },
 ];
 
+/* ─── ISOLATED CITY SEARCH BOX (zero parent/map re-renders while typing) ─── */
+const CitySearchBox = React.memo(function CitySearchBox({
+  committedSearchLabel,
+  selectedCity,
+  onSelectCity,
+  onClearCity,
+  onEnterGenerate,
+  canGenerate,
+  isLoading,
+  koppenFilter,
+  regionFilter,
+}: {
+  committedSearchLabel: string;
+  selectedCity: PanelSelectedCity | null;
+  onSelectCity: (city: PanelSelectedCity, label: string) => void;
+  onClearCity: () => void;
+  onEnterGenerate: () => void;
+  canGenerate: boolean;
+  isLoading: boolean;
+  koppenFilter: KoppenFilter;
+  regionFilter: RegionFilter;
+}) {
+  const [inputValue, setInputValue] = useState(committedSearchLabel);
+  const [suggestions, setSuggestions] = useState<SuggestionCity[]>([]);
+  const [isSearchingRemote, setIsSearchingRemote] = useState(false);
+  const [highlightedIndex, setHighlightedIndex] = useState(-1);
+  const [isFocused, setIsFocused] = useState(false);
+  const [hasEditedSinceLock, setHasEditedSinceLock] = useState(false);
+
+  const containerRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const remoteAbortRef = useRef<AbortController | null>(null);
+  const activeQueryRef = useRef<string>('');
+
+  // Sync only when a new city is committed externally (URL restore / quick select / cancel / error rollback)
+  useEffect(() => {
+    setInputValue(committedSearchLabel);
+    setHasEditedSinceLock(false);
+    setSuggestions([]);
+    setHighlightedIndex(-1);
+  }, [committedSearchLabel]);
+
+  // Dismiss dropdown on outside click
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+        setSuggestions([]);
+        setHighlightedIndex(-1);
+        setIsFocused(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  useEffect(() => {
+    setHighlightedIndex(-1);
+  }, [suggestions]);
+
+  useEffect(() => {
+    const q = inputValue.trim();
+    activeQueryRef.current = q;
+    const hasFilter = koppenFilter !== 'ALL' || regionFilter !== 'GLOBAL';
+    const matchesCommitted = Boolean(
+      selectedCity &&
+      !hasEditedSinceLock &&
+      (selectedCity.locationQuery?.trim() === q || selectedCity.name?.toLowerCase() === q.toLowerCase()),
+    );
+
+    if ((!q && !hasFilter) || (!hasFilter && matchesCommitted)) {
+      setSuggestions([]);
+      setIsSearchingRemote(false);
+      if (remoteAbortRef.current) {
+        remoteAbortRef.current.abort();
+        remoteAbortRef.current = null;
+      }
+      return;
+    }
+
+    if (hasFilter) {
+      setSuggestions(
+        searchLocalCities(q, 12, { koppenGroup: koppenFilter, region: regionFilter }),
+      );
+      setIsSearchingRemote(false);
+      return;
+    }
+
+    if (q.length < 2) {
+      setSuggestions([]);
+      setIsSearchingRemote(false);
+      return;
+    }
+
+    const cached = getCachedSuggestions(q);
+    if (cached) {
+      setSuggestions(cached);
+      setIsSearchingRemote(false);
+      return;
+    }
+
+    const localMatches = searchLocalCities(q, 8);
+    setSuggestions(localMatches);
+
+    if (remoteAbortRef.current) {
+      remoteAbortRef.current.abort();
+    }
+    const controller = new AbortController();
+    remoteAbortRef.current = controller;
+
+    const timer = setTimeout(async () => {
+      setIsSearchingRemote(true);
+      try {
+        const remoteResults = await fetchRemoteGeocodeCandidates(q, controller.signal);
+        if (activeQueryRef.current === q && !controller.signal.aborted) {
+          const merged = mergeSuggestions(localMatches, remoteResults, 8);
+          setSuggestions(merged);
+          setCachedSuggestions(q, merged);
+        }
+      } catch {
+        // Keep local matches intact on abort/error
+      } finally {
+        if (activeQueryRef.current === q) {
+          setIsSearchingRemote(false);
+        }
+      }
+    }, 150);
+
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [inputValue, selectedCity, hasEditedSinceLock, koppenFilter, regionFilter]);
+
+  const commitSuggestion = (city: SuggestionCity) => {
+    const cleanName = cleanCityName(city.name);
+    const label = formatCityCountry(cleanName, city.country);
+    setInputValue(label);
+    setHasEditedSinceLock(false);
+    setSuggestions([]);
+    setHighlightedIndex(-1);
+    setIsFocused(false);
+    onSelectCity(
+      {
+        locationQuery: label,
+        name: cleanName,
+        country: city.country,
+        lat: city.latitude,
+        lng: city.longitude,
+        areaKm2: city.areaKm2,
+        koppenGroup: city.koppenGroup,
+        climateTag: city.climateTag,
+      },
+      label,
+    );
+  };
+
+  const showDropdown = isFocused && hasEditedSinceLock && suggestions.length > 0;
+  const showEmptyNotice =
+    isFocused && hasEditedSinceLock && suggestions.length === 0 && inputValue.trim().length >= 2 && !isSearchingRemote;
+
+  return (
+    <div className="space-y-1.5">
+      <div className="flex items-center justify-between">
+        <label htmlFor="city-search-input" className="text-xs font-sans font-medium text-slate-300">
+          Location
+        </label>
+        {isSearchingRemote && (
+          <span className="flex items-center gap-1 text-[11px] font-sans text-[#8b95a5]">
+            <Loader2 size={11} className="animate-spin" />
+            <span>Searching…</span>
+          </span>
+        )}
+      </div>
+      <div className="relative" ref={containerRef}>
+        <div className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ color: 'var(--muted)' }}>
+            <circle cx="11" cy="11" r="8" /><path d="M21 21l-4.35-4.35" />
+          </svg>
+        </div>
+        <input
+          id="city-search-input"
+          ref={inputRef}
+          type="text"
+          autoComplete="off"
+          placeholder="Search city (e.g. Cairo, Tokyo, Paris)..."
+          value={inputValue}
+          onFocus={() => setIsFocused(true)}
+          onChange={(e) => {
+            setInputValue(e.target.value);
+            setHasEditedSinceLock(true);
+            setIsFocused(true);
+          }}
+          onKeyDown={(e) => {
+            if (!showDropdown) {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                if (canGenerate && !hasEditedSinceLock) {
+                  onEnterGenerate();
+                } else if (suggestions.length > 0) {
+                  commitSuggestion(suggestions[0]);
+                }
+              }
+              return;
+            }
+
+            if (e.key === 'ArrowDown') {
+              e.preventDefault();
+              setHighlightedIndex((prev) => (prev < suggestions.length - 1 ? prev + 1 : 0));
+            } else if (e.key === 'ArrowUp') {
+              e.preventDefault();
+              setHighlightedIndex((prev) => (prev > 0 ? prev - 1 : suggestions.length - 1));
+            } else if (e.key === 'Enter') {
+              e.preventDefault();
+              const target = highlightedIndex >= 0 ? suggestions[highlightedIndex] : suggestions[0];
+              if (target) {
+                commitSuggestion(target);
+              }
+            } else if (e.key === 'Escape') {
+              e.preventDefault();
+              setSuggestions([]);
+              setHighlightedIndex(-1);
+              setIsFocused(false);
+            }
+          }}
+          className="w-full pl-9 pr-8 text-[13px] font-sans outline-none transition-colors duration-150 placeholder:text-[#8490A1] rounded-[4px]"
+          style={{
+            background: 'var(--raised)',
+            border: '1px solid var(--hairline)',
+            color: 'var(--text)',
+            height: '34px',
+            padding: '0 30px 0 34px',
+          }}
+        />
+        {inputValue && (
+          <button
+            type="button"
+            onClick={() => {
+              setInputValue('');
+              setHasEditedSinceLock(true);
+              setSuggestions([]);
+              setHighlightedIndex(-1);
+              setIsFocused(true);
+              onClearCity();
+              inputRef.current?.focus();
+            }}
+            className="absolute right-2 top-1/2 -translate-y-1/2 w-6 h-6 min-w-6 min-h-6 flex items-center justify-center rounded text-slate-400 hover:text-white transition-colors"
+            aria-label="Clear location search"
+          >
+            <X size={12} />
+          </button>
+        )}
+
+        {/* Suggestions dropdown — strictly floating overlay (zero sidebar shift) */}
+        {showDropdown && (
+          <div
+            className="absolute top-full left-0 w-full mt-1 bg-[#0e1116] border border-[#1f2630] overflow-hidden z-50 shadow-2xl rounded-[4px] max-h-72 overflow-y-auto custom-scrollbar"
+            role="listbox"
+          >
+            {suggestions.map((city, idx) => {
+              const isHighlighted = highlightedIndex === idx;
+              const cleanName = cleanCityName(city.name);
+              const label = formatCityCountry(cleanName, city.country);
+              return (
+                <div
+                  key={`${city.id}-${idx}`}
+                  role="option"
+                  aria-selected={isHighlighted}
+                  onMouseEnter={() => setHighlightedIndex(idx)}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => commitSuggestion(city)}
+                  className={`flex items-center justify-between gap-2 px-3 py-2 cursor-pointer border-b border-[#1f2630] last:border-0 transition-colors duration-100 ${isHighlighted
+                    ? 'bg-[#1a212c] text-[#eef2f6]'
+                    : 'text-slate-200 hover:bg-[#141922]'
+                    }`}
+                >
+                  <div className="flex items-center gap-2 min-w-0 flex-1">
+                    <MapPin size={12} className="text-[#8b95a5] shrink-0" />
+                    <div className="flex flex-col min-w-0">
+                      <span className="font-sans font-medium text-[#eef2f6] truncate text-xs leading-tight">
+                        {label}
+                      </span>
+                      <span className="font-sans tabular-nums text-[10px] text-[#8b95a5] truncate">
+                        {Math.abs(city.latitude).toFixed(2)}°{city.latitude >= 0 ? 'N' : 'S'}, {Math.abs(city.longitude).toFixed(2)}°{city.longitude >= 0 ? 'E' : 'W'}
+                      </span>
+                    </div>
+                  </div>
+                  {city.population != null && city.population > 0 ? (
+                    <span className="shrink-0 font-sans tabular-nums text-[10px] font-medium px-1.5 py-0.5 rounded-[2px] bg-[#141922] border border-[#1f2630] text-slate-300">
+                      {city.population >= 1e6
+                        ? `${(city.population / 1e6).toFixed(1)}M`
+                        : `${Math.round(city.population / 1e3)}k`}
+                    </span>
+                  ) : city.koppenGroup ? (
+                    <span className="shrink-0 font-sans tabular-nums text-[10px] font-medium px-1.5 py-0.5 rounded-[2px] bg-[#141922] border border-[#1f2630] text-slate-300">
+                      {city.koppenGroup}
+                    </span>
+                  ) : null}
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        {showEmptyNotice && (
+          <div
+            className="absolute top-full left-0 w-full mt-1 bg-[#0e1116] border border-amber-500/30 p-2.5 z-50 shadow-2xl rounded-[4px]"
+          >
+            <p className="text-xs font-sans text-amber-300">
+              No verified city match (11,117 global urban centres)
+            </p>
+          </div>
+        )}
+      </div>
+      {selectedCity && !hasEditedSinceLock && (
+        <p className="text-[11px] font-sans tabular-nums text-[#9AA5B4] pl-0.5 mt-1" data-coord-readout="true">
+          {formatCoord(selectedCity.lat ?? null, selectedCity.lng ?? null)}
+        </p>
+      )}
+      {hasEditedSinceLock && inputValue.trim().length >= 2 && !isLoading && (
+        <p className="text-[10.5px] font-sans text-amber-300/90 pl-0.5 leading-tight">
+          Select a city from the dropdown to update projection.
+        </p>
+      )}
+    </div>
+  );
+});
+
 /* ─── LEFT PANEL ─── */
 export const LeftPanel = React.memo(function LeftPanel({
-  selectedCity, searchQuery, setSearchQuery, suggestions, setSuggestions, setSelectedCity,
+  selectedCity, committedSearchLabel, onSelectCity, onClearCity,
   koppenFilter = 'ALL', setKoppenFilter, regionFilter = 'GLOBAL', setRegionFilter,
   year, setYear, ssp, setSsp, handleInitialize, onCancelLoading, isLoading, isInitialized, canGenerate,
-  canopy, coolRoof, handleMitigationChange, isSimulating, isSearchingRemote, climateIntelligence, urbanProfile,
+  canopy, coolRoof, handleMitigationChange, climateIntelligence, urbanProfile,
 }: LeftPanelProps) {
   const { primaryData } = useClimateData();
   const maxCanopyCap =
@@ -184,15 +518,12 @@ export const LeftPanel = React.memo(function LeftPanel({
       )
       : 100;
   const [slowLoad, setSlowLoad] = useState(false);
-  const [highlightedIndex, setHighlightedIndex] = useState(-1);
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const containerRef = useRef<HTMLDivElement>(null);
   const filtersRef = useRef<HTMLDivElement>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
 
   const hasActiveFilter = koppenFilter !== 'ALL' || regionFilter !== 'GLOBAL';
   const filteredDrawerCities = filtersOpen
-    ? searchLocalCities(searchQuery.trim() && !selectedCity ? searchQuery.trim() : '', 10, {
+    ? searchLocalCities('', 10, {
       koppenGroup: koppenFilter,
       region: regionFilter,
     })
@@ -204,27 +535,10 @@ export const LeftPanel = React.memo(function LeftPanel({
     return () => clearTimeout(t);
   }, [isLoading]);
 
-  // Dismiss dropdown on outside click
-  useEffect(() => {
-    const handleClickOutside = (e: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
-        setSuggestions([]);
-        setHighlightedIndex(-1);
-      }
-    };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, [setSuggestions]);
-
-  // Reset highlight index when suggestion list updates
-  useEffect(() => {
-    setHighlightedIndex(-1);
-  }, [suggestions]);
-
-  const selectCity = (city: SuggestionCity) => {
+  const handleSelectSuggestion = (city: SuggestionCity) => {
     const cleanName = cleanCityName(city.name);
     const label = formatCityCountry(cleanName, city.country);
-    setSelectedCity({
+    onSelectCity({
       locationQuery: label,
       name: cleanName,
       country: city.country,
@@ -234,16 +548,13 @@ export const LeftPanel = React.memo(function LeftPanel({
       koppenGroup: city.koppenGroup,
       climateTag: city.climateTag,
     });
-    setSearchQuery(label);
-    setSuggestions([]);
-    setHighlightedIndex(-1);
     setFiltersOpen(false);
   };
 
   return (
-    /* Mobile & Tablet: natural vertical stack; Desktop (>= lg): natural height, zero clipping. */
+    /* Mobile & Tablet: natural vertical stack; Desktop (>= lg): locked 310px width & 72vh height (zero shift). */
     <div
-      className="order-2 lg:order-1 relative w-full lg:w-[292px] lg:min-w-[292px] flex flex-col overflow-visible pb-3 pointer-events-auto border-t lg:border-t-0 lg:border-r border-white/[0.08]"
+      className="order-2 lg:order-1 relative w-full lg:w-[310px] lg:min-w-[310px] lg:max-w-[310px] shrink-0 lg:h-[72vh] lg:min-h-[540px] lg:max-h-[760px] flex flex-col overflow-visible pb-2 pointer-events-auto border-t lg:border-t-0 lg:border-r border-white/[0.08]"
       style={{ background: 'var(--panel)' }}
     >
       {/* Panel header */}
@@ -356,7 +667,7 @@ export const LeftPanel = React.memo(function LeftPanel({
                   <button
                     key={`${city.id}-${idx}`}
                     type="button"
-                    onClick={() => selectCity(city)}
+                    onClick={() => handleSelectSuggestion(city)}
                     className="w-full py-1.5 px-1.5 flex items-center justify-between text-left hover:bg-[#19212D] rounded transition-colors"
                   >
                     <span className="font-sans text-[12px] text-[#F3F6FA] truncate pr-2">
@@ -373,162 +684,27 @@ export const LeftPanel = React.memo(function LeftPanel({
         </div>
       )}
 
-      <div className="flex flex-col gap-2.5 flex-1 min-h-0 overflow-visible lg:overflow-y-auto custom-scrollbar pb-2">
+      {/* Non-scrolling Search Header so floating autocomplete dropdown is never clipped */}
+      <div className="px-3.5 pt-2.5 pb-1 shrink-0 relative z-30 overflow-visible">
+        <CitySearchBox
+          committedSearchLabel={committedSearchLabel}
+          selectedCity={selectedCity}
+          onSelectCity={(city) => {
+            onSelectCity(city);
+            setFiltersOpen(false);
+          }}
+          onClearCity={onClearCity}
+          onEnterGenerate={handleInitialize}
+          canGenerate={canGenerate}
+          isLoading={isLoading}
+          koppenFilter={koppenFilter}
+          regionFilter={regionFilter}
+        />
+      </div>
+
+      <div className="flex flex-col gap-2.5 flex-1 min-h-0 overflow-y-auto custom-scrollbar pb-2">
         {/* Primary Control Form — tightly stacked in natural visual flow */}
-        <div className="px-3.5 pt-2.5">
-          {/* LOCATION SEARCH */}
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between">
-              <label className="text-xs font-sans font-medium text-slate-300">
-                Location
-              </label>
-              {isSearchingRemote && (
-                <span className="flex items-center gap-1 text-[11px] font-sans text-[#8b95a5]">
-                  <Loader2 size={11} className="animate-spin" />
-                  <span>Searching…</span>
-                </span>
-              )}
-            </div>
-            <div className="relative" ref={containerRef}>
-              <div className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" style={{ color: 'var(--muted)' }}>
-                  <circle cx="11" cy="11" r="8" /><path d="M21 21l-4.35-4.35" />
-                </svg>
-              </div>
-              <input
-                ref={inputRef}
-                type="text"
-                placeholder="Search city (e.g. Cairo, Tokyo, Paris)..."
-                value={searchQuery}
-                onChange={(e) => {
-                  setSearchQuery(e.target.value);
-                  if (selectedCity) setSelectedCity(null);
-                }}
-                onKeyDown={(e) => {
-                  if (suggestions.length === 0) {
-                    if (e.key === 'Enter') {
-                      e.preventDefault();
-                      if (canGenerate) {
-                        handleInitialize();
-                      }
-                    }
-                    return;
-                  }
-
-                  if (e.key === 'ArrowDown') {
-                    e.preventDefault();
-                    setHighlightedIndex((prev) => (prev < suggestions.length - 1 ? prev + 1 : 0));
-                  } else if (e.key === 'ArrowUp') {
-                    e.preventDefault();
-                    setHighlightedIndex((prev) => (prev > 0 ? prev - 1 : suggestions.length - 1));
-                  } else if (e.key === 'Enter') {
-                    e.preventDefault();
-                    const target = highlightedIndex >= 0 ? suggestions[highlightedIndex] : suggestions[0];
-                    if (target) {
-                      selectCity(target);
-                    } else if (canGenerate) {
-                      handleInitialize();
-                    }
-                  } else if (e.key === 'Escape') {
-                    e.preventDefault();
-                    setSuggestions([]);
-                    setHighlightedIndex(-1);
-                  }
-                }}
-                className="w-full pl-9 pr-8 text-[13px] font-sans outline-none transition-colors duration-150 placeholder:text-[#8490A1] rounded-[4px]"
-                style={{
-                  background: 'var(--raised)',
-                  border: '1px solid var(--hairline)',
-                  color: 'var(--text)',
-                  height: '34px',
-                  padding: '0 30px 0 34px',
-                }}
-              />
-              {searchQuery && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSearchQuery('');
-                    setSelectedCity(null);
-                    setSuggestions([]);
-                    setHighlightedIndex(-1);
-                    inputRef.current?.focus();
-                  }}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 w-6 h-6 min-w-6 min-h-6 flex items-center justify-center rounded text-slate-400 hover:text-white transition-colors"
-                  aria-label="Clear location search"
-                >
-                  <X size={12} />
-                </button>
-              )}
-
-              {/* Suggestions dropdown */}
-              {suggestions.length > 0 && !selectedCity && (
-                <div
-                  className="absolute top-full left-0 w-full mt-1 bg-[#0e1116] border border-[#1f2630] overflow-hidden z-[9999] shadow-2xl rounded-[4px] max-h-72 overflow-y-auto custom-scrollbar"
-                  role="listbox"
-                >
-                  {suggestions.map((city, idx) => {
-                    const isHighlighted = highlightedIndex === idx;
-                    const cleanName = cleanCityName(city.name);
-                    const label = formatCityCountry(cleanName, city.country);
-                    return (
-                      <div
-                        key={`${city.id}-${idx}`}
-                        role="option"
-                        aria-selected={isHighlighted}
-                        onMouseEnter={() => setHighlightedIndex(idx)}
-                        onClick={() => selectCity(city)}
-                        className={`flex items-center justify-between gap-2 px-3 py-2 cursor-pointer border-b border-[#1f2630] last:border-0 transition-colors duration-100 ${isHighlighted
-                          ? 'bg-[#1a212c] text-[#eef2f6]'
-                          : 'text-slate-200 hover:bg-[#141922]'
-                          }`}
-                      >
-                        <div className="flex items-center gap-2 min-w-0 flex-1">
-                          <MapPin size={12} className="text-[#8b95a5] shrink-0" />
-                          <div className="flex flex-col min-w-0">
-                            <span className="font-sans font-medium text-[#eef2f6] truncate text-xs leading-tight">
-                              {label}
-                            </span>
-                            <span className="font-sans tabular-nums text-[10px] text-[#8b95a5] truncate">
-                              {Math.abs(city.latitude).toFixed(2)}°{city.latitude >= 0 ? 'N' : 'S'}, {Math.abs(city.longitude).toFixed(2)}°{city.longitude >= 0 ? 'E' : 'W'}
-                            </span>
-                          </div>
-                        </div>
-                        {city.population != null && city.population > 0 ? (
-                          <span className="shrink-0 font-sans tabular-nums text-[10px] font-medium px-1.5 py-0.5 rounded-[2px] bg-[#141922] border border-[#1f2630] text-slate-300">
-                            {city.population >= 1e6
-                              ? `${(city.population / 1e6).toFixed(1)}M`
-                              : `${Math.round(city.population / 1e3)}k`}
-                          </span>
-                        ) : city.koppenGroup ? (
-                          <span className="shrink-0 font-sans tabular-nums text-[10px] font-medium px-1.5 py-0.5 rounded-[2px] bg-[#141922] border border-[#1f2630] text-slate-300">
-                            {city.koppenGroup}
-                          </span>
-                        ) : null}
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-
-              {/* When GHS-UCDB returns empty */}
-              {suggestions.length === 0 && !selectedCity && searchQuery.trim().length >= 2 && !isSearchingRemote && (
-                <div
-                  className="absolute top-full left-0 w-full mt-1 bg-[#0e1116] border border-amber-500/30 p-2.5 z-[9999] shadow-2xl rounded-[4px]"
-                >
-                  <p className="text-xs font-sans text-amber-300">
-                    No verified city match (11,117 global urban centres)
-                  </p>
-                </div>
-              )}
-            </div>
-            {selectedCity && (
-              <p className="text-[11px] font-sans tabular-nums text-[#9AA5B4] pl-0.5 mt-1.5" data-coord-readout="true">
-                {formatCoord(selectedCity.lat ?? null, selectedCity.lng ?? null)}
-              </p>
-            )}
-          </div>
-
+        <div className="px-3.5">
           {/* SELECTS */}
           <div className="mt-3 space-y-3">
             <div className="space-y-1">
@@ -615,13 +791,6 @@ export const LeftPanel = React.memo(function LeftPanel({
               </button>
             )}
           </div>
-
-          {/* Warning when city is unselected or coordinates missing */}
-          {!canGenerate && searchQuery.trim().length >= 2 && !selectedCity && !isLoading && (
-            <p className="text-xs font-sans text-amber-300 text-center mt-2 leading-tight">
-              Location not found—please select from dropdown.
-            </p>
-          )}
 
           {/* Cold-start notice — shown after 8 s of loading */}
           {isLoading && slowLoad && (
@@ -859,12 +1028,8 @@ export const RightPanel = React.memo(function RightPanel({ isInitialized, isLoad
   const { primaryData, primaryLoading } = useClimateData();
 
   const isResolving = isLoading || primaryLoading;
-  const isCityMismatch = Boolean(
-    selectedCity?.name && primaryData?.city_name &&
-    !primaryData.city_name.toLowerCase().includes(selectedCity.name.toLowerCase()) &&
-    !selectedCity.name.toLowerCase().includes(primaryData.city_name.toLowerCase())
-  );
-  const showLoading = isResolving || isCityMismatch;
+  // Never stay stuck in shimmer after an error finishes — only shimmer while actively fetching
+  const showLoading = isResolving;
 
   // Always read from the single source of truth — same data as DeepDive and Compare
   const projection = (!showLoading && primaryData?.projections?.length)
@@ -915,7 +1080,7 @@ export const RightPanel = React.memo(function RightPanel({ isInitialized, isLoad
         };
 
   return (
-    <div className="order-3 w-full lg:w-[288px] lg:min-w-[288px] flex flex-col lg:h-full pointer-events-auto overflow-hidden border-t lg:border-t-0 lg:border-l border-[#1f2630]"
+    <div className="order-3 w-full lg:w-[320px] lg:min-w-[320px] lg:max-w-[320px] shrink-0 lg:h-[72vh] lg:min-h-[540px] lg:max-h-[760px] flex flex-col pointer-events-auto overflow-hidden border-t lg:border-t-0 lg:border-l border-[#1f2630]"
       style={{ background: 'var(--panel)' }}>
       {/* Header */}
       <div className="flex items-center justify-between gap-2 px-4 py-2.5 shrink-0 border-b border-[#1f2630]">
@@ -955,9 +1120,8 @@ export const RightPanel = React.memo(function RightPanel({ isInitialized, isLoad
           ].map((card, idx) => (
             <div
               key={card.label}
-              className={`px-4 py-3 lg:py-2.5 lg:flex-1 lg:min-h-0 flex flex-col justify-center ${
-                idx < 2 ? 'sm:border-b' : ''
-              } ${idx % 2 === 0 ? 'sm:border-r lg:border-r-0' : ''} lg:border-b-0 border-[#1f2630]`}
+              className={`px-4 py-3 lg:py-2.5 lg:flex-1 lg:min-h-0 flex flex-col justify-center ${idx < 2 ? 'sm:border-b' : ''
+                } ${idx % 2 === 0 ? 'sm:border-r lg:border-r-0' : ''} lg:border-b-0 border-[#1f2630]`}
             >
               <span className="text-[11px] font-sans font-medium text-[#8b95a5]">{card.label}</span>
               <p className="mt-1 text-2xl leading-tight font-sans font-semibold tabular-nums text-[#475569]">—</p>
@@ -974,9 +1138,8 @@ export const RightPanel = React.memo(function RightPanel({ isInitialized, isLoad
           {['Attributable Deaths', 'Economic Impact', 'Heatwave Days', 'Peak TXx'].map((lbl, idx) => (
             <div
               key={lbl}
-              className={`px-4 py-3 lg:py-2.5 lg:flex-1 lg:min-h-0 flex flex-col justify-center ${
-                idx < 2 ? 'sm:border-b' : ''
-              } ${idx % 2 === 0 ? 'sm:border-r lg:border-r-0' : ''} lg:border-b-0 border-[#1f2630]`}
+              className={`px-4 py-3 lg:py-2.5 lg:flex-1 lg:min-h-0 flex flex-col justify-center ${idx < 2 ? 'sm:border-b' : ''
+                } ${idx % 2 === 0 ? 'sm:border-r lg:border-r-0' : ''} lg:border-b-0 border-[#1f2630]`}
             >
               <span className="text-[11px] font-sans font-medium text-[#8b95a5]">{lbl}</span>
               <div className="mt-1.5 space-y-1.5">
