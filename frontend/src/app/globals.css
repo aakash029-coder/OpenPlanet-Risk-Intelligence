@@ -29,17 +29,17 @@
   --copper-glow:     rgba(232, 155, 60, 0.12);
 }
 
-html, body {
-  overscroll-behavior: none;
-  overscroll-behavior-y: none;
-  -webkit-overflow-scrolling: auto;
+html {
+  overflow-y: auto;
+  height: auto;
   scroll-behavior: smooth;
-  overflow-x: hidden;
   scrollbar-width: thin;
   scrollbar-color: #334155 #0B1018;
 }
 
 body {
+  overscroll-behavior-x: none;
+  overflow-x: clip;
   font-family: var(--font-sans), system-ui, sans-serif;
   color: var(--text);
   background: var(--canvas);

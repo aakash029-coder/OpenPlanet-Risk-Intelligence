@@ -88,11 +88,29 @@ const MapCanvas = React.memo(function MapCanvas({
 }: MapCanvasProps) {
   const [attribOpen, setAttribOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const tooltipRef = useRef<HTMLDivElement | null>(null);
   const hexGeoJsonRef = useRef<HexGeoJsonCollection>(hexGeoJson);
   const onHexHoverRef = useRef(onHexHover);
+  const hoveredHexRef = useRef(hoveredHex);
+  hoveredHexRef.current = hoveredHex;
   const wasHiddenRef = useRef(!isVisible);
   const lastSizeRef = useRef<{ w: number; h: number }>({ w: 0, h: 0 });
   const boundMapRef = useRef<MapLibreMap | null>(null);
+
+  const positionTooltipEl = useCallback((x: number, y: number, hasLc: boolean) => {
+    const el = tooltipRef.current;
+    if (!el) return;
+    const cw = containerRef.current?.clientWidth ?? 640;
+    const ch = containerRef.current?.clientHeight ?? 520;
+    const tipW = 248;
+    const tipH = hasLc ? 172 : 104;
+    const legendH = legendRef?.current?.offsetHeight ?? 68;
+    const flipLeft = x + 16 + tipW > cw - 8;
+    const left = flipLeft ? Math.max(8, x - tipW - 14) : Math.min(cw - tipW - 8, x + 14);
+    const maxTop = Math.max(8, ch - tipH - (left < 280 ? legendH + 20 : 12));
+    const top = Math.max(8, Math.min(maxTop, y - tipH / 2));
+    el.style.transform = `translate3d(${Math.round(left)}px, ${Math.round(top)}px, 0)`;
+  }, [legendRef]);
 
   hexGeoJsonRef.current = hexGeoJson;
   onHexHoverRef.current = onHexHover;
@@ -264,9 +282,11 @@ const MapCanvas = React.memo(function MapCanvas({
         const onMouseMove = (e: MapLayerMouseEvent) => {
           const feat = e.features?.[0];
           if (!feat || !feat.properties) {
-            lastHoverHex = '';
-            pendingHover = null;
-            if (!hoverRaf) hoverRaf = requestAnimationFrame(flushHover);
+            if (lastHoverHex !== '') {
+              lastHoverHex = '';
+              pendingHover = null;
+              if (!hoverRaf) hoverRaf = requestAnimationFrame(flushHover);
+            }
             return;
           }
           const datum = extractHexDatum(feat.properties as Record<string, unknown>);
@@ -280,13 +300,17 @@ const MapCanvas = React.memo(function MapCanvas({
             } catch {
               // Safe guard during style transitions
             }
+            // Only trigger a React state update when the hovered H3 index actually changes
+            pendingHover = {
+              object: datum,
+              x: e.point.x,
+              y: e.point.y,
+            };
+            if (!hoverRaf) hoverRaf = requestAnimationFrame(flushHover);
+          } else {
+            // Same hexagon: update cursor tooltip position directly via DOM ref (zero React re-renders)
+            positionTooltipEl(e.point.x, e.point.y, typeof datum.built_pct === 'number');
           }
-          pendingHover = {
-            object: datum,
-            x: e.point.x,
-            y: e.point.y,
-          };
-          if (!hoverRaf) hoverRaf = requestAnimationFrame(flushHover);
         };
 
         const onHexClick = (e: MapLayerMouseEvent) => {
@@ -349,7 +373,7 @@ const MapCanvas = React.memo(function MapCanvas({
       }
       syncHexData(mlMap);
     },
-    [syncHexData],
+    [syncHexData, positionTooltipEl],
   );
 
   // Sync hex GeoJSON source whenever hexes, adaptation sliders, or scenario changes
@@ -385,25 +409,37 @@ const MapCanvas = React.memo(function MapCanvas({
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
-    let cleanup: (() => void) | undefined;
+    let rafId = 0;
     const ro = new ResizeObserver((entries) => {
       const entry = entries[0];
       if (!entry) return;
       const w = Math.round(entry.contentRect.width);
       const h = Math.round(entry.contentRect.height);
       const prev = lastSizeRef.current;
-      lastSizeRef.current = { w, h };
-      if (w > 0 && h > 0 && (prev.w === 0 || prev.h === 0 || prev.w !== w || prev.h !== h)) {
-        cleanup?.();
-        cleanup = resyncMapSize();
+      // Only resize when container dimensions genuinely changed by >= 2px (prevents reflow loops)
+      if (
+        w > 0 &&
+        h > 0 &&
+        (prev.w === 0 || prev.h === 0 || Math.abs(w - prev.w) >= 2 || Math.abs(h - prev.h) >= 2)
+      ) {
+        lastSizeRef.current = { w, h };
+        if (rafId) cancelAnimationFrame(rafId);
+        rafId = requestAnimationFrame(() => {
+          rafId = 0;
+          const mlMap = mapRef.current?.getMap?.();
+          if (!mlMap) return;
+          const rect = el.getBoundingClientRect();
+          if (rect.width <= 0 || rect.height <= 0) return;
+          mlMap.resize();
+        });
       }
     });
     ro.observe(el);
     return () => {
-      cleanup?.();
+      if (rafId) cancelAnimationFrame(rafId);
       ro.disconnect();
     };
-  }, [resyncMapSize]);
+  }, [mapRef]);
 
   useEffect(() => {
     if (!isVisible) {
@@ -514,7 +550,8 @@ const MapCanvas = React.memo(function MapCanvas({
         onClick={() => {
           if (attribOpen) setAttribOpen(false);
         }}
-        scrollZoom={false}
+        scrollZoom={true}
+        cooperativeGestures={true}
         doubleClickZoom={true}
         dragRotate={false}
         dragPan={!isMobile || mapInteractive}
@@ -730,10 +767,10 @@ const MapCanvas = React.memo(function MapCanvas({
 
         return (
           <div
-            className={`absolute z-[60] ${isMobile ? 'pointer-events-auto' : 'pointer-events-none'} select-none w-[248px] px-3 py-2.5 bg-[#0B1018]/95 backdrop-blur-sm rounded-[6px] font-sans shadow-2xl`}
+            ref={tooltipRef}
+            className={`absolute top-0 left-0 z-[60] ${isMobile ? 'pointer-events-auto' : 'pointer-events-none'} select-none w-[248px] px-3 py-2.5 bg-[#0B1018]/95 backdrop-blur-sm rounded-[6px] font-sans shadow-2xl will-change-transform`}
             style={{
-              left,
-              top,
+              transform: `translate3d(${Math.round(left)}px, ${Math.round(top)}px, 0)`,
               border: '1px solid var(--hairline-strong)',
             }}
           >

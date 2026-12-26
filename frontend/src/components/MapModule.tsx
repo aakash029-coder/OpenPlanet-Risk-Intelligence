@@ -165,6 +165,7 @@ const MapModule = React.memo(function MapModule({
     overlayLastTapRef.current = now;
   }, [unlockMap]);
 
+  const lastFittedKeyRef = useRef<string>('');
   const [pdfBusy, setPdfBusy] = useState(false);
   const legendRef = useRef<HTMLDivElement | null>(null);
   const [hexData, setHexData] = useState<Array<RawHexInput & { position: [number, number]; risk_weight?: number }>>([]);
@@ -380,52 +381,60 @@ const MapModule = React.memo(function MapModule({
   }, [searchQuery, selectedCity, koppenFilter, regionFilter]);
 
   useEffect(() => {
-    if (hexData && hexData.length > 0) {
-      const lngs: number[] = [];
-      const lats: number[] = [];
-      for (const h of hexData) {
-        const lng = h.position[0], lat = h.position[1];
-        if (!Number.isFinite(lng) || !Number.isFinite(lat)) continue;
-        lngs.push(lng);
-        lats.push(lat);
-      }
-      if (lngs.length === 0 || lats.length === 0) return;
+    if (!hexData || hexData.length === 0) return;
+    const firstHex = hexData[0]?.hex_id ?? '';
+    const lastHex = hexData[hexData.length - 1]?.hex_id ?? '';
+    const fitKey = `${selectedCity?.locationQuery ?? ''}|${hexData.length}|${firstHex}|${lastHex}`;
+    if (lastFittedKeyRef.current === fitKey) return;
+    lastFittedKeyRef.current = fitKey;
 
-      // Clip extreme rural/island speckles (P1–P99) when > 50 cells so core city fills frame cleanly
-      lngs.sort((a, b) => a - b);
-      lats.sort((a, b) => a - b);
-      const loIdx = lngs.length > 50 ? Math.floor(lngs.length * 0.01) : 0;
-      const hiIdx = lngs.length > 50 ? Math.min(lngs.length - 1, Math.ceil(lngs.length * 0.99)) : lngs.length - 1;
-      const padDeg = 0.008; // ~1 hex radius margin
-      const minLng = lngs[loIdx] - padDeg;
-      const maxLng = lngs[hiIdx] + padDeg;
-      const minLat = lats[loIdx] - padDeg;
-      const maxLat = lats[hiIdx] + padDeg;
-
-      const raf = requestAnimationFrame(() => {
-        const innerRaf = requestAnimationFrame(() => {
-          try {
-            const mlMap = mapRef.current?.getMap?.();
-            mlMap?.resize();
-            const legendH = legendRef.current?.offsetHeight ?? 68;
-            mapRef.current?.fitBounds(
-              [[minLng, minLat], [maxLng, maxLat]],
-              {
-                // Slightly lower optical centering + guaranteed clearance above bottom-left legend
-                padding: { top: 68, right: 32, bottom: legendH + 28, left: 32 },
-                minZoom: 8.0,
-                maxZoom: 13.8,
-                duration: 580,
-                essential: true,
-              },
-            );
-          } catch { /* fitBounds failed */ }
-        });
-        return () => cancelAnimationFrame(innerRaf);
-      });
-      return () => cancelAnimationFrame(raf);
+    const lngs: number[] = [];
+    const lats: number[] = [];
+    for (const h of hexData) {
+      const lng = h.position[0], lat = h.position[1];
+      if (!Number.isFinite(lng) || !Number.isFinite(lat)) continue;
+      lngs.push(lng);
+      lats.push(lat);
     }
-  }, [hexData]);
+    if (lngs.length === 0 || lats.length === 0) return;
+
+    // Clip extreme rural/island speckles (P1–P99) when > 50 cells so core city fills frame cleanly
+    lngs.sort((a, b) => a - b);
+    lats.sort((a, b) => a - b);
+    const loIdx = lngs.length > 50 ? Math.floor(lngs.length * 0.01) : 0;
+    const hiIdx = lngs.length > 50 ? Math.min(lngs.length - 1, Math.ceil(lngs.length * 0.99)) : lngs.length - 1;
+    const padDeg = 0.008; // ~1 hex radius margin
+    const minLng = lngs[loIdx] - padDeg;
+    const maxLng = lngs[hiIdx] + padDeg;
+    const minLat = lats[loIdx] - padDeg;
+    const maxLat = lats[hiIdx] + padDeg;
+
+    let innerRaf = 0;
+    const raf = requestAnimationFrame(() => {
+      innerRaf = requestAnimationFrame(() => {
+        try {
+          const mlMap = mapRef.current?.getMap?.();
+          mlMap?.resize();
+          const legendH = legendRef.current?.offsetHeight ?? 68;
+          mapRef.current?.fitBounds(
+            [[minLng, minLat], [maxLng, maxLat]],
+            {
+              // Slightly lower optical centering + guaranteed clearance above bottom-left legend
+              padding: { top: 68, right: 32, bottom: legendH + 28, left: 32 },
+              minZoom: 8.0,
+              maxZoom: 13.8,
+              duration: 580,
+              essential: true,
+            },
+          );
+        } catch { /* fitBounds failed */ }
+      });
+    });
+    return () => {
+      cancelAnimationFrame(raf);
+      if (innerRaf) cancelAnimationFrame(innerRaf);
+    };
+  }, [hexData, selectedCity?.locationQuery]);
 
   const handleInitialize = useCallback(async (passedCity?: SelectedCity | unknown) => {
     // Guard against React synthetic mouse/form event being treated as a SelectedCity

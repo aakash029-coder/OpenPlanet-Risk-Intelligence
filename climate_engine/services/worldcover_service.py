@@ -834,6 +834,34 @@ def _decode_cached_result(data: dict[str, Any]) -> WorldCoverGridResult:
     )
 
 
+def _cached_grid_covers_center(
+    data: dict[str, Any],
+    lat: float,
+    lng: float,
+    max_km: float = 5.0,
+) -> bool:
+    """Reject stale cached WorldCover grids whose nearest hex lies >5 km from (lat, lng)."""
+    cells = data.get("cells") or []
+    if not cells:
+        return False
+    cos_lat = max(0.15, math.cos(math.radians(lat)))
+    d_lat = max_km / 110.5
+    d_lng = max_km / (111.0 * cos_lat)
+    for row in cells:
+        if not row:
+            continue
+        try:
+            h_lat, h_lng = h3.cell_to_latlng(str(row[0]))
+        except Exception:
+            continue
+        if abs(h_lat - lat) <= d_lat and abs(h_lng - lng) <= d_lng:
+            # Exact equirectangular distance check
+            dist_km = math.hypot(h_lat - lat, (h_lng - lng) * cos_lat) * 111.0
+            if dist_km <= max_km:
+                return True
+    return False
+
+
 async def get_or_build_worldcover_h3(
     *,
     city_name: str,
@@ -859,22 +887,29 @@ async def get_or_build_worldcover_h3(
     # Tier 1: memory
     mem = _GRID_MEM_CACHE.get(ckey)
     if mem is not None:
-        _GRID_MEM_CACHE.move_to_end(ckey)
-        return _decode_cached_result(mem)
+        if _cached_grid_covers_center(mem, lat, lng):
+            _GRID_MEM_CACHE.move_to_end(ckey)
+            return _decode_cached_result(mem)
+        logger.warning("[worldcover] Ignoring stale off-center mem cache %s for (%.4f, %.4f)", ckey, lat, lng)
+        _GRID_MEM_CACHE.pop(ckey, None)
 
     # Tier 2: local disk
     disk = _read_disk_grid_cache(ckey)
     if isinstance(disk, dict) and disk.get("cells"):
-        _GRID_MEM_CACHE[ckey] = disk
-        return _decode_cached_result(disk)
+        if _cached_grid_covers_center(disk, lat, lng):
+            _GRID_MEM_CACHE[ckey] = disk
+            return _decode_cached_result(disk)
+        logger.warning("[worldcover] Ignoring stale off-center disk cache %s for (%.4f, %.4f)", ckey, lat, lng)
 
     # Tier 3: Cloudflare R2
     if is_r2_read_enabled():
         r2_data = await r2_get_json(r2_key)
         if isinstance(r2_data, dict) and r2_data.get("cells"):
-            _GRID_MEM_CACHE[ckey] = r2_data
-            _write_disk_grid_cache(ckey, r2_data)
-            return _decode_cached_result(r2_data)
+            if _cached_grid_covers_center(r2_data, lat, lng):
+                _GRID_MEM_CACHE[ckey] = r2_data
+                _write_disk_grid_cache(ckey, r2_data)
+                return _decode_cached_result(r2_data)
+            logger.warning("[worldcover] Ignoring stale off-center R2 cache %s for (%.4f, %.4f)", r2_key, lat, lng)
 
     # Tier 4: Live AWS S3 COG overview read
     lats = [h3.cell_to_latlng(hx)[0] for hx in hex_ids]

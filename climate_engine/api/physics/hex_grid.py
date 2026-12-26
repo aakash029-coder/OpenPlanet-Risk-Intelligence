@@ -371,17 +371,112 @@ def _boundary_cache_key(city_name: str, resolution: int, center_lat: Optional[fl
     return f"h3cov_{digest}"
 
 
-def _read_boundary_cache(key: str) -> Optional[H3CoverageResult]:
+def _haversine_km(lat1: float, lng1: float, lat2: float, lng2: float) -> float:
+    r = 6371.0
+    p1, p2 = math.radians(lat1), math.radians(lat2)
+    dp = math.radians(lat2 - lat1)
+    dl = math.radians(lng2 - lng1)
+    a = math.sin(dp / 2.0) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2.0) ** 2
+    return 2.0 * r * math.asin(min(1.0, math.sqrt(a)))
+
+
+def _hexagons_cover_center(
+    hexagons: tuple[str, ...] | list[str],
+    center_lat: float,
+    center_lng: float,
+    max_km: float = 5.0,
+) -> bool:
+    """Return True if at least one hex centroid lies within `max_km` of (center_lat, center_lng)."""
+    if not hexagons:
+        return False
+    # Fast degree bounding filter before exact haversine
+    d_lat = max_km / 110.5
+    d_lng = max_km / (111.0 * max(0.15, math.cos(math.radians(center_lat))))
+    for hx in hexagons:
+        try:
+            h_lat, h_lng = h3.cell_to_latlng(hx)
+        except Exception:
+            continue
+        if abs(h_lat - center_lat) <= d_lat and abs(h_lng - center_lng) <= d_lng:
+            if _haversine_km(h_lat, h_lng, center_lat, center_lng) <= max_km:
+                return True
+    return False
+
+
+def _polygon_candidate_is_valid(
+    candidate: dict,
+    ref_lat: float,
+    ref_lng: float,
+    max_touch_dist_km: float = 3.0,
+    max_centroid_offset_km: float = 25.0,
+) -> bool:
+    """
+    Strictly reject Nominatim polygons that miss the actual city core or represent
+    degenerate rural strips (e.g. Dhamrai/Saturia 35 km NW of Dhaka).
+    """
+    gj = candidate.get("geojson") or {}
+    gtype = gj.get("type")
+    if gtype not in ("Polygon", "MultiPolygon"):
+        return False
+    try:
+        rings = _extract_polygon_rings(gj)
+    except Exception:
+        return False
+    if not rings:
+        return False
+
+    # 1. Must contain (ref_lat, ref_lng) or touch within max_touch_dist_km
+    min_dist = min(_ring_min_dist_km(ring, ref_lat, ref_lng) for ring in rings)
+    if min_dist > max_touch_dist_km:
+        return False
+
+    # 2. Centroid-offset & degenerate strip aspect/fill-ratio check on primary ring
+    primary = max(rings, key=_estimate_polygon_area_km2)
+    poly_area = _estimate_polygon_area_km2(primary)
+    lons = [pt[0] for pt in primary]
+    lats = [pt[1] for pt in primary]
+    poly_c_lat = sum(lats) / len(lats)
+    poly_c_lng = sum(lons) / len(lons)
+    centroid_offset_km = _haversine_km(poly_c_lat, poly_c_lng, ref_lat, ref_lng)
+
+    if centroid_offset_km > max_centroid_offset_km:
+        return False
+
+    bbox_lat_km = abs(max(lats) - min(lats)) * 110.574
+    bbox_lng_km = abs(max(lons) - min(lons)) * 111.32 * max(0.15, math.cos(math.radians(ref_lat)))
+    bbox_area = bbox_lat_km * bbox_lng_km
+    if bbox_area > 0 and (poly_area / bbox_area) < 0.15 and centroid_offset_km > 10.0:
+        return False
+
+    return True
+
+
+def _read_boundary_cache(
+    key: str,
+    center_lat: Optional[float] = None,
+    center_lng: Optional[float] = None,
+) -> Optional[H3CoverageResult]:
+    has_center = (
+        center_lat is not None
+        and center_lng is not None
+        and (abs(center_lat) >= 0.001 or abs(center_lng) >= 0.001)
+    )
     mem = _BOUNDARY_MEM_CACHE.get(key)
     if mem is not None:
-        return mem
+        if not has_center or _hexagons_cover_center(mem.hexagons, float(center_lat), float(center_lng)):
+            return mem
+        _BOUNDARY_MEM_CACHE.pop(key, None)
     path = _BOUNDARY_CACHE_DIR / f"{key}.json"
     try:
         if path.exists():
             d = json.loads(path.read_text(encoding="utf-8"))
             if isinstance(d, dict) and d.get("hexagons"):
+                hexs = tuple(d["hexagons"])
+                if has_center and not _hexagons_cover_center(hexs, float(center_lat), float(center_lng)):
+                    logger.warning("[hex_grid] Discarding stale off-center boundary cache %s", key)
+                    return None
                 res = H3CoverageResult(
-                    hexagons=tuple(d["hexagons"]),
+                    hexagons=hexs,
                     coverage_method=str(d["coverage_method"]),
                     center_lat=float(d["center_lat"]),
                     center_lng=float(d["center_lng"]),
@@ -434,7 +529,7 @@ async def get_city_hexagons(
       3. All geocoders fail → ValueError propagated to caller
     """
     cache_key = _boundary_cache_key(city_name, resolution, center_lat, center_lng)
-    cached = _read_boundary_cache(cache_key)
+    cached = _read_boundary_cache(cache_key, center_lat=center_lat, center_lng=center_lng)
     if cached is not None:
         return cached
 
@@ -597,7 +692,34 @@ async def get_city_hexagons(
         if (r.get("class") == "boundary" or r.get("type") == "administrative")
         and r.get("geojson", {}).get("type") in ("Polygon", "MultiPolygon")
     ]
-    if candidates_poly:
+    if has_auth_center and candidates_poly:
+        valid_poly = [
+            r for r in candidates_poly
+            if _polygon_candidate_is_valid(r, float(center_lat), float(center_lng))
+        ]
+        if valid_poly:
+            best_result = min(valid_poly, key=_poly_score)
+        else:
+            # No Nominatim polygon actually contains the city core -> fall back cleanly
+            # to a UCDB-centered urban footprint disk instead of plotting a rural strip.
+            c_lat_auth, c_lng_auth = float(center_lat), float(center_lng)
+            logger.warning(
+                "[hex_grid] Rejected %d off-center/degenerate Nominatim polygon(s) for '%s' "
+                "(%.4f, %.4f); using UCDB-centered urban disk fallback.",
+                len(candidates_poly), city_name, c_lat_auth, c_lng_auth,
+            )
+            center_cell = h3.latlng_to_cell(c_lat_auth, c_lng_auth, resolution)
+            disk_k = 14 if resolution <= 8 else 22
+            hex_disk = _cap_hexagons(list(h3.grid_disk(center_cell, disk_k)), center_lat=c_lat_auth, center_lng=c_lng_auth)
+            return H3CoverageResult(
+                hexagons=tuple(hex_disk),
+                coverage_method="ucdb_urban_footprint_disk",
+                center_lat=c_lat_auth,
+                center_lng=c_lng_auth,
+                boundary_source="authoritative_coords_containment_guard",
+                resolution_used=resolution,
+            )
+    elif candidates_poly:
         best_result = min(candidates_poly, key=_poly_score)
 
     if not best_result:
