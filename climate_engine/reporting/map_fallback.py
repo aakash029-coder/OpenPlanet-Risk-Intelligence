@@ -3,17 +3,16 @@ climate_engine/reporting/map_fallback.py
 Zero-API-key server-side raster map renderer for the unified academic PDF plates.
 
 Both plates share ONE restrained research-publication cartographic identity
-(lightly desaturated OSM Standard basemap: off-white land, pale blue water,
-muted grey roads/labels, crisp #1F2937 urban boundary outline):
-  1. Figure 1 (Cover — Unified Light Study-Area Map + H3 Inset):
-     Clean light basemap + urban boundary + crimson centroid + city label, with
-     a sleek bottom-right miniature H3 risk-map inset (~26% width, white frame +
-     #CBD5E1 border) previewing the 5-class thermal footprint at a glance.
+(lightly softened Esri World_Topo_Map basemap with English/Latin place labels
+globally, graceful fallback to OSM Standard):
+  1. Figure 1 (Cover — Clean Study-Area Map, NO H3 Inset):
+     Clean light basemap + crisp #1F2937 urban boundary outline + crimson
+     centroid + white English city-name pill.
   2. Figure 4 (Section 5 — 5-Class Discrete Academic H3 Heat-Risk Map):
      Identical light basemap overlaid with five equal-interval intra-city classes
      anchored to Table 1 Peak TXx:
-       Very low (#D8EDE7) · Low (#A9D7C9) · Moderate (#F3D77B) ·
-       High (#E99463) · Very high (#B94748)
+       Very low (#CFEAE2) · Low (#8ACAB7) · Moderate (#F4CF65) ·
+       High (#E47D4B) · Very high (#B52B38)
 """
 from __future__ import annotations
 
@@ -214,7 +213,10 @@ async def _fetch_tile_from_url(
 
     try:
         resp = await client.get(url, timeout=_TILE_TIMEOUT_S)
-        if resp.status_code == 200 and resp.content[:4] == b"\x89PNG":
+        is_image = resp.status_code == 200 and (
+            resp.content[:4] == b"\x89PNG" or resp.content[:3] == b"\xff\xd8\xff"
+        )
+        if is_image:
             _TILE_MEM_CACHE[mem_key] = resp.content
             if len(_TILE_MEM_CACHE) > _TILE_MEM_CACHE_MAX:
                 _TILE_MEM_CACHE.popitem(last=False)
@@ -241,8 +243,17 @@ async def _fetch_single_tile(
         return None
     x_wrap = x % n
     _ = provider
+    # Primary: free keyless Esri World_Topo_Map (English/Latin labels globally, light academic style).
+    # Namespace cache prefix as "esri_topo" so legacy non-Latin OSM tiles are never reused.
+    esri_url = (
+        f"https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x_wrap}"
+    )
+    img = await _fetch_tile_from_url(client, "esri_topo", esri_url, z, x_wrap, y)
+    if img is not None:
+        return img
+    # Graceful fallback to standard OSM tiles if Esri times out or errors.
     osm_url = f"https://tile.openstreetmap.org/{z}/{x_wrap}/{y}.png"
-    return await _fetch_tile_from_url(client, "osm", osm_url, z, x_wrap, y)
+    return await _fetch_tile_from_url(client, "osm_fb", osm_url, z, x_wrap, y)
 
 
 async def _stitch_basemap(
@@ -479,9 +490,8 @@ def _render_h3_overlay(
     return hmap
 
 
-def _render_cover_with_inset(
+def _render_cover_clean(
     light_base: Image.Image,
-    h3_plate: Image.Image,
     *,
     boundary_rings: list[list[tuple[float, float]]],
     lng: float,
@@ -489,7 +499,7 @@ def _render_cover_with_inset(
     city_label: str,
     proj,
 ) -> Image.Image:
-    """Unified light academic cover plate + sleek bottom-right H3 risk-map inset."""
+    """Clean unobstructed light academic cover plate (no H3 inset box)."""
     cov = light_base.copy()
     overlay = Image.new("RGBA", cov.size, (0, 0, 0, 0))
     odraw = ImageDraw.Draw(overlay)
@@ -507,7 +517,7 @@ def _render_cover_with_inset(
     tw = bbox[2] - bbox[0]
     th = bbox[3] - bbox[1]
     pad_x, pad_y = 6, 4
-    # Opaque white pill badge offset cleanly northeast so it never collides with OSM city labels
+    # Opaque white pill badge offset cleanly northeast so it never collides with basemap city labels
     bx0 = cx + 10
     by1 = cy - 16
     by0 = by1 - th - pad_y * 2
@@ -521,46 +531,12 @@ def _render_cover_with_inset(
     odraw.rounded_rectangle(
         [(bx0, by0), (bx1, by1)],
         radius=4,
-        fill=(255, 255, 255, 240),
+        fill=(255, 255, 255, 244),
         outline=(203, 213, 225, 255),
         width=1,
     )
     odraw.text((bx0 + pad_x - bbox[0], by0 + pad_y - bbox[1]), city_label, font=font, fill=(22, 26, 32, 255))
     cov = Image.alpha_composite(cov, overlay)
-
-    # Bottom-right miniature H3 risk-map inset (~28% width, crisp white mat + #94A3B8 border)
-    inset_w = round(_OUT_W * 0.28)
-    inset_h = round(_OUT_H * 0.28)
-    header_h = 20
-    pad = 4
-    margin = 16
-    ix = _OUT_W - inset_w - pad * 2 - margin
-    iy = _OUT_H - inset_h - header_h - pad * 2 - margin
-
-    box = ImageDraw.Draw(cov)
-    box.rectangle(
-        [(ix, iy), (ix + inset_w + pad * 2, iy + inset_h + header_h + pad * 2)],
-        fill=(255, 255, 255, 252),
-        outline=(148, 163, 184, 255),
-        width=2,
-    )
-    mini_font = _load_label_font(12)
-    box.text((ix + pad + 4, iy + 5), "H3 Thermal Footprint (5-Class)", font=mini_font, fill=(30, 41, 59, 255))
-    # Crop tightly around central urban core (~68% of canvas) so irregular 5-class core pops
-    tw, th = h3_plate.size
-    crop_w, crop_h = round(tw * 0.72), round(th * 0.72)
-    cx0 = (tw - crop_w) // 2
-    cy0 = (th - crop_h) // 2
-    thumb = h3_plate.crop((cx0, cy0, cx0 + crop_w, cy0 + crop_h)).convert("RGBA").resize(
-        (inset_w, inset_h), Image.Resampling.LANCZOS
-    )
-    cov.paste(thumb, (ix + pad, iy + header_h + pad))
-    box.rectangle(
-        [(ix + pad, iy + header_h + pad), (ix + pad + inset_w, iy + header_h + pad + inset_h)],
-        outline=(148, 163, 184, 255),
-        width=1,
-    )
-
     _draw_frame(cov)
     return cov
 
@@ -578,8 +554,8 @@ async def render_fallback_maps(
     need_h3: bool = True,
 ) -> tuple[Optional[str], Optional[str]]:
     """
-    Generate ONE unified light OSM canvas and render both:
-      - Figure 1: light academic study-area map + bottom-right H3 inset
+    Generate ONE unified light English-label basemap canvas and render both:
+      - Figure 1: clean light academic study-area map (no H3 inset)
       - Figure 4: 5-class discrete academic H3 heat-risk map
     """
     if not need_cover and not need_h3:
@@ -591,28 +567,16 @@ async def render_fallback_maps(
     raw_vals = [t - max(0.0, cooling_c) for item in hex_grid if (t := _extract_hex_temp(item)) is not None]
     temp_shift = (float(anchor_max_c) - max(raw_vals)) if (raw_vals and anchor_max_c is not None and math.isfinite(float(anchor_max_c))) else 0.0
 
-    raw_base, z, tl_x, tl_y = await _stitch_basemap(min_lng, min_lat, max_lng, max_lat, provider="osm")
+    raw_base, z, tl_x, tl_y = await _stitch_basemap(min_lng, min_lat, max_lng, max_lat, provider="esri_topo")
     tight_raw, proj = _crop_and_fit_tight(raw_base, min_lng, min_lat, max_lng, max_lat, z, tl_x, tl_y, pad_frac=0.11)
     light_base = _soften_light_neutral(tight_raw)
     h3_underlay = _soften_h3_underlay(tight_raw)
 
-    h3_img = _render_h3_overlay(
-        h3_underlay,
-        hex_grid=hex_grid,
-        boundary_rings=boundary_rings,
-        cooling_c=cooling_c,
-        domain_min=domain_min,
-        domain_max=domain_max,
-        temp_shift=temp_shift,
-        proj=proj,
-    )
-
     cover_url: Optional[str] = None
     h3_url: Optional[str] = None
     if need_cover:
-        cov_img = _render_cover_with_inset(
+        cov_img = _render_cover_clean(
             light_base,
-            h3_img,
             boundary_rings=boundary_rings,
             lng=lng,
             lat=lat,
@@ -621,6 +585,16 @@ async def render_fallback_maps(
         )
         cover_url = _to_jpeg_data_url(cov_img)
     if need_h3:
+        h3_img = _render_h3_overlay(
+            h3_underlay,
+            hex_grid=hex_grid,
+            boundary_rings=boundary_rings,
+            cooling_c=cooling_c,
+            domain_min=domain_min,
+            domain_max=domain_max,
+            temp_shift=temp_shift,
+            proj=proj,
+        )
         h3_url = _to_jpeg_data_url(h3_img)
 
     return cover_url, h3_url

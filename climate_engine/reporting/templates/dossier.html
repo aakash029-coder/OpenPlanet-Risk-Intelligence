@@ -25,7 +25,7 @@
           <img src="{{ cover_map_data_url }}" alt="Study area map of {{ short_city }}, {{ country_name }}" />
         </div>
         <p class="caption">
-          <strong>Figure 1.</strong> Unified light-mode study-area map of {{ short_city }}, {{ country_name }} (WGS84 centroid {{ coords_label }}; GHS-UCDB R2024A urban centre) with bottom-right 5-class H3 thermal footprint inset. Basemap: OpenStreetMap contributors (ODbL 1.0); grid: Uber H3 (Apache-2.0).
+          <strong>Figure 1.</strong> Clean light-mode study-area map of {{ short_city }}, {{ country_name }} (WGS84 centroid {{ coords_label }}; GHS-UCDB R2024A urban centre). Basemap: Esri World Topographic Map, © OpenStreetMap contributors (ODbL 1.0); grid: Uber H3 (Apache-2.0).
         </p>
       </div>
     </div>
@@ -275,7 +275,7 @@
     </div>
     <div class="legend-bar">{{ thermal_legend_svg | safe }}</div>
     <p class="caption">
-      <strong>Figure 4.</strong> Five equal-interval intra-city Peak TXx risk classes ({{ year }}, {{ ssp }}{% if is_adapted %}, active adaptation −{{ active.cooling_c_str }} °C applied{% endif %}; domain {{ thermal_domain_str }}) over {{ short_city }}, {{ country_name }}. Anchored to Table 1 Peak TXx; modelled UHI weighted by ESA WorldCover 10 m land cover &amp; DEM elevation (permanent water masked; not direct satellite LST). Basemap: OpenStreetMap contributors (ODbL 1.0); land cover: ESA WorldCover 2021 v200 (CC BY 4.0); grid: Uber H3 (Apache-2.0).
+      <strong>Figure 4.</strong> Five equal-interval intra-city Peak TXx risk classes ({{ year }}, {{ ssp }}{% if is_adapted %}, active adaptation −{{ active.cooling_c_str }} °C applied{% endif %}; domain {{ thermal_domain_str }}) over {{ short_city }}, {{ country_name }}. Anchored to Table 1 Peak TXx; modelled UHI weighted by ESA WorldCover 10 m land cover &amp; DEM elevation (permanent water masked; not direct satellite LST). Basemap: Esri World Topographic Map, © OpenStreetMap contributors (ODbL 1.0); land cover: ESA WorldCover 2021 v200 (CC BY 4.0); grid: Uber H3 (Apache-2.0).
     </p>
   </div>
 
@@ -397,7 +397,7 @@
     <div class="eq-num">(4)</div>
   </div>
 
-  <div class="figure">
+  <div class="figure" style="margin:6pt 0 7pt 0;">
     {{ economic_channels_svg | safe }}
     <p class="caption">
       <strong>Figure 7.</strong> Direct economic loss channel decomposition for {{ short_city }} ({{ year }}, {{ ssp }}, unmitigated baseline). Insured infrastructure damage, supply-chain cascades, mortality valuation (VSL), and public healthcare expenditures are excluded.

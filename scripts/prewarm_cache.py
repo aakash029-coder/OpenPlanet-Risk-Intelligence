@@ -1,81 +1,162 @@
 """
-scripts/prewarm_cache.py — Pre-warm the disk cache for popular cities.
+scripts/prewarm_cache.py — Politely pre-warm OpenPlanet's live HF Space caches.
 
-On Hugging Face free tier this is the difference between a fast first request and
-a rate-limited one: run it once after deploy (or on a schedule) to populate
-climate_engine/data/cache/ with the ERA5 bundle + CMIP6 full series for the most
-queried cities, so those queries serve instantly with ZERO live API calls.
+Warms BOTH `/api/compute` (SSP2-4.5 & SSP5-8.5, 2050) AND `/api/spatial-grid`
+(ESA WorldCover 10 m `worldcover_h3_v2`) for the top 25 flagship global cities.
+Skips fast when responses come back cached, and backs off automatically on HTTP 429.
 
-    python scripts/prewarm_cache.py                 # all city-vault cities
-    python scripts/prewarm_cache.py "Lisbon" "Delhi"  # specific cities
-
-Set VERCEL_TUNNEL_URL="" to fetch directly (recommended for a one-off warm).
+Usage:
+    python scripts/prewarm_cache.py
+    python scripts/prewarm_cache.py --base-url https://aakash029-openplanet-climate.hf.space --delay 65
+    python scripts/prewarm_cache.py --cities "Mumbai, India" "Cairo, Egypt"
 """
 from __future__ import annotations
 
+import argparse
 import asyncio
-import json
-import os
-import sys
 import time
+from typing import Optional
 
-sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
+import httpx
 
-import httpx  # noqa: E402
+DEFAULT_BASE_URL = "https://aakash029-openplanet-climate.hf.space"
 
-from climate_engine.services.cmip6_service import (  # noqa: E402
-    fetch_cmip6_projection,
-    fetch_era5_bundle,
-    fetch_historical_baseline_full,
-    fetch_wetbulb_profile,
-)
-from climate_engine.services.socioeconomic import geocode_city  # noqa: E402
-
-VAULT_PATH = os.path.join(
-    os.path.dirname(__file__), "..", "climate_engine", "data", "city_vault.json"
-)
-
-
-def _popular_cities() -> list[str]:
-    try:
-        with open(VAULT_PATH, encoding="utf-8") as fh:
-            vault = json.load(fh)
-        names = []
-        for v in vault.values():
-            n = v.get("display_name") or v.get("name")
-            if n:
-                names.append(n)
-        return names or ["Lisbon, Portugal", "Delhi, India", "London, UK"]
-    except Exception:
-        return ["Lisbon, Portugal", "Delhi, India", "London, UK"]
-
-
-async def warm(city: str) -> None:
-    async with httpx.AsyncClient(trust_env=False, timeout=45.0) as client:
-        geo = await geocode_city(city, client)
-    lat, lng = geo.latitude, geo.longitude
-    # Populate the two heavy disk-cached payloads + derived caches.
-    await fetch_era5_bundle(lat, lng)
-    baseline = await fetch_historical_baseline_full(lat, lng)
-    for year in (2030, 2050):
-        await fetch_cmip6_projection(lat, lng, "ssp245", year, baseline)
-    await fetch_wetbulb_profile(lat, lng, "ssp245", 2050)
+FLAGSHIP_CITIES: list[tuple[str, float, float]] = [
+    ("Mumbai, India", 19.0760, 72.8777),
+    ("Delhi, India", 28.6139, 77.2090),
+    ("Ahmedabad, India", 23.0225, 72.5714),
+    ("Kolkata, India", 22.5726, 88.3639),
+    ("Bengaluru, India", 12.9716, 77.5946),
+    ("Chennai, India", 13.0827, 80.2707),
+    ("London, United Kingdom", 51.5074, -0.1278),
+    ("Moscow, Russia", 55.7558, 37.6173),
+    ("Cairo, Egypt", 30.0444, 31.2357),
+    ("Tokyo, Japan", 35.6762, 139.6503),
+    ("New York, United States", 40.7128, -74.0060),
+    ("Los Angeles, United States", 34.0522, -118.2437),
+    ("Paris, France", 48.8566, 2.3522),
+    ("Dubai, United Arab Emirates", 25.2048, 55.2708),
+    ("Singapore, Singapore", 1.3521, 103.8198),
+    ("Sydney, Australia", -33.8688, 151.2093),
+    ("Phoenix, United States", 33.4484, -112.0740),
+    ("Sao Paulo, Brazil", -23.5505, -46.6333),
+    ("Lagos, Nigeria", 6.5244, 3.3792),
+    ("Jakarta, Indonesia", -6.2088, 106.8456),
+    ("Bangkok, Thailand", 13.7563, 100.5018),
+    ("Seoul, South Korea", 37.5665, 126.9780),
+    ("Istanbul, Turkey", 41.0082, 28.9784),
+    ("Mexico City, Mexico", 19.4326, -99.1332),
+    ("Karachi, Pakistan", 24.8607, 67.0011),
+]
 
 
-async def main(cities: list[str]) -> None:
-    ok = 0
-    for c in cities:
-        t0 = time.time()
-        try:
-            await warm(c)
-            ok += 1
-            print(f"[warm] {c:30s} {time.time()-t0:5.1f}s")
-        except Exception as exc:
-            print(f"[skip] {c:30s} {str(exc)[:80]}")
-        await asyncio.sleep(2.0)  # gentle pacing for the free tier
-    print(f"\nPre-warmed {ok}/{len(cities)} cities into the disk cache.")
+async def _post_with_backoff(
+    client: httpx.AsyncClient,
+    url: str,
+    payload: dict,
+    *,
+    delay_s: float,
+    max_retries: int = 3,
+) -> tuple[bool, float, bool]:
+    """Return (ok, elapsed_s, likely_cached)."""
+    for attempt in range(1, max_retries + 1):
+        t0 = time.monotonic()
+        resp = await client.post(url, json=payload)
+        elapsed = time.monotonic() - t0
+        if resp.status_code == 200:
+            return True, elapsed, elapsed < 2.0
+        if resp.status_code == 429 and attempt < max_retries:
+            wait_s = max(delay_s, 30.0 * attempt)
+            print(f"  [429] rate-limited on {payload.get('city')} ({payload.get('ssp')}); backing off {wait_s:.0f}s…")
+            await asyncio.sleep(wait_s)
+            continue
+        print(f"  [err {resp.status_code}] {url} {payload.get('city')} ({payload.get('ssp')}): {resp.text[:120]}")
+        return False, elapsed, False
+    return False, 0.0, False
+
+
+async def _warm_spatial_grid(
+    client: httpx.AsyncClient,
+    base_url: str,
+    city: str,
+    lat: float,
+    lng: float,
+) -> tuple[bool, float, bool]:
+    t0 = time.monotonic()
+    resp = await client.get(
+        f"{base_url}/api/spatial-grid",
+        params={"city": city, "lat": lat, "lng": lng, "res": 8},
+    )
+    elapsed = time.monotonic() - t0
+    if resp.status_code == 200:
+        data = resp.json()
+        return True, elapsed, bool(data.get("from_cache"))
+    print(f"  [err {resp.status_code}] spatial-grid {city}: {resp.text[:120]}")
+    return False, elapsed, False
+
+
+def _select_cities(only: Optional[list[str]]) -> list[tuple[str, float, float]]:
+    if not only:
+        return FLAGSHIP_CITIES
+    wanted = {c.split(",")[0].strip().lower() for c in only}
+    selected = [entry for entry in FLAGSHIP_CITIES if entry[0].split(",")[0].strip().lower() in wanted]
+    return selected
+
+
+async def run_prewarm(base_url: str, delay_s: float, only: Optional[list[str]]) -> int:
+    cities = _select_cities(only)
+    if not cities:
+        print("No matching flagship cities found for --cities.")
+        return 1
+
+    base = base_url.rstrip("/")
+    ok_cities = 0
+    async with httpx.AsyncClient(timeout=120.0, follow_redirects=True) as client:
+        for idx, (city, lat, lng) in enumerate(cities, start=1):
+            print(f"[{idx:02d}/{len(cities):02d}] {city}")
+            had_cold = False
+
+            c1_ok, c1_s, c1_cached = await _post_with_backoff(
+                client,
+                f"{base}/api/compute",
+                {"city": city, "lat": lat, "lng": lng, "ssp": "SSP2-4.5", "year": 2050, "canopy": 0, "coolRoof": 0},
+                delay_s=delay_s,
+            )
+            had_cold = had_cold or (c1_ok and not c1_cached)
+            print(f"  compute SSP2-4.5: {'HIT' if c1_cached else 'WARM' if c1_ok else 'FAIL'} ({c1_s:.1f}s)")
+
+            c2_ok, c2_s, c2_cached = await _post_with_backoff(
+                client,
+                f"{base}/api/compute",
+                {"city": city, "lat": lat, "lng": lng, "ssp": "SSP5-8.5", "year": 2050, "canopy": 0, "coolRoof": 0},
+                delay_s=delay_s,
+            )
+            had_cold = had_cold or (c2_ok and not c2_cached)
+            print(f"  compute SSP5-8.5: {'HIT' if c2_cached else 'WARM' if c2_ok else 'FAIL'} ({c2_s:.1f}s)")
+
+            sg_ok, sg_s, sg_cached = await _warm_spatial_grid(client, base, city, lat, lng)
+            had_cold = had_cold or (sg_ok and not sg_cached)
+            print(f"  spatial-grid v2 : {'HIT' if sg_cached else 'WARM' if sg_ok else 'FAIL'} ({sg_s:.1f}s)")
+
+            if c1_ok and c2_ok and sg_ok:
+                ok_cities += 1
+
+            if had_cold and idx < len(cities) and delay_s > 0:
+                print(f"  sleeping {delay_s:.0f}s before next uncached city…")
+                await asyncio.sleep(delay_s)
+
+    print(f"\nPre-warm complete: {ok_cities}/{len(cities)} flagship cities fully warm at {base}")
+    return 0
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Pre-warm OpenPlanet flagship cities on HF Space.")
+    parser.add_argument("--base-url", default=DEFAULT_BASE_URL, help="Target API base URL")
+    parser.add_argument("--delay", type=float, default=65.0, help="Seconds to pause after cold fetches")
+    parser.add_argument("--cities", nargs="*", help="Optional subset of flagship city names")
+    args = parser.parse_args()
+    return asyncio.run(run_prewarm(args.base_url, args.delay, args.cities))
 
 
 if __name__ == "__main__":
-    only = sys.argv[1:]
-    asyncio.run(main(only or _popular_cities()))
+    raise SystemExit(main())

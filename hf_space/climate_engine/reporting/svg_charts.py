@@ -231,8 +231,14 @@ def render_dual_ssp_svg(
             other = (primary_pts if dashed else comp_pts)[idx] if idx < len(primary_pts) and idx < len(comp_pts) else None
             above = (v >= other) if (isinstance(other, (int, float)) and abs(v - other) > 0.05) else upper_bias
             ly = y - 10.5 if above else y + 15.5
+            lbl_txt = f"{v:.1f}°C"
+            rw = len(lbl_txt) * 4.4 + 3.0
             parts.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="2.9" fill="#FFFFFF" stroke="{color}" stroke-width="1.6"/>')
-            parts.append(f'<text x="{x:.1f}" y="{ly:.1f}" font-size="8.2" font-family="\'STIX Two Text\',serif" font-weight="600" fill="{color}" text-anchor="middle">{v:.1f}°C</text>')
+            parts.append(f'<rect x="{x - rw / 2:.1f}" y="{ly - 7.8:.1f}" width="{rw:.1f}" height="9.4" rx="1.5" fill="#FFFFFF" opacity="0.92"/>')
+            parts.append(
+                f'<text x="{x:.1f}" y="{ly:.1f}" font-size="8.2" font-family="\'STIX Two Text\',serif" '
+                f'font-weight="600" fill="{color}" text-anchor="middle">{lbl_txt}</text>'
+            )
 
     has_comp = any(isinstance(v, (int, float)) for v in comp_pts)
     if low_pts and high_pts:
@@ -326,6 +332,25 @@ def render_wbt_ladder_svg(
     for i, yr in enumerate(years):
         parts.append(f'<text x="{x_of(i):.1f}" y="{pad_t + ph + 13:.1f}" font-size="8.2" fill="{INK}" text-anchor="middle">{yr}</text>')
 
+    threshold_ys = [
+        y_of(tv) for tv in (28.0, 31.0, 35.0) if pad_t <= y_of(tv) <= pad_t + ph
+    ]
+
+    def _nudge_clear_of_thresholds(ly: float, above: bool) -> float:
+        # Keep label bounding box (height ~9px, baseline at ly) >= 6px clear of every horizontal threshold line
+        candidate = ly
+        for _ in range(4):
+            bumped = False
+            for ty in threshold_ys:
+                top_y = candidate - 7.5
+                bot_y = candidate + 2.0
+                if top_y < ty + 6.0 and bot_y > ty - 6.0:
+                    candidate = (ty - 8.5) if above else (ty + 13.5)
+                    bumped = True
+            if not bumped:
+                break
+        return max(pad_t + 8.0, min(pad_t + ph - 2.0, candidate))
+
     def draw_curve(pts: list[Optional[float]], color: str, dashed: bool, bias_up: bool) -> None:
         coords = [(x_of(i), y_of(v), i, v) for i, v in enumerate(pts) if isinstance(v, (int, float))]
         if len(coords) >= 2:
@@ -335,12 +360,18 @@ def render_wbt_ladder_svg(
         for x, y, idx, v in coords:
             other = (primary_wbt if dashed else comp_wbt)[idx] if idx < len(primary_wbt) and idx < len(comp_wbt) else None
             above = (v >= other) if (isinstance(other, (int, float)) and abs(v - other) > 0.05) else bias_up
-            # Avoid crowding 28/31/35°C threshold lines: place primary label cleanly below when within 0.6°C
-            if not dashed and any(abs(v - th) <= 0.6 for th in (28.0, 31.0, 35.0)):
+            # Avoid crowding 28/31/35°C threshold lines: nudge clear by >=6px and add white halo
+            if not dashed and any(abs(v - th) <= 0.8 for th in (28.0, 31.0, 35.0)):
                 above = False
-            ly = y - 10.5 if above else y + 15.5
+            ly = _nudge_clear_of_thresholds(y - 10.5 if above else y + 15.5, above)
+            lbl_txt = f"{v:.1f}°"
+            rw = len(lbl_txt) * 4.3 + 3.0
             parts.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="2.8" fill="#FFFFFF" stroke="{color}" stroke-width="1.6"/>')
-            parts.append(f'<text x="{x:.1f}" y="{ly:.1f}" font-size="8" font-family="\'STIX Two Text\',serif" font-weight="600" fill="{color}" text-anchor="middle">{v:.1f}°</text>')
+            parts.append(f'<rect x="{x - rw / 2:.1f}" y="{ly - 7.6:.1f}" width="{rw:.1f}" height="9.2" rx="1.5" fill="#FFFFFF" opacity="0.94"/>')
+            parts.append(
+                f'<text x="{x:.1f}" y="{ly:.1f}" font-size="8" font-family="\'STIX Two Text\',serif" '
+                f'font-weight="600" fill="{color}" text-anchor="middle">{lbl_txt}</text>'
+            )
 
     has_comp = any(isinstance(v, (int, float)) for v in comp_wbt)
     if low_pts and high_pts:
@@ -420,7 +451,7 @@ def render_economic_channels_svg(
     acute_usd: float,
     blended_usd: float,
     width: float = COL_W,
-    height: float = 104.0,
+    height: float = 96.0,
 ) -> str:
     """Figure 7: Direct economic loss channel decomposition (single clean $0 label)."""
     rows = [
@@ -433,7 +464,7 @@ def render_economic_channels_svg(
     track_w = width - label_w - val_w - 8.0
     parts: list[str] = []
     for i, (prefix, sub, suffix, val, col) in enumerate(rows):
-        y = 12 + i * 29
+        y = 9 + i * 28
         bw = max(2.0, (val / max_e) * track_w) if val > 0 else 0.0
         if sub:
             lbl_svg = (

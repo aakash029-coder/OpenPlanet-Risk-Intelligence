@@ -6,6 +6,8 @@ physics engine (Dashboard === Excel === PDF parity).
 """
 from __future__ import annotations
 
+import asyncio
+import gc
 import logging
 from typing import Literal, Optional
 
@@ -22,6 +24,19 @@ logger = logging.getLogger(__name__)
 router = APIRouter()
 # CPU-heavy WeasyPrint rendering: tight per-IP ceiling (12/min) protects free-tier workers.
 _PDF_RATE_LIMIT = "12/minute"
+# Container OOM protection: allow at most 2 concurrent WeasyPrint renders; queue up to 90s.
+_PDF_RENDER_SEMAPHORE: Optional[asyncio.Semaphore] = None
+_PDF_SEMAPHORE_LOOP_ID: Optional[int] = None
+_PDF_WAIT_TIMEOUT_S = 90.0
+
+
+def _get_pdf_semaphore() -> asyncio.Semaphore:
+    global _PDF_RENDER_SEMAPHORE, _PDF_SEMAPHORE_LOOP_ID
+    loop_id = id(asyncio.get_running_loop())
+    if _PDF_RENDER_SEMAPHORE is None or _PDF_SEMAPHORE_LOOP_ID != loop_id:
+        _PDF_RENDER_SEMAPHORE = asyncio.Semaphore(2)
+        _PDF_SEMAPHORE_LOOP_ID = loop_id
+    return _PDF_RENDER_SEMAPHORE
 
 
 class CompareCityItem(BaseModel):
@@ -67,6 +82,15 @@ async def export_pdf_dossier(
     req: PdfDossierRequest,
     response: Response,
 ):
+    sem = _get_pdf_semaphore()
+    try:
+        await asyncio.wait_for(sem.acquire(), timeout=_PDF_WAIT_TIMEOUT_S)
+    except asyncio.TimeoutError as exc:
+        raise HTTPException(
+            status_code=503,
+            detail="PDF render queue is busy; please retry in a moment.",
+        ) from exc
+
     try:
         pdf_bytes, filename = await generate_dossier_pdf(
             city=req.city,
@@ -92,6 +116,10 @@ async def export_pdf_dossier(
     except Exception as exc:
         logger.exception("[export/pdf] WeasyPrint dossier generation failed: %s", exc)
         raise HTTPException(status_code=500, detail="PDF dossier generation failed.") from exc
+    finally:
+        sem.release()
+        # Keep RSS flat on 16 GB free-tier containers after heavy Cairo/Pango PDF builds.
+        gc.collect()
 
     return Response(
         content=pdf_bytes,

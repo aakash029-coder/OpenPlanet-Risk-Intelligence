@@ -34,6 +34,9 @@ html, body {
   overscroll-behavior-y: none;
   -webkit-overflow-scrolling: auto;
   scroll-behavior: smooth;
+  overflow-x: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: #334155 #0B1018;
 }
 
 body {
@@ -53,15 +56,17 @@ body {
   touch-action: pan-y;
 }
 
-/* ── Scrollbars — ultrathin, minimal ── */
-::-webkit-scrollbar        { width: 3px; }
-::-webkit-scrollbar-track  { background: transparent; }
-::-webkit-scrollbar-thumb  { background: rgba(255,255,255,0.05); border-radius: 0; }
-::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.10); }
+/* ── Scrollbars — matte-slate thin (Windows Chrome/Edge friendly) ── */
+::-webkit-scrollbar              { width: 6px; height: 6px; }
+::-webkit-scrollbar-track        { background: #0B1018; }
+::-webkit-scrollbar-thumb        { background: #334155; border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover  { background: #475569; }
 
-.custom-scrollbar::-webkit-scrollbar       { width: 2px; }
-.custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
-.custom-scrollbar::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.04); border-radius: 0; }
+.custom-scrollbar                { scrollbar-width: thin; scrollbar-color: #334155 #0B1018; }
+.custom-scrollbar::-webkit-scrollbar       { width: 6px; height: 6px; }
+.custom-scrollbar::-webkit-scrollbar-track { background: #0B1018; }
+.custom-scrollbar::-webkit-scrollbar-thumb { background: #334155; border-radius: 3px; }
+.custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #475569; }
 
 /* ══════════════════════════════════════════════════════════════════════════════
    Glassmorphism System — layered depth

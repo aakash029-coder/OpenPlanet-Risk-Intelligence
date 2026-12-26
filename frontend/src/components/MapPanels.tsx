@@ -930,6 +930,11 @@ export const RightPanel = React.memo(function RightPanel({ isInitialized, isLoad
             {confBadge.text}
           </span>
         )}
+        {!isInitialized && !showLoading && (
+          <span className="font-sans text-[10px] font-medium px-2 py-0.5 rounded border whitespace-nowrap text-[#9AA5B4] border-white/[0.10] bg-white/[0.03]">
+            Ready · 11,117 cities
+          </span>
+        )}
         {showLoading && (
           <div className="flex items-center gap-1.5 min-w-0">
             <span className="text-[11px] font-sans text-[#8b95a5] truncate max-w-[140px]">
@@ -941,13 +946,24 @@ export const RightPanel = React.memo(function RightPanel({ isInitialized, isLoad
       </div>
 
       {!isInitialized && !showLoading ? (
-        <div className="flex-grow flex flex-col items-center justify-center gap-3 px-6 py-8 lg:py-0">
-          <div className="w-8 h-8 rounded-full border border-[#1f2630] flex items-center justify-center">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#8b95a5" strokeWidth="1.5">
-              <circle cx="12" cy="12" r="10" /><path d="M12 8v4m0 4h.01" />
-            </svg>
-          </div>
-          <p className="text-xs font-sans text-[#8b95a5] text-center">Select a location to begin</p>
+        <div className="grid grid-cols-1 divide-y divide-[#1f2630] sm:grid-cols-2 sm:divide-y-0 lg:flex lg:flex-1 lg:min-h-0 lg:flex-col lg:justify-between lg:divide-y lg:divide-[#1f2630] pt-0.5">
+          {[
+            { label: 'Attributable Deaths', sub: 'Gasparrini (2017) · LOOCV S=∞, AF≤0.65' },
+            { label: 'Economic Impact', sub: 'Burke (2018) + WBGT labor blend' },
+            { label: 'Heatwave Days', sub: 'Days > ERA5 P95 · 7-model CMIP6' },
+            { label: 'Peak TXx', sub: 'Annual max TXx · P50 (P10–P90)' },
+          ].map((card, idx) => (
+            <div
+              key={card.label}
+              className={`px-4 py-3 lg:py-2.5 lg:flex-1 lg:min-h-0 flex flex-col justify-center ${
+                idx < 2 ? 'sm:border-b' : ''
+              } ${idx % 2 === 0 ? 'sm:border-r lg:border-r-0' : ''} lg:border-b-0 border-[#1f2630]`}
+            >
+              <span className="text-[11px] font-sans font-medium text-[#8b95a5]">{card.label}</span>
+              <p className="mt-1 text-2xl leading-tight font-sans font-semibold tabular-nums text-[#475569]">—</p>
+              <p className="mt-1 text-[10.5px] font-sans text-[#64748b] leading-tight">{card.sub}</p>
+            </div>
+          ))}
         </div>
       ) : !isInitialized && showLoading ? (
         <div

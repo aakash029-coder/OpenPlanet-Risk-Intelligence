@@ -1110,6 +1110,24 @@ const MapModule = React.memo(function MapModule({
   }, [rawClimateIntel, activeUrbanProfile?.koppen_code]);
 
   const handleInitializeClick = useCallback(() => { handleInitialize(); }, [handleInitialize]);
+  const handleQuickSelectCity = useCallback(
+    (preset: { name: string; country: string; lat: number; lng: number }) => {
+      const label = `${preset.name}, ${preset.country}`;
+      const seeded: SelectedCity = {
+        locationQuery: label,
+        name: preset.name,
+        country: preset.country,
+        lat: preset.lat,
+        lng: preset.lng,
+        latitude: preset.lat,
+        longitude: preset.lng,
+      };
+      setSearchQuery(label);
+      setSelectedCity(seeded);
+      void handleInitialize(seeded);
+    },
+    [handleInitialize],
+  );
 
   return (
     <div className="w-full flex flex-col items-center px-2 sm:px-3 py-2 bg-[var(--canvas)] flex-1 min-h-0 gap-2">
@@ -1139,6 +1157,7 @@ const MapModule = React.memo(function MapModule({
             hoveredHex={hoveredHex}
             pendingCityName={pendingCityName}
             onCancelLoading={handleCancelLoading}
+            onQuickSelectCity={handleQuickSelectCity}
             activeCoolingOffset={activeCoolingOffset}
             maxCoolingDelta={maxCoolingDelta}
             hexMapMode={hexMapMode}

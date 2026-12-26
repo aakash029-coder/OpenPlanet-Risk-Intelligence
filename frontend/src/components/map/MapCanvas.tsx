@@ -44,6 +44,7 @@ export interface MapCanvasProps {
   hoveredHex: { object: H3Datum; x: number; y: number } | null;
   pendingCityName?: string | null;
   onCancelLoading?: () => void;
+  onQuickSelectCity?: (city: { name: string; country: string; lat: number; lng: number }) => void;
   activeCoolingOffset?: number;
   maxCoolingDelta?: number;
   hexMapMode?: HexMapMode;
@@ -74,6 +75,7 @@ const MapCanvas = React.memo(function MapCanvas({
   hoveredHex,
   pendingCityName,
   onCancelLoading,
+  onQuickSelectCity,
   activeCoolingOffset = 0,
   maxCoolingDelta = 0,
   hexMapMode = 'txx',
@@ -434,15 +436,38 @@ const MapCanvas = React.memo(function MapCanvas({
         WebkitUserDrag: 'none',
       } as React.CSSProperties}
     >
-      {/* Loading / idle placeholder */}
+      {/* Loading / idle placeholder with 1-click flagship city pills */}
       {!isInitialized && !isLoading && (
-        <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 px-4 text-center pointer-events-none">
-          <p className="font-sans text-sm font-medium text-slate-200">
-            Search a location to generate the risk exposure grid
-          </p>
-          <p className="font-sans tabular-nums text-[12px] text-[#8b95a5]">
-            H3 hexagonal grid · 7-model CMIP6 ensemble · ERA5 baseline
-          </p>
+        <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 px-4 text-center pointer-events-none">
+          <div className="space-y-1">
+            <p className="font-sans text-sm font-medium text-slate-200">
+              Search a location to generate the risk exposure grid
+            </p>
+            <p className="font-sans tabular-nums text-[12px] text-[#8b95a5]">
+              H3 hexagonal grid · 7-model CMIP6 ensemble · ERA5 baseline
+            </p>
+          </div>
+          {onQuickSelectCity && (
+            <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-1.5 max-w-md">
+              {[
+                { name: 'Mumbai', country: 'India', lat: 19.076, lng: 72.8777 },
+                { name: 'Ahmedabad', country: 'India', lat: 23.0225, lng: 72.5714 },
+                { name: 'London', country: 'United Kingdom', lat: 51.5074, lng: -0.1278 },
+                { name: 'Cairo', country: 'Egypt', lat: 30.0444, lng: 31.2357 },
+                { name: 'Tokyo', country: 'Japan', lat: 35.6762, lng: 139.6503 },
+                { name: 'New York', country: 'United States', lat: 40.7128, lng: -74.006 },
+              ].map((preset) => (
+                <button
+                  key={preset.name}
+                  type="button"
+                  onClick={() => onQuickSelectCity(preset)}
+                  className="px-2.5 py-1 rounded-full text-[11.5px] font-sans font-medium text-slate-200 bg-[#0D1117]/90 hover:bg-[#19212D] border border-white/[0.12] hover:border-white/[0.24] transition-colors cursor-pointer"
+                >
+                  {preset.name}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       )}
 
