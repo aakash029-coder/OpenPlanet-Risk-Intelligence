@@ -451,6 +451,57 @@ def _polygon_candidate_is_valid(
     return True
 
 
+def _is_valid_city_polygon(
+    geom: dict,
+    ref_lat: float,
+    ref_lng: float,
+    max_touch_dist_km: float = 3.0,
+    max_centroid_offset_km: float = 25.0,
+) -> bool:
+    """Reusable centroid-containment and geometry-sanity validator for GeoJSON polygons."""
+    return _polygon_candidate_is_valid(
+        {"geojson": geom},
+        ref_lat,
+        ref_lng,
+        max_touch_dist_km=max_touch_dist_km,
+        max_centroid_offset_km=max_centroid_offset_km,
+    )
+
+
+async def _fetch_nominatim_reverse_boundary(
+    lat: float,
+    lng: float,
+    headers: dict[str, str],
+) -> Optional[dict]:
+    """
+    Option 2 fallback: resolve the enclosing city/municipality OSM boundary via
+    Nominatim /reverse (zoom=10, then zoom=11) with strict <=5s timeout, validating
+    through `_is_valid_city_polygon(geom, lat, lng)`.
+    """
+    for zoom in (10, 11):
+        rev_url = (
+            f"https://nominatim.openstreetmap.org/reverse"
+            f"?lat={lat}&lon={lng}&zoom={zoom}&polygon_geojson=1&addressdetails=1&format=jsonv2"
+        )
+        try:
+            async with rate_limit_lock:
+                async with httpx.AsyncClient(timeout=5.0, trust_env=False) as client:
+                    resp = await client.get(rev_url, headers=headers)
+                    if resp.status_code != 200:
+                        continue
+                    data = resp.json()
+            gj = data.get("geojson") if isinstance(data, dict) else None
+            if isinstance(gj, dict) and _is_valid_city_polygon(gj, lat, lng):
+                logger.info(
+                    "[hex_grid] Reverse-geocode boundary (zoom=%d) accepted for (%.4f, %.4f): %s",
+                    zoom, lat, lng, data.get("display_name", "")[:80],
+                )
+                return data
+        except Exception as exc:
+            logger.debug("[hex_grid] Nominatim /reverse zoom=%d failed for (%.4f, %.4f): %s", zoom, lat, lng, exc)
+    return None
+
+
 def _read_boundary_cache(
     key: str,
     center_lat: Optional[float] = None,
@@ -571,23 +622,23 @@ async def get_city_hexagons(
     )
     headers = {"User-Agent": "OpenPlanet-Climate-Engine/2.0"}
 
-    max_attempts = 3
+    max_attempts = 2
     results = None
 
     for attempt in range(1, max_attempts + 1):
         try:
             async with rate_limit_lock:
-                async with httpx.AsyncClient(timeout=15.0, trust_env=False) as client:
+                async with httpx.AsyncClient(timeout=5.0, trust_env=False) as client:
                     resp = await client.get(url, headers=headers)
                     if resp.status_code == 429:
-                        await asyncio.sleep(2 ** attempt)
+                        await asyncio.sleep(1.5 * attempt)
                         continue
                     resp.raise_for_status()
                     results = resp.json()
             break
         except Exception as exc:
             if attempt < max_attempts:
-                await asyncio.sleep(2 ** attempt)
+                await asyncio.sleep(1.5 * attempt)
                 logger.warning("Nominatim attempt %d for '%s' failed: %s", attempt, city_name, exc)
             else:
                 logger.error("Nominatim completely failed for '%s': %s", city_name, exc)
@@ -700,25 +751,34 @@ async def get_city_hexagons(
         if valid_poly:
             best_result = min(valid_poly, key=_poly_score)
         else:
-            # No Nominatim polygon actually contains the city core -> fall back cleanly
-            # to a UCDB-centered urban footprint disk instead of plotting a rural strip.
+            # Option 2: /search returned only off-center/degenerate polygons -> try
+            # Nominatim /reverse (zoom=10 then zoom=11) validated through _is_valid_city_polygon.
             c_lat_auth, c_lng_auth = float(center_lat), float(center_lng)
             logger.warning(
-                "[hex_grid] Rejected %d off-center/degenerate Nominatim polygon(s) for '%s' "
-                "(%.4f, %.4f); using UCDB-centered urban disk fallback.",
+                "[hex_grid] Rejected %d off-center/degenerate Nominatim /search polygon(s) for '%s' "
+                "(%.4f, %.4f); trying /reverse boundary fallback.",
                 len(candidates_poly), city_name, c_lat_auth, c_lng_auth,
             )
-            center_cell = h3.latlng_to_cell(c_lat_auth, c_lng_auth, resolution)
-            disk_k = 14 if resolution <= 8 else 22
-            hex_disk = _cap_hexagons(list(h3.grid_disk(center_cell, disk_k)), center_lat=c_lat_auth, center_lng=c_lng_auth)
-            return H3CoverageResult(
-                hexagons=tuple(hex_disk),
-                coverage_method="ucdb_urban_footprint_disk",
-                center_lat=c_lat_auth,
-                center_lng=c_lng_auth,
-                boundary_source="authoritative_coords_containment_guard",
-                resolution_used=resolution,
-            )
+            rev_hit = await _fetch_nominatim_reverse_boundary(c_lat_auth, c_lng_auth, headers)
+            if rev_hit is not None:
+                best_result = rev_hit
+            else:
+                logger.warning(
+                    "[hex_grid] /reverse returned no valid city polygon for '%s' (%.4f, %.4f); "
+                    "using UCDB-centered urban disk fallback.",
+                    city_name, c_lat_auth, c_lng_auth,
+                )
+                center_cell = h3.latlng_to_cell(c_lat_auth, c_lng_auth, resolution)
+                disk_k = 14 if resolution <= 8 else 22
+                hex_disk = _cap_hexagons(list(h3.grid_disk(center_cell, disk_k)), center_lat=c_lat_auth, center_lng=c_lng_auth)
+                return H3CoverageResult(
+                    hexagons=tuple(hex_disk),
+                    coverage_method="ucdb_urban_footprint_disk",
+                    center_lat=c_lat_auth,
+                    center_lng=c_lng_auth,
+                    boundary_source="authoritative_coords_containment_guard",
+                    resolution_used=resolution,
+                )
     elif candidates_poly:
         best_result = min(candidates_poly, key=_poly_score)
 

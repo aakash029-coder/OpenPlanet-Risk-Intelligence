@@ -86,6 +86,7 @@ async def test_get_city_hexagons_falls_back_to_dhaka_core_when_nominatim_returns
     with (
         patch.object(hex_grid, "_read_boundary_cache", return_value=None),
         patch.object(hex_grid, "_find_verified_city_polygon", return_value=None),
+        patch.object(hex_grid, "_fetch_nominatim_reverse_boundary", new=AsyncMock(return_value=None)),
         patch.object(hex_grid.httpx, "AsyncClient", return_value=mock_cm),
     ):
         res = await hex_grid.get_city_hexagons("Dhaka, Bangladesh", 8, center_lat=DHAKA_LAT, center_lng=DHAKA_LNG)
@@ -96,6 +97,35 @@ async def test_get_city_hexagons_falls_back_to_dhaka_core_when_nominatim_returns
     for hx in res.hexagons:
         h_lat, h_lng = h3.cell_to_latlng(hx)
         assert hex_grid._haversine_km(h_lat, h_lng, DHAKA_LAT, DHAKA_LNG) < 25.0
+
+
+@pytest.mark.asyncio
+async def test_option2_reverse_fallback_accepts_dhaka_when_search_returns_only_dhamrai():
+    mock_resp = MagicMock()
+    mock_resp.status_code = 200
+    mock_resp.raise_for_status.return_value = None
+    mock_resp.json.return_value = [DHAMRAI_STRIP]
+
+    mock_client = AsyncMock()
+    mock_client.get.return_value = mock_resp
+    mock_cm = AsyncMock()
+    mock_cm.__aenter__.return_value = mock_client
+    mock_cm.__aexit__.return_value = False
+
+    rev_spy = AsyncMock(return_value=DHAKA_CORE)
+    with (
+        patch.object(hex_grid, "_read_boundary_cache", return_value=None),
+        patch.object(hex_grid, "_find_verified_city_polygon", return_value=None),
+        patch.object(hex_grid, "_fetch_nominatim_reverse_boundary", rev_spy),
+        patch.object(hex_grid, "_write_boundary_cache"),
+        patch.object(hex_grid.httpx, "AsyncClient", return_value=mock_cm),
+    ):
+        res = await hex_grid.get_city_hexagons("Dhaka, Bangladesh", 8, center_lat=DHAKA_LAT, center_lng=DHAKA_LNG)
+
+    rev_spy.assert_awaited_once()
+    assert res.boundary_source in ("nominatim_polygon", "verified_metro_bounds")
+    assert hex_grid._hexagons_cover_center(res.hexagons, DHAKA_LAT, DHAKA_LNG, max_km=2.0) is True
+    assert h3.latlng_to_cell(23.95, 90.08, 8) not in res.hexagons
 
 
 @pytest.mark.asyncio
