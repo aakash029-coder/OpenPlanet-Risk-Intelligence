@@ -41,7 +41,7 @@ export function buildProvenance(_d: ExcelExportData): string[][] {
     ["━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━", "", "", ""],
     ["Dataset", "Source", "API Endpoint", "What It Provides"],
     ["ERA5 Historical Baseline", "Open-Meteo / ECMWF Copernicus", "archive-api.open-meteo.com/v1/archive", "2011–2020 daily Tmax — P95 threshold (1995–2024 historical eras)"],
-    ["CMIP6 Projections", "Open-Meteo Climate API", "climate-api.open-meteo.com/v1/climate", "MRI-AGCM3-2-S & MPI-ESM1-2-XR 2-model mean (horizon capped at 2050)"],
+    ["CMIP6 Projections", "Open-Meteo Climate API", "climate-api.open-meteo.com/v1/climate", "7-model CMIP6 HighResMIP ensemble (≥5/7 quorum; P50 median & P10–P90 spread; capped at 2050)"],
     ["Urban Centres & Exposure", "GHS-UCDB R2024A (JRC)", "cities_11k.parquet (R2 cached)", "11,117 verified global urban centres with population, area, LCZ, Köppen"],
     ["GDP per Capita", "World Bank", "NY.GDP.PCAP.CD (via UCDB parquet)", "Nominal GDP per capita × urban population"],
     ["Crude Death Rate", "World Bank / UN WPP", "SP.DYN.CDRT.IN (strict; raises 503 if missing)", "Country-specific crude death rate per 1,000 population"],

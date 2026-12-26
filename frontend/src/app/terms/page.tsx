@@ -82,7 +82,7 @@ export default function TermsPage() {
                 <li>Derived from published peer-reviewed models (Gasparrini 2017, Burke 2018, Stull 2011, Sherwood &amp; Huber 2010) with formulas exposed transparently.</li>
                 <li>Sourced from public-domain archives including Copernicus C3S ERA5 reanalysis and CMIP6 ensembles.</li>
                 <li>Evaluated through 2050, matching the validated CMIP6 projection horizon.</li>
-                <li>Probabilistic estimates carrying assumed screening bands (mortality ±15%, direct labor &amp; macro economic loss ±8%), not deterministic point forecasts.</li>
+                <li>Probabilistic estimates propagating 7-model CMIP6 HighResMIP P10–P90 climate forcing (with assumed fallback screening bands ±15% / ±8% only where spread is unavailable), not deterministic point forecasts.</li>
               </ul>
             </section>
 

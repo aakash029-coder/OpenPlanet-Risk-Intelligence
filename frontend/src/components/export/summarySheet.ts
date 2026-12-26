@@ -51,7 +51,7 @@ export function buildReadme(d: ExcelExportData, calc: DerivedCalc): (string | nu
     ["MODELS USED"],
     ["━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"],
     [""],
-    ["MORTALITY", "Gasparrini et al. (2017), Lancet Planetary Health — β = 0.0801 (6°C asymptote, 35% AF cap)"],
+    ["MORTALITY", "Gasparrini et al. (2017), Lancet Planetary Health — β = 0.0801 (LOOCV S = ∞, 65% AF cap)"],
     ["ECONOMICS", "Burke et al. (2018), Nature + Dunne (2013)/Kjellstrom (2018) WBGT labor loss (anti-double-count blend)"],
     ["WET-BULB", "ERA5 co-occurring daily-max WBT P95 (Stull 2011) + CMIP6 ΔWBT, capped at 35°C (Sherwood & Huber 2010)"],
     ["CANOPY", "Bowler et al. (2010) — scaled by biome ceiling and active feasibility cap"],
@@ -79,7 +79,7 @@ export function buildReadme(d: ExcelExportData, calc: DerivedCalc): (string | nu
     [""],
     ["⚠ All outputs are research-grade estimates for analytical and educational purposes only."],
     ["⚠ Not investment advice. Not a financial instrument. Not a forecast."],
-    ["⚠ Mortality display band (±15%) and economic display band (±8%) are assumed screening ranges."],
+    ["⚠ Primary ranges propagate 7-model CMIP6 HighResMIP P10–P90 spread (fallback assumed bands ±15%/±8% only if spread absent)."],
     ["⚠ City GDP derived from GHS-UCDB R2024A + World Bank nominal GDP per capita."],
     ["⚠ CMIP6 projections are capped at 2050 (no post-2050 extrapolation)."],
   ];

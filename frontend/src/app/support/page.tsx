@@ -13,7 +13,7 @@ const FAQS = [
   },
   {
     q: 'Are the projections deterministic predictions of the future?',
-    a: 'No. They are research-grade statistical estimates under SSP2-4.5 and SSP5-8.5 pathways. Mortality carries an assumed ±15% screening band and direct labor & macro economic loss carries an assumed ±8% screening band—directional guidance for urban planning, not deterministic forecasts or financial advice.',
+    a: 'No. They are research-grade statistical estimates under SSP2-4.5 and SSP5-8.5 pathways. Primary ranges propagate the 7-model CMIP6 HighResMIP P10–P90 inter-model climate forcing (with ±15% / ±8% fallback screening bands only where ensemble spread is unavailable)—directional guidance for urban planning, not deterministic forecasts or financial advice.',
   },
   {
     q: 'Who is OpenPlanet designed for?',

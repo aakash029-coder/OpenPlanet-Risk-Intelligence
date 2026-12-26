@@ -268,7 +268,7 @@ export default function MethodologyModule() {
             Historical temperature baselines are derived from the Copernicus ERA5 reanalysis published by ECMWF (<Cite>Hersbach et al. 2020</Cite>), accessed via the Open-Meteo Historical Weather API. Baseline climatology, P95 heatwave exceedance thresholds, and annual means anchor to the <Cite>2011–2020</Cite> ERA5 window (matching the CMIP6 delta baseline), while the Historical Climate Record display cards separately summarize three observed decades (<Cite>1995–2024</Cite>).
           </Prose>
           <Prose>
-            Future climate forcing for SSP2-4.5 (moderate) and SSP5-8.5 (high emissions) is derived from two Open-Meteo CMIP6/HighResMIP models (<Cite>MRI-AGCM3-2-S</Cite> and <Cite>MPI-ESM1-2-XR</Cite>). Because HighResMIP runs near SSP5-8.5 forcing, OpenPlanet computes the dual-model delta relative to 2011–2020 and scales it by the target SSP-to-SSP5-8.5 global 2050 warming ratio (<Eq math="\Delta T_{\text{SSP}} / \Delta T_{\text{SSP5-8.5}}" />). Outputs therefore represent a <Cite>CMIP6 2-model mean</Cite> rather than a full multi-model ensemble distribution.
+            Future climate forcing for SSP2-4.5 (moderate) and SSP5-8.5 (high emissions) is derived from the full 7-model CMIP6 HighResMIP ensemble (<Cite>CMCC-CM2-VHR4</Cite>, <Cite>FGOALS-f3-H</Cite>, <Cite>HiRAM-SIT-HR</Cite>, <Cite>MRI-AGCM3-2-S</Cite>, <Cite>EC-Earth3P-HR</Cite>, <Cite>MPI-ESM1-2-XR</Cite>, and <Cite>NICAM16-8S</Cite>; ≥5/7 active quorum). Because HighResMIP runs near SSP5-8.5 forcing, OpenPlanet computes deltas relative to 2011–2020 and scales SSP2-4.5 by the global warming ratio (<Eq math="\Delta T_{\text{SSP}} / \Delta T_{\text{SSP5-8.5}}" />). Headline outputs report the <Cite>ensemble median (P50)</Cite> with true inter-model <Cite>P10–P90</Cite> spread.
           </Prose>
           <Prose>
             Urban footprints, morphology, built-area fractions, and population use the <Cite>EC JRC GHS-UCDB R2024A</Cite> dataset (11,117 urban centres). Baseline water stress and flood exposure are sourced from <Cite>WRI Aqueduct 4.0</Cite>.
@@ -278,7 +278,7 @@ export default function MethodologyModule() {
           </Prose>
           <div className="bg-[#0D1117] border border-white/[0.08] rounded-xl p-4 sm:p-5 mt-5">
             <p className="font-sans text-[13px] font-semibold text-[#F3F6FA] mb-1.5">
-              2-Model Mean Scope &amp; Architecture
+              7-Model HighResMIP Ensemble Scope &amp; Architecture
             </p>
             <p className="font-sans text-[13.5px] leading-relaxed text-[#9AA5B4]">
               OpenPlanet runs the full 7-model CMIP6 HighResMIP ensemble (≥5/7 quorum; P50 median &amp; P10–P90 spread) bias-corrected against ERA5 reanalysis grids. All elevation metadata and coarse coastal grid biases are normalized prior to downstream health and economic computation.
@@ -291,9 +291,9 @@ export default function MethodologyModule() {
             OpenPlanet reports <Cite>heatwave-attributable (&gt;P95 days)</Cite> mortality following the multi-country dose-response framework of <Cite>Gasparrini et al. (2017, The Lancet Planetary Health)</Cite>, which pools 451 locations across 23 countries. Because Gasparrini (2017) integrates excess risk across all days above the Minimum Mortality Temperature (MMT), restricting exposure strictly to &gt;P95 heatwave days yields a conservative acute-heatwave subset rather than all-summer heat mortality.
           </Prose>
           <Prose>
-            Relative risk <Eq math="RR" /> scales exponentially across the saturating effective temperature excess <Eq math="\Delta T_{\text{eff}}" /> above the local historical P95 threshold:
+            Relative risk <Eq math="RR" /> scales exponentially across the LOOCV-calibrated effective temperature excess <Eq math="\Delta T" /> above the local historical P95 threshold (unsaturated; <Eq math="S = \infty" /> rejected the legacy 6°C kink in 20/21 folds):
           </Prose>
-          <Eq display math="RR = e^{\,\beta \cdot \Delta T_{\text{eff}}}, \qquad \beta = 0.0801, \qquad \Delta T_{\text{eff}} = 6\bigl(1 - e^{-\Delta T / 6}\bigr)" />
+          <Eq display math="RR = e^{\,\beta \cdot \Delta T}, \qquad \beta = 0.0801, \qquad S = \infty" />
           <div className="my-4 bg-[#0D1117] border border-white/[0.08] rounded-xl px-4 py-2">
             <Def sym="\beta" desc="Pooled/calibrated effective heat dose-response slope parameterized from Gasparrini et al. (2017) (not a single universal constant)" />
             <Def sym="\Delta T" desc="Excess temperature above local P95 threshold (unsaturated; S = ∞ via 20-event LOOCV, °C)" />
@@ -315,7 +315,7 @@ export default function MethodologyModule() {
             <Def sym="V" desc="Geometric mean of AC/wealth, age structure, and baseline health exposure (physicians/1k) × climate-regime acclimatization × HDI composite capacity modifier (clamp(1.25 − 0.45·HDI, 0.80, 1.25); OSM hospital counts are excluded). TODO(science): potential collinearity between physicians/1k and HDI life expectancy inside the HDI composite capacity modifier." />
           </div>
           <Prose>
-            Uncertainty: mortality estimates carry an <Cite>assumed ±15% band</Cite>. The seasonal exposure slope captures multi-week heatwaves (12–44 days) within ±30%; see §06 for acute-event benchmark caveats.
+            Uncertainty: headline bands propagate true <Cite>7-model CMIP6 HighResMIP P10–P90</Cite> inter-model climate forcing through the same mortality equation; structural epidemiological parameter uncertainty remains distinct. The seasonal exposure slope captures multi-week heatwaves (12–44 days) within ±30%; see §06 for acute-event benchmark caveats.
           </Prose>
 
           {/* 03 Economic Loss Model */}
@@ -329,7 +329,7 @@ export default function MethodologyModule() {
             <Def sym="\hat\beta_1,\;\hat\beta_2" desc="Panel regression temperature-productivity coefficients (Burke et al. 2018)" />
           </div>
           <Prose>
-            Income-linked air-conditioning shielding is applied explicitly to urban exposure (note that Burke&apos;s empirical regression already embeds historical average adaptation, so AC shielding represents marginal urban protection above the global panel baseline). Urban GDP is derived from GHS-UCDB R2024A Kummu 2020 PPP scaled to latest World Bank WDI nominal USD ÷ <code className="text-[12.5px]">pop_2025</code>. Observed CMIP6 2-model climate spread (<Cite>MRI-AGCM3-2-S</Cite> vs <Cite>MPI-ESM1-2-XR</Cite>) is distinct from the <Cite>assumed ±8% economic screening band</Cite>. High-altitude cold hubs receive a bounded P95 heatwave disruption floor.
+            Income-linked air-conditioning shielding is applied explicitly to urban exposure (note that Burke&apos;s empirical regression already embeds historical average adaptation, so AC shielding represents marginal urban protection above the global panel baseline). Urban GDP is derived from GHS-UCDB R2024A Kummu 2020 PPP scaled to latest World Bank WDI nominal USD ÷ <code className="text-[12.5px]">pop_2025</code>. Reported low–high ranges reflect propagated <Cite>7-model CMIP6 HighResMIP P10–P90</Cite> climate forcing; structural economic parameter uncertainty remains distinct. High-altitude cold hubs receive a bounded P95 heatwave disruption floor.
           </Prose>
 
           {/* Model Parameters & Assumptions Table */}
@@ -387,7 +387,7 @@ export default function MethodologyModule() {
           {/* 06 Historical Backtests */}
           <SectionHead id="backtests" num="06" title="Historical Backtests" />
           <Prose>
-            The table below reports <Cite>both</Cite> the unsaturated acute benchmark formula (Gasparrini β + OP-CVI without the 6°C saturation asymptote or 35% AF cap) and the <Cite>production saturated model</Cite> live in OpenPlanet (<code className="text-[12.5px]">scripts/backtest_production_model.py</code> → <code className="text-[12.5px]">docs/production_backtest_report.json</code>). Summary metrics across all 5 events: <Cite>Unsaturated acute</Cite> MAPE 40.7% / bias −36.7% / MAE 1,611.2 deaths (3/5 within 2×); <Cite>Production saturated</Cite> MAPE 58.3% / bias −58.3% / MAE 2,639.6 deaths (2/5 within 2×); <Cite>Science v2 (regime + HDI)</Cite> MAPE 60.6% / bias −60.6% / MAE 2,715.8 deaths (2/5 within 2×). The model should therefore be used strictly as a conservative relative screening tool, not a point predictor of acute heatwave mortality.
+            The table below shows a representative 5-event slice from the reproducible 20-event all-cause Leave-One-Out Cross-Validation benchmark (<code className="text-[12.5px]">scripts/calibrate_mortality_model.py</code> → <code className="text-[12.5px]">docs/production_backtest_report.json</code>), comparing the legacy saturated model (<Eq math="S = 6.0^\circ\text{C}" />, AF cap 0.35) against the live calibrated model (<Eq math="S = \infty" />, AF cap 0.65). Across all 20 events: <Cite>Legacy saturated</Cite> MAPE 60.4% / MdAPE 59.8% / log-bias −0.921 (8/20 within 2×); <Cite>Calibrated production</Cite> MAPE 54.3% / MdAPE 54.0% / log-bias −0.615 (9/20 within 2×). The model should therefore be used strictly as a conservative relative screening tool, not a point predictor of acute heatwave mortality.
           </Prose>
           <div className="overflow-x-auto border border-white/[0.08] rounded-xl bg-[#0D1117] my-5">
             <table className="w-full text-left border-collapse min-w-[680px]">
@@ -396,9 +396,9 @@ export default function MethodologyModule() {
                   <th className="py-3 px-4 font-sans text-[12px] font-semibold text-[#9AA5B4]">Historical Event</th>
                   <th className="py-3 px-3 font-sans text-[12px] font-semibold text-[#9AA5B4]">Duration</th>
                   <th className="py-3 px-3 font-sans text-[12px] font-semibold text-[#9AA5B4]">Observed</th>
-                  <th className="py-3 px-3 font-sans text-[12px] font-semibold text-[#9AA5B4]">Unsaturated Acute</th>
-                  <th className="py-3 px-3 font-sans text-[12px] font-semibold text-[#9AA5B4]">Production Saturated</th>
-                  <th className="py-3 px-4 font-sans text-[12px] font-semibold text-[#9AA5B4]">Production Status</th>
+                  <th className="py-3 px-3 font-sans text-[12px] font-semibold text-[#9AA5B4]">Legacy (S=6°C / 0.35)</th>
+                  <th className="py-3 px-3 font-sans text-[12px] font-semibold text-[#9AA5B4]">Calibrated (S=∞ / 0.65)</th>
+                  <th className="py-3 px-4 font-sans text-[12px] font-semibold text-[#9AA5B4]">Status</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-white/[0.06]">
@@ -410,9 +410,9 @@ export default function MethodologyModule() {
                     <td className="py-3 px-3 font-sans tabular-nums text-[13px] text-[#9AA5B4]">{row.duration}</td>
                     <td className="py-3 px-3 font-sans tabular-nums text-[13px] text-[#F3F6FA]">{row.observed}</td>
                     <td className="py-3 px-3 font-sans tabular-nums text-[13px] text-[#CBD5E1]">
-                      {row.unsat}{' '}
+                      {row.sciV2}{' '}
                       <span className="text-[#8B95A5]">
-                        ({row.unsatErr < 0 ? '−' : '+'}{Math.abs(row.unsatErr).toFixed(1)}%)
+                        ({row.sciV2Err < 0 ? '−' : '+'}{Math.abs(row.sciV2Err).toFixed(1)}%)
                       </span>
                     </td>
                     <td className="py-3 px-3 font-sans tabular-nums text-[13px] font-medium text-[#F3F6FA]">

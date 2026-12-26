@@ -7,10 +7,13 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import { Info } from 'lucide-react';
 import { cartoDarkStyle } from '../MapHelpers';
 import {
+  COOLING_GRADIENT_CSS,
+  getCoolingLegendStops,
   getLegendStops,
   THERMAL_GRADIENT_CSS,
   type H3Datum,
   type HexGeoJsonCollection,
+  type HexMapMode,
 } from './hexLayer';
 
 type ViewState = { longitude: number; latitude: number; zoom: number; pitch: number; bearing: number };
@@ -39,6 +42,12 @@ export interface MapCanvasProps {
   apiError: string | null;
   colorScaleDomain: [number, number];
   hoveredHex: { object: H3Datum; x: number; y: number } | null;
+  pendingCityName?: string | null;
+  onCancelLoading?: () => void;
+  activeCoolingOffset?: number;
+  maxCoolingDelta?: number;
+  hexMapMode?: HexMapMode;
+  onHexMapModeChange?: (mode: HexMapMode) => void;
   onZoomIn: () => void;
   onZoomOut: () => void;
   onLockMap: () => void;
@@ -63,6 +72,12 @@ const MapCanvas = React.memo(function MapCanvas({
   apiError,
   colorScaleDomain,
   hoveredHex,
+  pendingCityName,
+  onCancelLoading,
+  activeCoolingOffset = 0,
+  maxCoolingDelta = 0,
+  hexMapMode = 'txx',
+  onHexMapModeChange,
   onZoomIn,
   onZoomOut,
   onLockMap,
@@ -231,6 +246,7 @@ const MapCanvas = React.memo(function MapCanvas({
             hex: String(props.h3 ?? ''),
             risk: 0,
             temp_c: Number(props.temp_c ?? 0),
+            cooling_delta_c: toNumOrNull(props.cooling_delta_c) ?? 0,
             built_pct: toNumOrNull(props.built_pct),
             tree_pct: toNumOrNull(props.tree_pct),
             veg_pct: toNumOrNull(props.veg_pct),
@@ -425,18 +441,38 @@ const MapCanvas = React.memo(function MapCanvas({
             Search a location to generate the risk exposure grid
           </p>
           <p className="font-sans tabular-nums text-[12px] text-[#8b95a5]">
-            H3 hexagonal grid · CMIP6 2-model mean · ERA5 baseline
+            H3 hexagonal grid · 7-model CMIP6 ensemble · ERA5 baseline
           </p>
         </div>
       )}
 
-      {/* Loading spinner overlay */}
+      {/* Single unified floating progress card */}
       {isLoading && (
-        <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-[#090b0f]/75">
-          <div className="w-7 h-7 border border-white/25 border-t-white/70 rounded-full animate-spin" />
-          <p className="font-sans text-xs font-medium text-slate-200">
-            Computing risk exposure grid…
-          </p>
+        <div className="absolute inset-0 z-[50] flex items-center justify-center bg-[#090b0f]/55 backdrop-blur-[1px] px-4">
+          <div
+            role="status"
+            aria-live="polite"
+            className="flex flex-col items-center gap-2.5 px-5 py-4 rounded-lg bg-[#0D1117]/95 border border-white/[0.14] shadow-2xl max-w-xs w-full text-center"
+          >
+            <div className="w-6 h-6 border-2 border-white/20 border-t-[#5EEAD4] rounded-full animate-spin" />
+            <div className="space-y-0.5">
+              <p className="font-sans text-[13px] font-semibold text-[#F3F6FA]">
+                Computing {pendingCityName || selectedCity?.name || 'city'}…
+              </p>
+              <p className="font-sans text-[11px] text-[#8b95a5]">
+                Fetching ERA5 + 7-model CMIP6 &amp; WorldCover grid
+              </p>
+            </div>
+            {onCancelLoading && (
+              <button
+                type="button"
+                onClick={onCancelLoading}
+                className="mt-1 px-3 py-1 rounded-[4px] border border-white/[0.14] bg-white/[0.04] hover:bg-white/[0.09] text-[11px] font-sans font-medium text-slate-200 hover:text-white transition-colors cursor-pointer"
+              >
+                Cancel
+              </button>
+            )}
+          </div>
         </div>
       )}
 
@@ -524,42 +560,80 @@ const MapCanvas = React.memo(function MapCanvas({
           ref={legendRef}
           draggable={false}
           onDragStart={(e) => e.preventDefault()}
-          className="absolute bottom-3 left-3 z-[45] max-w-[268px] bg-[#0B1018]/90 backdrop-blur-sm px-2.5 py-1.5 rounded-[4px] origin-bottom-left border border-white/[0.12] shadow-lg select-none"
+          className="absolute bottom-3 left-3 z-[45] max-w-[312px] bg-[#0B1018]/90 backdrop-blur-sm px-2.5 py-1.5 rounded-[4px] origin-bottom-left border border-white/[0.12] shadow-lg select-none"
         >
           <div className="flex items-center justify-between gap-2 mb-1">
-            <p className="font-sans font-medium tabular-nums text-[10.5px] text-slate-200 truncate">
-              Peak TXx (°C) · {year} · {ssp}
+            <p className="font-sans font-medium tabular-nums text-[10.5px] text-slate-200 whitespace-nowrap">
+              {hexMapMode === 'cooling' && activeCoolingOffset > 0
+                ? 'Cooling ΔT (°C)'
+                : `Peak TXx (°C) · ${year} · ${ssp}`}
             </p>
-            {selectedCity && (
-              <span className="font-sans tabular-nums text-[10px] text-[#8b95a5] shrink-0">
-                H3 r{(() => {
-                  const id = hexGeoJson?.features?.[0]?.properties?.h3;
-                  if (typeof id !== 'string') return 9;
-                  try {
-                    return getResolution(id);
-                  } catch {
-                    return id.length === 15 ? parseInt(id[1], 16) || 9 : 9;
-                  }
-                })()}
-              </span>
-            )}
+            <div className="flex items-center gap-1.5 shrink-0">
+              {activeCoolingOffset > 0 && onHexMapModeChange && (
+                <div
+                  role="group"
+                  aria-label="Map layer mode"
+                  className="inline-flex items-center rounded-[3px] border border-white/[0.12] bg-[#07090D] p-[1px]"
+                >
+                  <button
+                    type="button"
+                    onClick={() => onHexMapModeChange('txx')}
+                    className={`px-1.5 py-[1px] text-[9.5px] font-sans font-medium rounded-[2px] transition-colors cursor-pointer ${
+                      hexMapMode === 'txx' ? 'bg-white/[0.14] text-white' : 'text-slate-400 hover:text-slate-200'
+                    }`}
+                  >
+                    Peak TXx
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onHexMapModeChange('cooling')}
+                    className={`px-1.5 py-[1px] text-[9.5px] font-sans font-medium rounded-[2px] transition-colors cursor-pointer ${
+                      hexMapMode === 'cooling' ? 'bg-emerald-500/25 text-emerald-300' : 'text-slate-400 hover:text-slate-200'
+                    }`}
+                  >
+                    Cooling ΔT
+                  </button>
+                </div>
+              )}
+              {selectedCity && activeCoolingOffset <= 0 && (
+                <span className="font-sans tabular-nums text-[10px] text-[#8b95a5] shrink-0">
+                  H3 r{(() => {
+                    const id = hexGeoJson?.features?.[0]?.properties?.h3;
+                    if (typeof id !== 'string') return 9;
+                    try {
+                      return getResolution(id);
+                    } catch {
+                      return id.length === 15 ? parseInt(id[1], 16) || 9 : 9;
+                    }
+                  })()}
+                </span>
+              )}
+            </div>
           </div>
-          <div className="w-full min-w-[216px]">
+          <div className="w-full min-w-[260px]">
             <div
               className="w-full h-2 rounded-full"
-              style={{ background: THERMAL_GRADIENT_CSS }}
+              style={{
+                background:
+                  hexMapMode === 'cooling' && activeCoolingOffset > 0
+                    ? COOLING_GRADIENT_CSS
+                    : THERMAL_GRADIENT_CSS,
+              }}
               aria-hidden="true"
             />
             <div className="flex items-center justify-between mt-0.5">
-              {getLegendStops(colorScaleDomain).map(({ label }, idx) => (
+              {(hexMapMode === 'cooling' && activeCoolingOffset > 0
+                ? getCoolingLegendStops(maxCoolingDelta || activeCoolingOffset)
+                : getLegendStops(colorScaleDomain)
+              ).map(({ label }, idx) => (
                 <span key={`${idx}-${label}`} className="font-sans tabular-nums text-[9.5px] text-slate-300">
                   {label}
                 </span>
               ))}
             </div>
           </div>
-          <p className="font-sans mt-0.5 text-[9px] text-[#8b95a5] leading-tight truncate">
-            ESA WorldCover 10 m + DEM UHI (Water Masked · Not Street LST)
+          <p className="font-sans mt-0.5 text-[9.5px] text-[#8b95a5] leading-tight whitespace-nowrap">
+            ESA WorldCover 10 m + DEM · Water Masked (Not LST)
           </p>
         </div>
       )}
@@ -651,6 +725,11 @@ const MapCanvas = React.memo(function MapCanvas({
                   {typeof d.local_uhi_delta_c === 'number' && (
                     <span className="text-[11px] font-medium tabular-nums text-amber-300">
                       +{d.local_uhi_delta_c.toFixed(1)} °C UHI
+                    </span>
+                  )}
+                  {typeof d.cooling_delta_c === 'number' && d.cooling_delta_c >= 0.05 && (
+                    <span className="text-[10.5px] font-medium tabular-nums text-emerald-300">
+                      −{d.cooling_delta_c.toFixed(2)} °C
                     </span>
                   )}
                 </div>

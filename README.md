@@ -36,10 +36,10 @@ The right panel displays live risk metrics drawn exclusively from `ClimateDataCo
 
 | Metric | Formula source | Uncertainty display |
 |--------|---------------|---------------------|
-| Attributable Deaths | Gasparrini et al. (2017) saturating AF (`6°C` asymptote, `0.35` cap) × `V` | Assumed screening bands (±15% deaths) |
-| Economic Impact | Science v2: Burke et al. (2018) + Dunne (2013) / Kjellstrom (2018) / Parsons (2021) WBGT blend (`w=0.35`) | Assumed screening bands (±8% direct economic loss) |
-| Heatwave Days | ERA5 2011–2020 P95 threshold exceedance | Assumed screening band |
-| Peak TXx | CMIP6 2-model mean annual maximum daily Tmax (ETCCDI TXx); `Tx5d` drives Gasparrini & WBGT | Assumed screening band |
+| Attributable Deaths | Gasparrini et al. (2017) LOOCV-calibrated (`S = ∞`, `AF_max = 0.65`) × `V` | 7-model CMIP6 HighResMIP P10–P90 spread |
+| Economic Impact | Science v2: Burke et al. (2018) + Dunne (2013) / Kjellstrom (2018) / Parsons (2021) WBGT blend (`w=0.35`) | 7-model CMIP6 HighResMIP P10–P90 spread |
+| Heatwave Days | ERA5 2011–2020 P95 threshold exceedance | 7-model CMIP6 HighResMIP P10–P90 spread |
+| Peak TXx | 7-model CMIP6 HighResMIP ensemble median annual max daily Tmax (ETCCDI TXx); `Tx5d` drives Gasparrini & WBGT | P10–P90 inter-model spread |
 
 ### 2. Deep Dive Research Tab
 
@@ -51,7 +51,7 @@ Full projection breakdown across the validated CMIP6 horizons (2030 and 2050) fo
 - SSP scenario and mitigation parameter re-configuration without page navigation — context re-fetches and re-populates all metrics from the same global state.
 - Optional AI narrative analysis (any OpenAI-compatible provider via `LLM_BASE_URL` — e.g. Ollama, vLLM, OpenAI, Groq — or deterministic zero-LLM scientific synthesis when unset).
 - One-click Excel export of the full 4-sheet actuarial model.
-- **One-click research-grade PDF report** — an academic-styled (Times-Roman) document with abstract, baseline climatology, projection tables, **vector charts** (heatwave-days bars, temperature/wet-bulb trajectory), the live hex-map figure, mortality/economic/wet-bulb sections, methodology, and numbered references. Generated client-side; **only verified fields are rendered** — missing data is omitted, never fabricated, and the map figure is included only when a real canvas capture succeeds.
+- **One-click 12-page scientific PDF report** — a server-side WeasyPrint A4 publication with abstract, baseline climatology, projection tables, vector SVG charts, light-mode OSM + ESA WorldCover 10 m permanent-water-masked H3 plates, mortality/economic/wet-bulb sections, methodology, `&albedo=` deep-link QR code, and numbered references. Generated strictly from canonical backend parity outputs — missing data is omitted, never fabricated.
 
 ### 3. Side-by-Side Comparative Matrix
 
@@ -84,14 +84,15 @@ From the 2011–2020 ERA5 series the engine computes:
 
 ### Step 2 — Forward Projections
 
-**Source:** CMIP6 high-resolution two-model ensemble via the Open-Meteo Climate API.
+**Source:** Full 7-model CMIP6 HighResMIP ensemble via the Open-Meteo Climate API (`≥ 5/7` active model quorum, P50 median with true inter-model P10–P90 spread).
 
-| Horizon | Model | Resolution | Method |
-|---------|-------|-----------|--------|
-| 2030 | MRI-AGCM3-2-S + MPI-ESM1-2-XR | ~20–50 km | Bias-corrected CMIP6 delta downscaling |
-| 2050 | MRI-AGCM3-2-S + MPI-ESM1-2-XR | ~20–50 km | Bias-corrected CMIP6 delta downscaling |
+| Horizon | Ensemble Models | Resolution | Method |
+|---------|-----------------|------------|--------|
+| 2030 | CMCC-CM2-VHR4, FGOALS-f3-H, HiRAM-SIT-HR, MRI-AGCM3-2-S, EC-Earth3P-HR, MPI-ESM1-2-XR, NICAM16-8S | ~20–50 km | Bias-corrected CMIP6 delta downscaling (P50 median + P10–P90 spread) |
+| 2040 | Same 7-model HighResMIP ensemble (`≥ 5/7` quorum) | ~20–50 km | Bias-corrected CMIP6 delta downscaling (P50 median + P10–P90 spread) |
+| 2050 | Same 7-model HighResMIP ensemble (`≥ 5/7` quorum) | ~20–50 km | Bias-corrected CMIP6 delta downscaling (P50 median + P10–P90 spread) |
 
-The two-model ensemble weight is equal (0.5 / 0.5). MRI-AGCM3-2-S is selected for its superior resolution in tropical and monsoon-affected urban biomes. MPI-ESM1-2-XR provides the broader ensemble anchor for mid-latitude regions.
+Headline outputs use the ensemble median (P50) with true inter-model P10–P90 spread propagated through the mortality and economic equations. Because HighResMIP runs near SSP5-8.5 forcing, SSP2-4.5 deltas are pattern-scaled relative to the 2011–2020 baseline.
 
 SSP2-4.5 (moderate mitigation pathway) is the default scenario. SSP5-8.5 (high-emission baseline) is available as a stress-test configuration.
 
@@ -395,12 +396,11 @@ python -m climate_engine.validation.run_all
 
 † ICMR excess mortality estimate. Official NDMA attributed count: ~2,500 (significant undercount due to cause-of-death attribution gap in India's civil registration system).
 
-**Reproducible backtest (`python scripts/backtest_production_model.py` → [`docs/production_backtest_report.json`](docs/production_backtest_report.json)):**
-- **Unsaturated acute benchmark:** MAPE `40.7%` · Mean bias `−36.7%` · MAE `1,611.2` deaths · `3/5` within 2×
-- **Production saturated model (`6°C` asymptote, `0.35` AF cap):** MAPE `58.3%` · Mean bias `−58.3%` · MAE `2,639.6` deaths · `2/5` within 2× (Andhra Pradesh 2015, England 2022)
-- **Production Science v2 (saturated + regime acclimatization + HDI modifier):** MAPE `60.6%` · Mean bias `−60.6%` · MAE `2,715.8` deaths · `2/5` within 2× (Paris `676` `−85.0%`, Andhra Pradesh `3,075` `−33.4%`, Chicago `124` `−83.2%`, Moscow `5,275` `−53.3%`, England `1,701` `−48.0%`)
+**Reproducible backtest (`python scripts/calibrate_mortality_model.py` / `scripts/backtest_production_model.py` → [`docs/production_backtest_report.json`](docs/production_backtest_report.json)):**
+- **20-event all-cause LOOCV (calibrated production: `S = ∞`, `AF_max = 0.65`):** out-of-sample **MAPE `54.3%`** · **MdAPE `54.0%`** · mean log-bias `−0.615` · `9/20` within 2× (vs. legacy `S = 6.0 °C`, `0.35` AF cap: MAPE `60.4%`, MdAPE `59.8%`, log-bias `−0.921`, `8/20` within 2×; rejected in 20/21 folds).
+- **Representative 5-event legacy slice (`S = 6.0 °C`, `0.35` cap):** MAPE `58.3%` · Mean bias `−58.3%` · MAE `2,639.6` deaths · `2/5` within 2×.
 
-Observed CMIP6 2-model climate spread (**`MRI-AGCM3-2-S` vs `MPI-ESM1-2-XR`**) is distinct from assumed impact screening bands (`±15%` mortality, `±8%` direct economic loss). Urban GDP uses GHS-UCDB R2024A Kummu 2020 PPP × `(wb_nom_gdp_usd / wb_ppp_2020_2017int)` ÷ `pop_2025`. 30-year ROI defaults to `0%` discount rate (undiscounted nominal) with `3%` (`19.60×`) / `5%` (`15.37×`) social discount toggles in Deep Dive.
+Headline uncertainty bands propagate true **7-model CMIP6 HighResMIP P10–P90** inter-model climate forcing through the mortality and economic equations (distinct from structural epidemiological/economic parameter uncertainty). Spatial H3 layers use **ESA WorldCover 10 m (2021 v200)** permanent-water-masked land cover + Open-Meteo DEM elevation cached via Cloudflare R2. Urban GDP uses GHS-UCDB R2024A Kummu 2020 PPP × `(wb_nom_gdp_usd / wb_ppp_2020_2017int)` ÷ `pop_2025`. 30-year ROI defaults to `0%` discount rate (undiscounted nominal) with `3%` (`19.60×`) / `5%` (`15.37×`) social discount toggles in Deep Dive.
 
 ### Commercial Launch Blockers
 
@@ -476,7 +476,7 @@ OpenPlanet is designed as a digital public good directly advancing two core Unit
 - **Target 13.3 — Improve education, awareness-raising and human and institutional capacity:** Exposes every equation, input parameter, and confidence interval transparently inside the UI, with open academic methodology documentation and direct JSON/CSV/GeoJSON downloads for universities, journalists, and planners.
 
 ### SDG 11: Sustainable Cities and Communities
-- **Target 11.5 — Reduce mortality and economic losses from disasters, protecting vulnerable populations:** Translates raw climate data (ERA5 reanalysis and CMIP6 2-model mean) into localized epidemiological mortality estimates (Gasparrini et al. 2017) and Science v2 labor/macroeconomic impacts (Burke et al. 2018 + Dunne 2013 / Kjellstrom 2018 / Parsons 2021 WBGT) weighted by 5-regime vulnerability and healthcare capacity.
+- **Target 11.5 — Reduce mortality and economic losses from disasters, protecting vulnerable populations:** Translates raw climate data (ERA5 reanalysis and the 7-model CMIP6 HighResMIP ensemble) into localized epidemiological mortality estimates (Gasparrini et al. 2017, LOOCV-calibrated `S = ∞ / AF_max = 0.65`) and Science v2 labor/macroeconomic impacts (Burke et al. 2018 + Dunne 2013 / Kjellstrom 2018 / Parsons 2021 WBGT) weighted by 5-regime vulnerability and healthcare capacity.
 - **Target 11.b — Implement integrated adaptation and resilience policies in human settlements:** Provides an open-source, keyless, and platform-independent intelligence platform freely available to municipal planners, researchers, and civil society without subscription costs or vendor lock-in.
 
 ### SDG 3: Good Health and Well-Being
@@ -518,7 +518,7 @@ Every push and pull request runs the CI pipeline (`.github/workflows/ci.yml`, Gi
 
 **1 — Non-Binding Directional Screening Tool.** All outputs produced by the OpenPlanet Climate Risk Intelligence Engine — including but not limited to heat-attributable mortality estimates, economic damage projections, wet-bulb temperature trajectories, heatwave day counts, and H3 hex-grid risk scores — are *directional macro-scale proxies* derived from public scientific datasets and open APIs. They are not certified weather forecasts, audited engineering assessments, actuarial certifications, insurance underwriting opinions, credit ratings, or financial instruments of any kind. No output constitutes investment advice or a binding recommendation under any applicable jurisdiction.
 
-**2 — Methodology Transparency & Known Constraints.** The mortality model applies the Gasparrini et al. (2017) global pooled β = 0.0801 coefficient as a cross-city macro-benchmarking constant; city-specific Exposure-Response Functions are not computed. The OpenPlanet Composite Vulnerability Index (OP-CVI) is an original cross-city normalization proxy — not a reproduction of any certified vulnerability index. Assumed screening bands (±15% deaths, ±8% direct economic loss) are scaling constants for directional range display, not statistically derived confidence intervals. The 2011–2020 ERA5 Contemporary Non-Stationary Baseline is a deliberate design choice; outputs will differ from analyses using the WMO 30-year standard normal (1991–2020).
+**2 — Methodology Transparency & Known Constraints.** The mortality model applies the Gasparrini et al. (2017) global pooled β = 0.0801 coefficient as a cross-city macro-benchmarking constant (LOOCV-calibrated `S = ∞`, `AF_max = 0.65` across 20 all-cause events); city-specific Exposure-Response Functions are not computed. The OpenPlanet Composite Vulnerability Index (OP-CVI) is an original cross-city normalization proxy — not a reproduction of any certified vulnerability index. Headline ranges propagate 7-model CMIP6 HighResMIP P10–P90 inter-model climate forcing; structural epidemiological and economic parameter uncertainty remains distinct. The 2011–2020 ERA5 Contemporary Non-Stationary Baseline is a deliberate design choice; outputs will differ from analyses using the WMO 30-year standard normal (1991–2020).
 
 **3 — Data Lineage Transparency.** Every API response carries a `metadata.data_lineage` field. When this reads `"statistical_fallback"`, a latitude-based piecewise regression was substituted for one or more upstream API calls (Copernicus C3S ERA5 or Open-Meteo CMIP6) that timed out or returned an error. Fallback outputs carry materially higher uncertainty and must be treated as indicative order-of-magnitude estimates only.
 

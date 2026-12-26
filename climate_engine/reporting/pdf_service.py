@@ -310,7 +310,7 @@ def _sanitize_methodology_for_pdf(methodology: dict[str, Any]) -> dict[str, Any]
         ("L_acute", "<i>L</i><sub>acute</sub>"),
         (
             "scripts/backtest_production_model.py → docs/production_backtest_report.json",
-            "open-source five-event validation suite",
+            "open-source 20-event LOOCV validation suite",
         ),
         ("ΔWBT —avoiding", "ΔWBT—avoiding"),
         (" —avoiding", "—avoiding"),

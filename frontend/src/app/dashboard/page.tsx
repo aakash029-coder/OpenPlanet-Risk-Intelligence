@@ -82,7 +82,19 @@ function ExportDataMenu({
   const [open, setOpen] = useState(false);
   const [exportedFmt, setExportedFmt] = useState<string | null>(null);
   const [pdfGenerating, setPdfGenerating] = useState(false);
+  const [pdfElapsedSec, setPdfElapsedSec] = useState(0);
   const [menuCoords, setMenuCoords] = useState<{ top: number; bottom: number; left: number; right: number; width: number } | null>(null);
+
+  useEffect(() => {
+    if (!pdfGenerating) {
+      setPdfElapsedSec(0);
+      return;
+    }
+    const id = window.setInterval(() => {
+      setPdfElapsedSec((s) => s + 1);
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [pdfGenerating]);
   const buttonRef = useRef<HTMLButtonElement | null>(null);
   const portalMenuRef = useRef<HTMLDivElement | null>(null);
 
@@ -180,10 +192,24 @@ function ExportDataMenu({
                 role="menuitem"
                 onClick={() => void handlePdfExport()}
                 disabled={pdfGenerating}
-                className="w-full text-left px-3.5 py-2 text-xs font-sans text-[#5EEAD4] font-medium hover:bg-white/[0.06] flex items-center justify-between border-b border-white/[0.08]"
+                className="w-full text-left px-3.5 py-2 text-xs font-sans text-[#5EEAD4] font-medium hover:bg-white/[0.06] disabled:opacity-60 disabled:cursor-not-allowed border-b border-white/[0.08]"
               >
-                <span>{pdfGenerating ? 'Generating PDF...' : 'Export PDF'}</span>
-                <span className="text-[11px] text-[#5EEAD4]/80">{pdfGenerating ? '' : '.pdf'}</span>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5">
+                    {pdfGenerating && (
+                      <span className="w-3 h-3 border border-[#5EEAD4]/30 border-t-[#5EEAD4] rounded-full animate-spin shrink-0" />
+                    )}
+                    <span>
+                      {pdfGenerating
+                        ? `Generating PDF… ${pdfElapsedSec}s (typically 40–50s)`
+                        : 'Export PDF'}
+                    </span>
+                  </span>
+                  {!pdfGenerating && <span className="text-[11px] text-[#5EEAD4]/80">.pdf</span>}
+                </div>
+                <p className="mt-0.5 text-[11px] font-normal text-slate-400">
+                  12-page scientific report · ~40–50 sec
+                </p>
               </button>
             )}
             <button
@@ -246,7 +272,16 @@ function ExportDataMenu({
           <polyline points="7 10 12 15 17 10" />
           <line x1="12" y1="15" x2="12" y2="3" />
         </svg>
-        {pdfGenerating ? 'Generating PDF...' : exportedFmt ? `Exported ${exportedFmt}` : 'Export data'}
+        {pdfGenerating ? (
+          <span className="inline-flex items-center gap-1.5 tabular-nums">
+            <span className="w-3 h-3 border border-[#5EEAD4]/30 border-t-[#5EEAD4] rounded-full animate-spin shrink-0" />
+            <span>{`Generating PDF… ${pdfElapsedSec}s (typically 40–50s)`}</span>
+          </span>
+        ) : exportedFmt ? (
+          `Exported ${exportedFmt}`
+        ) : (
+          'Export data'
+        )}
         <svg width={10} height={10} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
           <polyline points="6 9 12 15 18 9" />
         </svg>
@@ -261,6 +296,7 @@ function DashboardPageInner() {
   const { data: session }         = useSession();
   const [activeTab, setActiveTab]     = useState<Tab>('Dashboard');
   const [targetCity, setTargetCity]   = useState<string | null>(null);
+  const [loadingCityState, setLoadingCityState] = useState<{ isLoading: boolean; cityName: string | null }>({ isLoading: false, cityName: null });
   const [exportPayload, setExportPayload] = useState<ExportOpenDataPayload | null>(null);
   const [pdfExporter, setPdfExporter] = useState<(() => Promise<void>) | null>(null);
   const handleRegisterPdfExporter = useCallback((fn: (() => Promise<void>) | null) => {
@@ -446,23 +482,32 @@ function DashboardPageInner() {
             })}
           </div>
 
-          {targetCity && (
+          {(targetCity || loadingCityState.isLoading) && (
             <div className="hidden md:flex ml-4 items-center gap-2 shrink-0">
-              <div className="flex items-center px-3 py-1 rounded-[4px]"
+              <div className="flex items-center gap-1.5 px-3 py-1 rounded-[4px]"
                    style={{ border: '1px solid var(--hairline)', background: 'var(--raised)' }}>
-                <span className="font-sans text-xs font-medium" style={{ color: 'var(--text)' }}>
-                  {targetCity}
+                {loadingCityState.isLoading && (
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#5EEAD4] animate-pulse shrink-0" aria-hidden="true" />
+                )}
+                <span className="font-sans text-xs font-medium" style={{ color: loadingCityState.isLoading ? 'var(--text-2)' : 'var(--text)' }}>
+                  {loadingCityState.isLoading
+                    ? `Loading ${loadingCityState.cityName || 'city'}…`
+                    : targetCity}
                 </span>
               </div>
-              <button
-                onClick={handleCopyLink}
-                aria-label={linkCopied ? 'Copied' : 'Copy link'}
-                className="flex items-center gap-1.5 px-2.5 py-1 rounded-[4px] font-sans text-xs font-medium transition-colors duration-150 hover:text-white"
-                style={{ color: linkCopied ? 'var(--positive)' : 'var(--muted)', border: '1px solid var(--hairline)', background: 'var(--raised)' }}
-              >
-                <CopyLinkLabel copied={linkCopied} iconSize={11} />
-              </button>
-              <ExportDataMenu payload={exportPayload} onDownloadPdf={pdfExporter} />
+              {targetCity && (
+                <>
+                  <button
+                    onClick={handleCopyLink}
+                    aria-label={linkCopied ? 'Copied' : 'Copy link'}
+                    className="flex items-center gap-1.5 px-2.5 py-1 rounded-[4px] font-sans text-xs font-medium transition-colors duration-150 hover:text-white"
+                    style={{ color: linkCopied ? 'var(--positive)' : 'var(--muted)', border: '1px solid var(--hairline)', background: 'var(--raised)' }}
+                  >
+                    <CopyLinkLabel copied={linkCopied} iconSize={11} />
+                  </button>
+                  <ExportDataMenu payload={exportPayload} onDownloadPdf={pdfExporter} />
+                </>
+              )}
             </div>
           )}
         </div>
@@ -474,6 +519,7 @@ function DashboardPageInner() {
           <ErrorBoundary>
             <MapModule
               onTargetLocked={handleTargetLocked}
+              onLoadingCityChange={setLoadingCityState}
               onExportDataReady={setExportPayload}
               onRegisterPdfExporter={handleRegisterPdfExporter}
               onOpenDeepDive={() => handleTabSelect('Deep Dive')}

@@ -463,8 +463,8 @@ function buildConfidenceMeta(
   // Scientific guard: a 2-model CMIP6 subset can NEVER be labelled HIGH overall confidence.
   const inputDataQuality: 'Verified' | 'Partial' | 'Proxy' =
     rawConf?.input_data_quality === 'Verified' ||
-    rawConf?.input_data_quality === 'Partial' ||
-    rawConf?.input_data_quality === 'Proxy'
+      rawConf?.input_data_quality === 'Partial' ||
+      rawConf?.input_data_quality === 'Proxy'
       ? (rawConf.input_data_quality as 'Verified' | 'Partial' | 'Proxy')
       : hasProfile && data.gdp_usd > 0
         ? 'Verified'
@@ -804,12 +804,12 @@ export function buildReportModel(
     : null;
   const activeScenario = focusProj
     ? computeScenarioRow({
-        label: isAdapted ? `Active (+${activeCanopyPct}% / +${activeAlbedoPct}%)` : 'Baseline (0% / 0%)',
-        canopyPct: activeCanopyPct,
-        albedoPct: activeAlbedoPct,
-        baseProj: focusProj,
-        ...scenarioCommon,
-      })
+      label: isAdapted ? `Active (+${activeCanopyPct}% / +${activeAlbedoPct}%)` : 'Baseline (0% / 0%)',
+      canopyPct: activeCanopyPct,
+      albedoPct: activeAlbedoPct,
+      baseProj: focusProj,
+      ...scenarioCommon,
+    })
     : null;
   const partialScenario = focusProj
     ? computeScenarioRow({ label: `Partial (+${partC}% / +${partA}%)`, canopyPct: partC, albedoPct: partA, baseProj: focusProj, ...scenarioCommon })
@@ -843,9 +843,9 @@ export function buildReportModel(
   // Counterpart SSP projections (dual-scenario view)
   const comparisonProjections = options.comparisonData?.projections?.length
     ? [...options.comparisonData.projections]
-        .filter((p) => Number.isFinite(p.year))
-        .sort((a, b) => a.year - b.year)
-        .map(toRow)
+      .filter((p) => Number.isFinite(p.year))
+      .sort((a, b) => a.year - b.year)
+      .map(toRow)
     : [];
   const comparisonFocus =
     comparisonProjections.find((p) => p.year === focus.year) ??
@@ -855,14 +855,14 @@ export function buildReportModel(
   // Color scale domain synced to active adaptation cooling
   const rawDomain: [number, number] =
     options.colorScaleDomain &&
-    options.colorScaleDomain.length === 2 &&
-    Number.isFinite(options.colorScaleDomain[0]) &&
-    Number.isFinite(options.colorScaleDomain[1])
+      options.colorScaleDomain.length === 2 &&
+      Number.isFinite(options.colorScaleDomain[0]) &&
+      Number.isFinite(options.colorScaleDomain[1])
       ? options.colorScaleDomain
       : [
-          Number(((focus.peakTxx ?? 30) - 2.0).toFixed(1)),
-          Number((focus.peakTxx ?? 32).toFixed(1)),
-        ];
+        Number(((focus.peakTxx ?? 30) - 2.0).toFixed(1)),
+        Number((focus.peakTxx ?? 32).toFixed(1)),
+      ];
   const colorScaleDomain = shiftColorScaleDomain(rawDomain, activeScenario?.coolingC ?? 0);
   const legendStops = getLegendStops(colorScaleDomain);
 
@@ -876,7 +876,7 @@ export function buildReportModel(
 
   const lineage =
     data.metadata?.data_lineage === 'empirical_api' ||
-    data.metadata?.data_lineage === 'statistical_fallback'
+      data.metadata?.data_lineage === 'statistical_fallback'
       ? data.metadata.data_lineage
       : 'unknown';
 
@@ -894,17 +894,17 @@ export function buildReportModel(
   const headlineFindings =
     baselineScenario && activeScenario && maxFeasibleScenario
       ? buildHeadlineFindings({
-          cityName: shortCityName,
-          ssp: data.ssp,
-          year: focus.year,
-          base: baselineScenario,
-          active: activeScenario,
-          maxF: maxFeasibleScenario,
-          isAdapted,
-          wbtTier,
-          compFocus: comparisonFocus,
-          compSsp: options.comparisonData?.ssp ?? null,
-        })
+        cityName: shortCityName,
+        ssp: data.ssp,
+        year: focus.year,
+        base: baselineScenario,
+        active: activeScenario,
+        maxF: maxFeasibleScenario,
+        isAdapted,
+        wbtTier,
+        compFocus: comparisonFocus,
+        compSsp: options.comparisonData?.ssp ?? null,
+      })
       : [];
 
   return {
@@ -1024,7 +1024,7 @@ export const fmtCoord = (lat: number, lng: number): string => {
 };
 
 export function sourceLabel(source: string): string {
-  if (source.includes('cmip6_ensemble')) return 'CMIP6 2-model HighResMIP subset';
+  if (source.includes('cmip6_ensemble')) return '7-model CMIP6 HighResMIP ensemble';
   if (source.includes('ipcc_ar6')) return 'IPCC AR6 WG1 delta method';
   if (source.includes('extrapolation')) return 'IPCC AR6 decadal extrapolation';
   return 'Open-Meteo / ERA5';

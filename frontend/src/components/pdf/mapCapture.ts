@@ -1,6 +1,6 @@
 /**
  * components/pdf/mapCapture.ts — Dual zero-API-key light/physical cartographic
- * capture for the JMLR / UNEP academic PDF monograph.
+ * capture for the academic city climate risk PDF report.
  *
  * Uses 100% free, keyless OpenFreeMap vector styles (Cloudflare CDN):
  *   1. Figure 1 (Cover, NO H3 hexes): OpenFreeMap `liberty` — natural

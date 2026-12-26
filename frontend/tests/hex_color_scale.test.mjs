@@ -21,6 +21,8 @@ new Function('exports', 'module', 'require', transpiled)(hexMod.exports, hexMod,
 const {
   computeColorScaleDomain,
   shiftColorScaleDomain,
+  computeHexCoolingDeltaC,
+  getCoolingLegendStops,
   tempToRgba,
   tempToCssColor,
   getLegendStops,
@@ -86,15 +88,37 @@ test('scientific 4-stop thermal ramp matches teal-gold-coral-crimson anchors and
   }
 });
 
-test('Phase 2A locks legend cooling sync, warm-biome branch prose, and ErrorBoundary exits', () => {
+test('Adaptation map keeps baseline-locked TXx domain and supports per-hex WorldCover cooling + toggle', () => {
   const shifted = shiftColorScaleDomain([32.0, 36.0], 0.4);
   assert.deepEqual(shifted, [31.6, 35.6]);
   const shiftedStops = getLegendStops(shifted);
   assert.equal(shiftedStops[0].label, '31.6°');
   assert.equal(shiftedStops[4].label, '35.6°');
 
+  // Zero cooling at baseline
+  const denseBuilt = { built_pct: 85, tree_pct: 5, veg_pct: 5, bare_pct: 5, water_pct: 0 };
+  const parkCell = { built_pct: 5, tree_pct: 75, veg_pct: 15, bare_pct: 5, water_pct: 0 };
+  const openBare = { built_pct: 20, tree_pct: 5, veg_pct: 30, bare_pct: 45, water_pct: 0 };
+  assert.equal(computeHexCoolingDeltaC(denseBuilt, 0, 20, 30), 0);
+  // Cool roofs cool built-up cores more than forests
+  assert.ok(computeHexCoolingDeltaC(denseBuilt, 1.0, 0, 40) > computeHexCoolingDeltaC(parkCell, 1.0, 0, 40));
+  // Tree canopy cools open/bare ground more than already-forested parks
+  assert.ok(computeHexCoolingDeltaC(openBare, 1.0, 40, 0) > computeHexCoolingDeltaC(parkCell, 1.0, 40, 0));
+  // Offline fallback (null land-cover) returns uniform base cooling
+  assert.equal(computeHexCoolingDeltaC({ built_pct: null, tree_pct: null }, 0.75, 10, 20), 0.75);
+  // Cooling legend stops span 0.0° -> −max
+  const coolStops = getCoolingLegendStops(1.2);
+  assert.equal(coolStops.length, 5);
+  assert.equal(coolStops[0].label, '0.0°');
+  assert.equal(coolStops[4].label, '−1.2°');
+
   const mapSrc = fs.readFileSync(path.join(srcRoot, 'components/MapModule.tsx'), 'utf-8');
-  assert.ok(mapSrc.includes('const cooledTemps = h3Data.map'), 'colorScaleDomain must track active cooled hex temps');
+  assert.ok(mapSrc.includes('computeColorScaleDomain(baseTemps, backendDomain)'), 'Peak TXx ramp stays locked to unmitigated baseline');
+  assert.ok(mapSrc.includes("hexMapMode"), 'MapModule must expose Peak TXx | Cooling ΔT mode');
+
+  const canvasSrc = fs.readFileSync(path.join(srcRoot, 'components/map/MapCanvas.tsx'), 'utf-8');
+  assert.ok(canvasSrc.includes('max-w-[312px]'), 'Legend card widened to prevent ellipsis clipping');
+  assert.ok(canvasSrc.includes('Cooling ΔT'), 'Legend card exposes Cooling ΔT toggle');
 
   const cmpSrc = fs.readFileSync(path.join(srcRoot, 'components/dashboard/CompareTable.tsx'), 'utf-8');
   assert.ok(cmpSrc.includes("isWarmBiome ? 'acute-shock' : 'temperate acute-shock'"));

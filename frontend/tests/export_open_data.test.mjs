@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { cellToBoundary, getResolution } from 'h3-js';
+import ts from 'typescript';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -11,38 +12,21 @@ const __dirname = path.dirname(__filename);
 const exportSrcPath = path.resolve(__dirname, '../src/lib/exportOpenData.ts');
 const exportSrc = fs.readFileSync(exportSrcPath, 'utf-8');
 
-// Load pure formatters from exportOpenData.ts for node:test execution without needing tsx
-const jsBody = exportSrc
-  .replace(/import\s+[\s\S]*?from\s+'h3-js';\n/, '')
-  .replace(/import\s+type[\s\S]*?;\n/, '')
-  .replace(/export\s+interface\s+ExportOpenDataPayload\s*\{[\s\S]*?\n\}\n/, '')
-  .replace(/export\s+function\s+sanitizeFilenameSlug\s*\(name:\s*string\):\s*string\s*\{/, 'function sanitizeFilenameSlug(name) {')
-  .replace(/export\s+function\s+buildExportFilename\([\s\S]*?\):\s*string\s*\{/, 'function buildExportFilename(city, year, ssp, ext, disambig) {')
-  .replace(/function\s+escapeCsvCell\(value:\s*unknown\):\s*string\s*\{/, 'function escapeCsvCell(value) {')
-  .replace(/function\s+closeRingIfNeeded\(ring:\s*number\[\]\[\]\):\s*number\[\]\[\]\s*\{/, 'function closeRingIfNeeded(ring) {')
-  .replace(/export\s+function\s+buildExportJson\(payload:\s*ExportOpenDataPayload\):\s*string\s*\{/, 'function buildExportJson(payload) {')
-  .replace(/function\s+resolveH3Resolution\(hexId:\s*string\):\s*number\s*\{/, 'function resolveH3Resolution(hexId) {')
-  .replace(/function\s+resolveKoppenCode\([\s\S]*?\):\s*string\s*\|\s*null\s*\{/, 'function resolveKoppenCode(ci, ciSnake) {')
-  .replace(/export\s+function\s+buildExportCsv\(payload:\s*ExportOpenDataPayload\):\s*string\s*\{/, 'function buildExportCsv(payload) {')
-  .replace(/const metricEntries:\s*Array<\[string,\s*number\s*\|\s*null,\s*string,\s*string\]>\s*=/, 'const metricEntries =')
-  .replace(/const rows:\s*string\[\]\s*=/, 'const rows =')
-  .replace(/export\s+function\s+buildExportGeoJson\(payload:\s*ExportOpenDataPayload\):\s*string\s*\{/, 'function buildExportGeoJson(payload) {')
-  .replace(/const EXPORT_LICENSE_LABEL =/, 'const EXPORT_LICENSE_LABEL =')
-  .replace(/type:\s*'Feature'\s+as\s+const,/g, "type: 'Feature',")
-  .replace(/type:\s*'Polygon'\s+as\s+const,/g, "type: 'Polygon',")
-  .replace(/export\s+function\s+triggerFileDownload[\s\S]*/, '');
-
+const transpiled = ts.transpileModule(exportSrc, {
+  compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
+}).outputText;
+const mod = { exports: {} };
+new Function('exports', 'module', 'require', transpiled)(mod.exports, mod, (id) => {
+  if (id === 'h3-js') return { cellToBoundary, getResolution };
+  throw new Error(`Unexpected import ${id}`);
+});
 const {
   sanitizeFilenameSlug,
   buildExportFilename,
   buildExportJson,
   buildExportCsv,
   buildExportGeoJson,
-} = new Function(
-  'cellToBoundary',
-  'getResolution',
-  `${jsBody}\nreturn { sanitizeFilenameSlug, buildExportFilename, buildExportJson, buildExportCsv, buildExportGeoJson };`,
-)(cellToBoundary, getResolution);
+} = mod.exports;
 
 const SAMPLE_PAYLOAD = {
   city: 'New Delhi, India',
@@ -86,26 +70,46 @@ test('filename builders produce deterministic clean slugs', () => {
 const EXPECTED_LICENSE =
   'MIT (code) / Non-Commercial Research Only (upstream WHO GHO CC BY-NC-SA 3.0 IGO & Open-Meteo free tier; see DATA_LICENSE.md & /terms)';
 
-test('buildExportJson outputs open schema and attribution metadata', () => {
+test('buildExportJson outputs open schema, 7-model attribution, and &albedo= share link', () => {
   const parsed = JSON.parse(buildExportJson(SAMPLE_PAYLOAD));
   assert.equal(parsed.schema, 'openplanet-climate-export/v1');
   assert.equal(parsed.license, EXPECTED_LICENSE);
   assert.equal(parsed.coordinate_reference_system, 'WGS84 (EPSG:4326)');
   assert.equal(parsed.location.city, 'New Delhi, India');
+  assert.match(parsed.attribution, /7-model CMIP6 HighResMIP/);
+  assert.match(parsed.share_url, /&albedo=20/);
+  assert.equal(parsed.parameters.adaptation.albedo_pct, 20);
   assert.equal(parsed.hexCells.length, 2);
   assert.equal(parsed.hexCells[0].hex_id, '88194e6d6bfffff');
 });
 
-test('buildExportCsv produces strictly rectangular RFC 4180 CSV rows', () => {
-  const csv = buildExportCsv(SAMPLE_PAYLOAD);
+test('buildExportCsv produces strictly rectangular RFC 4180 CSV rows with P10-P90 & no NaN/null leaks', () => {
+  const payload = {
+    ...SAMPLE_PAYLOAD,
+    city: 'Ahmedabad, India',
+    metrics: {
+      ...SAMPLE_PAYLOAD.metrics,
+      deaths_low: 1850,
+      deaths_high: 2450,
+      econ_loss_low: 3750000000,
+      econ_loss_high: 4510000000,
+      txx_low: 43.1,
+      txx_high: 45.6,
+    },
+  };
+  const csv = buildExportCsv(payload);
   const lines = csv.trim().split('\n');
-  assert.equal(lines.length, 1 + 1 + 5 + 2); // header + metadata + 5 summary metrics + 2 hex cells
+  assert.equal(lines.length, 1 + 1 + 11 + 2); // header + metadata + 11 summary/P10-P90 metrics + 2 hex cells
   assert.match(lines[0], /^record_type,city,lat,lng,year,ssp,koppen_code/);
-  assert.ok(lines[1].startsWith('metadata,"New Delhi, India",28.613900,77.209000,2050,SSP2-4.5,BSh,15,20,,export_metadata,'));
-  assert.ok(lines[1].includes('Non-Commercial Research Only (upstream WHO GHO CC BY-NC-SA 3.0 IGO & Open-Meteo free tier'));
-  assert.ok(lines[1].includes('sources=Copernicus ERA5, CMIP6 WCRP, WHO GHO, GHS-UCDB R2024A, Uber H3, OpenStreetMap ODbL'));
-  assert.match(lines[2], /^summary,"New Delhi, India",28\.613900,77\.209000,2050,SSP2-4\.5,BSh,15,20,,peak_txx_c,44\.2,degC,/);
-  assert.match(lines[lines.length - 1], /^hex_cell,"New Delhi, India".*893da104b03ffff,hex_peak_txx_c,43\.7,degC,risk_weight=0\.74/);
+  assert.ok(lines[1].startsWith('metadata,"Ahmedabad, India",28.613900,77.209000,2050,SSP2-4.5,BSh,15,20,,export_metadata,'));
+  assert.ok(lines[1].includes('share_url=https://openplanetrisk.com/dashboard?'));
+  assert.ok(lines[1].includes('albedo=20'));
+  assert.ok(lines[1].includes('7-model CMIP6 HighResMIP'));
+  assert.ok(!/\bNaN\b|\bundefined\b/.test(csv));
+  assert.match(lines[2], /^summary,"Ahmedabad, India",28\.613900,77\.209000,2050,SSP2-4\.5,BSh,15,20,,peak_txx_c,44\.2,degC,/);
+  assert.match(csv, /deaths_p10,1850,deaths\/yr/);
+  assert.match(csv, /econ_loss_p90_usd,4510000000,USD\/yr/);
+  assert.match(lines[lines.length - 1], /^hex_cell,"Ahmedabad, India".*893da104b03ffff,hex_peak_txx_c,43\.7,degC,risk_weight=0\.74/);
 });
 
 test('buildExportGeoJson outputs valid RFC 7946 closed Polygon rings from H3 indices', () => {

@@ -73,6 +73,7 @@ interface LeftPanelProps {
   ssp: string;
   setSsp: (v: string) => void;
   handleInitialize: () => void;
+  onCancelLoading?: () => void;
   isLoading: boolean;
   isInitialized: boolean;
   canGenerate: boolean;
@@ -163,7 +164,7 @@ const REGION_CHIPS: ReadonlyArray<{ id: RegionFilter; label: string }> = [
 export const LeftPanel = React.memo(function LeftPanel({
   selectedCity, searchQuery, setSearchQuery, suggestions, setSuggestions, setSelectedCity,
   koppenFilter = 'ALL', setKoppenFilter, regionFilter = 'GLOBAL', setRegionFilter,
-  year, setYear, ssp, setSsp, handleInitialize, isLoading, isInitialized, canGenerate,
+  year, setYear, ssp, setSsp, handleInitialize, onCancelLoading, isLoading, isInitialized, canGenerate,
   canopy, coolRoof, handleMitigationChange, isSimulating, isSearchingRemote, climateIntelligence, urbanProfile,
 }: LeftPanelProps) {
   const { primaryData } = useClimateData();
@@ -257,8 +258,8 @@ export const LeftPanel = React.memo(function LeftPanel({
             aria-expanded={filtersOpen}
             aria-controls="left-filters-drawer"
             className={`inline-flex items-center gap-1.5 px-2 py-1 rounded border font-sans text-[11px] font-medium transition-colors ${filtersOpen || hasActiveFilter
-                ? 'border-white/[0.25] bg-[#19212D] text-[#F3F6FA]'
-                : 'border-white/[0.10] bg-[#131922] text-[#9AA5B4] hover:text-[#F3F6FA] hover:border-white/[0.18]'
+              ? 'border-white/[0.25] bg-[#19212D] text-[#F3F6FA]'
+              : 'border-white/[0.10] bg-[#131922] text-[#9AA5B4] hover:text-[#F3F6FA] hover:border-white/[0.18]'
               }`}
           >
             <SlidersHorizontal size={11} />
@@ -312,8 +313,8 @@ export const LeftPanel = React.memo(function LeftPanel({
                   type="button"
                   onClick={() => setKoppenFilter(c.id)}
                   className={`px-2 py-1 rounded text-[11px] font-sans font-medium border transition-colors ${koppenFilter === c.id
-                      ? 'bg-[#F8FAFC] text-[#07090D] border-[#F8FAFC]'
-                      : 'bg-[#131922] text-[#9AA5B4] border-white/[0.08] hover:text-[#F3F6FA]'
+                    ? 'bg-[#F8FAFC] text-[#07090D] border-[#F8FAFC]'
+                    : 'bg-[#131922] text-[#9AA5B4] border-white/[0.08] hover:text-[#F3F6FA]'
                     }`}
                 >
                   {c.label}
@@ -331,8 +332,8 @@ export const LeftPanel = React.memo(function LeftPanel({
                   type="button"
                   onClick={() => setRegionFilter(r.id)}
                   className={`px-2 py-1 rounded text-[11px] font-sans font-medium border transition-colors ${regionFilter === r.id
-                      ? 'bg-[#F8FAFC] text-[#07090D] border-[#F8FAFC]'
-                      : 'bg-[#131922] text-[#9AA5B4] border-white/[0.08] hover:text-[#F3F6FA]'
+                    ? 'bg-[#F8FAFC] text-[#07090D] border-[#F8FAFC]'
+                    : 'bg-[#131922] text-[#9AA5B4] border-white/[0.08] hover:text-[#F3F6FA]'
                     }`}
                 >
                   {r.label}
@@ -478,8 +479,8 @@ export const LeftPanel = React.memo(function LeftPanel({
                         onMouseEnter={() => setHighlightedIndex(idx)}
                         onClick={() => selectCity(city)}
                         className={`flex items-center justify-between gap-2 px-3 py-2 cursor-pointer border-b border-[#1f2630] last:border-0 transition-colors duration-100 ${isHighlighted
-                            ? 'bg-[#1a212c] text-[#eef2f6]'
-                            : 'text-slate-200 hover:bg-[#141922]'
+                          ? 'bg-[#1a212c] text-[#eef2f6]'
+                          : 'text-slate-200 hover:bg-[#141922]'
                           }`}
                       >
                         <div className="flex items-center gap-2 min-w-0 flex-1">
@@ -584,24 +585,36 @@ export const LeftPanel = React.memo(function LeftPanel({
           </div>
 
           {/* GENERATE BUTTON */}
-          <button
-            onClick={handleInitialize}
-            disabled={!canGenerate || isLoading}
-            className="mt-3.5 relative w-full py-2 px-4 rounded-[4px] bg-[#F8FAFC] hover:bg-white text-[#07090D] text-[13px] font-sans font-semibold transition-colors duration-150 disabled:opacity-30 disabled:cursor-not-allowed"
-            style={{ minHeight: '36px', touchAction: 'manipulation' }}
-          >
-            {isLoading ? (
-              <span className="flex items-center justify-center gap-2">
-                <div className="w-3.5 h-3.5 border border-[#090b0f]/30 border-t-[#090b0f] rounded-full animate-spin" />
-                Analyzing...
-              </span>
-            ) : (
-              <span className="flex items-center justify-center gap-1.5">
-                Run projection
-                <span aria-hidden="true">→</span>
-              </span>
+          <div className="mt-3.5 flex items-center gap-2">
+            <button
+              onClick={handleInitialize}
+              disabled={!canGenerate || isLoading}
+              className="relative flex-1 py-2 px-4 rounded-[4px] bg-[#F8FAFC] hover:bg-white text-[#07090D] text-[13px] font-sans font-semibold transition-colors duration-150 disabled:opacity-30 disabled:cursor-not-allowed"
+              style={{ minHeight: '36px', touchAction: 'manipulation' }}
+            >
+              {isLoading ? (
+                <span className="flex items-center justify-center gap-2">
+                  <div className="w-3.5 h-3.5 border border-[#090b0f]/30 border-t-[#090b0f] rounded-full animate-spin" />
+                  Analyzing...
+                </span>
+              ) : (
+                <span className="flex items-center justify-center gap-1.5">
+                  Run projection
+                  <span aria-hidden="true">→</span>
+                </span>
+              )}
+            </button>
+            {isLoading && onCancelLoading && (
+              <button
+                type="button"
+                onClick={onCancelLoading}
+                className="shrink-0 px-3 rounded-[4px] border border-white/[0.14] bg-white/[0.04] hover:bg-white/[0.09] text-[12px] font-sans font-medium text-slate-200 hover:text-white transition-colors cursor-pointer"
+                style={{ minHeight: '36px', touchAction: 'manipulation' }}
+              >
+                Cancel
+              </button>
             )}
-          </button>
+          </div>
 
           {/* Warning when city is unselected or coordinates missing */}
           {!canGenerate && searchQuery.trim().length >= 2 && !selectedCity && !isLoading && (
@@ -685,8 +698,8 @@ export const LeftPanel = React.memo(function LeftPanel({
                       }}
                       title={`${preset.label} (${preset.sub})`}
                       className={`px-1.5 py-1 rounded-[3px] text-[10px] font-sans font-medium leading-tight border transition-colors ${active
-                          ? 'border-white/[0.26] bg-white/[0.09] text-[#F3F6FA]'
-                          : 'border-white/[0.08] bg-[#0D1117] text-[#9AA5B4] hover:text-[#F3F6FA] hover:border-white/[0.16]'
+                        ? 'border-white/[0.26] bg-white/[0.09] text-[#F3F6FA]'
+                        : 'border-white/[0.08] bg-[#0D1117] text-[#9AA5B4] hover:text-[#F3F6FA] hover:border-white/[0.16]'
                         }`}
                     >
                       <span className="block truncate">{preset.label}</span>
@@ -830,10 +843,11 @@ const LineageBadge = ({ metadata }: { metadata: { data_lineage: 'empirical_api' 
 };
 
 /* ─── RIGHT PANEL ─── */
-export const RightPanel = React.memo(function RightPanel({ isInitialized, isLoading = false, selectedCity, year, isSimulating, mitigatedData, openAudit, lossLabel, confidence, climateIntelligence }: {
+export const RightPanel = React.memo(function RightPanel({ isInitialized, isLoading = false, selectedCity, pendingCityName, year, isSimulating, mitigatedData, openAudit, lossLabel, confidence, climateIntelligence }: {
   isInitialized: boolean;
   isLoading?: boolean;
   selectedCity?: PanelSelectedCity | null;
+  pendingCityName?: string | null;
   year: number;
   isSimulating: boolean;
   mitigatedData: MitigatedData | null;
@@ -916,15 +930,17 @@ export const RightPanel = React.memo(function RightPanel({ isInitialized, isLoad
             {confBadge.text}
           </span>
         )}
-        {showLoading && isInitialized && (
-          <div className="flex items-center gap-1.5">
-            <span className="text-[11px] font-sans text-[#8b95a5] animate-pulse">Computing...</span>
-            <div className="w-3 h-3 border border-white/25 border-t-white/60 rounded-full animate-spin" />
+        {showLoading && (
+          <div className="flex items-center gap-1.5 min-w-0">
+            <span className="text-[11px] font-sans text-[#8b95a5] truncate max-w-[140px]">
+              Loading {pendingCityName || selectedCity?.name || 'city'}…
+            </span>
+            <div className="w-3 h-3 border border-white/25 border-t-[#5EEAD4] rounded-full animate-spin shrink-0" />
           </div>
         )}
       </div>
 
-      {!isInitialized ? (
+      {!isInitialized && !showLoading ? (
         <div className="flex-grow flex flex-col items-center justify-center gap-3 px-6 py-8 lg:py-0">
           <div className="w-8 h-8 rounded-full border border-[#1f2630] flex items-center justify-center">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#8b95a5" strokeWidth="1.5">
@@ -932,6 +948,28 @@ export const RightPanel = React.memo(function RightPanel({ isInitialized, isLoad
             </svg>
           </div>
           <p className="text-xs font-sans text-[#8b95a5] text-center">Select a location to begin</p>
+        </div>
+      ) : !isInitialized && showLoading ? (
+        <div
+          aria-live="polite"
+          aria-busy="true"
+          className="grid grid-cols-1 divide-y divide-[#1f2630] sm:grid-cols-2 sm:divide-y-0 lg:flex lg:flex-1 lg:min-h-0 lg:flex-col lg:justify-between lg:divide-y lg:divide-[#1f2630] pt-0.5"
+        >
+          {['Attributable Deaths', 'Economic Impact', 'Heatwave Days', 'Peak TXx'].map((lbl, idx) => (
+            <div
+              key={lbl}
+              className={`px-4 py-3 lg:py-2.5 lg:flex-1 lg:min-h-0 flex flex-col justify-center ${
+                idx < 2 ? 'sm:border-b' : ''
+              } ${idx % 2 === 0 ? 'sm:border-r lg:border-r-0' : ''} lg:border-b-0 border-[#1f2630]`}
+            >
+              <span className="text-[11px] font-sans font-medium text-[#8b95a5]">{lbl}</span>
+              <div className="mt-1.5 space-y-1.5">
+                <div className="h-7 w-24 bg-white/[0.07] animate-pulse rounded" />
+                <div className="h-3 w-32 bg-white/[0.04] animate-pulse rounded" />
+                <div className="h-2.5 w-28 bg-white/[0.03] animate-pulse rounded" />
+              </div>
+            </div>
+          ))}
         </div>
       ) : (
         <div

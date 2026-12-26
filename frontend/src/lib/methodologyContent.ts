@@ -36,11 +36,11 @@ export const MODEL_PARAMETERS = [
 ] as const;
 
 export const BACKTESTS = [
-  { event: 'Andhra Pradesh, India', year: '2015', duration: '12 days', observed: '4,620', unsat: '5,075', unsatErr: 9.8, prod: '3,533', prodErr: -23.5, sciV2: '3,075', sciV2Err: -33.4 },
-  { event: 'England, United Kingdom', year: '2022', duration: '5 days', observed: '3,271', unsat: '2,725', unsatErr: -16.7, prod: '1,788', prodErr: -45.3, sciV2: '1,701', sciV2Err: -48.0 },
-  { event: 'Moscow, Russia', year: '2010', duration: '44 days', observed: '11,300', unsat: '8,104', unsatErr: -28.3, prod: '5,105', prodErr: -54.8, sciV2: '5,275', sciV2Err: -53.3 },
-  { event: 'Paris, France', year: '2003', duration: '9 days', observed: '4,500', unsat: '1,196', unsatErr: -73.4, prod: '680', prodErr: -84.9, sciV2: '676', sciV2Err: -85.0 },
-  { event: 'Chicago, United States', year: '1995', duration: '5 days', observed: '739', unsat: '184', unsatErr: -75.1, prod: '126', prodErr: -82.9, sciV2: '124', sciV2Err: -83.2 },
+  { event: 'Andhra Pradesh, India', year: '2015', duration: '12 days', observed: '4,620', unsat: '5,075', unsatErr: 9.8, prod: '4,416', prodErr: -4.4, sciV2: '3,534', sciV2Err: -23.5 },
+  { event: 'England, United Kingdom', year: '2022', duration: '5 days', observed: '3,271', unsat: '2,725', unsatErr: -16.7, prod: '2,591', prodErr: -20.8, sciV2: '1,789', sciV2Err: -45.3 },
+  { event: 'Moscow, Russia', year: '2010', duration: '44 days', observed: '11,300', unsat: '8,104', unsatErr: -28.3, prod: '8,374', prodErr: -25.9, sciV2: '5,105', sciV2Err: -54.8 },
+  { event: 'Paris, France', year: '2003', duration: '9 days', observed: '4,500', unsat: '1,196', unsatErr: -73.4, prod: '1,123', prodErr: -75.0, sciV2: '681', sciV2Err: -84.9 },
+  { event: 'Chicago, United States', year: '1995', duration: '5 days', observed: '739', unsat: '184', unsatErr: -75.1, prod: '181', prodErr: -75.5, sciV2: '127', sciV2Err: -82.8 },
 ] as const;
 
 export interface WbtTierRow {
@@ -73,7 +73,7 @@ export const CANONICAL_METHODOLOGY_SECTIONS: ReadonlyArray<CanonicalMethodologyS
     title: 'Climate Data Sources & ERA5 / CMIP6 Baseline',
     paragraphs: [
       'Analytical temperature baselines, P95 heatwave thresholds, and annual means anchor to the Copernicus C3S ERA5 reanalysis (2011–2020 window, 0.25° grid via Open-Meteo). Historical Climate Record cards separately summarize three observed decades (1995–2024).',
-      'Future projections for SSP2-4.5 and SSP5-8.5 use a paired CMIP6 HighResMIP 2-model subset (MRI-AGCM3-2-S and MPI-ESM1-2-XR). Because HighResMIP runs near SSP5-8.5 forcing, SSP2-4.5 deltas are pattern-scaled relative to 2011–2020 by the global warming ratio ΔT_SSP / ΔT_SSP5-8.5. This 2-model subset represents Moderate ensemble spread—not a full multi-model distribution.',
+      'Future projections for SSP2-4.5 and SSP5-8.5 use the full 7-model CMIP6 HighResMIP ensemble (CMCC-CM2-VHR4, FGOALS-f3-H, HiRAM-SIT-HR, MRI-AGCM3-2-S, EC-Earth3P-HR, MPI-ESM1-2-XR, NICAM16-8S; quorum ≥5/7 active models). Headline values use the ensemble median (P50) with true inter-model P10–P90 spread propagated through mortality and economic equations. Because HighResMIP runs near SSP5-8.5 forcing, SSP2-4.5 deltas are pattern-scaled relative to 2011–2020 by ΔT_SSP / ΔT_SSP5-8.5.',
       'Urban morphology, population, and built-area fractions come from EC JRC GHS-UCDB R2024A (11,117 verified urban centres). Baseline water stress and flood exposure come from WRI Aqueduct 4.0. Missing Aqueduct coverage is flagged honestly as "unknown" (never imputed as 1.5/5).',
     ],
     equation: 'ΔT_SSP(y) = ΔT_HighResMIP(y) × (ΔT_global,SSP / ΔT_global,SSP5-8.5)',
@@ -84,9 +84,9 @@ export const CANONICAL_METHODOLOGY_SECTIONS: ReadonlyArray<CanonicalMethodologyS
     paragraphs: [
       'OpenPlanet uses a reduced-form acute heatwave approximation (>P95 days, LOOCV-calibrated unsaturated ΔT and AF cap 0.65 across 20 all-cause historical heatwaves) parameterized from Gasparrini et al. (2017, Lancet Planetary Health)—not a full DLNM epidemiological reproduction. Restricting exposure to >P95 days yields a conservative acute-heatwave subset rather than all-summer heat mortality.',
       'Composite vulnerability V combines AC/wealth, age structure (real socio_vault.json pct_over65 when available, explicitly flagged fallback_estimated otherwise), and physicians/1k as a geometric mean, multiplied by climate-regime acclimatization (0.85–1.15×) and HDI capacity modulation (clamp(1.25 − 0.45·HDI, 0.80, 1.25)).',
-      'Assumed ±15% mortality screening bands are flat planning ranges—not statistically derived confidence intervals. Unrounded engine floats compute headline figures; intermediate table cells are rounded for readability.',
+      'Uncertainty bands propagate the CMIP6 7-model HighResMIP P10–P90 inter-model climate forcing through the same mortality equation; structural epidemiological parameter uncertainty remains distinct from climate-model spread. Unrounded engine floats compute headline figures; intermediate table cells are rounded for readability.',
     ],
-    equation: 'D = Pop × (DR/1000) × (HW/365) × min((e^(0.0801·6(1−e^(−ΔT/6)))−1)/RR, 0.35) × V',
+    equation: 'D = Pop × (DR/1000) × (HW/365) × min((e^(0.0801·ΔT)−1)/RR, 0.65) × V',
   },
   {
     num: '03',
@@ -94,7 +94,7 @@ export const CANONICAL_METHODOLOGY_SECTIONS: ReadonlyArray<CanonicalMethodologyS
     paragraphs: [
       'Direct damages combine a reduced-form Burke et al. (2018) macroeconomic proxy (optimum T* = 13°C, applied to non-heatwave days when T_mean > 13°C) with acute shaded-WBGT labor productivity losses (Dunne et al. 2013: WBGT_shade = 0.7·Tw + 0.3·Ta; Kjellstrom et al. 2018 / Parsons et al. 2021 cumulative normal erf curves for Heavy 400W, Moderate 300W, and Light 200W sectors).',
       'Both channels are combined via the anti-double-counting blend L = max(L_macro, L_acute) + 0.35·min(L_macro, L_acute), where w = 0.35 is a calibrated assumption. Cool/high-altitude cities (Tx5d < 26°C) apply a bounded P95 anomaly disruption floor. Total City-Allocated GDP derives from GHS-UCDB R2024A Kummu 2020 PPP × (wb_nom_gdp_usd / wb_ppp_2020_2017int); GDP per capita divides that total by pop_2025.',
-      'Economic totals capture direct labor productivity and reduced-form macro drag only—excluding insured infrastructure damage, supply-chain cascades, and public healthcare outlays. Assumed ±8% bands are distinct from CMIP6 2-model climate spread.',
+      'Economic totals capture direct labor productivity and reduced-form macro drag only—excluding insured infrastructure damage, supply-chain cascades, and public healthcare outlays. Reported low–high bands reflect propagated CMIP6 7-model HighResMIP P10–P90 climate spread; structural economic parameter uncertainty remains separate.',
     ],
     equation: 'L = max(L_macro, L_acute) + 0.35 × min(L_macro, L_acute)',
   },
@@ -111,7 +111,7 @@ export const CANONICAL_METHODOLOGY_SECTIONS: ReadonlyArray<CanonicalMethodologyS
     num: '05',
     title: 'Urban Heat Island, H3 Spatial Decay & Adaptation Physics',
     paragraphs: [
-      'Intra-city heat gradients map onto adaptive Uber H3 hexagonal grids (r7/r8/r9 scaled by urban footprint) clipped to OpenStreetMap administrative boundaries with coastal land-masking. Surface UHI intensity represents morphological/satellite surface delta (Oke 1973, 1982)—not 2 m weather-station air temperature delta—and is a city-scale modelled gradient, not street-level LST.',
+      'Intra-city heat gradients map onto adaptive Uber H3 hexagonal grids (r7/r8/r9 scaled by urban footprint) clipped to OpenStreetMap administrative boundaries and masked strictly against ESA WorldCover 10 m 2021 v200 permanent water (Class 80 rivers/lakes/coasts and Class 0 ocean). Modelled UHI weights reflect real built-up vs. tree/park/bare land-cover fractions, 1-ring urban-fabric smoothing, water-edge cooling, and DEM elevation lapse rate—not direct satellite LST.',
       'Adaptation cooling sliders (tree canopy per Bowler et al. 2010; reflective cool roofs per Santamouris 2015) apply biome-gated dry-bulb cooling directly to temperature inputs (TXx, Tx5d, T_mean, HW_days) and humidity-dampened cooling to wet-bulb, then re-evaluate Gasparrini mortality and Burke/WBGT economics. Sliders respect city open-land and paintable-roof caps; 30-year ROI defaults to 0% discount rate (undiscounted nominal) with 3% (19.60×) and 5% (15.37×) PV toggles.',
     ],
   },
@@ -143,8 +143,8 @@ export const UPSTREAM_DATASETS: ReadonlyArray<UpstreamDatasetRow> = [
   },
   {
     dataset: 'Open-Meteo Weather & Climate API',
-    version: 'CMIP6 HighResMIP (MRI-AGCM3-2-S, MPI-ESM1-2-XR)',
-    scope: '2-model bias-corrected 2030/2040/2050',
+    version: 'CMIP6 HighResMIP (7 GCMs, ≥5/7 quorum)',
+    scope: '7-model P50 median & P10–P90 spread (2030–2050)',
     url: 'https://open-meteo.com/en/docs/climate-api',
     license: 'Non-Commercial Free Tier (CC BY 4.0 data)',
   },

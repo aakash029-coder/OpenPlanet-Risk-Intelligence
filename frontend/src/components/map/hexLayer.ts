@@ -19,6 +19,7 @@ export type H3Datum = {
   risk: number;
   temp_c: number;
   uhi_delta?: number;
+  cooling_delta_c?: number;
   built_pct?: number | null;
   tree_pct?: number | null;
   veg_pct?: number | null;
@@ -29,6 +30,8 @@ export type H3Datum = {
   lc_source?: string | null;
   local_uhi_delta_c?: number | null;
 };
+
+export type HexMapMode = 'txx' | 'cooling';
 
 type Rgb = [number, number, number];
 
@@ -41,6 +44,16 @@ export const THERMAL_STOPS: ReadonlyArray<{ t: number; hex: string; rgb: Rgb }> 
 
 export const THERMAL_GRADIENT_CSS =
   'linear-gradient(90deg, #2DD4BF 0%, #FACC15 35%, #FB7185 70%, #E11D48 100%)';
+
+export const COOLING_STOPS: ReadonlyArray<{ t: number; hex: string; rgb: Rgb }> = [
+  { t: 0.0, hex: '#1E293B', rgb: [30, 41, 59] },    // Minimal cooling
+  { t: 0.35, hex: '#38BDF8', rgb: [56, 189, 248] }, // Light cool blue
+  { t: 0.7, hex: '#2DD4BF', rgb: [45, 212, 191] },  // Teal
+  { t: 1.0, hex: '#10B981', rgb: [16, 185, 129] },  // Emerald peak cooling
+];
+
+export const COOLING_GRADIENT_CSS =
+  'linear-gradient(90deg, #1E293B 0%, #38BDF8 35%, #2DD4BF 70%, #10B981 100%)';
 
 const MIN_SPAN_C = 1.5;
 
@@ -160,9 +173,77 @@ export function getLegendStops(
   return stops;
 }
 
+export function coolingToCssColor(deltaC: number, maxDeltaC: number): string {
+  const cap = Math.max(0.2, maxDeltaC);
+  const rel = Number.isFinite(deltaC) ? Math.max(0, Math.min(1, deltaC / cap)) : 0;
+  let rgb: Rgb = COOLING_STOPS[0].rgb;
+  for (let i = 1; i < COOLING_STOPS.length; i++) {
+    const prev = COOLING_STOPS[i - 1];
+    const curr = COOLING_STOPS[i];
+    if (rel <= curr.t) {
+      rgb = lerpRgb(prev.rgb, curr.rgb, (rel - prev.t) / (curr.t - prev.t));
+      break;
+    }
+  }
+  return `rgb(${rgb[0]}, ${rgb[1]}, ${rgb[2]})`;
+}
+
+export function getCoolingLegendStops(
+  maxDeltaC: number,
+): Array<{ delta: number; label: string; color: string }> {
+  const cap = Math.max(0.2, maxDeltaC);
+  const stops: Array<{ delta: number; label: string; color: string }> = [];
+  for (let i = 0; i < 5; i++) {
+    const val = (cap * i) / 4;
+    stops.push({
+      delta: Number(val.toFixed(2)),
+      label: i === 0 ? '0.0°' : `−${val.toFixed(1)}°`,
+      color: coolingToCssColor(val, cap),
+    });
+  }
+  return stops;
+}
+
+/**
+ * Weight city-scale dry-bulb cooling (°C) across each H3 cell using real ESA
+ * WorldCover 10 m fractions when available:
+ *   - Cool-roof albedo cooling concentrates on built-up surfaces (Class 50)
+ *   - Tree canopy cooling concentrates on open/bare/sparse/low-veg ground
+ * Returns exact 0 when baseCoolingC <= 0; falls back to uniform cooling if
+ * satellite land-cover % is absent (offline fallback).
+ */
+export function computeHexCoolingDeltaC(
+  entry: Pick<HexGeometryEntry, 'built_pct' | 'tree_pct' | 'veg_pct' | 'bare_pct' | 'water_pct'>,
+  baseCoolingC: number,
+  canopyPct = 0,
+  albedoPct = 0,
+): number {
+  if (!Number.isFinite(baseCoolingC) || baseCoolingC <= 0) return 0;
+  if (typeof entry.built_pct !== 'number' || typeof entry.tree_pct !== 'number') {
+    return baseCoolingC;
+  }
+  const built = Math.max(0, Math.min(1, entry.built_pct / 100));
+  const tree = Math.max(0, Math.min(1, entry.tree_pct / 100));
+  const veg = Math.max(0, Math.min(1, (entry.veg_pct ?? 0) / 100));
+  const bare = Math.max(0, Math.min(1, (entry.bare_pct ?? 0) / 100));
+  const water = Math.max(0, Math.min(1, (entry.water_pct ?? 0) / 100));
+
+  const totalAction = Math.max(0, canopyPct) + Math.max(0, albedoPct);
+  const albedoShare = totalAction > 0 ? Math.max(0, albedoPct) / totalAction : 0.5;
+  const canopyShare = 1 - albedoShare;
+
+  const albedoFactor = 0.25 + 1.15 * built;
+  const canopyOpportunity = Math.max(0.05, 1 - tree - water * 0.8);
+  const canopyFactor = 0.25 + 1.05 * (canopyOpportunity * (0.55 + 0.45 * (veg + bare)));
+
+  const combined = Math.max(0.15, Math.min(1.65, albedoShare * albedoFactor + canopyShare * canopyFactor));
+  return Number((baseCoolingC * combined).toFixed(3));
+}
+
 export interface HexFeatureProperties {
   h3: string;
   temp_c: number;
+  cooling_delta_c: number;
   fillColor: string;
   built_pct?: number | null;
   tree_pct?: number | null;
@@ -268,16 +349,39 @@ export function recolorHexGeoJson(
   entries: HexGeometryEntry[],
   domain: [number, number],
   coolingOffsetC = 0,
+  options?: {
+    mode?: HexMapMode;
+    canopyPct?: number;
+    albedoPct?: number;
+    coolingMaxC?: number;
+  },
 ): HexGeoJsonCollection {
   const cool = Number.isFinite(coolingOffsetC) && coolingOffsetC > 0 ? coolingOffsetC : 0;
-  const features: HexGeoJsonFeature[] = entries.map((entry) => {
-    const effTemp = Math.max(-50, entry.baseTempC - cool);
+  const mode: HexMapMode = cool > 0 && options?.mode === 'cooling' ? 'cooling' : 'txx';
+  const canopyPct = options?.canopyPct ?? 0;
+  const albedoPct = options?.albedoPct ?? 0;
+
+  const deltas = entries.map((entry) =>
+    cool > 0 ? computeHexCoolingDeltaC(entry, cool, canopyPct, albedoPct) : 0,
+  );
+  const maxLocalDelta =
+    options?.coolingMaxC && options.coolingMaxC > 0
+      ? options.coolingMaxC
+      : Math.max(0.2, ...deltas);
+
+  const features: HexGeoJsonFeature[] = entries.map((entry, idx) => {
+    const localCool = deltas[idx];
+    const effTemp = Math.max(-50, entry.baseTempC - localCool);
     return {
       type: 'Feature',
       properties: {
         h3: entry.h3,
         temp_c: Number(effTemp.toFixed(2)),
-        fillColor: tempToCssColor(effTemp, domain),
+        cooling_delta_c: Number(localCool.toFixed(2)),
+        fillColor:
+          mode === 'cooling'
+            ? coolingToCssColor(localCool, maxLocalDelta)
+            : tempToCssColor(effTemp, domain),
         built_pct: entry.built_pct ?? null,
         tree_pct: entry.tree_pct ?? null,
         veg_pct: entry.veg_pct ?? null,
@@ -325,7 +429,17 @@ export function buildHexGeoJson(
         properties: {
           h3: d.hex,
           temp_c: Number(effTemp.toFixed(2)),
+          cooling_delta_c: Number(coolingOffsetC > 0 ? coolingOffsetC.toFixed(2) : '0'),
           fillColor: tempToCssColor(effTemp, domain),
+          built_pct: d.built_pct ?? null,
+          tree_pct: d.tree_pct ?? null,
+          veg_pct: d.veg_pct ?? null,
+          bare_pct: d.bare_pct ?? null,
+          water_pct: d.water_pct ?? null,
+          water_edge: Boolean(d.water_edge),
+          elev_m: d.elev_m ?? null,
+          lc_source: d.lc_source ?? null,
+          local_uhi_delta_c: d.local_uhi_delta_c ?? null,
         },
         geometry: {
           type: 'Polygon',

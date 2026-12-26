@@ -441,7 +441,7 @@ export default function LandingPage() {
                 OpenPlanet is an open-source, edge-computed physical climate risk engine built so urban planners, public health researchers, journalists, and citizens can inspect localized heat exposure across 11,117 verified global urban centres (EC JRC GHS-UCDB R2024A + World Bank WDI Nominal USD)—from dense mega-cities to small coastal municipalities—without institutional subscriptions or proprietary opaque scores.
               </p>
               <p>
-                Every projection runs live against public Copernicus ERA5 archives and CMIP6 2-model mean, adapts dynamically to each city&apos;s latitude, elevation, and Köppen climate biome, and exposes its exact epidemiological and economic derivations right inside the interface.
+                Every projection runs live against public Copernicus ERA5 archives and the 7-model CMIP6 HighResMIP ensemble, adapts dynamically to each city&apos;s latitude, elevation, and Köppen climate biome, and exposes its exact epidemiological and economic derivations right inside the interface.
               </p>
             </div>
 

@@ -16,7 +16,15 @@ import type { DerivationSectionData } from './ui/DerivationModal';
 const DerivationModal = dynamic(() => import('./ui/DerivationModal'), { ssr: false });
 
 const INITIAL_MAP_VIEW_STATE = { longitude: 0, latitude: 20, zoom: 1.8, pitch: 0, bearing: 0 };
-import { buildHexGeometryBase, computeColorScaleDomain, recolorHexGeoJson, type H3Datum, type RawHexInput } from './map/hexLayer';
+import {
+  buildHexGeometryBase,
+  computeColorScaleDomain,
+  computeHexCoolingDeltaC,
+  recolorHexGeoJson,
+  type H3Datum,
+  type HexMapMode,
+  type RawHexInput,
+} from './map/hexLayer';
 import type { ExportOpenDataPayload } from '@/lib/exportOpenData';
 import { mergeDashboardUrlInPlace, parseDashboardUrlState } from '@/lib/urlState';
 import { computeMitigatedImpacts, resolveCityMitigationCaps } from '@/lib/adaptationPhysics';
@@ -38,12 +46,14 @@ const MAX_PREDICT_CACHE = 40;
 
 const MapModule = React.memo(function MapModule({
   onTargetLocked,
+  onLoadingCityChange,
   onExportDataReady,
   onRegisterPdfExporter,
   onOpenDeepDive,
   isVisible = true,
 }: {
   onTargetLocked?: (city: string) => void;
+  onLoadingCityChange?: (state: { isLoading: boolean; cityName: string | null }) => void;
   onExportDataReady?: (payload: ExportOpenDataPayload | null) => void;
   onRegisterPdfExporter?: (fn: (() => Promise<void>) | null) => void;
   onOpenDeepDive?: () => void;
@@ -53,6 +63,8 @@ const MapModule = React.memo(function MapModule({
 
   const [isInitialized, setIsInitialized] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  const [pendingCityName, setPendingCityName] = useState<string | null>(null);
+  const [hexMapMode, setHexMapMode] = useState<HexMapMode>('txx');
   const [apiError, setApiError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [koppenFilter, setKoppenFilter] = useState<KoppenFilter>('ALL');
@@ -63,6 +75,23 @@ const MapModule = React.memo(function MapModule({
   const remoteAbortRef = useRef<AbortController | null>(null);
   const predictAbortRef = useRef<AbortController | null>(null);
   const activeQueryRef = useRef<string>('');
+  const previousSnapshotRef = useRef<{
+    selectedCity: SelectedCity;
+    searchQuery: string;
+    hexData: Array<RawHexInput & { position: [number, number]; risk_weight?: number }>;
+    backendDomain: [number, number] | null;
+    auditTrail: Record<string, unknown> | null;
+    aiAnalysis: Record<string, string> | null;
+    historicalEras: Record<string, { label: string; peak_temp: string; avg_mean_temp: string }> | null;
+    predictClimateIntel: Record<string, unknown> | null;
+    predictUrbanProfile: UrbanProfileData | null;
+    predictLossMeta: { label?: string; scope?: string } | null;
+    predictConfidence: { tier?: string; label?: string; uncertainty_note?: string; historical_data_available?: boolean } | null;
+    chartData: { heatwave: Array<{ year: string; val: number }>; economic: Array<{ year: string; noAction: number; adapt: number }> };
+    canopy: number;
+    coolRoof: number;
+    primaryData: CityClimateData | null;
+  } | null>(null);
 
   const [ssp, setSsp] = useState('SSP2-4.5');
   const [year, setYear] = useState('2050');
@@ -441,15 +470,39 @@ const MapModule = React.memo(function MapModule({
     const controller = new AbortController();
     predictAbortRef.current = controller;
 
-    const pendingMit = pendingUrlMitigationRef.current;
-    pendingUrlMitigationRef.current = null;
-    setIsLoading(true); setApiError(null);
-    setCanopy(pendingMit ? pendingMit.canopy : 0);
-    setCoolRoof(pendingMit ? pendingMit.albedo : 0);
-    setHistoricalEras(null); setHexData([]); setBackendDomain(null); setHoveredHex(null); setIsInitialized(false); setPredictUrbanProfile(null);
+    // Snapshot last loaded city so Cancel rolls back cleanly with zero flash
+    if (isInitialized && selectedCity) {
+      previousSnapshotRef.current = {
+        selectedCity,
+        searchQuery,
+        hexData,
+        backendDomain,
+        auditTrail,
+        aiAnalysis,
+        historicalEras,
+        predictClimateIntel,
+        predictUrbanProfile,
+        predictLossMeta,
+        predictConfidence,
+        chartData,
+        canopy,
+        coolRoof,
+        primaryData,
+      };
+    }
+
     const cleanName = cityToLoad.name && cityToLoad.country
       ? `${cityToLoad.name}, ${cityToLoad.country}`
       : locationQuery.split(',').slice(0, 2).map(s => s.trim()).join(', ') || locationQuery;
+    const pendingLabel = cityToLoad.name || cleanName.split(',')[0]?.trim() || cleanName;
+    const pendingMit = pendingUrlMitigationRef.current;
+    pendingUrlMitigationRef.current = null;
+    setPendingCityName(pendingLabel);
+    onLoadingCityChange?.({ isLoading: true, cityName: pendingLabel });
+    setIsLoading(true); setApiError(null); setHoveredHex(null);
+    setCanopy(pendingMit ? pendingMit.canopy : 0);
+    setCoolRoof(pendingMit ? pendingMit.albedo : 0);
+    setHexMapMode('txx');
     const cacheKey = `${cleanName.toLowerCase()}_${requestLat.toFixed(2)}_${requestLng.toFixed(2)}_${year}_${ssp}_0_0`;
     try {
       let data = PREDICT_CACHE.get(cacheKey);
@@ -602,12 +655,69 @@ const MapModule = React.memo(function MapModule({
       }
       if (onTargetLocked) onTargetLocked(cleanName);
     } catch (err: unknown) {
-      if (err instanceof DOMException && err.name === 'AbortError') return;
-      setApiError(err instanceof Error ? err.message : 'Unknown error'); setIsInitialized(false);
+      if ((err instanceof DOMException && err.name === 'AbortError') || controller.signal.aborted) return;
+      setApiError(err instanceof Error ? err.message : 'Unknown error');
+      setIsInitialized(Boolean(previousSnapshotRef.current));
     } finally {
-      if (predictAbortRef.current === controller) setIsLoading(false);
+      if (predictAbortRef.current === controller) {
+        predictAbortRef.current = null;
+        setIsLoading(false);
+        setPendingCityName(null);
+        onLoadingCityChange?.({ isLoading: false, cityName: null });
+      }
     }
-  }, [selectedCity, searchQuery, ssp, year, onTargetLocked, hydratePrimaryData, writeShareUrl, setCanopy, setCoolRoof, setPrimaryAiAnalysis]);
+  }, [
+    selectedCity, searchQuery, ssp, year, onTargetLocked, onLoadingCityChange, hydratePrimaryData,
+    writeShareUrl, setCanopy, setCoolRoof, setPrimaryAiAnalysis, isInitialized, hexData,
+    backendDomain, auditTrail, aiAnalysis, historicalEras, predictClimateIntel,
+    predictUrbanProfile, predictLossMeta, predictConfidence, chartData, canopy, coolRoof, primaryData,
+  ]);
+
+  const handleCancelLoading = useCallback(() => {
+    if (predictAbortRef.current) {
+      const active = predictAbortRef.current;
+      predictAbortRef.current = null;
+      active.abort();
+    }
+    const snap = previousSnapshotRef.current;
+    setIsLoading(false);
+    setPendingCityName(null);
+    setApiError(null);
+    onLoadingCityChange?.({ isLoading: false, cityName: null });
+
+    if (snap) {
+      setSelectedCity(snap.selectedCity);
+      setSearchQuery(snap.searchQuery);
+      setHexData(snap.hexData);
+      setBackendDomain(snap.backendDomain);
+      setAuditTrail(snap.auditTrail);
+      setAiAnalysis(snap.aiAnalysis);
+      setPrimaryAiAnalysis(snap.aiAnalysis);
+      setHistoricalEras(snap.historicalEras);
+      setPredictClimateIntel(snap.predictClimateIntel);
+      setPredictUrbanProfile(snap.predictUrbanProfile);
+      setPredictLossMeta(snap.predictLossMeta);
+      setPredictConfidence(snap.predictConfidence);
+      setChartData(snap.chartData);
+      setCanopy(snap.canopy);
+      setCoolRoof(snap.coolRoof);
+      if (snap.primaryData) hydratePrimaryData(snap.primaryData);
+      setIsInitialized(true);
+      const rLat = snap.selectedCity.lat ?? snap.selectedCity.latitude ?? 0;
+      const rLng = snap.selectedCity.lng ?? snap.selectedCity.longitude ?? 0;
+      mergeDashboardUrlInPlace({
+        city: snap.selectedCity.locationQuery || snap.selectedCity.name || '',
+        lat: rLat,
+        lng: rLng,
+        year,
+        ssp,
+        canopy: snap.canopy,
+        albedo: snap.coolRoof,
+      });
+    } else {
+      setIsInitialized(false);
+    }
+  }, [onLoadingCityChange, setPrimaryAiAnalysis, setCanopy, setCoolRoof, hydratePrimaryData, year, ssp]);
 
   // Debounce URL history updates for rapid adaptation slider drags while keeping UI at 0ms
   useEffect(() => {
@@ -710,18 +820,44 @@ const MapModule = React.memo(function MapModule({
     return buildHexGeometryBase(hexData, fallbackTxx);
   }, [hexData, currentProjection?.peak_txx_c, currentProjection?.peak_tx5d_c]);
 
-  // Shift legend domain by active adaptation cooling offset so legend ticks match live Peak TXx & hover tooltips
+  // Lock Peak TXx color-scale domain to the UNMITIGATED baseline so dragging
+  // Canopy / Cool-Roof sliders visibly cools urban hexes on the map.
   const colorScaleDomain = useMemo(() => {
     const fallbackTxx = currentProjection?.peak_txx_c ?? currentProjection?.peak_tx5d_c ?? 25.0;
     const baseTemps = hexData.map((d) => (typeof d.temp_c === 'number' ? d.temp_c : fallbackTxx));
-    const cooledTemps = h3Data.map((d) => d.temp_c);
-    const activeTemps = cooledTemps.length > 0 ? cooledTemps : baseTemps;
-    return computeColorScaleDomain(activeTemps, backendDomain);
-  }, [hexData, h3Data, backendDomain, currentProjection]);
+    return computeColorScaleDomain(baseTemps, backendDomain);
+  }, [hexData, backendDomain, currentProjection?.peak_txx_c, currentProjection?.peak_tx5d_c]);
+
+  const activeProfileForMap = primaryData?.urban_profile ?? predictUrbanProfile;
+  const mapCaps = useMemo(() => resolveCityMitigationCaps(activeProfileForMap), [activeProfileForMap]);
+  const effCanopyMap = Math.min(canopy, mapCaps.maxCanopyCap);
+  const effAlbedoMap = Math.min(coolRoof, mapCaps.maxRoofCap);
+
+  const maxCoolingDelta = useMemo(() => {
+    if (activeCoolingOffset <= 0) return 0;
+    let maxD = 0;
+    for (const entry of hexGeomBase) {
+      const d = computeHexCoolingDeltaC(entry, activeCoolingOffset, effCanopyMap, effAlbedoMap);
+      if (d > maxD) maxD = d;
+    }
+    return Math.max(0.2, Number(maxD.toFixed(2)));
+  }, [hexGeomBase, activeCoolingOffset, effCanopyMap, effAlbedoMap]);
+
+  useEffect(() => {
+    if (activeCoolingOffset <= 0 && hexMapMode !== 'txx') {
+      setHexMapMode('txx');
+    }
+  }, [activeCoolingOffset, hexMapMode]);
 
   const hexGeoJson = useMemo(
-    () => recolorHexGeoJson(hexGeomBase, colorScaleDomain, activeCoolingOffset),
-    [hexGeomBase, colorScaleDomain, activeCoolingOffset],
+    () =>
+      recolorHexGeoJson(hexGeomBase, colorScaleDomain, activeCoolingOffset, {
+        mode: hexMapMode,
+        canopyPct: effCanopyMap,
+        albedoPct: effAlbedoMap,
+        coolingMaxC: maxCoolingDelta,
+      }),
+    [hexGeomBase, colorScaleDomain, activeCoolingOffset, hexMapMode, effCanopyMap, effAlbedoMap, maxCoolingDelta],
   );
 
   // Server-side WeasyPrint A4 City Climate Risk Dossier exporter (Dashboard === Excel === PDF)
@@ -866,6 +1002,9 @@ const MapModule = React.memo(function MapModule({
 
     const effCanopyExport = Math.min(canopy, maxCanopyCap);
     const effAlbedoExport = Math.min(coolRoof, maxRoofCap);
+    const dScale = baseD > 0 && isSimulating ? imp.mitDeaths / baseD : 1;
+    const lScale = baseL > 0 && isSimulating ? imp.mitLossUsd / baseL : 1;
+    const tShift = isSimulating ? imp.mitTxx - baseT : 0;
     onExportDataReady({
       city: selectedCity.locationQuery || selectedCity.name || 'Location',
       iso3: activeExportProfile?.iso3 ?? null,
@@ -882,6 +1021,30 @@ const MapModule = React.memo(function MapModule({
         wbt_max_c: Number(imp.mitWbt.toFixed(2)),
         attributable_deaths: isSimulating ? imp.mitDeaths : baseD,
         economic_decay_usd: Math.round(isSimulating ? imp.mitLossUsd : baseL),
+        deaths_low:
+          typeof currentProjection.deaths_low === 'number'
+            ? Math.round(currentProjection.deaths_low * dScale)
+            : null,
+        deaths_high:
+          typeof currentProjection.deaths_high === 'number'
+            ? Math.round(currentProjection.deaths_high * dScale)
+            : null,
+        econ_loss_low:
+          typeof currentProjection.econ_loss_low === 'number'
+            ? Math.round(currentProjection.econ_loss_low * lScale)
+            : null,
+        econ_loss_high:
+          typeof currentProjection.econ_loss_high === 'number'
+            ? Math.round(currentProjection.econ_loss_high * lScale)
+            : null,
+        txx_low:
+          typeof currentProjection.txx_low === 'number'
+            ? Number((currentProjection.txx_low + tShift).toFixed(2))
+            : null,
+        txx_high:
+          typeof currentProjection.txx_high === 'number'
+            ? Number((currentProjection.txx_high + tShift).toFixed(2))
+            : null,
         loss_label: currentProjection.loss_label ?? predictLossMeta?.label ?? null,
         loss_scope: currentProjection.loss_scope ?? predictLossMeta?.scope ?? null,
         baseline: {
@@ -957,7 +1120,7 @@ const MapModule = React.memo(function MapModule({
           koppenFilter={koppenFilter} setKoppenFilter={setKoppenFilter}
           regionFilter={regionFilter} setRegionFilter={setRegionFilter}
           year={year} setYear={setYear} ssp={ssp} setSsp={setSsp}
-          handleInitialize={handleInitializeClick} isLoading={isLoading} isInitialized={isInitialized}
+          handleInitialize={handleInitializeClick} onCancelLoading={handleCancelLoading} isLoading={isLoading} isInitialized={isInitialized}
           canGenerate={canGenerate} canopy={canopy} coolRoof={coolRoof}
           handleMitigationChange={handleMitigationChange}
           isSimulating={isSimulating}
@@ -974,6 +1137,12 @@ const MapModule = React.memo(function MapModule({
             year={year} ssp={ssp} apiError={apiError}
             colorScaleDomain={colorScaleDomain}
             hoveredHex={hoveredHex}
+            pendingCityName={pendingCityName}
+            onCancelLoading={handleCancelLoading}
+            activeCoolingOffset={activeCoolingOffset}
+            maxCoolingDelta={maxCoolingDelta}
+            hexMapMode={hexMapMode}
+            onHexMapModeChange={setHexMapMode}
             onZoomIn={handleZoomIn} onZoomOut={handleZoomOut}
             onLockMap={lockMap} handleOverlayTouchStart={handleOverlayTouchStart}
             handleOverlayTouchEnd={handleOverlayTouchEnd}
@@ -983,6 +1152,7 @@ const MapModule = React.memo(function MapModule({
           isInitialized={isInitialized}
           isLoading={isLoading}
           selectedCity={selectedCity}
+          pendingCityName={pendingCityName}
           year={Number(year)}
           isSimulating={isSimulating}
           mitigatedData={mitigatedData}

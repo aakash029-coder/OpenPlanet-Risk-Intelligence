@@ -27,6 +27,12 @@ export interface ExportOpenDataPayload {
     wbt_max_c: number | null;
     attributable_deaths: number | null;
     economic_decay_usd: number | null;
+    deaths_low?: number | null;
+    deaths_high?: number | null;
+    econ_loss_low?: number | null;
+    econ_loss_high?: number | null;
+    txx_low?: number | null;
+    txx_high?: number | null;
     loss_label?: string | null;
     loss_scope?: string | null;
     baseline?: Record<string, unknown> | null;
@@ -99,12 +105,33 @@ function closeRingIfNeeded(ring: number[][]): number[][] {
 const EXPORT_LICENSE_LABEL =
   'MIT (code) / Non-Commercial Research Only (upstream WHO GHO CC BY-NC-SA 3.0 IGO & Open-Meteo free tier; see DATA_LICENSE.md & /terms)';
 
+function safeCsvNumber(value: unknown): string | number {
+  if (typeof value === 'number') {
+    return Number.isFinite(value) ? value : '';
+  }
+  return '';
+}
+
+function buildShareDeepLink(payload: ExportOpenDataPayload): string {
+  const params = new URLSearchParams({
+    city: payload.city,
+    lat: payload.lat.toFixed(4),
+    lng: payload.lng.toFixed(4),
+    year: String(payload.year),
+    ssp: payload.ssp,
+    canopy: String(payload.adaptation.canopy_pct),
+    albedo: String(payload.adaptation.cool_roof_pct),
+  });
+  return `https://openplanetrisk.com/dashboard?${params.toString()}`;
+}
+
 export function buildExportJson(payload: ExportOpenDataPayload): string {
   const doc = {
     schema: 'openplanet-climate-export/v1',
     license: EXPORT_LICENSE_LABEL,
     license_notes: 'OpenPlanet code: MIT. Exported outputs contain upstream data restricted to non-commercial research use (WHO GHO CC BY-NC-SA 3.0 IGO, Open-Meteo free tier). OpenStreetMap-derived boundaries: ODbL 1.0. Commercial use requires direct upstream commercial licensing.',
-    attribution: 'OpenPlanet Risk Intelligence (Copernicus ERA5, CMIP6 2-model mean, OpenStreetMap ODbL, Uber H3)',
+    attribution: 'OpenPlanet Risk Intelligence (Copernicus ERA5, 7-model CMIP6 HighResMIP ensemble, ESA WorldCover 10 m 2021 v200, OpenStreetMap ODbL, Uber H3)',
+    share_url: buildShareDeepLink(payload),
     coordinate_reference_system: 'WGS84 (EPSG:4326)',
     exported_at: new Date().toISOString(),
     location: {
@@ -115,7 +142,11 @@ export function buildExportJson(payload: ExportOpenDataPayload): string {
     parameters: {
       target_year: payload.year,
       emission_scenario: payload.ssp,
-      adaptation: payload.adaptation,
+      adaptation: {
+        canopy_pct: payload.adaptation.canopy_pct,
+        albedo_pct: payload.adaptation.cool_roof_pct,
+        cool_roof_pct: payload.adaptation.cool_roof_pct,
+      },
     },
     climateIntelligence: payload.climateIntelligence ?? null,
     confidence: payload.confidence ?? null,
@@ -195,17 +226,23 @@ export function buildExportCsv(payload: ExportOpenDataPayload): string {
       'export_metadata',
       EXPORT_LICENSE_LABEL,
       'license',
-      `license=${EXPORT_LICENSE_LABEL}; crs=WGS84; confidence_tier=${confTier}; sources=Copernicus ERA5, CMIP6 WCRP, WHO GHO, GHS-UCDB R2024A, Uber H3, OpenStreetMap ODbL`,
+      `license=${EXPORT_LICENSE_LABEL}; crs=WGS84; confidence_tier=${confTier}; share_url=${buildShareDeepLink(payload)}; sources=Copernicus ERA5, 7-model CMIP6 HighResMIP, ESA WorldCover 10 m, WHO GHO, GHS-UCDB R2024A, Uber H3, OpenStreetMap ODbL`,
     ]
       .map(escapeCsvCell)
       .join(','),
   ];
-  const metricEntries: Array<[string, number | null, string, string]> = [
-    ['peak_txx_c', payload.metrics.peak_txx_c, 'degC', 'Annual maximum temperature projection'],
-    ['heatwave_days', payload.metrics.heatwave_days, 'days/yr', 'Projected extreme heat days'],
-    ['wbt_max_c', payload.metrics.wbt_max_c, 'degC', 'Maximum wet-bulb temperature'],
-    ['attributable_deaths', payload.metrics.attributable_deaths, 'deaths/yr', 'Gasparrini exposure-response model'],
+  const metricEntries: Array<[string, number | null | undefined, string, string]> = [
+    ['peak_txx_c', payload.metrics.peak_txx_c, 'degC', 'Active annual maximum temperature projection'],
+    ['txx_p10_c', payload.metrics.txx_low, 'degC', 'CMIP6 7-model P10 lower bound'],
+    ['txx_p90_c', payload.metrics.txx_high, 'degC', 'CMIP6 7-model P90 upper bound'],
+    ['heatwave_days', payload.metrics.heatwave_days, 'days/yr', 'Active projected extreme heat days'],
+    ['wbt_max_c', payload.metrics.wbt_max_c, 'degC', 'Active maximum wet-bulb temperature'],
+    ['attributable_deaths', payload.metrics.attributable_deaths, 'deaths/yr', 'Gasparrini (2017) LOOCV-calibrated exposure-response model'],
+    ['deaths_p10', payload.metrics.deaths_low, 'deaths/yr', 'CMIP6 7-model P10 lower bound'],
+    ['deaths_p90', payload.metrics.deaths_high, 'deaths/yr', 'CMIP6 7-model P90 upper bound'],
     ['economic_decay_usd', payload.metrics.economic_decay_usd, 'USD/yr', payload.metrics.loss_scope || payload.metrics.loss_label || 'Macroeconomic + labor heat impact'],
+    ['econ_loss_p10_usd', payload.metrics.econ_loss_low, 'USD/yr', 'CMIP6 7-model P10 lower bound'],
+    ['econ_loss_p90_usd', payload.metrics.econ_loss_high, 'USD/yr', 'CMIP6 7-model P90 upper bound'],
   ];
 
   if (payload.metrics.mitigated) {
@@ -221,7 +258,7 @@ export function buildExportCsv(payload: ExportOpenDataPayload): string {
 
   for (const [name, val, unit, notes] of metricEntries) {
     rows.push(
-      ['summary', ...baseCols, '', name, val === null ? '' : val, unit, notes]
+      ['summary', ...baseCols, '', name, safeCsvNumber(val), unit, notes]
         .map(escapeCsvCell)
         .join(','),
     );
@@ -234,9 +271,9 @@ export function buildExportCsv(payload: ExportOpenDataPayload): string {
         ...baseCols,
         h.hex,
         'hex_peak_txx_c',
-        Number(h.temp_c.toFixed(2)),
+        safeCsvNumber(Number(h.temp_c.toFixed(2))),
         'degC',
-        `risk_weight=${Number(h.risk.toFixed(4))}`,
+        `risk_weight=${Number.isFinite(h.risk) ? Number(h.risk.toFixed(4)) : 0}`,
       ]
         .map(escapeCsvCell)
         .join(','),
@@ -338,7 +375,9 @@ export function buildExportGeoJson(payload: ExportOpenDataPayload): string {
 
 export function triggerFileDownload(content: string, filename: string, mimeType: string): void {
   if (typeof window === 'undefined' || typeof document === 'undefined') return;
-  const blob = new Blob([content], { type: mimeType });
+  const finalContent =
+    mimeType.includes('csv') && !content.startsWith('\uFEFF') ? `\uFEFF${content}` : content;
+  const blob = new Blob([finalContent], { type: mimeType });
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement('a');
   anchor.href = url;

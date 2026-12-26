@@ -60,7 +60,7 @@ function getGlobalTrendNote(params: {
   const futureClause =
     rp > r3
       ? `${targetYear} CMIP6 warming (${rp.toFixed(1)}°C) anchors forced radiative warming to the recent climatological baseline.`
-      : `Selected ${targetYear} projection (${rp.toFixed(1)}°C) reflects CMIP6 2-model mean averaging and any active adaptation cooling relative to the 2015–2024 peak.`;
+      : `Selected ${targetYear} projection (${rp.toFixed(1)}°C) reflects 7-model CMIP6 HighResMIP ensemble averaging and any active adaptation cooling relative to the 2015–2024 peak.`;
 
   if (r3 < r1) {
     return {
