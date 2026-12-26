@@ -7,7 +7,7 @@ Skips fast when responses come back cached, and backs off automatically on HTTP 
 
 Usage:
     python scripts/prewarm_cache.py
-    python scripts/prewarm_cache.py --base-url https://aakash029-openplanet-climate.hf.space --delay 65
+    python scripts/prewarm_cache.py --base-url https://albus2903-openplanet-engine.hf.space --delay 65
     python scripts/prewarm_cache.py --cities "Mumbai, India" "Cairo, Egypt"
 """
 from __future__ import annotations
@@ -19,7 +19,7 @@ from typing import Optional
 
 import httpx
 
-DEFAULT_BASE_URL = "https://aakash029-openplanet-climate.hf.space"
+DEFAULT_BASE_URL = "https://albus2903-openplanet-engine.hf.space"
 
 FLAGSHIP_CITIES: list[tuple[str, float, float]] = [
     ("Mumbai, India", 19.0760, 72.8777),
@@ -116,10 +116,12 @@ async def run_prewarm(base_url: str, delay_s: float, only: Optional[list[str]]) 
             print(f"[{idx:02d}/{len(cities):02d}] {city}")
             had_cold = False
 
+            # PredictionRequest requires year as a string ("2030"|"2040"|"2050")
+            year_str = str(2050)
             c1_ok, c1_s, c1_cached = await _post_with_backoff(
                 client,
                 f"{base}/api/compute",
-                {"city": city, "lat": lat, "lng": lng, "ssp": "SSP2-4.5", "year": 2050, "canopy": 0, "coolRoof": 0},
+                {"city": city, "lat": lat, "lng": lng, "ssp": "SSP2-4.5", "year": year_str, "canopy": 0, "coolRoof": 0},
                 delay_s=delay_s,
             )
             had_cold = had_cold or (c1_ok and not c1_cached)
@@ -128,7 +130,7 @@ async def run_prewarm(base_url: str, delay_s: float, only: Optional[list[str]]) 
             c2_ok, c2_s, c2_cached = await _post_with_backoff(
                 client,
                 f"{base}/api/compute",
-                {"city": city, "lat": lat, "lng": lng, "ssp": "SSP5-8.5", "year": 2050, "canopy": 0, "coolRoof": 0},
+                {"city": city, "lat": lat, "lng": lng, "ssp": "SSP5-8.5", "year": year_str, "canopy": 0, "coolRoof": 0},
                 delay_s=delay_s,
             )
             had_cold = had_cold or (c2_ok and not c2_cached)
@@ -141,6 +143,7 @@ async def run_prewarm(base_url: str, delay_s: float, only: Optional[list[str]]) 
             if c1_ok and c2_ok and sg_ok:
                 ok_cities += 1
 
+            # Skip the 65s sleep when every endpoint was cached/fast or failed with 4xx (not cold-fetched)
             if had_cold and idx < len(cities) and delay_s > 0:
                 print(f"  sleeping {delay_s:.0f}s before next uncached city…")
                 await asyncio.sleep(delay_s)
