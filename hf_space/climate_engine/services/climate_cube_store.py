@@ -44,7 +44,11 @@ def _resolve_parquet_path() -> Optional[Path]:
     tmp_part = Path(f"{_TMP_PARQUET_PATH}.tmp")
     try:
         logger.info("[climate_cube] Downloading climate_cube_11k.parquet from %s", url)
-        with urllib.request.urlopen(url, timeout=60) as resp, tmp_part.open("wb") as out:
+        req = urllib.request.Request(
+            url,
+            headers={"User-Agent": "OpenPlanet-Risk-Engine/2.0"},
+        )
+        with urllib.request.urlopen(req, timeout=60) as resp, tmp_part.open("wb") as out:
             while chunk := resp.read(1024 * 1024):
                 out.write(chunk)
         os.replace(tmp_part, _TMP_PARQUET_PATH)
