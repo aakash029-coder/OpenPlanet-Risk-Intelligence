@@ -1,11 +1,32 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import ts from 'typescript';
 
-import {
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const srcRoot = path.resolve(__dirname, '../src');
+
+function loadTsModule(relPath) {
+  const fullPath = path.join(srcRoot, relPath);
+  const src = fs.readFileSync(fullPath, 'utf-8');
+  const transpiled = ts.transpileModule(src, {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
+  }).outputText;
+  const mod = { exports: {} };
+  new Function('exports', 'module', 'require', transpiled)(mod.exports, mod, () => {
+    throw new Error(`Unexpected import in ${relPath}`);
+  });
+  return mod.exports;
+}
+
+const {
   isAllowedOpenMeteoUrl,
   extractClientFetchUrls,
   fetchEngineComputeWithFallback,
-} from '../src/lib/clientClimateFallback.ts';
+} = loadTsModule('lib/clientClimateFallback.ts');
 
 const VALID_CMIP6_URL =
   'https://climate-api.open-meteo.com/v1/climate?latitude=24.7136&longitude=46.6753&start_date=2011-01-01&end_date=2050-12-31&models=MRI_AGCM3_2_S&daily=temperature_2m_max&timezone=auto';
