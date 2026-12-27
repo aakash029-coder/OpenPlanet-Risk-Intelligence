@@ -768,54 +768,142 @@ export default function ResearchModule({ baseTarget }: { baseTarget: string }) {
               urbanProfile: result.urban_profile,
               aiAnalysis: primaryAiAnalysis,
             });
+            const shortCity = (result.city_name || baseTarget).split(',')[0]?.trim() || baseTarget;
+            const memoYear = selectedYear ?? selectedProj.year;
+            const up = result.urban_profile;
+            const koppenCodeClean = (cityKoppen ?? up?.koppen_code ?? '').trim();
+            const lczClean = up?.lcz_label && up.lcz_label !== 'Unclassified' ? up.lcz_label : '';
+            const regimeVal = [koppenCodeClean ? `Köppen ${koppenCodeClean}` : '', lczClean].filter(Boolean).join(' · ') || '—';
+            const urbanFormVal = [
+              up?.built_pct != null ? `${up.built_pct.toFixed(1)}% built` : '',
+              up?.building_height_avg_m != null ? `${up.building_height_avg_m.toFixed(1)} m avg height` : '',
+            ].filter(Boolean).join(' · ') || '—';
+            const surfaceCoverVal = [
+              up?.current_tree_canopy_pct != null ? `${up.current_tree_canopy_pct.toFixed(1)}% canopy` : '',
+              up?.current_surface_albedo != null ? `${up.current_surface_albedo.toFixed(3)} albedo` : '',
+            ].filter(Boolean).join(' · ') || '—';
+            const waterStressVal =
+              up?.water_stress_score != null && up.water_stress_status !== 'unknown'
+                ? `${up.water_stress_score.toFixed(2)}/5${up.water_stress_label ? ` (${up.water_stress_label.replace(/[()]/g, '').trim()})` : ''}`
+                : 'Unknown (no Aqueduct)';
+            const lossUsdVal = brief.liveMetrics.lossUsd;
+            const lossCompact =
+              Math.abs(lossUsdVal) >= 1e12
+                ? `$${(lossUsdVal / 1e12).toFixed(2)}T`
+                : Math.abs(lossUsdVal) >= 1e9
+                  ? `$${(lossUsdVal / 1e9).toFixed(2)}B`
+                  : Math.abs(lossUsdVal) >= 1e6
+                    ? `$${(lossUsdVal / 1e6).toFixed(2)}M`
+                    : Math.abs(lossUsdVal) >= 1e3
+                      ? `$${Math.round(lossUsdVal / 1e3)}K`
+                      : `$${Math.round(lossUsdVal).toLocaleString('en-US')}`;
+            const specRows: Array<{ label: string; value: string }> = [
+              { label: 'Climate Regime', value: regimeVal },
+              { label: 'Urban Form', value: urbanFormVal },
+              { label: 'Surface Cover', value: surfaceCoverVal },
+              { label: 'Water Stress', value: waterStressVal },
+              { label: 'Climate Forcing', value: 'ERA5 2011–20 + CMIP6 HighResMIP (7 GCMs)' },
+              { label: 'Impact Engines', value: 'Gasparrini 2017 · Burke 2018 · WBGT' },
+              { label: 'Spatial Footprint', value: 'EC JRC GHS-UCDB R2024A' },
+            ];
             return (
-              <MobileSection title="City Risk Briefing">
-                <article className="w-full border border-white/[0.08] bg-[#0D1117] rounded-xl p-5 sm:p-6">
-                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-4 mb-5 border-b border-white/[0.08]">
+              <MobileSection title="Physical Risk Memo">
+                <article className="w-full border border-slate-800/90 bg-[#0D1117] rounded-xl p-5 sm:p-6">
+                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-4 mb-5 border-b border-slate-800/80">
                     <div>
-                      <h4 className="font-sans text-[15px] font-semibold text-[#F3F6FA]">
-                        City Risk Briefing
+                      <h4 className="font-sans text-[15px] font-semibold text-slate-100">
+                        Physical Risk Memo
                       </h4>
-                      <p className="font-sans text-[12.5px] text-[#9AA5B4] mt-0.5">
-                        Executive &amp; scientific risk synthesis · {baseTarget.split(',')[0]}
+                      <p className="font-mono text-xs text-slate-400 mt-0.5 tabular-nums">
+                        {shortCity} · {ssp} · {memoYear} Horizon
                       </p>
                     </div>
-                    <span
-                      className={`font-sans tabular-nums text-[11.5px] font-medium px-2.5 py-1 rounded-md border w-fit ${
-                        brief.isMitigating
-                          ? 'border-[#34B37E]/30 bg-[#34B37E]/10 text-[#34B37E]'
-                          : 'border-white/[0.10] bg-[#131922] text-[#CBD5E1]'
-                      }`}
-                    >
-                      {brief.sliderPill}
+                    <span className="inline-flex items-center gap-2 bg-slate-800/80 border border-slate-700/80 text-slate-300 text-xs font-mono tabular-nums px-2.5 py-1 rounded-md w-fit">
+                      <span
+                        className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                          brief.isMitigating ? 'bg-emerald-400/80' : 'bg-slate-400/70'
+                        }`}
+                        aria-hidden="true"
+                      />
+                      <span>{brief.sliderPill}</span>
                     </span>
                   </div>
 
-                  <div className="w-full grid grid-cols-1 lg:grid-cols-3 gap-6 lg:gap-0 lg:divide-x lg:divide-white/10">
-                    <section className="lg:px-6 first:lg:pl-0 last:lg:pr-0 space-y-2">
-                      <p className="font-mono text-[11px] font-medium tracking-[0.06em] uppercase text-[#8B95A5]">
-                        01 · Human &amp; Economic Exposure
-                      </p>
-                      <p className="font-sans text-[13.5px] leading-[1.68] text-[#CBD5E1]">
-                        {brief.overviewParagraph}
-                      </p>
-                    </section>
-                    <section className="lg:px-6 first:lg:pl-0 last:lg:pr-0 space-y-2">
-                      <p className="font-mono text-[11px] font-medium tracking-[0.06em] uppercase text-[#8B95A5]">
-                        02 · Adaptation &amp; Cooling Potential
-                      </p>
-                      <p className="font-sans text-[13.5px] leading-[1.68] text-[#CBD5E1]">
-                        {brief.adaptationParagraph}
-                      </p>
-                    </section>
-                    <section className="lg:px-6 first:lg:pl-0 last:lg:pr-0 space-y-2">
-                      <p className="font-mono text-[11px] font-medium tracking-[0.06em] uppercase text-[#8B95A5]">
-                        03 · Climate Physics &amp; Data Lineage
-                      </p>
-                      <p className="font-sans text-[13.5px] leading-[1.68] text-[#CBD5E1]">
-                        {brief.mechanismParagraph}
-                      </p>
-                    </section>
+                  <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+                    {/* Left Column — Analyst Memo */}
+                    <div className="lg:col-span-7 min-w-0">
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 border-y border-slate-800 py-3 mb-5">
+                        <div>
+                          <p className="font-sans text-[11px] text-slate-400">Peak TXx</p>
+                          <p className="font-mono tabular-nums text-[14px] font-semibold text-slate-100 mt-0.5">
+                            {brief.liveMetrics.txxC.toFixed(1)} °C
+                          </p>
+                        </div>
+                        <div>
+                          <p className="font-sans text-[11px] text-slate-400">Attributable Deaths</p>
+                          <p className="font-mono tabular-nums text-[14px] font-semibold text-slate-100 mt-0.5">
+                            {Math.round(brief.liveMetrics.deaths).toLocaleString('en-US')}/yr
+                          </p>
+                        </div>
+                        <div>
+                          <p className="font-sans text-[11px] text-slate-400">Direct Loss</p>
+                          <p className="font-mono tabular-nums text-[14px] font-semibold text-slate-100 mt-0.5">
+                            {lossCompact}/yr
+                          </p>
+                        </div>
+                        <div>
+                          <p className="font-sans text-[11px] text-slate-400">Active Cooling (ΔT)</p>
+                          <p className="font-mono tabular-nums text-[14px] font-semibold text-slate-100 mt-0.5">
+                            {brief.liveMetrics.coolingC > 0
+                              ? `−${brief.liveMetrics.coolingC.toFixed(2)} °C`
+                              : '0.00 °C'}
+                          </p>
+                        </div>
+                      </div>
+
+                      <section className="space-y-2">
+                        <h5 className="font-sans text-xs uppercase tracking-wider text-slate-400 font-medium mb-2">
+                          Exposure &amp; Impact
+                        </h5>
+                        <p className="font-sans text-[13.5px] sm:text-[14px] leading-relaxed text-slate-300">
+                          {brief.overviewParagraph}
+                        </p>
+                      </section>
+
+                      <section className="space-y-2 border-t border-slate-800/80 pt-4 mt-5">
+                        <h5 className="font-sans text-xs uppercase tracking-wider text-slate-400 font-medium mb-2">
+                          Adaptation &amp; Headroom
+                        </h5>
+                        <p className="font-sans text-[13.5px] sm:text-[14px] leading-relaxed text-slate-300">
+                          {brief.adaptationParagraph}
+                        </p>
+                      </section>
+                    </div>
+
+                    {/* Right Column — Model & Morphology Spec Sheet */}
+                    <aside className="lg:col-span-5 min-w-0 bg-slate-950/50 border border-slate-800/90 rounded-md p-4">
+                      <h5 className="font-sans text-xs uppercase tracking-wider text-slate-400 font-medium mb-3">
+                        Urban Morphology &amp; Model Basis
+                      </h5>
+                      <dl className="divide-y divide-slate-800/60">
+                        {specRows.map((row) => (
+                          <div
+                            key={row.label}
+                            className="flex justify-between items-baseline gap-4 py-1.5 text-xs"
+                          >
+                            <dt className="text-slate-400 shrink-0">{row.label}</dt>
+                            <dd className="text-slate-200 font-mono tabular-nums text-right leading-snug">
+                              {row.value}
+                            </dd>
+                          </div>
+                        ))}
+                      </dl>
+                      {brief.forcingNote && (
+                        <p className="mt-3 pt-2.5 border-t border-slate-800/60 font-sans text-[11.5px] leading-relaxed text-slate-400 line-clamp-2">
+                          {brief.forcingNote}
+                        </p>
+                      )}
+                    </aside>
                   </div>
                 </article>
               </MobileSection>

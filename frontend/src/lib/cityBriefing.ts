@@ -51,6 +51,7 @@ export interface CityBriefingOutput {
   overviewParagraph: string;
   adaptationParagraph: string;
   mechanismParagraph: string;
+  forcingNote: string | null;
   liveMetrics: {
     coolingC: number;
     txxC: number;
@@ -218,7 +219,8 @@ export function buildCityBriefing(input: CityBriefingInput): CityBriefingOutput 
   const nonDupSentences = rawCausal
     .split(/(?<=[.!?])\s+/)
     .filter((s) => s.length > 0 && !/built|albedo|canopy|height|water stress|urban thermal amplification/i.test(s));
-  const forcingExtra = nonDupSentences.length > 0 ? ` ${nonDupSentences[0]}` : '';
+  const forcingNote = nonDupSentences.length > 0 ? nonDupSentences[0] : null;
+  const forcingExtra = forcingNote ? ` ${forcingNote}` : '';
   const mechanismParagraph =
     `${shortCity} sits in a ${koppenDisplay || 'regional'} regime with ${morphBits.length ? morphBits.join(', ') : 'dense urban morphology'}, governing daytime sensible heat storage and nocturnal urban heat island retention.` +
     `${forcingExtra} ` +
@@ -231,6 +233,7 @@ export function buildCityBriefing(input: CityBriefingInput): CityBriefingOutput 
     overviewParagraph,
     adaptationParagraph,
     mechanismParagraph,
+    forcingNote,
     liveMetrics: {
       coolingC: imp.cooling,
       txxC: imp.mitTxx,

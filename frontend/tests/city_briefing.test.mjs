@@ -118,10 +118,13 @@ test('cityBriefing deduplicates repeated morphology sentences from backend causa
 
   // Verify upgraded 3-column institutional headings and subtitle exist in ResearchModule
   const researchSrc = fs.readFileSync(path.join(srcRoot, 'components/ResearchModule.tsx'), 'utf-8');
-  assert.match(researchSrc, /01 · Human &amp; Economic Exposure/);
-  assert.match(researchSrc, /02 · Adaptation &amp; Cooling Potential/);
-  assert.match(researchSrc, /03 · Climate Physics &amp; Data Lineage/);
-  assert.match(researchSrc, /Executive &amp; scientific risk synthesis/);
+  assert.match(researchSrc, /Physical Risk Memo/);
+  assert.match(researchSrc, /Exposure &amp; Impact/);
+  assert.match(researchSrc, /Adaptation &amp; Headroom/);
+  assert.match(researchSrc, /Urban Morphology &amp; Model Basis/);
+  assert.doesNotMatch(researchSrc, /01 · Human|02 · Adaptation|03 · Climate Physics|City Risk Briefing/);
+  assert.match(researchSrc, /\{shortCity\} · \{ssp\} · \{memoYear\} Horizon/);
+  assert.doesNotMatch(researchSrc, /Executive &amp; scientific risk synthesis/);
   assert.doesNotMatch(researchSrc, /Dual-audience editorial summary/);
   assert.doesNotMatch(researchSrc, /max-w-\[78ch\]/);
 
