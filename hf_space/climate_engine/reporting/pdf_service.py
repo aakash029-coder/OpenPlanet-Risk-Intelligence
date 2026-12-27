@@ -72,6 +72,30 @@ _WP_INIT_LOCK = threading.Lock()
 _WP_FONT_CONFIG: Any = None
 _WP_STATIC_CSS: Any = None
 
+COVERAGE_METHOD_LABELS: dict[str, str] = {
+    "satellite_worldcover_footprint": "ESA WorldCover 10m Urban Footprint",
+    "nominatim_polygon": "OpenStreetMap Municipal Boundary",
+    "polygon": "OpenStreetMap Municipal Boundary",
+    "multipolygon": "OpenStreetMap Municipal Boundary",
+    "verified_city_polygon": "Verified Metropolitan Boundary",
+    "metro_bounds_expansion": "Verified Metropolitan Bounds",
+    "verified_metro_bounds": "Verified Metropolitan Bounds",
+    "official_bounding_box": "Municipal Bounding Box",
+    "nominatim_bbox": "Municipal Bounding Box",
+    "ucdb_urban_footprint_disk": "GHS-UCDB Urban Footprint Grid",
+    "dynamic_hex_mesh_generation": "GHS-UCDB Urban Footprint Grid",
+}
+
+
+def format_coverage_label(raw: Optional[str]) -> str:
+    """Map internal hex coverage identifiers to clean publication labels (zero snake_case leaks)."""
+    if not raw:
+        return "Adaptive Urban Footprint"
+    key = str(raw).strip().lower()
+    if key in COVERAGE_METHOD_LABELS:
+        return COVERAGE_METHOD_LABELS[key]
+    return key.replace("_", " ").title()
+
 
 def _strip_at_page_blocks(css: str) -> str:
     """Linear O(n) brace-depth stripper removing @page blocks (zero regex backtracking)."""
@@ -1420,6 +1444,9 @@ async def generate_dossier_pdf(
         "uhi_str": f"+{float(base_proj.get('uhi_intensity_c') or 0):.1f} °C",
         "h3_resolution_label": h3_res_label,
         "h3_cell_count_str": f"{h3_cell_count:,}" if h3_cell_count else "Adaptive urban grid",
+        "coverage_label": format_coverage_label(
+            str((primary.get("metadata") or {}).get("coverage_method") or primary.get("coverage_method") or "")
+        ),
         "wb_audit": wb_audit,
         "mort_audit": mort_audit,
         "econ_audit": econ_audit,

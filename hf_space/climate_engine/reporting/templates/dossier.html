@@ -1,10 +1,18 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8" />
   <title>OpenPlanet Urban Climate Risk Assessment — {{ short_city }}, {{ country_name }}</title>
-  {% if css_content %}<style>{{ css_content | safe }}</style>{% endif %}
+  {% if css_content %}<style>
+    {
+        {
+        css_content | safe
+      }
+    }
+  </style>{% endif %}
 </head>
+
 <body>
 
   <!-- ══════════════════ PAGE 1: ACADEMIC PUBLICATION COVER (CLEAN CITY MAP) ══════════════════ -->
@@ -14,8 +22,10 @@
       <p class="cover-doc-type">Urban Climate Risk Assessment</p>
       <h1 class="cover-title">{{ short_city }}, {{ country_name }}</h1>
       <p class="cover-meta">
-        Climate projections under <strong>SSP2-4.5</strong> and <strong>SSP5-8.5</strong> (active pathway: {{ ssp }}, horizon {{ year }}).<br />
-        Scenario configuration: <strong>{% if is_adapted %}Active Adaptation (+{{ active_canopy_pct }}% canopy, +{{ active_albedo_pct }}% cool roofs){% else %}Baseline (0% canopy, 0% cool roofs){% endif %}</strong>.<br />
+        Climate projections under <strong>SSP2-4.5</strong> and <strong>SSP5-8.5</strong> (active pathway: {{ ssp }},
+        horizon {{ year }}).<br />
+        Scenario configuration: <strong>{% if is_adapted %}Active Adaptation (+{{ active_canopy_pct }}% canopy, +{{
+          active_albedo_pct }}% cool roofs){% else %}Baseline (0% canopy, 0% cool roofs){% endif %}</strong>.<br />
         Assessment period: 2030–2050 &middot; Analytical baseline: Copernicus ERA5 (2011–2020)<br />
         Coordinates: {{ coords_label }}{% if koppen_code %} &middot; Köppen {{ koppen_code }}{% endif %}.
       </p>
@@ -25,20 +35,29 @@
           <img src="{{ cover_map_data_url }}" alt="Study area map of {{ short_city }}, {{ country_name }}" />
         </div>
         <p class="caption">
-          <strong>Figure 1.</strong> Clean light-mode study-area map of {{ short_city }}, {{ country_name }} (WGS84 centroid {{ coords_label }}; GHS-UCDB R2024A urban centre). Basemap: Esri World Topographic Map, © OpenStreetMap contributors (ODbL 1.0); grid: Uber H3 (Apache-2.0).
+          <strong>Figure 1.</strong> Clean light-mode study-area map of {{ short_city }}, {{ country_name }} (WGS84
+          centroid {{ coords_label }}; GHS-UCDB R2024A urban centre). Basemap: Esri World Topographic Map, ©
+          OpenStreetMap contributors (ODbL 1.0); grid: Uber H3 (Apache-2.0).
         </p>
       </div>
     </div>
 
     <div class="cover-bottom">
       <div class="cover-bottom-grid">
-        <div><strong>Report ID: </strong><span style="display:inline-block;width:3.5pt;"></span><span class="nowrap">{{ report_id }}</span></div>
-        <div><strong>Publication Date: </strong><span style="display:inline-block;width:3.5pt;"></span><span class="nowrap">{{ issued_date }}</span></div>
-        <div><strong>Engine: </strong><span style="display:inline-block;width:3.5pt;"></span><span class="nowrap">{{ engine_version }}</span></div>
+        <div><strong>Report ID: </strong><span style="display:inline-block;width:3.5pt;"></span><span class="nowrap">{{
+            report_id }}</span></div>
+        <div><strong>Publication Date: </strong><span style="display:inline-block;width:3.5pt;"></span><span
+            class="nowrap">{{ issued_date }}</span></div>
+        <div><strong>Engine: </strong><span style="display:inline-block;width:3.5pt;"></span><span class="nowrap">{{
+            engine_version }}</span></div>
       </div>
       <div>
-        <strong>Dataset Baseline:</strong> EC JRC GHS-UCDB R2024A &middot; Copernicus ERA5 (2011–2020) &middot; CMIP6 HighResMIP (7 GCMs, {{ confidence.n_models }}/{{ confidence.ensemble_total }} active) &middot; World Bank WDI &middot; WRI Aqueduct 4.0.<br />
-        <em>Screening-proxy notice:</em> Outputs are macro-scale directional estimates for urban research and planning. They do not constitute certified weather forecasts, engineering specifications, actuarial ratings, or medical advice.
+        <strong>Dataset Baseline:</strong> EC JRC GHS-UCDB R2024A &middot; Copernicus ERA5 (2011–2020) &middot; CMIP6
+        HighResMIP (7 GCMs, {{ confidence.n_models }}/{{ confidence.ensemble_total }} active) &middot; World Bank WDI
+        &middot; WRI Aqueduct 4.0.<br />
+        <em>Screening-proxy notice:</em> Outputs are macro-scale directional estimates for urban research and planning.
+        They do not constitute certified weather forecasts, engineering specifications, actuarial ratings, or medical
+        advice.
       </div>
     </div>
   </section>
@@ -51,7 +70,10 @@
   <p class="abstract-body">{{ abstract_paragraph }}</p>
 
   <p class="table-caption">
-    <strong>Table 1.</strong> Headline climate-risk indicators for {{ short_city }}, {{ country_name }} ({{ ssp }}, {{ year }}). Low–high ranges reflect true CMIP6 HighResMIP inter-model ensemble spread (P10–P90, {{ confidence.n_models }}/{{ confidence.ensemble_total }} active GCMs) propagated through mortality and economic equations; structural parameter uncertainty remains separate.
+    <strong>Table 1.</strong> Headline climate-risk indicators for {{ short_city }}, {{ country_name }} ({{ ssp }}, {{
+    year }}). Low–high ranges reflect true CMIP6 HighResMIP inter-model ensemble spread (P10–P90, {{ confidence.n_models
+    }}/{{ confidence.ensemble_total }} active GCMs) propagated through mortality and economic equations; structural
+    parameter uncertainty remains separate.
   </p>
   <table class="booktabs avoid-break">
     <thead>
@@ -59,7 +81,8 @@
         <th style="width:31%;">Indicator</th>
         <th class="num" style="width:16%;">Baseline (0/0)</th>
         {% if is_adapted %}<th class="num" style="width:16%;">Active Adapted</th>{% endif %}
-        <th class="num" style="width:22%;">{% if is_adapted %}Ensemble Spread (P10–P90, Active){% else %}Ensemble Spread (P10–P90){% endif %}</th>
+        <th class="num" style="width:22%;">{% if is_adapted %}Ensemble Spread (P10–P90, Active){% else %}Ensemble Spread
+          (P10–P90){% endif %}</th>
         <th style="width:{% if is_adapted %}15%{% else %}31%{% endif %};">Units / Basis</th>
       </tr>
     </thead>
@@ -109,23 +132,29 @@
     </tbody>
   </table>
   <p class="note">
-    <strong>Confidence disclosure.</strong> Input Data Quality is rated <em>{{ confidence.input_data_quality }}</em> ({{ confidence.input_note }}). Climate Model Ensemble Spread is rated <em>{{ confidence.ensemble_label }}</em>; reported P10–P90 ranges capture inter-GCM forcing variance, distinct from structural health/economic parameter uncertainty.
+    <strong>Confidence disclosure.</strong> Input Data Quality is rated <em>{{ confidence.input_data_quality }}</em> ({{
+    confidence.input_note }}). Climate Model Ensemble Spread is rated <em>{{ confidence.ensemble_label }}</em>; reported
+    P10–P90 ranges capture inter-GCM forcing variance, distinct from structural health/economic parameter uncertainty.
   </p>
 
   <h2 class="subsec">1.1 Principal Findings</h2>
   <ul class="findings-list">
     {% for f in key_findings %}
-      <li>{{ f }}</li>
+    <li>{{ f }}</li>
     {% endfor %}
   </ul>
 
   <h1 class="sec">2. City Profile and Data Provenance</h1>
   <p class="prose intro-prose">
-    Urban morphology, demographic exposure, and environmental constraints are drawn directly from the EC JRC Global Human Settlement Layer Urban Centre Database (GHS-UCDB R2024A), World Bank World Development Indicators, and WRI Aqueduct 4.0. Every input carries an explicit spatial resolution label distinguishing city-specific measurements from modelled downscaling or national proxies.
+    Urban morphology, demographic exposure, and environmental constraints are drawn directly from the EC JRC Global
+    Human Settlement Layer Urban Centre Database (GHS-UCDB R2024A), World Bank World Development Indicators, and WRI
+    Aqueduct 4.0. Every input carries an explicit spatial resolution label distinguishing city-specific measurements
+    from modelled downscaling or national proxies.
   </p>
 
   <p class="table-caption">
-    <strong>Table 2.</strong> Urban morphology, socioeconomic baseline, and evidence coverage for {{ short_city }}, {{ country_name }}.
+    <strong>Table 2.</strong> Urban morphology, socioeconomic baseline, and evidence coverage for {{ short_city }}, {{
+    country_name }}.
   </p>
   <table class="booktabs avoid-break">
     <thead>
@@ -137,72 +166,203 @@
       </tr>
     </thead>
     <tbody>
-      <tr><td>City / Country / ISO3</td><td>{{ short_city }}, {{ country_name }}{% if iso3 %} ({{ iso3 }}){% endif %}</td><td>GHS-UCDB R2024A</td><td>City-Specific</td></tr>
-      <tr><td>GHS-UCDB Identifier</td><td>{{ ucdb_id or "Unavailable" }}</td><td>EC JRC R2024A</td><td>{% if ucdb_id %}City-Specific{% else %}Unavailable{% endif %}</td></tr>
-      <tr><td>Centroid Coordinate (WGS84)</td><td>{{ coords_label }}</td><td>Resolved City Centroid</td><td>City-Specific</td></tr>
-      <tr><td>Elevation</td><td>{{ elevation_label }}</td><td>Open-Meteo DEM</td><td>City-Specific</td></tr>
-      <tr><td>Köppen-Geiger Classification</td><td>{% if koppen_code %}{{ koppen_code }} — {{ koppen_label }}{% else %}Unavailable{% endif %}</td><td>Beck et al. / GHS-UCDB</td><td>{% if koppen_code %}City-Specific{% else %}Unavailable{% endif %}</td></tr>
+      <tr>
+        <td>City / Country / ISO3</td>
+        <td>{{ short_city }}, {{ country_name }}{% if iso3 %} ({{ iso3 }}){% endif %}</td>
+        <td>GHS-UCDB R2024A</td>
+        <td>City-Specific</td>
+      </tr>
+      <tr>
+        <td>GHS-UCDB Identifier</td>
+        <td>{{ ucdb_id or "Unavailable" }}</td>
+        <td>EC JRC R2024A</td>
+        <td>{% if ucdb_id %}City-Specific{% else %}Unavailable{% endif %}</td>
+      </tr>
+      <tr>
+        <td>Centroid Coordinate (WGS84)</td>
+        <td>{{ coords_label }}</td>
+        <td>Resolved City Centroid</td>
+        <td>City-Specific</td>
+      </tr>
+      <tr>
+        <td>Elevation</td>
+        <td>{{ elevation_label }}</td>
+        <td>Open-Meteo DEM</td>
+        <td>City-Specific</td>
+      </tr>
+      <tr>
+        <td>Köppen-Geiger Classification</td>
+        <td>{% if koppen_code %}{{ koppen_code }} — {{ koppen_label }}{% else %}Unavailable{% endif %}</td>
+        <td>Beck et al. / GHS-UCDB</td>
+        <td>{% if koppen_code %}City-Specific{% else %}Unavailable{% endif %}</td>
+      </tr>
       {% if koppen_2070_label %}
-        <tr><td>Projected 2070 Köppen Shift</td><td>{{ koppen_2070_label }}</td><td>Beck et al. (2018)</td><td>Modelled</td></tr>
+      <tr>
+        <td>Projected 2070 Köppen Shift</td>
+        <td>{{ koppen_2070_label }}</td>
+        <td>Beck et al. (2018)</td>
+        <td>Modelled</td>
+      </tr>
       {% endif %}
-      <tr><td>Local Climate Zone (LCZ)</td><td>{{ lcz_label }}</td><td>WUDAPT / GHS-UCDB</td><td>City-Specific</td></tr>
-      <tr><td>Urban Population (2025)</td><td>{{ population_str }}</td><td>GHS-UCDB R2024A</td><td>City-Specific</td></tr>
-      <tr><td>Population Density / Global Rank</td><td>{{ pop_density_str }}</td><td>GHS-UCDB R2024A</td><td>City-Specific</td></tr>
-      <tr><td>Built-Up Area Fraction</td><td>{{ built_pct_str }}</td><td>GHS-UCDB R2024A</td><td>{% if built_pct_str != "Unavailable" %}City-Specific{% else %}Unavailable{% endif %}</td></tr>
-      <tr><td>Average Building Height</td><td>{{ height_str }}</td><td>GHS-UCDB R2024A</td><td>{% if height_str != "Unavailable" %}City-Specific{% else %}Unavailable{% endif %}</td></tr>
-      <tr><td>Tree Canopy / Surface Albedo</td><td>{{ canopy_albedo_str }}</td><td>GHS-UCDB / MODIS Proxy</td><td>{% if canopy_albedo_str != "Unavailable" %}Modelled{% else %}Unavailable{% endif %}</td></tr>
-      <tr><td>Total City-Allocated GDP</td><td>{{ gdp_str }}</td><td>UCDB 2020 PPP × WB Ratio</td><td>Modelled</td></tr>
-      <tr><td>GDP per Capita</td><td>{{ gdp_pc_str }}</td><td>City GDP ÷ 2025 urban population</td><td>Modelled</td></tr>
-      <tr><td>Surface UHI Intensity</td><td>{{ uhi_str }}</td><td>Oke (1973, 1982) Proxy</td><td>Modelled</td></tr>
-      <tr><td>Crude Death Rate</td><td>{{ death_rate_str }}</td><td>World Bank SP.DYN.CDRT.IN</td><td>National Proxy</td></tr>
-      <tr><td>Urban Outdoor Labor Share</td><td>{{ urban_labor_str }}</td><td>{{ urban_labor_source }}</td><td>{{ urban_labor_res }}</td></tr>
-      <tr><td>Est. AC Penetration</td><td>{{ ac_est_str }}</td><td>{{ ac_source_label }}</td><td>Modelled</td></tr>
-      <tr><td>PPP Construction Cost Index</td><td>{{ ppp_ratio_str }}</td><td>{{ ppp_source_label }}</td><td>{{ ppp_res }}</td></tr>
-      <tr><td>Human Development Index (2020)</td><td>{{ hdi_str }}</td><td>UNDP / GHS-UCDB</td><td>{% if hdi_str != "Unavailable" %}National Proxy{% else %}Unavailable{% endif %}</td></tr>
-      <tr><td>Baseline Water Stress</td><td>{{ water_stress_str }}</td><td>WRI Aqueduct 4.0</td><td>{{ water_stress_tag }}</td></tr>
+      <tr>
+        <td>Local Climate Zone (LCZ)</td>
+        <td>{{ lcz_label }}</td>
+        <td>WUDAPT / GHS-UCDB</td>
+        <td>City-Specific</td>
+      </tr>
+      <tr>
+        <td>Urban Population (2025)</td>
+        <td>{{ population_str }}</td>
+        <td>GHS-UCDB R2024A</td>
+        <td>City-Specific</td>
+      </tr>
+      <tr>
+        <td>Population Density / Global Rank</td>
+        <td>{{ pop_density_str }}</td>
+        <td>GHS-UCDB R2024A</td>
+        <td>City-Specific</td>
+      </tr>
+      <tr>
+        <td>Built-Up Area Fraction</td>
+        <td>{{ built_pct_str }}</td>
+        <td>GHS-UCDB R2024A</td>
+        <td>{% if built_pct_str != "Unavailable" %}City-Specific{% else %}Unavailable{% endif %}</td>
+      </tr>
+      <tr>
+        <td>Average Building Height</td>
+        <td>{{ height_str }}</td>
+        <td>GHS-UCDB R2024A</td>
+        <td>{% if height_str != "Unavailable" %}City-Specific{% else %}Unavailable{% endif %}</td>
+      </tr>
+      <tr>
+        <td>Tree Canopy / Surface Albedo</td>
+        <td>{{ canopy_albedo_str }}</td>
+        <td>GHS-UCDB / MODIS Proxy</td>
+        <td>{% if canopy_albedo_str != "Unavailable" %}Modelled{% else %}Unavailable{% endif %}</td>
+      </tr>
+      <tr>
+        <td>Total City-Allocated GDP</td>
+        <td>{{ gdp_str }}</td>
+        <td>UCDB 2020 PPP × WB Ratio</td>
+        <td>Modelled</td>
+      </tr>
+      <tr>
+        <td>GDP per Capita</td>
+        <td>{{ gdp_pc_str }}</td>
+        <td>City GDP ÷ 2025 urban population</td>
+        <td>Modelled</td>
+      </tr>
+      <tr>
+        <td>Surface UHI Intensity</td>
+        <td>{{ uhi_str }}</td>
+        <td>Oke (1973, 1982) Proxy</td>
+        <td>Modelled</td>
+      </tr>
+      <tr>
+        <td>Crude Death Rate</td>
+        <td>{{ death_rate_str }}</td>
+        <td>World Bank SP.DYN.CDRT.IN</td>
+        <td>National Proxy</td>
+      </tr>
+      <tr>
+        <td>Urban Outdoor Labor Share</td>
+        <td>{{ urban_labor_str }}</td>
+        <td>{{ urban_labor_source }}</td>
+        <td>{{ urban_labor_res }}</td>
+      </tr>
+      <tr>
+        <td>Est. AC Penetration</td>
+        <td>{{ ac_est_str }}</td>
+        <td>{{ ac_source_label }}</td>
+        <td>Modelled</td>
+      </tr>
+      <tr>
+        <td>PPP Construction Cost Index</td>
+        <td>{{ ppp_ratio_str }}</td>
+        <td>{{ ppp_source_label }}</td>
+        <td>{{ ppp_res }}</td>
+      </tr>
+      <tr>
+        <td>Human Development Index (2020)</td>
+        <td>{{ hdi_str }}</td>
+        <td>UNDP / GHS-UCDB</td>
+        <td>{% if hdi_str != "Unavailable" %}National Proxy{% else %}Unavailable{% endif %}</td>
+      </tr>
+      <tr>
+        <td>Baseline Water Stress</td>
+        <td>{{ water_stress_str }}</td>
+        <td>WRI Aqueduct 4.0</td>
+        <td>{{ water_stress_tag }}</td>
+      </tr>
       {% if utci_summary %}
-        <tr><td>ERA5-HEAT UTCI &gt; 32 °C</td><td>{{ utci_summary }}</td><td>Di Napoli et al. (2020)</td><td>City-Specific</td></tr>
+      <tr>
+        <td>ERA5-HEAT UTCI &gt; 32 °C</td>
+        <td>{{ utci_summary }}</td>
+        <td>Di Napoli et al. (2020)</td>
+        <td>City-Specific</td>
+      </tr>
       {% endif %}
-      <tr><td>Forward Heat Projections</td><td><span class="nowrap">{{ confidence.n_models }}/{{ confidence.ensemble_total }} HighResMIP</span></td><td>CMIP6 7-model ensemble (P50 / P10–P90)</td><td>Modelled</td></tr>
+      <tr>
+        <td>Forward Heat Projections</td>
+        <td><span class="nowrap">{{ confidence.n_models }}/{{ confidence.ensemble_total }} HighResMIP</span></td>
+        <td>CMIP6 7-model ensemble (P50 / P10–P90)</td>
+        <td>Modelled</td>
+      </tr>
     </tbody>
   </table>
   <p class="note">
-    Total city-allocated GDP scales the GHS-UCDB R2024A 2020 PPP sum by the ratio of latest World Bank WDI nominal USD GDP to 2020 PPP; GDP per capita divides that total by 2025 urban population. Surface UHI intensity denotes the morphological/satellite surface delta, not 2 m station air temperature.
+    Total city-allocated GDP scales the GHS-UCDB R2024A 2020 PPP sum by the ratio of latest World Bank WDI nominal USD
+    GDP to 2020 PPP; GDP per capita divides that total by 2025 urban population. Surface UHI intensity denotes the
+    morphological/satellite surface delta, not 2 m station air temperature.
   </p>
 
   <h1 class="sec">3. Historical Climatology (1995–2024)</h1>
   <p class="prose intro-prose">
-    Analytical baselines, P95 heatwave onset thresholds ({{ era5_p95_str }}), and annual mean temperatures ({{ baseline_mean_str }}) anchor strictly to the Copernicus C3S ERA5 2011–2020 reference decade to align identically with the CMIP6 delta baseline. ERA5 P95 relative humidity ({{ rh_p95_str }}) is reported strictly as seasonal context and is not paired directly with Peak TXx.
+    Analytical baselines, P95 heatwave onset thresholds ({{ era5_p95_str }}), and annual mean temperatures ({{
+    baseline_mean_str }}) anchor strictly to the Copernicus C3S ERA5 2011–2020 reference decade to align identically
+    with the CMIP6 delta baseline. ERA5 P95 relative humidity ({{ rh_p95_str }}) is reported strictly as seasonal
+    context and is not paired directly with Peak TXx.
   </p>
 
   {% if eras %}
-    <div class="figure">
-      {{ historical_eras_svg | safe }}
-      <p class="caption">
-        <strong>Figure 2.</strong> Observed decadal ERA5 peak 5-day maximum temperature (Tx5d) and mean annual temperature for {{ short_city }} (1995–2024). Source: Copernicus C3S ERA5.
-      </p>
-    </div>
+  <div class="figure">
+    {{ historical_eras_svg | safe }}
+    <p class="caption">
+      <strong>Figure 2.</strong> Observed decadal ERA5 peak 5-day maximum temperature (Tx5d) and mean annual temperature
+      for {{ short_city }} (1995–2024). Source: Copernicus C3S ERA5.
+    </p>
+  </div>
   {% else %}
-    <p class="note">Historical decadal ERA5 records were unavailable for this coordinate; missing observations are never coerced to 0.0 °C.</p>
+  <p class="note">Historical decadal ERA5 records were unavailable for this coordinate; missing observations are never
+    coerced to 0.0 °C.</p>
   {% endif %}
 
   <h1 class="sec">4. Future Climate Projections (2030–2050)</h1>
   <p class="prose">
-    Forward projections employ the 7-model CMIP6 HighResMIP multi-model ensemble (CMCC-CM2-VHR4, FGOALS-f3-H, HiRAM-SIT-HR, MRI-AGCM3-2-S, EC-Earth3P-HR, MPI-ESM1-2-XR, NICAM16-8S; {{ confidence.n_models }}/{{ confidence.ensemble_total }} active). Headline trajectories report the ensemble median (P50), with shaded P10–P90 inter-model spread. Because HighResMIP runs near SSP5-8.5 forcing, SSP2-4.5 deltas are pattern-scaled relative to 2011–2020:
+    Forward projections employ the 7-model CMIP6 HighResMIP multi-model ensemble (CMCC-CM2-VHR4, FGOALS-f3-H,
+    HiRAM-SIT-HR, MRI-AGCM3-2-S, EC-Earth3P-HR, MPI-ESM1-2-XR, NICAM16-8S; {{ confidence.n_models }}/{{
+    confidence.ensemble_total }} active). Headline trajectories report the ensemble median (P50), with shaded P10–P90
+    inter-model spread. Because HighResMIP runs near SSP5-8.5 forcing, SSP2-4.5 deltas are pattern-scaled relative to
+    2011–2020:
   </p>
   <div class="eq-row">
-    <div class="eq-main">Δ<i>T</i><sub class="rm">SSP</sub>(<i>y</i>) = Δ<i>T</i><sub class="rm">HighResMIP</sub>(<i>y</i>) · (Δ<i>T</i><sub class="rm">global,SSP</sub> / Δ<i>T</i><sub class="rm">global,SSP5-8.5</sub>)</div>
+    <div class="eq-main">Δ<i>T</i><sub class="rm">SSP</sub>(<i>y</i>) = Δ<i>T</i><sub
+        class="rm">HighResMIP</sub>(<i>y</i>) · (Δ<i>T</i><sub class="rm">global,SSP</sub> / Δ<i>T</i><sub
+        class="rm">global,SSP5-8.5</sub>)</div>
     <div class="eq-num">(1)</div>
   </div>
 
   <div class="figure">
     {{ dual_ssp_svg | safe }}
     <p class="caption">
-      <strong>Figure 3.</strong> Projected peak annual daily maximum temperature (TXx) ensemble median (P50) under {{ ssp }} (solid blue, shaded P10–P90 inter-model spread) and {{ comp_ssp }} (dashed crimson) across 2030–2050 relative to ERA5 2011–2020.
+      <strong>Figure 3.</strong> Projected peak annual daily maximum temperature (TXx) ensemble median (P50) under {{
+      ssp }} (solid blue, shaded P10–P90 inter-model spread) and {{ comp_ssp }} (dashed crimson) across 2030–2050
+      relative to ERA5 2011–2020.
     </p>
   </div>
 
-  <p class="table-caption"><strong>Table 3.</strong> Unmitigated multi-horizon climate projections under {{ ssp }} (2030–2050).</p>
+  <p class="table-caption"><strong>Table 3.</strong> Unmitigated multi-horizon climate projections under {{ ssp }}
+    (2030–2050).</p>
   <table class="booktabs avoid-break">
     <thead>
       <tr>
@@ -219,54 +379,58 @@
     </thead>
     <tbody>
       {% for row in primary_rows %}
-        <tr>
-          <td>{{ row.year }}</td>
-          <td class="num">{{ row.txx }}</td>
-          <td class="num">{{ row.tx5d }}</td>
-          <td class="num">{{ row.tmean }}</td>
-          <td class="num">{{ row.hw }}</td>
-          <td class="num">{{ row.wbt }}</td>
-          <td class="num">{{ row.deaths }}</td>
-          <td class="num">{{ row.loss_short }}</td>
-          <td>{{ row.status_title }}</td>
-        </tr>
+      <tr>
+        <td>{{ row.year }}</td>
+        <td class="num">{{ row.txx }}</td>
+        <td class="num">{{ row.tx5d }}</td>
+        <td class="num">{{ row.tmean }}</td>
+        <td class="num">{{ row.hw }}</td>
+        <td class="num">{{ row.wbt }}</td>
+        <td class="num">{{ row.deaths }}</td>
+        <td class="num">{{ row.loss_short }}</td>
+        <td>{{ row.status_title }}</td>
+      </tr>
       {% endfor %}
     </tbody>
   </table>
 
   {% if comp_rows %}
-    <p class="table-caption"><strong>Table 4.</strong> Dual-pathway comparison between {{ ssp }} and {{ comp_ssp }} (unmitigated baseline).</p>
-    <table class="booktabs avoid-break">
-      <thead>
-        <tr>
-          <th>Year</th>
-          <th class="num">{{ ssp }} TXx</th>
-          <th class="num">{{ comp_ssp }} TXx</th>
-          <th class="num">{{ ssp }} Deaths</th>
-          <th class="num">{{ comp_ssp }} Deaths</th>
-          <th class="num">{{ ssp }} Loss</th>
-          <th class="num">{{ comp_ssp }} Loss</th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for r in dual_compare_rows %}
-          <tr>
-            <td>{{ r.year }}</td>
-            <td class="num">{{ r.p_txx }}</td>
-            <td class="num">{{ r.c_txx }}</td>
-            <td class="num">{{ r.p_deaths }}</td>
-            <td class="num">{{ r.c_deaths }}</td>
-            <td class="num">{{ r.p_loss }}</td>
-            <td class="num">{{ r.c_loss }}</td>
-          </tr>
-        {% endfor %}
-      </tbody>
-    </table>
+  <p class="table-caption"><strong>Table 4.</strong> Dual-pathway comparison between {{ ssp }} and {{ comp_ssp }}
+    (unmitigated baseline).</p>
+  <table class="booktabs avoid-break">
+    <thead>
+      <tr>
+        <th>Year</th>
+        <th class="num">{{ ssp }} TXx</th>
+        <th class="num">{{ comp_ssp }} TXx</th>
+        <th class="num">{{ ssp }} Deaths</th>
+        <th class="num">{{ comp_ssp }} Deaths</th>
+        <th class="num">{{ ssp }} Loss</th>
+        <th class="num">{{ comp_ssp }} Loss</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for r in dual_compare_rows %}
+      <tr>
+        <td>{{ r.year }}</td>
+        <td class="num">{{ r.p_txx }}</td>
+        <td class="num">{{ r.c_txx }}</td>
+        <td class="num">{{ r.p_deaths }}</td>
+        <td class="num">{{ r.c_deaths }}</td>
+        <td class="num">{{ r.p_loss }}</td>
+        <td class="num">{{ r.c_loss }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
   {% endif %}
 
   <h1 class="sec">5. Spatial Heat-Risk Surface</h1>
   <p class="prose intro-prose">
-    Intra-city thermal exposure is mapped across an adaptive Uber H3 hexagonal grid scaled by urban footprint and clipped to the city boundary. Figure 4 groups cells into five equal-interval discrete academic risk classes (Very low to Very high) anchored to Table 1 Peak TXx ({{ thermal_domain_str }}) so intra-city UHI structure remains legible across all thermal regimes (from cool oceanic to extreme arid climates).
+    Intra-city thermal exposure is mapped across an adaptive Uber H3 hexagonal grid scaled by urban footprint and
+    clipped to the city boundary. Figure 4 groups cells into five equal-interval discrete academic risk classes (Very
+    low to Very high) anchored to Table 1 Peak TXx ({{ thermal_domain_str }}) so intra-city UHI structure remains
+    legible across all thermal regimes (from cool oceanic to extreme arid climates).
   </p>
 
   <div class="figure">
@@ -275,11 +439,17 @@
     </div>
     <div class="legend-bar">{{ thermal_legend_svg | safe }}</div>
     <p class="caption">
-      <strong>Figure 4.</strong> Five equal-interval intra-city Peak TXx risk classes ({{ year }}, {{ ssp }}{% if is_adapted %}, active adaptation −{{ active.cooling_c_str }} °C applied{% endif %}; domain {{ thermal_domain_str }}) over {{ short_city }}, {{ country_name }}. Anchored to Table 1 Peak TXx; modelled UHI weighted by ESA WorldCover 10 m land cover &amp; DEM elevation (permanent water masked; not direct satellite LST). Basemap: Esri World Topographic Map, © OpenStreetMap contributors (ODbL 1.0); land cover: ESA WorldCover 2021 v200 (CC BY 4.0); grid: Uber H3 (Apache-2.0).
+      <strong>Figure 4.</strong> Five equal-interval intra-city Peak TXx risk classes ({{ year }}, {{ ssp }}{% if
+      is_adapted %}, active adaptation −{{ active.cooling_c_str }} °C applied{% endif %}; domain {{ thermal_domain_str
+      }}) over {{ short_city }}, {{ country_name }}. Anchored to Table 1 Peak TXx; modelled UHI weighted by ESA
+      WorldCover 10 m land cover &amp; DEM elevation (permanent water masked; not direct satellite LST). Basemap: Esri
+      World Topographic Map, © OpenStreetMap contributors (ODbL 1.0); land cover: ESA WorldCover 2021 v200 (CC BY 4.0);
+      grid: Uber H3 (Apache-2.0).
     </p>
   </div>
 
-  <p class="table-caption"><strong>Table 5.</strong> Spatial indexing, projection, and surface urban heat island parameters.</p>
+  <p class="table-caption"><strong>Table 5.</strong> Spatial indexing, projection, and surface urban heat island
+    parameters.</p>
   <table class="booktabs avoid-break">
     <thead>
       <tr>
@@ -289,6 +459,7 @@
     </thead>
     <tbody>
       <tr><td>H3 Grid Level</td><td>{{ h3_resolution_label }} (adaptive r7/r8/r9 by urban footprint)</td></tr>
+      <tr><td>Boundary Source</td><td>{{ coverage_label }}</td></tr>
       <tr><td>Rendered Cell Count</td><td>{{ h3_cell_count_str }}</td></tr>
       <tr><td>Coordinate Reference System</td><td>WGS84 (EPSG:4326) · RFC 7946 GeoJSON</td></tr>
       <tr><td>Surface UHI Intensity</td><td>{{ uhi_str }} magnitude (Oke 1973/1982); spatial weights via ESA WorldCover 10 m + DEM (water masked)</td></tr>
@@ -298,11 +469,14 @@
 
   <h1 class="sec">6. Humid Heat, Wet-Bulb Thermodynamics, and Physiological Stress</h1>
   <p class="prose">
-    Dry-bulb air temperature understates heat danger in humid environments where moisture restricts evaporative cooling. Primary projections pair co-occurring ERA5 daily-maximum wet-bulb (P95) with CMIP6 warming delta (ΔWBT); when unavailable, the Stull (2011) empirical equation is applied as fallback:
+    Dry-bulb air temperature understates heat danger in humid environments where moisture restricts evaporative cooling.
+    Primary projections pair co-occurring ERA5 daily-maximum wet-bulb (P95) with CMIP6 warming delta (ΔWBT); when
+    unavailable, the Stull (2011) empirical equation is applied as fallback:
   </p>
   <div class="eq-row">
     <div class="eq-main">
-      <span class="eq-line"><i>T</i><sub>w</sub> = <i>T</i> · atan(0.151977√(<i>RH</i> + 8.313659)) + atan(<i>T</i> + <i>RH</i>) − atan(<i>RH</i> − 1.676331)</span>
+      <span class="eq-line"><i>T</i><sub>w</sub> = <i>T</i> · atan(0.151977√(<i>RH</i> + 8.313659)) + atan(<i>T</i> +
+        <i>RH</i>) − atan(<i>RH</i> − 1.676331)</span>
       <span class="eq-line eq-sub">+ 0.00391838 · <i>RH</i><sup>3/2</sup> · atan(0.023101 · <i>RH</i>) − 4.686035</span>
     </div>
     <div class="eq-num">(2)</div>
@@ -311,11 +485,14 @@
   <div class="figure">
     {{ wbt_ladder_svg | safe }}
     <p class="caption">
-      <strong>Figure 5.</strong> Projected peak wet-bulb temperature under {{ ssp }} (with shaded P10–P90 inter-model spread) and {{ comp_ssp }} relative to operational labor-stress (28 °C), empirical uncompensable (31 °C, Vecellio et al. 2022), and theoretical survivability (35 °C, Sherwood &amp; Huber 2010) thresholds.
+      <strong>Figure 5.</strong> Projected peak wet-bulb temperature under {{ ssp }} (with shaded P10–P90 inter-model
+      spread) and {{ comp_ssp }} relative to operational labor-stress (28 °C), empirical uncompensable (31 °C, Vecellio
+      et al. 2022), and theoretical survivability (35 °C, Sherwood &amp; Huber 2010) thresholds.
     </p>
   </div>
 
-  <p class="table-caption"><strong>Table 6.</strong> Four-tier operational wet-bulb temperature threshold ladder (active tier shaded for {{ year }}).</p>
+  <p class="table-caption"><strong>Table 6.</strong> Four-tier operational wet-bulb temperature threshold ladder (active
+    tier shaded for {{ year }}).</p>
   <table class="booktabs avoid-break">
     <thead>
       <tr>
@@ -326,16 +503,17 @@
     </thead>
     <tbody>
       {% for t in wbt_ladder %}
-        <tr {% if t.is_active %}class="active-row"{% endif %}>
-          <td class="nw">{{ t.range }}</td>
-          <td>{{ t.tier }}{% if t.is_active %} <span class="nowrap">(Active: {{ disp.wbt }})</span>{% endif %}</td>
-          <td>{{ t.description }}</td>
-        </tr>
+      <tr {% if t.is_active %}class="active-row" {% endif %}>
+        <td class="nw">{{ t.range }}</td>
+        <td>{{ t.tier }}{% if t.is_active %} <span class="nowrap">(Active: {{ disp.wbt }})</span>{% endif %}</td>
+        <td>{{ t.description }}</td>
+      </tr>
       {% endfor %}
     </tbody>
   </table>
 
-  <p class="table-caption"><strong>Table 7.</strong> Wet-bulb thermodynamic audit trail (unmitigated {{ year }}, {{ ssp }}).</p>
+  <p class="table-caption"><strong>Table 7.</strong> Wet-bulb thermodynamic audit trail (unmitigated {{ year }}, {{ ssp
+    }}).</p>
   <table class="booktabs avoid-break">
     <thead>
       <tr>
@@ -345,20 +523,31 @@
     </thead>
     <tbody>
       {% for label, val in wb_audit.rows %}
-        <tr><td>{{ label }}</td><td>{{ val }}</td></tr>
+      <tr>
+        <td>{{ label }}</td>
+        <td>{{ val }}</td>
+      </tr>
       {% endfor %}
-      <tr><td>Grid Cooling Load Proxy (ΔCDD)</td><td>{{ grid_stress_str }} °C·days (base 18 °C, heatwave period)</td></tr>
+      <tr>
+        <td>Grid Cooling Load Proxy (ΔCDD)</td>
+        <td>{{ grid_stress_str }} °C·days (base 18 °C, heatwave period)</td>
+      </tr>
     </tbody>
   </table>
 
   <h1 class="sec">7. Health Impacts: Heatwave-Attributable Mortality (Exploratory Screening)</h1>
   <p class="prose intro-prose">
-    Mortality figures are <strong>exploratory screening estimates</strong>—not validated epidemiological forecasts—produced by a reduced-form acute heatwave approximation (&gt;P95 days, LOOCV-calibrated unsaturated response <i>S</i> = ∞, cap <i>AF</i><sub>max</sub> = 0.65) parameterized from Gasparrini et al. (2017, <i>The Lancet Planetary Health</i>), with 54.3% MAPE / 54.0% MdAPE across 20 all-cause historical heatwaves:
+    Mortality figures are <strong>exploratory screening estimates</strong>—not validated epidemiological
+    forecasts—produced by a reduced-form acute heatwave approximation (&gt;P95 days, LOOCV-calibrated unsaturated
+    response <i>S</i> = ∞, cap <i>AF</i><sub>max</sub> = 0.65) parameterized from Gasparrini et al. (2017, <i>The Lancet
+      Planetary Health</i>), with 54.3% MAPE / 54.0% MdAPE across 20 all-cause historical heatwaves:
   </p>
   <div class="eq-row">
     <div class="eq-main">
-      <span class="eq-line"><i>D</i> = <i>P</i> · (<i>DR</i> / 1000) · (<i>HW</i> / 365) · min((exp(0.0801 · Δ<i>T</i>) − 1) / <i>RR</i>, 0.65) · <i>V</i></span>
-      <span class="eq-line eq-sub">where <i>S</i> = ∞ (unsaturated Δ<i>T</i>), <i>RR</i> = exp(0.0801 · Δ<i>T</i>), <i>AF</i><sub>max</sub> = 0.65</span>
+      <span class="eq-line"><i>D</i> = <i>P</i> · (<i>DR</i> / 1000) · (<i>HW</i> / 365) · min((exp(0.0801 · Δ<i>T</i>)
+        − 1) / <i>RR</i>, 0.65) · <i>V</i></span>
+      <span class="eq-line eq-sub">where <i>S</i> = ∞ (unsaturated Δ<i>T</i>), <i>RR</i> = exp(0.0801 · Δ<i>T</i>),
+        <i>AF</i><sub>max</sub> = 0.65</span>
     </div>
     <div class="eq-num">(3)</div>
   </div>
@@ -366,11 +555,14 @@
   <div class="figure">
     {{ mortality_bars_svg | safe }}
     <p class="caption">
-      <strong>Figure 6.</strong> Projected annual heatwave-attributable deaths (&gt;P95 exposure days) under {{ ssp }} across 2030–2050{% if is_adapted %}, comparing unmitigated baseline (crimson) against active {{ year }} adaptation (teal){% endif %}.
+      <strong>Figure 6.</strong> Projected annual heatwave-attributable deaths (&gt;P95 exposure days) under {{ ssp }}
+      across 2030–2050{% if is_adapted %}, comparing unmitigated baseline (crimson) against active {{ year }} adaptation
+      (teal){% endif %}.
     </p>
   </div>
 
-  <p class="table-caption"><strong>Table 8.</strong> Full-precision epidemiological audit variables (unmitigated {{ year }}, {{ ssp }}).</p>
+  <p class="table-caption"><strong>Table 8.</strong> Full-precision epidemiological audit variables (unmitigated {{ year
+    }}, {{ ssp }}).</p>
   <table class="booktabs avoid-break">
     <thead>
       <tr>
@@ -380,31 +572,44 @@
     </thead>
     <tbody>
       {% for label, val in mort_audit.rows %}
-        <tr><td>{{ label | safe }}</td><td class="num">{{ val }}</td></tr>
+      <tr>
+        <td>{{ label | safe }}</td>
+        <td class="num">{{ val }}</td>
+      </tr>
       {% endfor %}
     </tbody>
   </table>
   <p class="note">
-    Headline totals are evaluated from unrounded engine floats; intermediate cells are rounded for readability. Full 20-event LOOCV benchmark summary appears in Table {% if comparison_rows | length > 0 %}13{% else %}12{% endif %}; short acute events (&lt;10 days) are systematically undershot because β = 0.0801 represents a chronic seasonal slope.
+    Headline totals are evaluated from unrounded engine floats; intermediate cells are rounded for readability. Full
+    20-event LOOCV benchmark summary appears in Table {% if comparison_rows | length > 0 %}13{% else %}12{% endif %};
+    short acute events (&lt;10 days) are systematically undershot because β = 0.0801 represents a chronic seasonal
+    slope.
   </p>
 
   <h1 class="sec">8. Economic Exposure and Labor Productivity</h1>
   <p class="prose intro-prose">
-    Direct economic damages combine a reduced-form Burke et al. (2018) macroeconomic proxy (applied to non-heatwave days when <i>T</i><sub>mean</sub> &gt; 13 °C) with acute shaded-WBGT labor losses from Dunne et al. (2013) and Kjellstrom et al. (2018) / Parsons et al. (2021) cumulative normal work-capacity curves (Heavy 400 W, Moderate 300 W, Light 200 W), merged via the anti-double-counting blend with calibrated weight <i>w</i> = 0.35:
+    Direct economic damages combine a reduced-form Burke et al. (2018) macroeconomic proxy (applied to non-heatwave days
+    when <i>T</i><sub>mean</sub> &gt; 13 °C) with acute shaded-WBGT labor losses from Dunne et al. (2013) and Kjellstrom
+    et al. (2018) / Parsons et al. (2021) cumulative normal work-capacity curves (Heavy 400 W, Moderate 300 W, Light 200
+    W), merged via the anti-double-counting blend with calibrated weight <i>w</i> = 0.35:
   </p>
   <div class="eq-row">
-    <div class="eq-main"><i>L</i> = max(<i>L</i><sub>macro</sub>, <i>L</i><sub>acute</sub>) + 0.35 · min(<i>L</i><sub>macro</sub>, <i>L</i><sub>acute</sub>)</div>
+    <div class="eq-main"><i>L</i> = max(<i>L</i><sub>macro</sub>, <i>L</i><sub>acute</sub>) + 0.35 ·
+      min(<i>L</i><sub>macro</sub>, <i>L</i><sub>acute</sub>)</div>
     <div class="eq-num">(4)</div>
   </div>
 
   <div class="figure" style="margin:6pt 0 7pt 0;">
     {{ economic_channels_svg | safe }}
     <p class="caption">
-      <strong>Figure 7.</strong> Direct economic loss channel decomposition for {{ short_city }} ({{ year }}, {{ ssp }}, unmitigated baseline). Insured infrastructure damage, supply-chain cascades, mortality valuation (VSL), and public healthcare expenditures are excluded.
+      <strong>Figure 7.</strong> Direct economic loss channel decomposition for {{ short_city }} ({{ year }}, {{ ssp }},
+      unmitigated baseline). Insured infrastructure damage, supply-chain cascades, mortality valuation (VSL), and public
+      healthcare expenditures are excluded.
     </p>
   </div>
 
-  <p class="table-caption"><strong>Table 9.</strong> Full-precision economic audit variables (unmitigated {{ year }}, {{ ssp }}).</p>
+  <p class="table-caption"><strong>Table 9.</strong> Full-precision economic audit variables (unmitigated {{ year }}, {{
+    ssp }}).</p>
   <table class="booktabs avoid-break">
     <thead>
       <tr>
@@ -414,17 +619,24 @@
     </thead>
     <tbody>
       {% for label, val in econ_audit.rows %}
-        <tr><td>{{ label | safe }}</td><td class="num">{{ val }}</td></tr>
+      <tr>
+        <td>{{ label | safe }}</td>
+        <td class="num">{{ val }}</td>
+      </tr>
       {% endfor %}
     </tbody>
   </table>
 
   <h1 class="sec">9. Urban Adaptation Scenarios and 30-Year Cost-Benefit Analysis</h1>
   <p class="prose">
-    <strong>Priority strategy:</strong> {{ adaptation_primary }}. {% if adaptation_reason %}{{ adaptation_reason }}{% endif %} {% if canopy_cap_note %}{{ canopy_cap_note }}{% endif %} Adaptation applies biome-gated dry-bulb cooling directly to temperature inputs (TXx, Tx5d, <i>T</i><sub>mean</sub>, heatwave days) and humidity-dampened cooling to wet-bulb temperature, then re-evaluates mortality and economics without post-hoc scalar shortcuts.
+    <strong>Priority strategy:</strong> {{ adaptation_primary }}. {% if adaptation_reason %}{{ adaptation_reason }}{%
+    endif %} {% if canopy_cap_note %}{{ canopy_cap_note }}{% endif %} Adaptation applies biome-gated dry-bulb cooling
+    directly to temperature inputs (TXx, Tx5d, <i>T</i><sub>mean</sub>, heatwave days) and humidity-dampened cooling to
+    wet-bulb temperature, then re-evaluates mortality and economics without post-hoc scalar shortcuts.
   </p>
 
-  <p class="table-caption"><strong>Table 10.</strong> Simulated urban cooling scenarios ({{ ssp }}, {{ year }}). Negative Δ<i>T</i> and percentages denote reductions relative to unmitigated baseline.</p>
+  <p class="table-caption"><strong>Table 10.</strong> Simulated urban cooling scenarios ({{ ssp }}, {{ year }}).
+    Negative Δ<i>T</i> and percentages denote reductions relative to unmitigated baseline.</p>
   <table class="booktabs avoid-break">
     <thead>
       <tr>
@@ -439,15 +651,15 @@
     </thead>
     <tbody>
       {% for sc in scenarios %}
-        <tr {% if sc.is_active %}class="active-row"{% endif %}>
-          <td>{{ sc.label }}</td>
-          <td class="num">{{ sc.cooling_display }}</td>
-          <td class="num">{{ sc.peak_txx }}</td>
-          <td class="num">{{ sc.wbt }}</td>
-          <td class="num">{{ sc.hw_days }}</td>
-          <td class="num">{{ sc.deaths_str }}</td>
-          <td class="num">{{ sc.loss_str }}</td>
-        </tr>
+      <tr {% if sc.is_active %}class="active-row" {% endif %}>
+        <td>{{ sc.label }}</td>
+        <td class="num">{{ sc.cooling_display }}</td>
+        <td class="num">{{ sc.peak_txx }}</td>
+        <td class="num">{{ sc.wbt }}</td>
+        <td class="num">{{ sc.hw_days }}</td>
+        <td class="num">{{ sc.deaths_str }}</td>
+        <td class="num">{{ sc.loss_str }}</td>
+      </tr>
       {% endfor %}
     </tbody>
   </table>
@@ -460,9 +672,12 @@
   </div>
 
   <div class="avoid-break">
-    <p class="table-caption"><strong>Table 11.</strong> Illustrative 30-year scenario economics for {{ roi_target_label }}.</p>
+    <p class="table-caption"><strong>Table 11.</strong> Illustrative 30-year scenario economics for {{ roi_target_label
+      }}.</p>
     <p class="note" style="margin:0 0 3pt 0;">
-      <em>Illustrative scenario only (not an established investment return).</em> Figures apply PPP-adjusted unit Capex ({{ ppp_ratio_str }}, {{ ppp_source_label }}; baseline ~$2.50/person × 0.50 per +1% canopy and ~0.08% city GDP × 0.30 per +1% cool roof) and exclude ongoing operations &amp; maintenance and canopy maturation lag.
+      <em>Illustrative scenario only (not an established investment return).</em> Figures apply PPP-adjusted unit Capex
+      ({{ ppp_ratio_str }}, {{ ppp_source_label }}; baseline ~$2.50/person × 0.50 per +1% canopy and ~0.08% city GDP ×
+      0.30 per +1% cool roof) and exclude ongoing operations &amp; maintenance and canopy maturation lag.
     </p>
     <table class="booktabs">
       <thead>
@@ -478,15 +693,15 @@
       </thead>
       <tbody>
         {% for r in roi_rows %}
-          <tr {% if r.selected %}class="active-row"{% endif %}>
-            <td>{{ r.rate_pct }}%{% if r.selected %} (default){% endif %}</td>
-            <td class="num">{{ r.pvf }}</td>
-            <td class="num">{{ r.capex }}</td>
-            <td class="num">{{ r.pv_avoided }}</td>
-            <td class="num">{{ r.net_benefit }}</td>
-            <td class="num">{{ r.roi_pct }}</td>
-            <td class="num">{{ r.cost_per_life }}</td>
-          </tr>
+        <tr {% if r.selected %}class="active-row" {% endif %}>
+          <td>{{ r.rate_pct }}%{% if r.selected %} (default){% endif %}</td>
+          <td class="num">{{ r.pvf }}</td>
+          <td class="num">{{ r.capex }}</td>
+          <td class="num">{{ r.pv_avoided }}</td>
+          <td class="num">{{ r.net_benefit }}</td>
+          <td class="num">{{ r.roi_pct }}</td>
+          <td class="num">{{ r.cost_per_life }}</td>
+        </tr>
         {% endfor %}
       </tbody>
     </table>
@@ -500,66 +715,69 @@
   {% set t_lineage = 15 if has_cmp else 14 %}
 
   {% if has_cmp %}
-    <h1 class="sec">10. Cross-City Comparative Summary</h1>
-    <p class="prose intro-prose">{{ comparison_insight }}</p>
+  <h1 class="sec">10. Cross-City Comparative Summary</h1>
+  <p class="prose intro-prose">{{ comparison_insight }}</p>
 
-    <p class="table-caption"><strong>Table 12.</strong> Cross-city physical climate-risk comparison ({{ ssp }}, {{ year }}, unmitigated baseline).</p>
-    <table class="booktabs avoid-break">
-      <thead>
-        <tr>
-          <th style="width:27%;">City (Köppen)</th>
-          <th class="num nw" style="width:11%;">Pop. (2025)</th>
-          <th class="num nw" style="width:10%;">Peak TXx</th>
-          <th class="num nw" style="width:10%;">Peak WBT</th>
-          <th class="num nw" style="width:7%;">HW d</th>
-          <th class="num nw" style="width:11%;">Deaths/yr</th>
-          <th class="num nw" style="width:12%;">Direct Loss</th>
-          <th class="num nw" style="width:12%;">Water Stress</th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for row in comparison_rows %}
-          <tr {% if row.is_primary %}class="active-row"{% endif %}>
-            <td>{{ row.city_label }}{% if row.is_primary %} <strong>(Primary)</strong>{% endif %}</td>
-            <td class="num nw">{{ row.pop_str }}</td>
-            <td class="num nw">{{ row.txx_str }}</td>
-            <td class="num nw">{{ row.wbt_str }}</td>
-            <td class="num nw">{{ row.hw_str }}</td>
-            <td class="num nw">{{ row.deaths_str }}</td>
-            <td class="num nw">{{ row.loss_str }}</td>
-            <td class="num nw">{{ row.ws_str }}</td>
-          </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-    <p class="note">
-      All rows evaluate identical {{ ssp }} / {{ year }} unmitigated baseline forcing for apples-to-apples comparison{% if is_adapted %}; active adaptation scenarios for {{ short_city }} appear in Section 9{% endif %}.
-    </p>
+  <p class="table-caption"><strong>Table 12.</strong> Cross-city physical climate-risk comparison ({{ ssp }}, {{ year
+    }}, unmitigated baseline).</p>
+  <table class="booktabs avoid-break">
+    <thead>
+      <tr>
+        <th style="width:27%;">City (Köppen)</th>
+        <th class="num nw" style="width:11%;">Pop. (2025)</th>
+        <th class="num nw" style="width:10%;">Peak TXx</th>
+        <th class="num nw" style="width:10%;">Peak WBT</th>
+        <th class="num nw" style="width:7%;">HW d</th>
+        <th class="num nw" style="width:11%;">Deaths/yr</th>
+        <th class="num nw" style="width:12%;">Direct Loss</th>
+        <th class="num nw" style="width:12%;">Water Stress</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in comparison_rows %}
+      <tr {% if row.is_primary %}class="active-row" {% endif %}>
+        <td>{{ row.city_label }}{% if row.is_primary %} <strong>(Primary)</strong>{% endif %}</td>
+        <td class="num nw">{{ row.pop_str }}</td>
+        <td class="num nw">{{ row.txx_str }}</td>
+        <td class="num nw">{{ row.wbt_str }}</td>
+        <td class="num nw">{{ row.hw_str }}</td>
+        <td class="num nw">{{ row.deaths_str }}</td>
+        <td class="num nw">{{ row.loss_str }}</td>
+        <td class="num nw">{{ row.ws_str }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <p class="note">
+    All rows evaluate identical {{ ssp }} / {{ year }} unmitigated baseline forcing for apples-to-apples comparison{% if
+    is_adapted %}; active adaptation scenarios for {{ short_city }} appear in Section 9{% endif %}.
+  </p>
   {% endif %}
 
   <h1 class="sec">{{ meth_sec }}. Methodology, Validation Backtests, and Limitations</h1>
 
   {% for sec in methodology.sections %}
-    <div class="meth-sec">
-      <h2 class="subsec">{{ meth_sec }}.{{ loop.index }} {{ sec.title }}</h2>
-      {% for p in sec.paragraphs %}
-        <p class="prose">{{ p | safe }}</p>
-      {% endfor %}
-      {% if sec.equation_html %}
-        <div class="eq-row">
-          <div class="eq-main">{{ sec.equation_html | safe }}</div>
-          <div class="eq-num"></div>
-        </div>
-      {% elif sec.equation %}
-        <div class="eq-row">
-          <div class="eq-main">{{ sec.equation }}</div>
-          <div class="eq-num"></div>
-        </div>
-      {% endif %}
+  <div class="meth-sec">
+    <h2 class="subsec">{{ meth_sec }}.{{ loop.index }} {{ sec.title }}</h2>
+    {% for p in sec.paragraphs %}
+    <p class="prose">{{ p | safe }}</p>
+    {% endfor %}
+    {% if sec.equation_html %}
+    <div class="eq-row">
+      <div class="eq-main">{{ sec.equation_html | safe }}</div>
+      <div class="eq-num"></div>
     </div>
+    {% elif sec.equation %}
+    <div class="eq-row">
+      <div class="eq-main">{{ sec.equation }}</div>
+      <div class="eq-num"></div>
+    </div>
+    {% endif %}
+  </div>
   {% endfor %}
 
-  <p class="table-caption"><strong>Table {{ t_backtest }}.</strong> Representative 5-event slice from the 20-event all-cause LOOCV benchmark (legacy <i>S</i> = 6.0 °C / cap 0.35 vs. calibrated <i>S</i> = ∞ / cap 0.65).</p>
+  <p class="table-caption"><strong>Table {{ t_backtest }}.</strong> Representative 5-event slice from the 20-event
+    all-cause LOOCV benchmark (legacy <i>S</i> = 6.0 °C / cap 0.35 vs. calibrated <i>S</i> = ∞ / cap 0.65).</p>
   <table class="booktabs compact avoid-break">
     <thead>
       <tr>
@@ -572,13 +790,13 @@
     </thead>
     <tbody>
       {% for b in methodology.backtests %}
-        <tr>
-          <td>{{ b.event }} ({{ b.year }})</td>
-          <td class="num nw">{{ b.duration }}</td>
-          <td class="num nw">{{ b.observed }}</td>
-          <td class="num nw">{{ b.legacy }} ({{ b.legacyErr_str }})</td>
-          <td class="num nw">{{ b.cal }} ({{ b.calErr_str }})</td>
-        </tr>
+      <tr>
+        <td>{{ b.event }} ({{ b.year }})</td>
+        <td class="num nw">{{ b.duration }}</td>
+        <td class="num nw">{{ b.observed }}</td>
+        <td class="num nw">{{ b.legacy }} ({{ b.legacyErr_str }})</td>
+        <td class="num nw">{{ b.cal }} ({{ b.calErr_str }})</td>
+      </tr>
       {% endfor %}
       <tr style="border-top:0.8pt solid #94A3B8;font-weight:600;background:#F8FAFC;">
         <td colspan="3">Full 20-event all-cause LOOCV summary</td>
@@ -601,12 +819,12 @@
       </thead>
       <tbody>
         {% for p in methodology.model_parameters %}
-          <tr>
-            <td>{{ p.param | safe }}</td>
-            <td>{{ p.value | safe }}</td>
-            <td>{{ p.status }}</td>
-            <td>{{ p.scope }}</td>
-          </tr>
+        <tr>
+          <td>{{ p.param | safe }}</td>
+          <td>{{ p.value | safe }}</td>
+          <td>{{ p.status }}</td>
+          <td>{{ p.scope }}</td>
+        </tr>
         {% endfor %}
       </tbody>
     </table>
@@ -615,7 +833,8 @@
   <div class="avoid-break">
     <h1 class="sec">{{ lineage_sec }}. Upstream Data Lineage, References, and Reproducibility</h1>
 
-    <p class="table-caption"><strong>Table {{ t_lineage }}.</strong> Upstream scientific datasets, versions, coverage, and governing licenses.</p>
+    <p class="table-caption"><strong>Table {{ t_lineage }}.</strong> Upstream scientific datasets, versions, coverage,
+      and governing licenses.</p>
     <table class="booktabs compact tight-rows t14">
       <thead>
         <tr>
@@ -627,12 +846,12 @@
       </thead>
       <tbody>
         {% for ds in methodology.upstream_datasets %}
-          <tr>
-            <td><strong>{{ ds.dataset }}</strong></td>
-            <td>{{ ds.version }}</td>
-            <td>{{ ds.scope }}</td>
-            <td>{{ ds.license }}</td>
-          </tr>
+        <tr>
+          <td><strong>{{ ds.dataset }}</strong></td>
+          <td>{{ ds.version }}</td>
+          <td>{{ ds.scope }}</td>
+          <td>{{ ds.license }}</td>
+        </tr>
         {% endfor %}
       </tbody>
     </table>
@@ -642,24 +861,29 @@
     <h2 class="subsec" style="margin-top:5pt;">References</h2>
     <div class="ref-cols">
       {% for r in methodology.references %}
-        <div class="ref-item"><span class="ref-idx">[{{ loop.index }}]</span>{{ r }}</div>
+      <div class="ref-item"><span class="ref-idx">[{{ loop.index }}]</span>{{ r }}</div>
       {% endfor %}
     </div>
 
     <div class="repro-strip">
-    <div class="qr-box">{{ qr_svg | safe }}</div>
-    <div style="flex:1;min-width:0;">
-      <div style="font-size:9.8pt;font-weight:700;color:#111111;margin-bottom:2pt;">Reproducibility and Verification</div>
-      <p class="prose" style="font-size:8.4pt;margin:0 0 3pt 0;text-align:left;">
-        Scan the QR code to reopen <strong>{{ short_city }}, {{ country_name }}</strong> in the interactive OpenPlanet dashboard with identical coordinates, projection horizon ({{ year }}), emission pathway ({{ ssp }}), and active adaptation sliders (+{{ active_canopy_pct }}% canopy, +{{ active_albedo_pct }}% cool roofs).
-      </p>
-      <div class="id-text">{{ share_url_display | safe }}</div>
-      <div class="id-text" style="margin-top:2pt;">
-        Report ID:&nbsp;<span class="nowrap">{{ report_id }}</span> &middot; Engine:&nbsp;{{ engine_version }} &middot; License: MIT (code) / CC-BY-4.0 (NC API tier)
+      <div class="qr-box">{{ qr_svg | safe }}</div>
+      <div style="flex:1;min-width:0;">
+        <div style="font-size:9.8pt;font-weight:700;color:#111111;margin-bottom:2pt;">Reproducibility and Verification
+        </div>
+        <p class="prose" style="font-size:8.4pt;margin:0 0 3pt 0;text-align:left;">
+          Scan the QR code to reopen <strong>{{ short_city }}, {{ country_name }}</strong> in the interactive OpenPlanet
+          dashboard with identical coordinates, projection horizon ({{ year }}), emission pathway ({{ ssp }}), and
+          active adaptation sliders (+{{ active_canopy_pct }}% canopy, +{{ active_albedo_pct }}% cool roofs).
+        </p>
+        <div class="id-text">{{ share_url_display | safe }}</div>
+        <div class="id-text" style="margin-top:2pt;">
+          Report ID:&nbsp;<span class="nowrap">{{ report_id }}</span> &middot; Engine:&nbsp;{{ engine_version }}
+          &middot; License: MIT (code) / CC-BY-4.0 (NC API tier)
+        </div>
       </div>
     </div>
   </div>
-  </div>
 
 </body>
+
 </html>

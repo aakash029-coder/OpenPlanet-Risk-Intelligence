@@ -261,7 +261,7 @@ async def test_worldcover_stale_r2_cache_discarded_and_overwritten():
     )
 
     put_spy = MagicMock()
-    ckey = f"v2_{worldcover_service.city_cache_key('Dhaka Test R2', DHAKA_LAT, DHAKA_LNG)}_r8"
+    ckey = f"{worldcover_service.WORLDCOVER_DISK_PREFIX}_{worldcover_service.city_cache_key('Dhaka Test R2', DHAKA_LAT, DHAKA_LNG)}_r8"
     worldcover_service._GRID_MEM_CACHE.pop(ckey, None)
 
     try:
@@ -285,7 +285,7 @@ async def test_worldcover_stale_r2_cache_discarded_and_overwritten():
         assert res.from_cache is False
         assert put_spy.called, "Stale off-center R2 entry must be overwritten after recompute"
         written_key, written_payload = put_spy.call_args.args
-        assert "worldcover_h3_v2" in written_key
+        assert "worldcover_h3_v3" in written_key
         assert worldcover_service._cached_grid_covers_center(written_payload, DHAKA_LAT, DHAKA_LNG) is True
     finally:
         worldcover_service._GRID_MEM_CACHE.pop(ckey, None)

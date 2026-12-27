@@ -25,7 +25,17 @@ _rate_limit = get_rate_limit_string()
 
 
 async def _compute_spatial_grid_payload(city: str, lat: float, lng: float, safe_res: int) -> dict:
-    hex_cov = await get_city_hexagons(city, safe_res, center_lat=lat, center_lng=lng)
+    ucdb_area_km2: Optional[float] = None
+    try:
+        row = get_ucdb_store().lookup_by_coords(lat, lng)
+        if row and row.get("area_km2") is not None:
+            ucdb_area_km2 = float(row["area_km2"])
+    except Exception:
+        ucdb_area_km2 = None
+
+    hex_cov = await get_city_hexagons(
+        city, safe_res, center_lat=lat, center_lng=lng, ucdb_area_km2=ucdb_area_km2
+    )
     hex_ids = list(hex_cov.hexagons)
     if not hex_ids:
         return {"res": safe_res, "cells": [], "source": "unavailable"}
@@ -51,6 +61,9 @@ async def _compute_spatial_grid_payload(city: str, lat: float, lng: float, safe_
         "cells": [[hx, round(u, 3)] for hx, u in wc.cells],
         "cell_meta": wc.cell_meta or {},
         "source": wc.source,
+        "coverage_method": hex_cov.coverage_method,
+        "boundary_source": hex_cov.boundary_source,
+        "center": [round(hex_cov.center_lat, 4), round(hex_cov.center_lng, 4)],
         "water_masked_count": wc.water_masked_count,
         "from_cache": wc.from_cache,
     }

@@ -367,7 +367,7 @@ def _boundary_cache_key(city_name: str, resolution: int, center_lat: Optional[fl
     norm = re.sub(r"\s+", " ", city_name.strip().lower())
     lat_s = f"{float(center_lat):.3f}" if center_lat is not None else "none"
     lng_s = f"{float(center_lng):.3f}" if center_lng is not None else "none"
-    digest = hashlib.sha256(f"{norm}|{resolution}|{lat_s}|{lng_s}".encode("utf-8")).hexdigest()[:16]
+    digest = hashlib.sha256(f"v2|{norm}|{resolution}|{lat_s}|{lng_s}".encode("utf-8")).hexdigest()[:16]
     return f"h3cov_{digest}"
 
 
@@ -409,10 +409,13 @@ def _polygon_candidate_is_valid(
     ref_lng: float,
     max_touch_dist_km: float = 3.0,
     max_centroid_offset_km: float = 25.0,
+    ucdb_area_km2: Optional[float] = None,
 ) -> bool:
     """
-    Strictly reject Nominatim polygons that miss the actual city core or represent
-    degenerate rural strips (e.g. Dhamrai/Saturia 35 km NW of Dhaka).
+    3-way city polygon gate rejecting:
+      1. Off-center / degenerate polygons (must contain point within <=3 km, centroid <=25 km).
+      2. Bloated province/region polygons (> max(4.5 * ucdb_area_km2, 2500.0) km²).
+      3. Tiny single-ward polygons (< max(0.15 * ucdb_area_km2, 12.0) km²).
     """
     gj = candidate.get("geojson") or {}
     gtype = gj.get("type")
@@ -433,6 +436,7 @@ def _polygon_candidate_is_valid(
     # 2. Centroid-offset & degenerate strip aspect/fill-ratio check on primary ring
     primary = max(rings, key=_estimate_polygon_area_km2)
     poly_area = _estimate_polygon_area_km2(primary)
+    total_area = sum(_estimate_polygon_area_km2(r) for r in rings)
     lons = [pt[0] for pt in primary]
     lats = [pt[1] for pt in primary]
     poly_c_lat = sum(lats) / len(lats)
@@ -448,6 +452,16 @@ def _polygon_candidate_is_valid(
     if bbox_area > 0 and (poly_area / bbox_area) < 0.15 and centroid_offset_km > 10.0:
         return False
 
+    # 3. Size gate against GHS-UCDB urban area (reject province sprawl & tiny single wards)
+    if ucdb_area_km2 is not None and float(ucdb_area_km2) > 0.0:
+        u_area = float(ucdb_area_km2)
+        max_allowed = max(4.5 * u_area, 2500.0)
+        min_allowed = max(0.15 * u_area, 12.0)
+        if total_area > max_allowed:
+            return False
+        if u_area >= 20.0 and total_area < min_allowed:
+            return False
+
     return True
 
 
@@ -455,16 +469,18 @@ def _is_valid_city_polygon(
     geom: dict,
     ref_lat: float,
     ref_lng: float,
+    ucdb_area_km2: Optional[float] = None,
     max_touch_dist_km: float = 3.0,
     max_centroid_offset_km: float = 25.0,
 ) -> bool:
-    """Reusable centroid-containment and geometry-sanity validator for GeoJSON polygons."""
+    """Reusable 3-way centroid, province-cap, and tiny-ward validator for GeoJSON polygons."""
     return _polygon_candidate_is_valid(
         {"geojson": geom},
         ref_lat,
         ref_lng,
         max_touch_dist_km=max_touch_dist_km,
         max_centroid_offset_km=max_centroid_offset_km,
+        ucdb_area_km2=ucdb_area_km2,
     )
 
 
@@ -472,11 +488,12 @@ async def _fetch_nominatim_reverse_boundary(
     lat: float,
     lng: float,
     headers: dict[str, str],
+    ucdb_area_km2: Optional[float] = None,
 ) -> Optional[dict]:
     """
     Option 2 fallback: resolve the enclosing city/municipality OSM boundary via
     Nominatim /reverse (zoom=10, then zoom=11) with strict <=5s timeout, validating
-    through `_is_valid_city_polygon(geom, lat, lng)`.
+    through `_is_valid_city_polygon(geom, lat, lng, ucdb_area_km2)`.
     """
     for zoom in (10, 11):
         rev_url = (
@@ -491,7 +508,7 @@ async def _fetch_nominatim_reverse_boundary(
                         continue
                     data = resp.json()
             gj = data.get("geojson") if isinstance(data, dict) else None
-            if isinstance(gj, dict) and _is_valid_city_polygon(gj, lat, lng):
+            if isinstance(gj, dict) and _is_valid_city_polygon(gj, lat, lng, ucdb_area_km2=ucdb_area_km2):
                 logger.info(
                     "[hex_grid] Reverse-geocode boundary (zoom=%d) accepted for (%.4f, %.4f): %s",
                     zoom, lat, lng, data.get("display_name", "")[:80],
@@ -574,10 +591,11 @@ async def _try_satellite_urban_footprint(
     """Tier-3 ESA WorldCover 10m satellite urban flood-fill (organic, zero-circle fallback)."""
     try:
         from climate_engine.services.worldcover_service import (
+            choose_adaptive_h3_res,
             extract_satellite_urban_footprint_live,
         )
 
-        flood_res = 8 if (ucdb_area_km2 or 0.0) >= 60.0 else min(resolution, 9)
+        flood_res = choose_adaptive_h3_res(ucdb_area_km2) if ucdb_area_km2 else min(resolution, 8)
         cells = await extract_satellite_urban_footprint_live(
             center_lat, center_lng, ucdb_area_km2=ucdb_area_km2, res=flood_res
         )
@@ -686,7 +704,7 @@ async def get_city_hexagons(
     if not results:
         if has_auth_center:
             c_lat, c_lng = float(center_lat), float(center_lng)
-            rev_hit = await _fetch_nominatim_reverse_boundary(c_lat, c_lng, headers)
+            rev_hit = await _fetch_nominatim_reverse_boundary(c_lat, c_lng, headers, ucdb_area_km2=ucdb_area_km2)
             if rev_hit is not None:
                 results = [rev_hit]
             else:
@@ -796,20 +814,20 @@ async def get_city_hexagons(
     if has_auth_center and candidates_poly:
         valid_poly = [
             r for r in candidates_poly
-            if _polygon_candidate_is_valid(r, float(center_lat), float(center_lng))
+            if _polygon_candidate_is_valid(r, float(center_lat), float(center_lng), ucdb_area_km2=ucdb_area_km2)
         ]
         if valid_poly:
             best_result = min(valid_poly, key=_poly_score)
         else:
-            # Option 2: /search returned only off-center/degenerate polygons -> try
-            # Nominatim /reverse (zoom=10 then zoom=11) validated through _is_valid_city_polygon.
+            # 3-way gate rejected all /search polygons (off-center, province sprawl, or tiny ward)
+            # -> try Nominatim /reverse validated through the same 3-way gate, then WorldCover flood-fill.
             c_lat_auth, c_lng_auth = float(center_lat), float(center_lng)
             logger.warning(
-                "[hex_grid] Rejected %d off-center/degenerate Nominatim /search polygon(s) for '%s' "
-                "(%.4f, %.4f); trying /reverse boundary fallback.",
-                len(candidates_poly), city_name, c_lat_auth, c_lng_auth,
+                "[hex_grid] Rejected %d Nominatim /search polygon(s) by 3-way gate for '%s' "
+                "(%.4f, %.4f, ucdb_area=%s km²); trying /reverse boundary fallback.",
+                len(candidates_poly), city_name, c_lat_auth, c_lng_auth, ucdb_area_km2,
             )
-            rev_hit = await _fetch_nominatim_reverse_boundary(c_lat_auth, c_lng_auth, headers)
+            rev_hit = await _fetch_nominatim_reverse_boundary(c_lat_auth, c_lng_auth, headers, ucdb_area_km2=ucdb_area_km2)
             if rev_hit is not None:
                 best_result = rev_hit
             else:

@@ -79,7 +79,8 @@ _CLASS_MANGROVE = 95
 _CLASS_MOSS = 100
 
 WORLDCOVER_LC_SOURCE = "esa_worldcover_2021_v200"
-WORLDCOVER_CACHE_PREFIX = "cache/worldcover_h3_v2"
+WORLDCOVER_CACHE_PREFIX = "cache/worldcover_h3_v3"
+WORLDCOVER_DISK_PREFIX = "v3"
 
 _TIFF_TYPE_SIZES = {1: 1, 2: 1, 3: 2, 4: 4, 5: 8, 12: 8, 16: 8}
 _TIFF_TYPE_FMTS = {1: "B", 3: "H", 4: "I", 12: "d", 16: "Q"}
@@ -464,23 +465,44 @@ class RasterPatch:
     origin_lat: float
     pixel_w_deg: float
     pixel_h_deg: float
+    tile_id: Optional[str] = None
+    is_ocean_tile: bool = False
+
+    @property
+    def min_lat(self) -> float:
+        return self.origin_lat - self.data.shape[0] * self.pixel_h_deg
+
+    @property
+    def max_lng(self) -> float:
+        return self.origin_lng + self.data.shape[1] * self.pixel_w_deg
 
     def sample_cell_pixels(self, hx: str) -> tuple[int, np.ndarray]:
-        """Return `(centroid_class, pixels_in_cell_footprint)` from this patch."""
+        """Return `(centroid_class, pixels_in_cell_footprint)` clamped strictly to valid tile bounds."""
         c_lat, c_lng = h3.cell_to_latlng(hx)
         boundary = h3.cell_to_boundary(hx)
         b_lats = [p[0] for p in boundary]
         b_lngs = [p[1] for p in boundary]
         h, w = self.data.shape
+        if h <= 0 or w <= 0:
+            return -1, np.empty(0, dtype=np.uint8)
+
+        # Skip immediately if cell footprint does not overlap this patch's valid extent
+        if (
+            max(b_lats) < self.min_lat
+            or min(b_lats) > self.origin_lat
+            or max(b_lngs) < self.origin_lng
+            or min(b_lngs) > self.max_lng
+        ):
+            return -1, np.empty(0, dtype=np.uint8)
 
         col_c = int((c_lng - self.origin_lng) / self.pixel_w_deg)
         row_c = int((self.origin_lat - c_lat) / self.pixel_h_deg)
         c_cls = int(self.data[row_c, col_c]) if (0 <= row_c < h and 0 <= col_c < w) else -1
 
-        r0 = max(0, int(math.floor((self.origin_lat - max(b_lats)) / self.pixel_h_deg)))
-        r1 = min(h, int(math.ceil((self.origin_lat - min(b_lats)) / self.pixel_h_deg)))
-        c0 = max(0, int(math.floor((min(b_lngs) - self.origin_lng) / self.pixel_w_deg)))
-        c1 = min(w, int(math.ceil((max(b_lngs) - self.origin_lng) / self.pixel_w_deg)))
+        r0 = max(0, min(h, int(math.floor((self.origin_lat - max(b_lats)) / self.pixel_h_deg))))
+        r1 = max(0, min(h, int(math.ceil((self.origin_lat - min(b_lats)) / self.pixel_h_deg))))
+        c0 = max(0, min(w, int(math.floor((min(b_lngs) - self.origin_lng) / self.pixel_w_deg))))
+        c1 = max(0, min(w, int(math.ceil((max(b_lngs) - self.origin_lng) / self.pixel_w_deg))))
         if r1 <= r0 or c1 <= c0:
             if c_cls >= 0:
                 return c_cls, np.array([c_cls], dtype=np.uint8)
@@ -490,30 +512,139 @@ class RasterPatch:
         return c_cls, sub
 
 
+def _bucket_hexes_by_tile(hex_ids: list[str]) -> dict[str, list[str]]:
+    """Assign each H3 cell strictly to its owning 3°×3° ESA WorldCover tile ID."""
+    buckets: dict[str, list[str]] = {}
+    for hx in hex_ids:
+        c_lat, c_lng = h3.cell_to_latlng(hx)
+        tid = tile_id_for_latlng(c_lat, c_lng)
+        buckets.setdefault(tid, []).append(hx)
+    return buckets
+
+
+def _sample_cell_across_patches(
+    hx: str,
+    patches: list[RasterPatch],
+    patches_by_tile: dict[str, list[RasterPatch]],
+) -> tuple[int, int, int, int, int, int, int]:
+    """
+    Accumulate real ESA WorldCover pixel counts for one H3 cell across all overlapping
+    valid tile patches without ever overwriting Tile 1 with Tile 2 or counting out-of-tile
+    TIFF padding `0` bytes as permanent water (`Class 80`).
+
+    Returns `(centroid_cls, water_raw, ocean_nodata_raw, built_raw, tree_raw, veg_raw, bare_raw)`.
+    """
+    c_lat, c_lng = h3.cell_to_latlng(hx)
+    owner_tid = tile_id_for_latlng(c_lat, c_lng)
+    ordered_patches = list(patches_by_tile.get(owner_tid, ()))
+    if len(ordered_patches) < len(patches):
+        seen_ids = {id(p) for p in ordered_patches}
+        for p in patches:
+            if id(p) not in seen_ids:
+                ordered_patches.append(p)
+
+    centroid_cls = -1
+    water_raw = 0
+    ocean_nodata_raw = 0
+    built_raw = 0
+    tree_raw = 0
+    veg_raw = 0
+    bare_raw = 0
+    sampled_any = False
+
+    for p in ordered_patches:
+        cc, sub = p.sample_cell_pixels(hx)
+        if cc > 0 and centroid_cls <= 0:
+            centroid_cls = cc
+        elif cc == 0 and p.is_ocean_tile and centroid_cls < 0:
+            centroid_cls = 0
+        if sub.size == 0:
+            continue
+        sampled_any = True
+        water_raw += int(np.count_nonzero(sub == _CLASS_WATER))
+        if p.is_ocean_tile:
+            ocean_nodata_raw += int(np.count_nonzero(sub == _CLASS_NODATA))
+        built_raw += int(np.count_nonzero(sub == _CLASS_BUILT))
+        tree_raw += int(np.count_nonzero((sub == _CLASS_TREE) | (sub == _CLASS_MANGROVE)))
+        veg_raw += int(
+            np.count_nonzero(
+                (sub == _CLASS_SHRUB)
+                | (sub == _CLASS_GRASS)
+                | (sub == _CLASS_CROP)
+                | (sub == _CLASS_WETLAND)
+                | (sub == _CLASS_MOSS)
+            )
+        )
+        bare_raw += int(np.count_nonzero((sub == _CLASS_BARE) | (sub == _CLASS_SNOW)))
+
+    if not sampled_any:
+        return -1, -1, 0, 0, 0, 0, 0
+    return centroid_cls, water_raw, ocean_nodata_raw, built_raw, tree_raw, veg_raw, bare_raw
+
+
 async def fetch_worldcover_patches_for_bbox(
     min_lat: float,
     min_lng: float,
     max_lat: float,
     max_lng: float,
+    *,
+    hex_ids: Optional[list[str]] = None,
 ) -> Optional[list[RasterPatch]]:
     """
-    Fetch minimal overview-window WorldCover patches spanning `[min_lat..max_lat, min_lng..max_lng]`.
-    Returns None on network failure / timeout (graceful offline fallback).
+    Fetch minimal per-tile clamped overview-window WorldCover patches.
+    When `hex_ids` is supplied, every tile's GeoTIFF window is computed strictly from
+    the H3 cells assigned to THAT tile, and every internal 1024×1024 TIFF tile is
+    cropped to `[valid_h, valid_w]` so zero-padding past `ov.width`/`ov.height` NEVER
+    overhangs across a 3°×3° latitude or longitude seam.
     """
     if os.environ.get("OPENPLANET_DISABLE_LIVE_WORLDCOVER") == "1":
         return None
 
-    tile_specs = tiles_for_bbox(min_lat, min_lng, max_lat, max_lng)
-    if not tile_specs or len(tile_specs) > 4:
-        return None
+    tile_windows: list[tuple[str, float, float, float, float, float, float, float, float]] = []
+    if hex_ids:
+        buckets = _bucket_hexes_by_tile(hex_ids)
+        if not buckets or len(buckets) > 4:
+            return None
+        pad = 0.015  # ~1.6 km margin for hexes whose boundary straddles a seam
+        for tid, t_hexes in buckets.items():
+            t_lats = [h3.cell_to_latlng(hx)[0] for hx in t_hexes]
+            t_lngs = [h3.cell_to_latlng(hx)[1] for hx in t_hexes]
+            ns_sign = 1.0 if tid[0] == "N" else -1.0
+            ew_sign = 1.0 if tid[3] == "E" else -1.0
+            t_min_lat = ns_sign * int(tid[1:3])
+            t_min_lng = ew_sign * int(tid[4:7])
+            t_max_lat, t_max_lng = t_min_lat + 3.0, t_min_lng + 3.0
+            s_min_lat = max(t_min_lat, min(t_lats) - pad)
+            s_max_lat = min(t_max_lat, max(t_lats) + pad)
+            s_min_lng = max(t_min_lng, min(t_lngs) - pad)
+            s_max_lng = min(t_max_lng, max(t_lngs) + pad)
+            tile_windows.append(
+                (tid, t_min_lat, t_min_lng, t_max_lat, t_max_lng, s_min_lat, s_min_lng, s_max_lat, s_max_lng)
+            )
+    else:
+        tile_specs = tiles_for_bbox(min_lat, min_lng, max_lat, max_lng)
+        if not tile_specs or len(tile_specs) > 4:
+            return None
+        for tid, t_min_lat, t_min_lng, t_max_lat, t_max_lng in tile_specs:
+            tile_windows.append((
+                tid,
+                t_min_lat,
+                t_min_lng,
+                t_max_lat,
+                t_max_lng,
+                max(t_min_lat, min_lat),
+                max(t_min_lng, min_lng),
+                min(t_max_lat, max_lat),
+                min(t_max_lng, max_lng),
+            ))
 
     patches: list[RasterPatch] = []
     try:
         async with httpx.AsyncClient(timeout=_HTTP_TIMEOUT_S, trust_env=False) as client:
-            for tid, t_min_lat, t_min_lng, t_max_lat, t_max_lng in tile_specs:
+            for tid, t_min_lat, t_min_lng, t_max_lat, t_max_lng, sub_min_lat, sub_min_lng, sub_max_lat, sub_max_lng in tile_windows:
                 hdr = await _fetch_cog_header(client, tid, t_min_lat, t_min_lng)
                 if hdr is None:
-                    # HTTP 404 ocean-only tile -> represent as pure Class 0 NoData patch
+                    # HTTP 404 ocean-only tile -> explicitly flagged `is_ocean_tile=True`
                     patches.append(
                         RasterPatch(
                             data=np.zeros((16, 16), dtype=np.uint8),
@@ -521,22 +652,20 @@ async def fetch_worldcover_patches_for_bbox(
                             origin_lat=t_max_lat,
                             pixel_w_deg=3.0 / 16.0,
                             pixel_h_deg=3.0 / 16.0,
+                            tile_id=tid,
+                            is_ocean_tile=True,
                         )
                     )
                     continue
 
-                sub_min_lat = max(t_min_lat, min_lat)
-                sub_max_lat = min(t_max_lat, max_lat)
-                sub_min_lng = max(t_min_lng, min_lng)
-                sub_max_lng = min(t_max_lng, max_lng)
                 ov = select_overview(hdr, sub_min_lat, sub_min_lng, sub_max_lat, sub_max_lng)
 
                 pw_deg = hdr.span_lng / ov.width
                 ph_deg = hdr.span_lat / ov.height
-                px0 = max(0, int(math.floor((sub_min_lng - hdr.origin_lng) / pw_deg)))
-                px1 = min(ov.width, int(math.ceil((sub_max_lng - hdr.origin_lng) / pw_deg)) + 1)
-                py0 = max(0, int(math.floor((hdr.origin_lat - sub_max_lat) / ph_deg)))
-                py1 = min(ov.height, int(math.ceil((hdr.origin_lat - sub_min_lat) / ph_deg)) + 1)
+                px0 = max(0, min(ov.width - 1, int(math.floor((sub_min_lng - hdr.origin_lng) / pw_deg))))
+                px1 = max(px0 + 1, min(ov.width, int(math.ceil((sub_max_lng - hdr.origin_lng) / pw_deg)) + 1))
+                py0 = max(0, min(ov.height - 1, int(math.floor((hdr.origin_lat - sub_max_lat) / ph_deg))))
+                py1 = max(py0 + 1, min(ov.height, int(math.ceil((hdr.origin_lat - sub_min_lat) / ph_deg)) + 1))
 
                 tx0, tx1 = px0 // ov.tile_w, max(px0, px1 - 1) // ov.tile_w
                 ty0, ty1 = py0 // ov.tile_h, max(py0, py1 - 1) // ov.tile_h
@@ -548,10 +677,10 @@ async def fetch_worldcover_patches_for_bbox(
                     ov = coarser[min(len(coarser) - 1, 2)]
                     pw_deg = hdr.span_lng / ov.width
                     ph_deg = hdr.span_lat / ov.height
-                    px0 = max(0, int(math.floor((sub_min_lng - hdr.origin_lng) / pw_deg)))
-                    px1 = min(ov.width, int(math.ceil((sub_max_lng - hdr.origin_lng) / pw_deg)) + 1)
-                    py0 = max(0, int(math.floor((hdr.origin_lat - sub_max_lat) / ph_deg)))
-                    py1 = min(ov.height, int(math.ceil((hdr.origin_lat - sub_min_lat) / ph_deg)) + 1)
+                    px0 = max(0, min(ov.width - 1, int(math.floor((sub_min_lng - hdr.origin_lng) / pw_deg))))
+                    px1 = max(px0 + 1, min(ov.width, int(math.ceil((sub_max_lng - hdr.origin_lng) / pw_deg)) + 1))
+                    py0 = max(0, min(ov.height - 1, int(math.floor((hdr.origin_lat - sub_max_lat) / ph_deg))))
+                    py1 = max(py0 + 1, min(ov.height, int(math.ceil((hdr.origin_lat - sub_min_lat) / ph_deg)) + 1))
                     tx0, tx1 = px0 // ov.tile_w, max(px0, px1 - 1) // ov.tile_w
                     ty0, ty1 = py0 // ov.tile_h, max(py0, py1 - 1) // ov.tile_h
                     coords = [(tx, ty) for ty in range(ty0, ty1 + 1) for tx in range(tx0, tx1 + 1)]
@@ -563,13 +692,22 @@ async def fetch_worldcover_patches_for_bbox(
                 for (tx, ty), arr in zip(coords, tiles):
                     if arr is None:
                         continue
+                    # CRITICAL: crop internal 1024×1024 TIFF padding strictly to valid overview
+                    # bounds so rightmost/bottommost tiles NEVER overhang across 3°×3° seams with 0s.
+                    valid_w = min(ov.tile_w, ov.width - tx * ov.tile_w, arr.shape[1])
+                    valid_h = min(ov.tile_h, ov.height - ty * ov.tile_h, arr.shape[0])
+                    if valid_w <= 0 or valid_h <= 0:
+                        continue
+                    cropped = arr[:valid_h, :valid_w]
                     patches.append(
                         RasterPatch(
-                            data=arr,
+                            data=cropped,
                             origin_lng=hdr.origin_lng + tx * ov.tile_w * pw_deg,
                             origin_lat=hdr.origin_lat - ty * ov.tile_h * ph_deg,
                             pixel_w_deg=pw_deg,
                             pixel_h_deg=ph_deg,
+                            tile_id=tid,
+                            is_ocean_tile=False,
                         )
                     )
     except Exception as exc:
@@ -609,51 +747,53 @@ def compute_worldcover_h3_scores(
     if not hex_ids or not patches:
         return None
 
-    # Sample exact class fractions across every candidate H3 cell
-    cell_stats: list[dict[str, Any]] = []
+    # Group patches by 3°×3° tile ID so multi-tile cities accumulate cleanly without overwrite
+    patches_by_tile: dict[str, list[RasterPatch]] = {}
+    for p in patches:
+        if p.tile_id:
+            patches_by_tile.setdefault(p.tile_id, []).append(p)
+
+    # Sample exact class fractions across every candidate H3 cell (master dict keyed by h3_id)
+    cell_stats_map: dict[str, dict[str, Any]] = {}
     for hx in hex_ids:
-        pix_parts: list[np.ndarray] = []
-        centroid_cls = -1
-        for p in patches:
-            cc, sub = p.sample_cell_pixels(hx)
-            if cc >= 0 and centroid_cls < 0:
-                centroid_cls = cc
-            if sub.size > 0:
-                pix_parts.append(sub)
-
-        if not pix_parts:
+        if hx in cell_stats_map:
             continue
-        pix = pix_parts[0] if len(pix_parts) == 1 else np.concatenate(pix_parts)
-        n = float(pix.size)
-        if n <= 0:
-            continue
-
-        water_raw = int(np.count_nonzero(pix == _CLASS_WATER))
-        nodata_raw = int(np.count_nonzero(pix == _CLASS_NODATA))
-        built_raw = int(np.count_nonzero(pix == _CLASS_BUILT))
-        tree_raw = int(np.count_nonzero((pix == _CLASS_TREE) | (pix == _CLASS_MANGROVE)))
-        veg_raw = int(
-            np.count_nonzero(
-                (pix == _CLASS_SHRUB)
-                | (pix == _CLASS_GRASS)
-                | (pix == _CLASS_CROP)
-                | (pix == _CLASS_WETLAND)
-                | (pix == _CLASS_MOSS)
-            )
+        centroid_cls, water_raw, ocean_nodata_raw, built_raw, tree_raw, veg_raw, bare_raw = (
+            _sample_cell_across_patches(hx, patches, patches_by_tile)
         )
-        bare_raw = int(np.count_nonzero((pix == _CLASS_BARE) | (pix == _CLASS_SNOW)))
+        if water_raw < 0:
+            continue
 
-        water_frac = float(water_raw + nodata_raw) / n
+        valid_n = built_raw + tree_raw + veg_raw + bare_raw + water_raw
+        eff_water_raw = water_raw + ocean_nodata_raw
+        denom = built_raw + tree_raw + veg_raw + bare_raw + eff_water_raw
+
+        if denom <= 0:
+            # All sampled pixels were non-ocean TIFF padding nodata — keep as neutral land (NEVER mask as water)
+            cell_stats_map[hx] = {
+                "hx": hx,
+                "water_frac": 0.0,
+                "built_frac": 0.0,
+                "tree_frac": 0.0,
+                "veg_frac": 0.0,
+                "bare_frac": 0.0,
+                "pcts": None,
+                "centroid_cls": centroid_cls,
+                "drop_water": False,
+            }
+            continue
+
+        n = float(denom)
+        water_frac = float(eff_water_raw) / n
         built_frac = float(built_raw) / n
         tree_frac = float(tree_raw) / n
         veg_frac = float(veg_raw) / n
         bare_frac = float(bare_raw) / n
 
-        valid_n = built_raw + tree_raw + veg_raw + bare_raw + water_raw
         pcts = largest_remainder_pcts([built_raw, tree_raw, veg_raw, bare_raw, water_raw]) if valid_n > 0 else None
 
         drop_water = (water_frac >= 0.50) or (centroid_cls == _CLASS_WATER and water_frac >= 0.35)
-        cell_stats.append({
+        cell_stats_map[hx] = {
             "hx": hx,
             "water_frac": water_frac,
             "built_frac": built_frac,
@@ -663,17 +803,34 @@ def compute_worldcover_h3_scores(
             "pcts": pcts,
             "centroid_cls": centroid_cls,
             "drop_water": drop_water,
-        })
+        }
 
+    cell_stats = list(cell_stats_map.values())
     if not cell_stats:
         return None
 
     kept = [s for s in cell_stats if not s["drop_water"]]
     dropped_water_ids = {s["hx"] for s in cell_stats if s["drop_water"]}
 
-    # Safety guard for tiny coastal/island cities: never return an empty grid
+    # Anti-collapse safety guard: if water masking removes >85% of a valid urban centre's
+    # H3 cells (impossible unless a COG tile read failed), preserve unmasked land cells with
+    # neutral defaults instead of returning a handful of scattered dots.
     total_candidates = len(cell_stats)
-    if len(kept) < 10 or (total_candidates > 0 and len(kept) < 0.05 * total_candidates):
+    if total_candidates >= 25 and len(kept) < 0.15 * total_candidates:
+        logger.warning(
+            "[worldcover] Anti-collapse guard triggered: water masking dropped %d/%d cells (>85%%); "
+            "preserving unmasked land cells with neutral defaults.",
+            total_candidates - len(kept),
+            total_candidates,
+        )
+        preserved = sorted(cell_stats, key=lambda s: s["water_frac"])
+        min_keep = max(25, int(math.ceil(0.20 * total_candidates)))
+        kept = [s for s in preserved if s["water_frac"] < 0.95]
+        if len(kept) < min_keep:
+            kept = preserved[: min(total_candidates, max(min_keep, len(kept)))]
+        kept_ids = {s["hx"] for s in kept}
+        dropped_water_ids = {s["hx"] for s in cell_stats if s["hx"] not in kept_ids}
+    elif len(kept) < 10:
         fallback_land = sorted(
             (s for s in cell_stats if s["water_frac"] < 0.90),
             key=lambda s: s["water_frac"],
@@ -785,6 +942,16 @@ def compute_worldcover_h3_scores(
 
 # ── Tier-3 Satellite Urban Footprint Flood-Fill (Zero-Circle Fallback) ────────
 
+def choose_adaptive_h3_res(ucdb_area_km2: Optional[float]) -> int:
+    """Choose adaptive H3 resolution: res 9 (<=550 km²), res 8 (550..4500 km²), res 7 (>4500 km²)."""
+    area = float(ucdb_area_km2 or 0.0)
+    if area > 4500.0:
+        return 7
+    if area > 550.0:
+        return 8
+    return 9
+
+
 def _extract_satellite_urban_footprint(
     center_lat: float,
     center_lng: float,
@@ -797,18 +964,23 @@ def _extract_satellite_urban_footprint(
     Derive an organic, water-masked urban footprint directly from ESA WorldCover 10m
     built-up pixels using a max-heap BFS connected-component flood-fill anchored at
     (center_lat, center_lng). Eliminates artificial circular disk fallbacks when
-    Nominatim /search and /reverse both fail or return tiny inner wards.
+    Nominatim /search and /reverse fail any polygon gate.
     """
     if not patches:
         return []
 
     area_ref = max(1.0, float(ucdb_area_km2) if ucdb_area_km2 and ucdb_area_km2 > 0 else 25.0)
-    r_km = max(5.0, min(28.0, 1.6 * math.sqrt(area_ref / math.pi)))
+    r_km = max(6.0, min(26.0, 1.6 * math.sqrt(area_ref / math.pi)))
     edge_km = float(h3.average_hexagon_edge_length(res, unit="km"))
-    k = max(4, min(35, int(math.ceil(r_km / max(0.05, edge_km * 1.65)))))
+    k = max(5, min(40, int(math.ceil(r_km / max(0.05, edge_km * 1.65)))))
 
     center_cell = h3.latlng_to_cell(center_lat, center_lng, res)
     candidate_ids = set(h3.grid_disk(center_cell, k))
+
+    patches_by_tile: dict[str, list[RasterPatch]] = {}
+    for p in patches:
+        if p.tile_id:
+            patches_by_tile.setdefault(p.tile_id, []).append(p)
 
     cos_lat = max(0.15, math.cos(math.radians(center_lat)))
     built_map: dict[str, float] = {}
@@ -816,25 +988,21 @@ def _extract_satellite_urban_footprint(
     dist_map: dict[str, float] = {}
 
     for hx in candidate_ids:
-        pix_parts: list[np.ndarray] = []
-        centroid_cls = -1
-        for p in patches:
-            cc, sub = p.sample_cell_pixels(hx)
-            if cc >= 0 and centroid_cls < 0:
-                centroid_cls = cc
-            if sub.size > 0:
-                pix_parts.append(sub)
-        if not pix_parts:
+        centroid_cls, water_raw, ocean_nodata_raw, built_raw, tree_raw, veg_raw, bare_raw = (
+            _sample_cell_across_patches(hx, patches, patches_by_tile)
+        )
+        if water_raw < 0:
             continue
-        pix = pix_parts[0] if len(pix_parts) == 1 else np.concatenate(pix_parts)
-        n = float(pix.size)
-        if n <= 0:
+        eff_water_raw = water_raw + ocean_nodata_raw
+        denom = built_raw + tree_raw + veg_raw + bare_raw + eff_water_raw
+        if denom <= 0:
             continue
-        water_frac = float(np.count_nonzero((pix == _CLASS_WATER) | (pix == _CLASS_NODATA))) / n
+        n = float(denom)
+        water_frac = float(eff_water_raw) / n
         if (water_frac >= 0.50) or (centroid_cls == _CLASS_WATER and water_frac >= 0.35):
             water_set.add(hx)
             continue
-        built_frac = float(np.count_nonzero(pix == _CLASS_BUILT)) / n
+        built_frac = float(built_raw) / n
         built_map[hx] = built_frac
         h_lat, h_lng = h3.cell_to_latlng(hx)
         dist_map[hx] = math.hypot(h_lat - center_lat, (h_lng - center_lng) * cos_lat) * 111.0
@@ -855,8 +1023,8 @@ def _extract_satellite_urban_footprint(
         seed = min(built_map.keys(), key=lambda h: (dist_map.get(h, 999.0), -built_map[h]))
 
     cell_area_km2 = float(h3.average_hexagon_area(res, unit="km^2"))
-    max_area_km2 = max(1.6 * float(ucdb_area_km2 or 0.0), 40.0)
-    max_cells = min(4000, max(19, int(math.ceil(max_area_km2 / max(0.01, cell_area_km2)))))
+    max_area_km2 = max(1.6 * float(ucdb_area_km2 or 0.0), 45.0)
+    max_cells = min(4000, max(25, int(math.ceil(max_area_km2 / max(0.01, cell_area_km2)))))
 
     # Max-heap BFS expanding across connected built-up land hexes (>= 12% built-up)
     selected: set[str] = {seed}
@@ -880,11 +1048,11 @@ def _extract_satellite_urban_footprint(
                 if len(selected) >= max_cells:
                     break
 
-    # Safety floor for very sparse imagery: expand to nearest land cells around core
-    if len(selected) < min(19, len(built_map)):
+    # Safety floor guaranteeing contiguous coverage (>= 25 cells, never scattered dots)
+    if len(selected) < min(25, len(built_map)):
         for hx in sorted(built_map.keys(), key=lambda h: (dist_map.get(h, 999.0), -built_map[h])):
             selected.add(hx)
-            if len(selected) >= min(19, len(built_map)):
+            if len(selected) >= min(25, len(built_map)):
                 break
 
     # Fill 1-cell interior park/courtyard holes (>= 4 of 6 neighbors urban, permanent water masked)
@@ -907,11 +1075,15 @@ async def extract_satellite_urban_footprint_live(
     center_lat: float,
     center_lng: float,
     ucdb_area_km2: Optional[float] = None,
-    res: int = 8,
+    res: Optional[int] = None,
 ) -> Optional[list[str]]:
-    """Fetch minimal ESA WorldCover 10m overview window and extract organic urban footprint."""
+    """Fetch minimal per-tile clamped ESA WorldCover 10m window and extract urban footprint."""
+    eff_res = res if res is not None else choose_adaptive_h3_res(ucdb_area_km2)
     area_ref = max(1.0, float(ucdb_area_km2) if ucdb_area_km2 and ucdb_area_km2 > 0 else 25.0)
-    r_km = max(5.0, min(28.0, 1.6 * math.sqrt(area_ref / math.pi)))
+    r_km = max(6.0, min(26.0, 1.6 * math.sqrt(area_ref / math.pi)))
+    edge_km = float(h3.average_hexagon_edge_length(eff_res, unit="km"))
+    k = max(5, min(40, int(math.ceil(r_km / max(0.05, edge_km * 1.65)))))
+    candidate_ids = list(h3.grid_disk(h3.latlng_to_cell(center_lat, center_lng, eff_res), k))
     d_lat = r_km / 110.5
     d_lng = r_km / (111.0 * max(0.15, math.cos(math.radians(center_lat))))
     patches = await fetch_worldcover_patches_for_bbox(
@@ -919,10 +1091,11 @@ async def extract_satellite_urban_footprint_live(
         center_lng - d_lng,
         center_lat + d_lat,
         center_lng + d_lng,
+        hex_ids=candidate_ids,
     )
     if not patches:
         return None
-    cells = _extract_satellite_urban_footprint(center_lat, center_lng, ucdb_area_km2, patches, res=res)
+    cells = _extract_satellite_urban_footprint(center_lat, center_lng, ucdb_area_km2, patches, res=eff_res)
     return cells if cells else None
 
 
@@ -1025,7 +1198,7 @@ async def get_or_build_worldcover_h3(
     """
     if not hex_ids:
         return None
-    ckey = f"v2_{city_cache_key(city_name, lat, lng)}_r{res}"
+    ckey = f"{WORLDCOVER_DISK_PREFIX}_{city_cache_key(city_name, lat, lng)}_r{res}"
     r2_key = f"{WORLDCOVER_CACHE_PREFIX}/{city_cache_key(city_name, lat, lng)}_r{res}.json.gz"
 
     # Tier 1: memory
@@ -1055,10 +1228,12 @@ async def get_or_build_worldcover_h3(
                 return _decode_cached_result(r2_data)
             logger.warning("[worldcover] Ignoring stale off-center R2 cache %s for (%.4f, %.4f)", r2_key, lat, lng)
 
-    # Tier 4: Live AWS S3 COG overview read
+    # Tier 4: Live AWS S3 COG per-tile clamped overview read
     lats = [h3.cell_to_latlng(hx)[0] for hx in hex_ids]
     lngs = [h3.cell_to_latlng(hx)[1] for hx in hex_ids]
-    patches = await fetch_worldcover_patches_for_bbox(min(lats), min(lngs), max(lats), max(lngs))
+    patches = await fetch_worldcover_patches_for_bbox(
+        min(lats), min(lngs), max(lats), max(lngs), hex_ids=hex_ids
+    )
     if not patches:
         return None
 
