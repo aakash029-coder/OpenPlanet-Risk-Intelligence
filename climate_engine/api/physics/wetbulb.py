@@ -91,6 +91,15 @@ async def _fetch_era5_humidity_p95(lat: float, lng: float) -> float:
             logger.info("NASA POWER MERRA-2 P95 RH for (%.2f, %.2f): %.1f%%", lat, lng, p95_rh)
             return p95_rh
     except Exception as nasa_exc:
+        if era5_exc is not None and ("429" in str(era5_exc) or "too many requests" in str(era5_exc).lower()):
+            from climate_engine.api.errors import UpstreamRateLimitError
+            from climate_engine.services.cmip6_service import get_missing_open_meteo_urls
+
+            raise UpstreamRateLimitError(
+                "Upstream ERA5 archive API is temporarily rate-limited. Please retry in ~45 seconds.",
+                retry_after_s=45,
+                client_fetch=get_missing_open_meteo_urls(lat, lng),
+            ) from nasa_exc
         raise ScientificDataUnavailableError(
             f"ERA5 and NASA POWER MERRA-2 P95 relative humidity unavailable for ({lat:.2f}, {lng:.2f}): "
             f"ERA5={era5_exc}; NASA={nasa_exc}"

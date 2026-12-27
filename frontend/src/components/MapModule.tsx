@@ -30,6 +30,7 @@ import {
 import type { ExportOpenDataPayload } from '@/lib/exportOpenData';
 import { mergeDashboardUrlInPlace, parseDashboardUrlState } from '@/lib/urlState';
 import { computeMitigatedImpacts, resolveCityMitigationCaps } from '@/lib/adaptationPhysics';
+import { fetchEngineComputeWithFallback } from '@/lib/clientClimateFallback';
 import {
   searchLocalCities,
   type KoppenFilter,
@@ -424,11 +425,10 @@ const MapModule = React.memo(function MapModule({
     try {
       let data = PREDICT_CACHE.get(cacheKey);
       if (!data) {
-        const res = await fetch('/api/engine', {
-          method: 'POST', headers: { 'Content-Type': 'application/json' },
-          signal: controller.signal,
-          body: JSON.stringify({ endpoint: '/api/compute', payload: { city: locationQuery, lat: requestLat, lng: requestLng, ssp, year, canopy: 0, coolRoof: 0 } }),
-        });
+        const res = await fetchEngineComputeWithFallback(
+          { city: locationQuery, lat: requestLat, lng: requestLng, ssp, year, canopy: 0, coolRoof: 0 },
+          controller.signal,
+        );
         if (!res.ok) {
           let errorDetail = '';
           try {

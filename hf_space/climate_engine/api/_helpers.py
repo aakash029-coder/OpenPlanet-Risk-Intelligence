@@ -16,6 +16,7 @@ from typing import Optional
 import h3
 import pycountry
 from fastapi import HTTPException, status
+from fastapi.responses import JSONResponse
 from global_land_mask import globe
 
 from climate_engine.api.physics import (
@@ -134,6 +135,37 @@ def _rate_limited(detail: str, retry_after_s: int = 45) -> HTTPException:
     return HTTPException(
         status_code=status.HTTP_429_TOO_MANY_REQUESTS,
         detail=detail or "Upstream climate projection API is temporarily rate-limited. Please retry in ~45 seconds.",
+        headers={"Retry-After": str(retry_s)},
+    )
+
+
+def _rate_limited_client_fetch(
+    detail: str,
+    retry_after_s: int = 45,
+    client_fetch: dict[str, str] | None = None,
+) -> JSONResponse:
+    """Return a structured HTTP 429 prompting the browser to fetch Open-Meteo directly."""
+    retry_s = max(5, int(retry_after_s))
+    logger.warning(
+        "UPSTREAM RATE LIMITED 429 -> CLIENT_FETCH_REQUIRED (keys=%s, retry_after=%ds): %s",
+        sorted((client_fetch or {}).keys()),
+        retry_s,
+        detail,
+    )
+    body: dict[str, object] = {
+        "status": 429,
+        "code": "CLIENT_FETCH_REQUIRED",
+        "detail": detail or "Upstream climate projection API is temporarily rate-limited. Fetching directly from browser.",
+        "retryAfter": retry_s,
+    }
+    if client_fetch:
+        for k in ("cmip6_url", "era5_url"):
+            val = client_fetch.get(k)
+            if isinstance(val, str) and val.startswith("https://"):
+                body[k] = val
+    return JSONResponse(
+        status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+        content=body,
         headers={"Retry-After": str(retry_s)},
     )
 

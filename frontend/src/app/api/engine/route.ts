@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getEngineBaseUrl } from '@/lib/engine';
+import { isAllowedOpenMeteoUrl } from '@/lib/clientClimateFallback';
 
 const ALLOWED_POST = new Set(['/api/predict', '/api/climate-risk', '/api/compute', '/api/analyst-summary']);
 const ALLOWED_GET = new Set(['/health', '/api/geocode-search', '/api/thermal-lst', '/']);
@@ -107,6 +108,42 @@ export async function POST(req: NextRequest) {
 
     if (!response.ok) {
       const errorText = await response.text();
+      if (response.status === 429) {
+        const retryAfter = response.headers.get('retry-after') ?? '45';
+        try {
+          const parsed = JSON.parse(errorText) as {
+            code?: unknown;
+            cmip6_url?: unknown;
+            era5_url?: unknown;
+          };
+          if (parsed?.code === 'CLIENT_FETCH_REQUIRED') {
+            const safeCmip6Url = isAllowedOpenMeteoUrl(parsed.cmip6_url, 'cmip6_url')
+              ? parsed.cmip6_url
+              : undefined;
+            const safeEra5Url = isAllowedOpenMeteoUrl(parsed.era5_url, 'era5_url')
+              ? parsed.era5_url
+              : undefined;
+            if (safeCmip6Url || safeEra5Url) {
+              return NextResponse.json(
+                {
+                  status: 429,
+                  code: 'CLIENT_FETCH_REQUIRED',
+                  error: RATE_LIMIT_MESSAGE,
+                  retryAfter: Number(retryAfter) || 45,
+                  ...(safeCmip6Url ? { cmip6_url: safeCmip6Url } : {}),
+                  ...(safeEra5Url ? { era5_url: safeEra5Url } : {}),
+                },
+                {
+                  status: 429,
+                  headers: { 'Retry-After': retryAfter },
+                },
+              );
+            }
+          }
+        } catch {
+          // Fall through to standard sanitized 429 response
+        }
+      }
       const clean = sanitizeUpstreamMessage(response.status, errorText);
       const retryAfter = response.headers.get('retry-after') ?? (response.status === 429 ? '45' : null);
       const outStatus = clean.code === 'RATE_LIMITED' ? 429 : response.status;

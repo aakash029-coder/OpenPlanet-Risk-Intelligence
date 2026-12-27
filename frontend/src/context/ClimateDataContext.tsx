@@ -13,6 +13,7 @@
  */
 
 import React, { createContext, useContext, useState, useCallback, useRef } from "react";
+import { fetchEngineComputeWithFallback } from "@/lib/clientClimateFallback";
 
 // Re-export all types so existing importers continue to work unchanged
 export type {
@@ -168,23 +169,18 @@ export function ClimateDataProvider({ children }: { children: React.ReactNode })
     const t0 = Date.now();
 
     try {
-      const resp = await fetch("/api/engine", {
-        method:  "POST",
-        headers: { "Content-Type": "application/json" },
+      const resp = await fetchEngineComputeWithFallback(
+        {
+          city:     params.city_name,
+          lat:      params.lat,
+          lng:      params.lng,
+          ssp:      params.ssp,
+          year:     "2050",
+          canopy:   Math.round(params.canopy_offset_pct),
+          coolRoof: Math.round(params.albedo_offset_pct),
+        },
         signal,
-        body: JSON.stringify({
-          endpoint: "/api/compute",
-          payload: {
-            city:     params.city_name,
-            lat:      params.lat,
-            lng:      params.lng,
-            ssp:      params.ssp,
-            year:     "2050",
-            canopy:   Math.round(params.canopy_offset_pct),
-            coolRoof: Math.round(params.albedo_offset_pct),
-          },
-        }),
-      });
+      );
 
       if (!resp.ok) {
         if (resp.status === 503) {

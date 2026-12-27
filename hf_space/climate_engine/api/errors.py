@@ -18,6 +18,12 @@ class UpstreamRateLimitError(ScientificDataUnavailableError):
     allowing HTTP routers to respond with 429 + Retry-After instead of 503.
     """
 
-    def __init__(self, message: str, retry_after_s: int = 45) -> None:
+    def __init__(
+        self,
+        message: str,
+        retry_after_s: int = 45,
+        client_fetch: dict[str, str] | None = None,
+    ) -> None:
         super().__init__(message)
         self.retry_after_s = max(5, int(retry_after_s))
+        self.client_fetch = client_fetch

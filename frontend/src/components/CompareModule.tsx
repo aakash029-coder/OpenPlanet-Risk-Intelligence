@@ -18,6 +18,7 @@ import {
   type CitySuggestion,
 } from '@/lib/citySearch';
 import { mergeDashboardUrlInPlace, parseDashboardUrlState } from '@/lib/urlState';
+import { fetchEngineComputeWithFallback } from '@/lib/clientClimateFallback';
 
 // ─────────────────────────────────────────────────────────────────
 // CACHES
@@ -97,23 +98,18 @@ async function fetchClimateRisk(payload: {
   location_hint: string;
 }, signal: AbortSignal): Promise<Record<string, unknown>> {
 
-  const riskResp = await fetch("/api/engine", {
-    method:  "POST",
-    headers: { "Content-Type": "application/json" },
-    body:    JSON.stringify({
-      endpoint: "/api/compute",
-      payload: {
-        city:     payload.location_hint,
-        lat:      payload.lat,
-        lng:      payload.lng,
-        ssp:      payload.ssp,
-        year:     "2050",
-        canopy:   Math.round(payload.canopy_offset_pct),
-        coolRoof: Math.round(payload.albedo_offset_pct),
-      },
-    }),
+  const riskResp = await fetchEngineComputeWithFallback(
+    {
+      city:     payload.location_hint,
+      lat:      payload.lat,
+      lng:      payload.lng,
+      ssp:      payload.ssp,
+      year:     "2050",
+      canopy:   Math.round(payload.canopy_offset_pct),
+      coolRoof: Math.round(payload.albedo_offset_pct),
+    },
     signal,
-  });
+  );
 
   if (!riskResp.ok) {
     const rawText = await riskResp.text();

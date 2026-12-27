@@ -75,6 +75,13 @@ class PredictionRequest(BaseModel):
     year:     str   = Field(..., pattern=r"^(2030|2040|2050)$")
     canopy:   int   = Field(..., ge=0, le=100)
     coolRoof: int   = Field(..., ge=0, le=100)
+    client_climate_payload: Optional[Dict[str, Any]] = Field(
+        default=None,
+        description=(
+            "Optional browser-fetched Open-Meteo CMIP6/ERA5 JSON bundle used as a "
+            "write-through fallback when shared cloud IPs hit HTTP 429 on a cache miss."
+        ),
+    )
 
     @model_validator(mode="after")
     def city_not_blank(self) -> "PredictionRequest":

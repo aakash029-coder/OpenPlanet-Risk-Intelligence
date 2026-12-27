@@ -580,6 +580,228 @@ CMIP6_FULL_START = "2011-01-01"
 CMIP6_FULL_END = "2050-12-31"
 
 
+# ── Browser-Direct Open-Meteo Fallback (Write-Through Cache) ───────────────
+_ERA5_MIN_DAYS = 3000
+_CMIP6_MIN_DAYS = 10000
+
+
+def build_open_meteo_urls(lat: float, lng: float) -> dict[str, str]:
+    """Return canonical HTTPS Open-Meteo URLs for browser-direct fallback fetches."""
+    lat_r = round(float(lat), 4)
+    lng_r = round(float(lng), 4)
+    models_csv = ",".join(CMIP6_ALL_MODELS)
+    era5_vars_csv = ",".join(ERA5_BUNDLE_VARS)
+    return {
+        "cmip6_url": (
+            f"https://climate-api.open-meteo.com/v1/climate"
+            f"?latitude={lat_r}&longitude={lng_r}"
+            f"&start_date={CMIP6_FULL_START}&end_date={CMIP6_FULL_END}"
+            f"&models={models_csv}"
+            f"&daily=temperature_2m_max,temperature_2m_mean,dew_point_2m_mean"
+            f"&timezone=auto"
+        ),
+        "era5_url": (
+            f"https://archive-api.open-meteo.com/v1/archive"
+            f"?latitude={lat_r}&longitude={lng_r}"
+            f"&start_date={ERA5_BASELINE_START}&end_date={ERA5_BASELINE_END}"
+            f"&daily={era5_vars_csv}"
+            f"&timezone=auto"
+        ),
+    }
+
+
+def get_missing_open_meteo_urls(
+    lat: float, lng: float, models: Optional[List[str]] = None
+) -> dict[str, str]:
+    """Return only the Open-Meteo URL(s) missing from local memory/disk caches."""
+    cell = _cell_key(lat, lng)
+    urls = build_open_meteo_urls(lat, lng)
+    missing: dict[str, str] = {}
+
+    era5_key = f"era5_bundle_{cell}_{ERA5_BASELINE_START}_{ERA5_BASELINE_END}"
+    if _cache_get(era5_key) is None and disk_get(era5_key, ttl=_DISK_TTL) is None:
+        missing["era5_url"] = urls["era5_url"]
+
+    req_models = models or CMIP6_ALL_MODELS
+    quorum = min(len(req_models), CMIP6_MIN_QUORUM) if len(req_models) >= CMIP6_MIN_QUORUM else len(req_models)
+    warm_models = 0
+    for m in req_models:
+        mk = f"cmip6_full_{cell}_{m}_{CMIP6_FULL_START}_{CMIP6_FULL_END}"
+        if _cache_get(mk) is not None or disk_get(mk, ttl=_DISK_TTL) is not None:
+            warm_models += 1
+    if warm_models < quorum:
+        missing["cmip6_url"] = urls["cmip6_url"]
+
+    return missing if missing else urls
+
+
+def _validate_numeric_series(
+    values: object,
+    *,
+    min_val: float,
+    max_val: float,
+    min_finite: int,
+    label: str,
+) -> int:
+    if not isinstance(values, list) or not values:
+        raise ValueError(f"Client climate payload '{label}' must be a non-empty list.")
+    finite_count = 0
+    for v in values:
+        if v is None:
+            continue
+        if isinstance(v, bool) or not isinstance(v, (int, float)):
+            raise ValueError(f"Client climate payload '{label}' contains non-numeric value.")
+        fv = float(v)
+        if not math.isfinite(fv) or fv < min_val or fv > max_val:
+            raise ValueError(
+                f"Client climate payload '{label}' contains out-of-range value {fv} "
+                f"(expected [{min_val}, {max_val}])."
+            )
+        finite_count += 1
+    if finite_count < min_finite:
+        raise ValueError(
+            f"Client climate payload '{label}' has too few valid values "
+            f"({finite_count} < {min_finite})."
+        )
+    return finite_count
+
+
+def _extract_daily_dict(raw: object, label: str) -> tuple[dict, Optional[float]]:
+    if not isinstance(raw, dict):
+        raise ValueError(f"Client climate payload '{label}' must be a JSON object.")
+    elev: Optional[float] = None
+    if isinstance(raw.get("daily"), dict):
+        daily = dict(raw["daily"])
+        raw_elev = raw.get("elevation")
+        if not isinstance(raw_elev, bool) and isinstance(raw_elev, (int, float)) and math.isfinite(float(raw_elev)):
+            elev = float(raw_elev)
+    else:
+        daily = dict(raw)
+    times = daily.get("time")
+    if not isinstance(times, list) or not times or not isinstance(times[0], str):
+        raise ValueError(f"Client climate payload '{label}' is missing a valid daily.time array.")
+    return daily, elev
+
+
+def ingest_client_climate_payload(lat: float, lng: float, payload: dict) -> dict:
+    """Validate and write-through browser-fetched Open-Meteo payloads into local + R2 caches.
+
+    Stores data under the exact same cache keys used by server-side Open-Meteo fetches:
+      - ERA5:  `cache/era5_v1/{cell}.json.gz`
+      - CMIP6: `cache/cmip6_v2_7model/{cell}.json.gz`
+
+    Raises ValueError on malformed, out-of-range, or below-quorum (<5/7) payloads.
+    """
+    if not isinstance(payload, dict):
+        raise ValueError("client_climate_payload must be a JSON object.")
+    raw_era5 = payload.get("era5")
+    raw_cmip6 = payload.get("cmip6")
+    if raw_era5 is None and raw_cmip6 is None:
+        raise ValueError("client_climate_payload must include at least one of 'cmip6' or 'era5'.")
+
+    cell = _cell_key(lat, lng)
+    era5_cached = False
+    cmip6_models_cached = 0
+
+    if raw_era5 is not None:
+        era5_daily, elev = _extract_daily_dict(raw_era5, "era5")
+        if len(era5_daily["time"]) < _ERA5_MIN_DAYS:
+            raise ValueError(
+                f"Client ERA5 payload has too few days ({len(era5_daily['time'])} < {_ERA5_MIN_DAYS})."
+            )
+        _validate_numeric_series(
+            era5_daily.get("temperature_2m_max"),
+            min_val=-90.0,
+            max_val=65.0,
+            min_finite=_ERA5_MIN_DAYS,
+            label="era5.temperature_2m_max",
+        )
+        for opt_var, lo, hi in (
+            ("temperature_2m_mean", -90.0, 65.0),
+            ("dew_point_2m_mean", -95.0, 50.0),
+            ("wet_bulb_temperature_2m_max", -90.0, 55.0),
+            ("relative_humidity_2m_mean", 0.0, 100.0),
+            ("precipitation_sum", 0.0, 2000.0),
+        ):
+            if era5_daily.get(opt_var) is not None:
+                _validate_numeric_series(
+                    era5_daily[opt_var],
+                    min_val=lo,
+                    max_val=hi,
+                    min_finite=1,
+                    label=f"era5.{opt_var}",
+                )
+        if elev is not None:
+            era5_daily["_grid_elevation_m"] = elev
+        era5_key = f"era5_bundle_{cell}_{ERA5_BASELINE_START}_{ERA5_BASELINE_END}"
+        _ERA5_FAIL_CACHE.pop(era5_key, None)
+        _cache_set(era5_key, era5_daily)
+        disk_set(era5_key, era5_daily)
+        r2_schedule_put(f"cache/era5_v1/{cell}.json.gz", era5_daily)
+        era5_cached = True
+
+    if raw_cmip6 is not None:
+        cmip6_daily, _ = _extract_daily_dict(raw_cmip6, "cmip6")
+        if len(cmip6_daily["time"]) < _CMIP6_MIN_DAYS:
+            raise ValueError(
+                f"Client CMIP6 payload has too few days ({len(cmip6_daily['time'])} < {_CMIP6_MIN_DAYS})."
+            )
+        parsed = _split_combined_cmip6_daily(cmip6_daily, CMIP6_ALL_MODELS)
+        valid_bundle: dict[str, dict] = {}
+        for model, m_daily in parsed.items():
+            try:
+                _validate_numeric_series(
+                    m_daily.get("temperature_2m_max"),
+                    min_val=-90.0,
+                    max_val=70.0,
+                    min_finite=_CMIP6_MIN_DAYS,
+                    label=f"cmip6.{model}.temperature_2m_max",
+                )
+                for opt_var, lo, hi in (
+                    ("temperature_2m_mean", -90.0, 70.0),
+                    ("dew_point_2m_mean", -95.0, 55.0),
+                ):
+                    if m_daily.get(opt_var) is not None:
+                        _validate_numeric_series(
+                            m_daily[opt_var],
+                            min_val=lo,
+                            max_val=hi,
+                            min_finite=1,
+                            label=f"cmip6.{model}.{opt_var}",
+                        )
+            except ValueError as exc:
+                logger.warning("[client-fallback] Skipping invalid CMIP6 model %s: %s", model, exc)
+                continue
+            valid_bundle[model] = m_daily
+
+        if len(valid_bundle) < CMIP6_MIN_QUORUM:
+            raise ValueError(
+                f"Client CMIP6 payload has only {len(valid_bundle)}/{len(CMIP6_ALL_MODELS)} "
+                f"valid models (quorum requires >= {CMIP6_MIN_QUORUM})."
+            )
+
+        for model, m_daily in valid_bundle.items():
+            mk = f"cmip6_full_{cell}_{model}_{CMIP6_FULL_START}_{CMIP6_FULL_END}"
+            _CMIP6_FAIL_CACHE.pop(mk, None)
+            _CMIP6_LAST_WAS_429.pop(mk, None)
+            _cache_set(mk, m_daily)
+            disk_set(mk, m_daily)
+        r2_schedule_put(f"cache/cmip6_v2_7model/{cell}.json.gz", valid_bundle)
+        cmip6_models_cached = len(valid_bundle)
+
+    logger.info(
+        "[client-fallback] Ingested client climate payload for cell=%s (era5=%s, cmip6_models=%d)",
+        cell,
+        era5_cached,
+        cmip6_models_cached,
+    )
+    return {
+        "cell": cell,
+        "era5_cached": era5_cached,
+        "cmip6_models_cached": cmip6_models_cached,
+    }
+
+
 def _split_combined_cmip6_daily(daily: dict, models: List[str]) -> dict[str, dict]:
     """
     Split an Open-Meteo multi-model Climate API `daily` dict (keys like
@@ -1377,6 +1599,7 @@ async def fetch_cmip6_projection(
             raise UpstreamRateLimitError(
                 "Upstream climate projection API is temporarily rate-limited. Please retry in ~45 seconds.",
                 retry_after_s=int(_CMIP6_FAIL_TTL_429),
+                client_fetch=get_missing_open_meteo_urls(lat, lng, models),
             )
         raise ScientificDataUnavailableError(
             f"Incomplete CMIP6 ensemble for ({lat:.4f}, {lng:.4f}) {ssp_param} {target_year}: "
@@ -1651,6 +1874,7 @@ async def fetch_wetbulb_profile(
             raise UpstreamRateLimitError(
                 "Upstream climate projection API is temporarily rate-limited. Please retry in ~45 seconds.",
                 retry_after_s=int(_CMIP6_FAIL_TTL_429),
+                client_fetch=get_missing_open_meteo_urls(lat, lng, models),
             )
         raise ScientificDataUnavailableError(
             f"Incomplete CMIP6 wet-bulb ensemble for ({lat:.2f}, {lng:.2f}) {ssp_param} {target_year}: "
