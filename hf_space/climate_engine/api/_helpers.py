@@ -212,6 +212,7 @@ async def _generate_hex_grid_data(
     center_lat_hint: Optional[float] = None,
     center_lng_hint: Optional[float] = None,
     ucdb_area_km2: Optional[float] = None,
+    id_uc_g0: Optional[int | str] = None,
 ) -> tuple[list[dict], str, dict]:
     """
     Generate H3 hex grid with Köppen-calibrated UHI distance-decay modelling and
@@ -230,6 +231,7 @@ async def _generate_hex_grid_data(
             center_lat=center_lat_hint,
             center_lng=center_lng_hint,
             ucdb_area_km2=ucdb_area_km2,
+            id_uc_g0=id_uc_g0,
         )
         center_lat = hex_coverage.center_lat
         center_lng = hex_coverage.center_lng

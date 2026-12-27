@@ -204,6 +204,7 @@ async def test_province_sprawl_triggers_satellite_worldcover_footprint():
     sat_spy = AsyncMock(return_value=sat_cells)
 
     with (
+        patch.object(hex_grid, "_try_ucdb_r2024a_polygon", return_value=None),
         patch.object(hex_grid, "_read_boundary_cache", return_value=None),
         patch.object(hex_grid, "_find_verified_city_polygon", return_value=None),
         patch.object(hex_grid, "_fetch_nominatim_reverse_boundary", new=AsyncMock(return_value=None)),
@@ -222,8 +223,35 @@ async def test_province_sprawl_triggers_satellite_worldcover_footprint():
 
 
 def test_pdf_caption_maps_satellite_worldcover_footprint_cleanly():
+    assert format_coverage_label("ucdb_r2024a_polygon") == "EC JRC GHS-UCDB R2024A Urban Footprint"
     assert format_coverage_label("satellite_worldcover_footprint") == "ESA WorldCover 10m Urban Footprint"
     assert format_coverage_label("nominatim_polygon") == "OpenStreetMap Municipal Boundary"
     assert format_coverage_label("verified_metro_bounds") == "Verified Metropolitan Bounds"
     assert format_coverage_label("custom_some_source") == "Custom Some Source"
     assert format_coverage_label(None) == "Adaptive Urban Footprint"
+
+
+def test_ucdb_polygons_store_adaptive_res_and_zero_nominatim():
+    from climate_engine.services.socioeconomic.ucdb_store import get_ucdb_polygon
+
+    assert hex_grid.choose_ucdb_h3_res(100.0) == 9
+    assert hex_grid.choose_ucdb_h3_res(180.0) == 9
+    assert hex_grid.choose_ucdb_h3_res(545.0) == 8
+    assert hex_grid.choose_ucdb_h3_res(2500.0) == 8
+    assert hex_grid.choose_ucdb_h3_res(6611.0) == 7
+
+    for name, lat, lng, expected_res in [
+        ("Dhaka, Bangladesh", 23.8103, 90.4125, 7),
+        ("Yangon, Myanmar", 16.8661, 96.1951, 8),
+        ("Mumbai, India", 19.0760, 72.8777, 8),
+        ("London, United Kingdom", 51.5074, -0.1278, 8),
+        ("Cairo, Egypt", 30.0444, 31.2357, 8),
+    ]:
+        poly = get_ucdb_polygon(city_name=name, lat=lat, lng=lng)
+        assert poly is not None, f"Missing UCDB polygon for {name}"
+        assert poly["geojson"]["type"] in ("Polygon", "MultiPolygon")
+        cov = hex_grid._try_ucdb_r2024a_polygon(name, lat, lng)
+        assert cov is not None
+        assert cov.coverage_method == "ucdb_r2024a_polygon"
+        assert cov.resolution_used == expected_res
+        assert 15 <= len(cov.hexagons) <= 5000

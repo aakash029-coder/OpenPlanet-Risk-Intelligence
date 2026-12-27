@@ -10,6 +10,7 @@ import logging
 import math
 import os
 import re
+import struct
 import threading
 import unicodedata
 from pathlib import Path
@@ -550,3 +551,200 @@ def get_ucdb_store() -> UcdbStore:
         if _STORE is None:
             _STORE = UcdbStore.load_from_parquet()
     return _STORE
+
+
+# ── Offline EC JRC GHS-UCDB R2024A Polygon Store (zero-dependency WKB) ────────
+
+_LOCAL_POLYGONS_PATH = Path(__file__).resolve().parents[2] / "data" / "ucdb_polygons.parquet"
+
+
+def decode_wkb_geojson(wkb: bytes) -> Dict[str, Any]:
+    """Zero-dependency pure-Python 2D WKB decoder for Polygon (3) and MultiPolygon (6)."""
+    if not wkb or len(wkb) < 9:
+        raise ValueError("Invalid WKB buffer")
+    mv = memoryview(wkb)
+
+    def _read_ring(pos: int, endian: str) -> Tuple[List[List[float]], int]:
+        (n_pts,) = struct.unpack_from(endian + "I", mv, pos)
+        pos += 4
+        coords = struct.unpack_from(endian + ("d" * (n_pts * 2)), mv, pos)
+        pos += n_pts * 16
+        ring = [[coords[i], coords[i + 1]] for i in range(0, len(coords), 2)]
+        return ring, pos
+
+    def _read_geom(pos: int) -> Tuple[Dict[str, Any], int]:
+        endian = "<" if mv[pos] == 1 else ">"
+        pos += 1
+        (gtype,) = struct.unpack_from(endian + "I", mv, pos)
+        pos += 4
+        # Strip ISO Z/M/SRID flags if present
+        has_srid = bool(gtype & 0x20000000)
+        if has_srid:
+            pos += 4
+        base_type = (gtype & 0xFF) if gtype > 100 else gtype
+        if base_type == 3:  # Polygon
+            (n_rings,) = struct.unpack_from(endian + "I", mv, pos)
+            pos += 4
+            rings: List[List[List[float]]] = []
+            for _ in range(n_rings):
+                ring, pos = _read_ring(pos, endian)
+                rings.append(ring)
+            return {"type": "Polygon", "coordinates": rings}, pos
+        if base_type == 6:  # MultiPolygon
+            (n_polys,) = struct.unpack_from(endian + "I", mv, pos)
+            pos += 4
+            polys: List[List[List[List[float]]]] = []
+            for _ in range(n_polys):
+                sub, pos = _read_geom(pos)
+                if sub["type"] == "Polygon":
+                    polys.append(sub["coordinates"])
+            return {"type": "MultiPolygon", "coordinates": polys}, pos
+        raise ValueError(f"Unsupported WKB geometry type: {gtype}")
+
+    geom, _ = _read_geom(0)
+    return geom
+
+
+class UcdbPolygonStore:
+    """Lazy-loaded O(1) ID + bbox lookup over `climate_engine/data/ucdb_polygons.parquet`."""
+
+    def __init__(self, rows_by_id: Dict[int, Dict[str, Any]]) -> None:
+        self._by_id = rows_by_id
+        self._bboxes: List[Tuple[int, float, float, float, float, float]] = [
+            (uid, r["min_lng"], r["min_lat"], r["max_lng"], r["max_lat"], r["area_km2"])
+            for uid, r in rows_by_id.items()
+        ]
+
+    @classmethod
+    def load_from_parquet(cls, path: Path = _LOCAL_POLYGONS_PATH) -> "UcdbPolygonStore":
+        if not path.exists():
+            logger.warning("[ucdb_polygons] Parquet not found at %s", path)
+            return cls({})
+        tbl = pq.read_table(path)
+        cols = {name: tbl.column(name).to_pylist() for name in tbl.column_names}
+        n = tbl.num_rows
+        by_id: Dict[int, Dict[str, Any]] = {}
+        for i in range(n):
+            uid = int(cols["id_uc_g0"][i])
+            by_id[uid] = {
+                "id_uc_g0": uid,
+                "geom_wkb": cols["geom_wkb"][i],
+                "min_lng": float(cols["min_lng"][i]),
+                "min_lat": float(cols["min_lat"][i]),
+                "max_lng": float(cols["max_lng"][i]),
+                "max_lat": float(cols["max_lat"][i]),
+                "area_km2": float(cols["area_km2"][i] or 0.0),
+                "alt_names": cols["alt_names"][i] or "",
+                "income_group": cols["income_group"][i] or "",
+                "sdg_region": cols["sdg_region"][i] or "",
+                "is_capital": bool(cols["is_capital"][i]),
+                "plausibility": cols["plausibility"][i] or "",
+                "year_of_birth": cols["year_of_birth"][i],
+            }
+        logger.info("[ucdb_polygons] Loaded %d GHS-UCDB R2024A polygons from %s", len(by_id), path)
+        return cls(by_id)
+
+    def _materialize(self, raw: Dict[str, Any]) -> Dict[str, Any]:
+        return {
+            "id_uc_g0": raw["id_uc_g0"],
+            "geojson": decode_wkb_geojson(raw["geom_wkb"]),
+            "bounds": [raw["min_lng"], raw["min_lat"], raw["max_lng"], raw["max_lat"]],
+            "area_km2": raw["area_km2"],
+            "alt_names": raw["alt_names"],
+            "income_group": raw["income_group"],
+            "sdg_region": raw["sdg_region"],
+            "is_capital": raw["is_capital"],
+            "plausibility": raw["plausibility"],
+            "year_of_birth": raw["year_of_birth"],
+        }
+
+    def get_by_id(self, id_uc_g0: int | str) -> Optional[Dict[str, Any]]:
+        try:
+            uid = int(round(float(id_uc_g0)))
+        except Exception:
+            return None
+        raw = self._by_id.get(uid)
+        return self._materialize(raw) if raw is not None else None
+
+    def get_by_coords(self, lat: float, lng: float, max_km: float = 25.0) -> Optional[Dict[str, Any]]:
+        # Fast bbox containment check (preferring largest overlapping urban centre)
+        containing: List[Tuple[float, int]] = []
+        for uid, x0, y0, x1, y1, area in self._bboxes:
+            if x0 <= lng <= x1 and y0 <= lat <= y1:
+                containing.append((area, uid))
+        if containing:
+            containing.sort(reverse=True)
+            return self.get_by_id(containing[0][1])
+
+        # Fallback: nearest polygon bbox center within max_km
+        cos_lat = max(0.15, math.cos(math.radians(lat)))
+        best_uid: Optional[int] = None
+        best_km = max_km
+        for uid, x0, y0, x1, y1, _area in self._bboxes:
+            cy = 0.5 * (y0 + y1)
+            cx = 0.5 * (x0 + x1)
+            if abs(cy - lat) > 0.4 or abs(cx - lng) > 0.5:
+                continue
+            d_km = math.hypot(cy - lat, (cx - lng) * cos_lat) * 111.0
+            if d_km <= best_km:
+                best_km = d_km
+                best_uid = uid
+        return self.get_by_id(best_uid) if best_uid is not None else None
+
+
+_POLY_LOCK = threading.Lock()
+_POLY_STORE: Optional[UcdbPolygonStore] = None
+
+
+def get_ucdb_polygon_store() -> UcdbPolygonStore:
+    global _POLY_STORE
+    if _POLY_STORE is not None:
+        return _POLY_STORE
+    with _POLY_LOCK:
+        if _POLY_STORE is None:
+            _POLY_STORE = UcdbPolygonStore.load_from_parquet()
+    return _POLY_STORE
+
+
+def get_ucdb_polygon(
+    city_name: Optional[str] = None,
+    lat: Optional[float] = None,
+    lng: Optional[float] = None,
+    id_uc_g0: Optional[int | str] = None,
+) -> Optional[Dict[str, Any]]:
+    """Fast lazy-loaded (<1 ms) lookup of official GHS-UCDB R2024A urban-centre boundary."""
+    pstore = get_ucdb_polygon_store()
+    if not pstore._by_id:
+        return None
+    if id_uc_g0 is not None:
+        hit = pstore.get_by_id(id_uc_g0)
+        if hit is not None:
+            return hit
+
+    has_coords = (
+        lat is not None
+        and lng is not None
+        and (abs(float(lat)) >= 0.001 or abs(float(lng)) >= 0.001)
+    )
+    if has_coords:
+        # Resolve megacity-aware ucdb_id via cities_11k.parquet first (O(1) dict hit)
+        try:
+            row = get_ucdb_store().lookup_by_coords(float(lat), float(lng))
+            if row and row.get("ucdb_id") is not None:
+                hit = pstore.get_by_id(row["ucdb_id"])
+                if hit is not None:
+                    return hit
+        except Exception:
+            pass
+        hit = pstore.get_by_coords(float(lat), float(lng))
+        if hit is not None:
+            return hit
+
+    if city_name:
+        try:
+            row = get_ucdb_store().lookup(city_name)
+            if row and row.get("ucdb_id") is not None:
+                return pstore.get_by_id(row["ucdb_id"])
+        except Exception:
+            pass
+    return None

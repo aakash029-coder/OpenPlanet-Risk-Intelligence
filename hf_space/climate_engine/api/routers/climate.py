@@ -26,15 +26,18 @@ _rate_limit = get_rate_limit_string()
 
 async def _compute_spatial_grid_payload(city: str, lat: float, lng: float, safe_res: int) -> dict:
     ucdb_area_km2: Optional[float] = None
+    id_uc_g0: Optional[int | str] = None
     try:
         row = get_ucdb_store().lookup_by_coords(lat, lng)
-        if row and row.get("area_km2") is not None:
-            ucdb_area_km2 = float(row["area_km2"])
+        if row:
+            if row.get("area_km2") is not None:
+                ucdb_area_km2 = float(row["area_km2"])
+            id_uc_g0 = row.get("ucdb_id")
     except Exception:
         ucdb_area_km2 = None
 
     hex_cov = await get_city_hexagons(
-        city, safe_res, center_lat=lat, center_lng=lng, ucdb_area_km2=ucdb_area_km2
+        city, safe_res, center_lat=lat, center_lng=lng, ucdb_area_km2=ucdb_area_km2, id_uc_g0=id_uc_g0
     )
     hex_ids = list(hex_cov.hexagons)
     if not hex_ids:

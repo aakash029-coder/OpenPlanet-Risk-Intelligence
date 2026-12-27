@@ -415,12 +415,22 @@ def test_new_delhi_unification_bounds_and_warming_delta():
     socio = asyncio.run(fetch_live_socioeconomics("New Delhi, India"))
     assert socio["population"] >= 20_000_000
 
-    # Verified real OSM relation 1942586 NCT Delhi polygon yields non-rectangular organic H3 coverage
-    from climate_engine.api.physics.hex_grid import _CITY_POLYGONS, get_city_hexagons
-    poly_entry = _CITY_POLYGONS["new_delhi_india"]
+    # Tier-1 official EC JRC GHS-UCDB R2024A polygon resolves New Delhi offline (zero Nominatim)
+    from unittest.mock import patch
+
+    from climate_engine.api.physics import hex_grid as _hex_grid
+
+    cov_ucdb = asyncio.run(_hex_grid.get_city_hexagons("New Delhi, India", 9, coord["lat"], coord["lng"]))
+    assert cov_ucdb.coverage_method == "ucdb_r2024a_polygon"
+    assert cov_ucdb.boundary_source == "ucdb_r2024a_polygon"
+    assert len(cov_ucdb.hexagons) > 800
+
+    # Tier-2 verified OSM relation 1942586 NCT Delhi polygon remains intact as fallback
+    poly_entry = _hex_grid._CITY_POLYGONS["new_delhi_india"]
     assert poly_entry.get("osm_relation_id") == 1942586
     assert len(poly_entry["coordinates"][0]) > 50
-    cov = asyncio.run(get_city_hexagons("New Delhi, India", 9, coord["lat"], coord["lng"]))
+    with patch.object(_hex_grid, "_try_ucdb_r2024a_polygon", return_value=None):
+        cov = asyncio.run(_hex_grid.get_city_hexagons("New Delhi, India", 9, coord["lat"], coord["lng"]))
     assert cov.coverage_method == "verified_city_polygon"
     assert cov.boundary_source == "verified_city_polygon"
     assert len(cov.hexagons) > 800

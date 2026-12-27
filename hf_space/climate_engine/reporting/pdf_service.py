@@ -73,6 +73,7 @@ _WP_FONT_CONFIG: Any = None
 _WP_STATIC_CSS: Any = None
 
 COVERAGE_METHOD_LABELS: dict[str, str] = {
+    "ucdb_r2024a_polygon": "EC JRC GHS-UCDB R2024A Urban Footprint",
     "satellite_worldcover_footprint": "ESA WorldCover 10m Urban Footprint",
     "nominatim_polygon": "OpenStreetMap Municipal Boundary",
     "polygon": "OpenStreetMap Municipal Boundary",

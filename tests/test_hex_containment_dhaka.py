@@ -84,6 +84,7 @@ async def test_get_city_hexagons_falls_back_to_dhaka_core_when_nominatim_returns
     mock_cm.__aexit__.return_value = False
 
     with (
+        patch.object(hex_grid, "_try_ucdb_r2024a_polygon", return_value=None),
         patch.object(hex_grid, "_read_boundary_cache", return_value=None),
         patch.object(hex_grid, "_find_verified_city_polygon", return_value=None),
         patch.object(hex_grid, "_fetch_nominatim_reverse_boundary", new=AsyncMock(return_value=None)),
@@ -114,6 +115,7 @@ async def test_option2_reverse_fallback_accepts_dhaka_when_search_returns_only_d
 
     rev_spy = AsyncMock(return_value=DHAKA_CORE)
     with (
+        patch.object(hex_grid, "_try_ucdb_r2024a_polygon", return_value=None),
         patch.object(hex_grid, "_read_boundary_cache", return_value=None),
         patch.object(hex_grid, "_find_verified_city_polygon", return_value=None),
         patch.object(hex_grid, "_fetch_nominatim_reverse_boundary", rev_spy),
@@ -142,6 +144,7 @@ async def test_get_city_hexagons_selects_dhaka_candidate_2_over_dhamrai_candidat
     mock_cm.__aexit__.return_value = False
 
     with (
+        patch.object(hex_grid, "_try_ucdb_r2024a_polygon", return_value=None),
         patch.object(hex_grid, "_read_boundary_cache", return_value=None),
         patch.object(hex_grid, "_find_verified_city_polygon", return_value=None),
         patch.object(hex_grid, "_write_boundary_cache"),
@@ -225,6 +228,7 @@ async def test_get_city_hexagons_uses_tier3_worldcover_footprint_when_search_and
     sat_spy = AsyncMock(return_value=fake_footprint)
 
     with (
+        patch.object(hex_grid, "_try_ucdb_r2024a_polygon", return_value=None),
         patch.object(hex_grid, "_read_boundary_cache", return_value=None),
         patch.object(hex_grid, "_find_verified_city_polygon", return_value=None),
         patch.object(hex_grid, "_fetch_nominatim_reverse_boundary", new=AsyncMock(return_value=None)),

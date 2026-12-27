@@ -619,24 +619,149 @@ async def _try_satellite_urban_footprint(
     return None
 
 
+def choose_ucdb_h3_res(area_km2: float) -> int:
+    """
+    Adaptive H3 resolution for official GHS-UCDB R2024A urban polygons:
+      - area_km2 <= 180   -> res 9 (~0.105 km²/hex)
+      - 180 < area <= 2500 -> res 8 (~0.737 km²/hex)
+      - area_km2 > 2500   -> res 7 (~5.16 km²/hex)
+    """
+    a = float(area_km2 or 0.0)
+    if a > 2500.0:
+        return 7
+    if a > 180.0:
+        return 8
+    return 9
+
+
+def _polyfill_geojson_to_cells(geojson: dict, res: int) -> set[str]:
+    """Convert GeoJSON Polygon/MultiPolygon (with optional holes) into H3 cell indices."""
+    gtype = geojson.get("type")
+    coords = geojson.get("coordinates") or []
+    polys = [coords] if gtype == "Polygon" else coords if gtype == "MultiPolygon" else []
+    cells: set[str] = set()
+    for poly_rings in polys:
+        if not poly_rings or len(poly_rings[0]) < 4:
+            continue
+        outer = [(float(pt[1]), float(pt[0])) for pt in poly_rings[0]]
+        holes = [
+            [(float(pt[1]), float(pt[0])) for pt in h]
+            for h in poly_rings[1:]
+            if h and len(h) >= 4
+        ]
+        try:
+            shape = h3.LatLngPoly(outer, *holes) if holes else h3.LatLngPoly(outer)
+            cells.update(h3.h3shape_to_cells(shape, res))
+        except Exception:
+            try:
+                cells.update(h3.h3shape_to_cells(h3.LatLngPoly(outer), res))
+            except Exception:
+                continue
+    return cells
+
+
+def _try_ucdb_r2024a_polygon(
+    city_name: str,
+    center_lat: Optional[float],
+    center_lng: Optional[float],
+    id_uc_g0: Optional[int | str] = None,
+) -> Optional[H3CoverageResult]:
+    """Tier-1 100% offline EC JRC GHS-UCDB R2024A urban polygon (zero Nominatim HTTP)."""
+    try:
+        from climate_engine.services.socioeconomic.ucdb_store import get_ucdb_polygon
+
+        poly_entry = get_ucdb_polygon(
+            city_name=city_name,
+            lat=center_lat,
+            lng=center_lng,
+            id_uc_g0=id_uc_g0,
+        )
+    except Exception as exc:
+        logger.debug("[hex_grid] UCDB polygon store lookup skipped: %s", exc)
+        return None
+    if not poly_entry:
+        return None
+
+    gj = poly_entry.get("geojson")
+    bounds = poly_entry.get("bounds") or [0.0, 0.0, 0.0, 0.0]
+    area_km2 = float(poly_entry.get("area_km2") or 0.0)
+    if not gj:
+        return None
+
+    has_auth = (
+        center_lat is not None
+        and center_lng is not None
+        and (abs(float(center_lat)) >= 0.001 or abs(float(center_lng)) >= 0.001)
+    )
+    c_lat = float(center_lat) if has_auth else 0.5 * (float(bounds[1]) + float(bounds[3]))
+    c_lng = float(center_lng) if has_auth else 0.5 * (float(bounds[0]) + float(bounds[2]))
+
+    res_used = choose_ucdb_h3_res(area_km2)
+    cell_set = _polyfill_geojson_to_cells(gj, res_used)
+
+    # Step up resolution for tiny towns producing < 15 cells (max res 9)
+    while len(cell_set) < 15 and res_used < 9:
+        res_used += 1
+        cell_set = _polyfill_geojson_to_cells(gj, res_used)
+
+    # Ensure city centroid cell is included & guard sub-hex islands with compact disk
+    center_cell = h3.latlng_to_cell(c_lat, c_lng, res_used)
+    if len(cell_set) < 15:
+        cell_set.update(h3.grid_disk(center_cell, 2))  # 19 contiguous cells around core
+    elif not _hexagons_cover_center(list(cell_set), c_lat, c_lng, max_km=3.0):
+        cell_set.add(center_cell)
+
+    hex_list = sorted(cell_set)
+    if len(hex_list) > 5000:
+        cos_lat = max(0.15, math.cos(math.radians(c_lat)))
+        hex_list.sort(
+            key=lambda hx: (
+                (h3.cell_to_latlng(hx)[0] - c_lat) ** 2
+                + ((h3.cell_to_latlng(hx)[1] - c_lng) * cos_lat) ** 2
+            )
+        )
+        hex_list = sorted(hex_list[:5000])
+
+    return H3CoverageResult(
+        hexagons=tuple(hex_list),
+        coverage_method="ucdb_r2024a_polygon",
+        center_lat=c_lat,
+        center_lng=c_lng,
+        boundary_source="ucdb_r2024a_polygon",
+        coverage_area_km2=round(area_km2, 2) if area_km2 > 0 else None,
+        resolution_used=res_used,
+    )
+
+
 async def get_city_hexagons(
     city_name: str,
     resolution: int = 9,
     center_lat: Optional[float] = None,
     center_lng: Optional[float] = None,
     ucdb_area_km2: Optional[float] = None,
+    id_uc_g0: Optional[int | str] = None,
 ) -> H3CoverageResult:
     """
-    Generate H3 hexagons covering a city boundary (with memory + disk cache so
-    revisits and PDF exports never re-hit Nominatim).
+    Generate H3 hexagons covering a city boundary (with memory + disk cache).
 
     Resolution cascade:
-      0. Verified organic city polygon (local cache)
-      1. Nominatim /search → strict centroid-containment gate
-      2. Nominatim /reverse (zoom=10/11) → strict centroid-containment gate
-      3. ESA WorldCover 10m satellite built-up flood-fill (organic, water-masked)
-      4. Authoritative UCDB-centered urban disk fallback (last resort if offline)
+      1. Official EC JRC GHS-UCDB R2024A polygon (`ucdb_polygons.parquet`, 0 ms, zero Nominatim)
+      2. Verified organic city polygon (local cache)
+      3. Nominatim /search -> 3-way centroid/province/ward gate
+      4. Nominatim /reverse (zoom=10/11) -> 3-way gate
+      5. ESA WorldCover 10m satellite built-up flood-fill (organic, water-masked)
+      6. Authoritative UCDB-centered urban disk fallback (last resort if offline)
     """
+    # ── Tier 1: Official EC JRC GHS-UCDB R2024A Polygon (0 ms, zero Nominatim) ──
+    ucdb_res = _try_ucdb_r2024a_polygon(
+        city_name=city_name,
+        center_lat=center_lat,
+        center_lng=center_lng,
+        id_uc_g0=id_uc_g0,
+    )
+    if ucdb_res is not None:
+        return ucdb_res
+
     cache_key = _boundary_cache_key(city_name, resolution, center_lat, center_lng)
     cached = _read_boundary_cache(cache_key, center_lat=center_lat, center_lng=center_lng)
     if cached is not None:
