@@ -590,6 +590,12 @@ async def fetch_historical_eras(
     cached = _cache_get(cache_key)
     if cached:
         return cached
+
+    from climate_engine.services.climate_cube_store import get_cube_historical_eras
+    cube_eras = get_cube_historical_eras(lat, lng, target_elevation_m=target_elevation_m)
+    if cube_eras is not None:
+        _cache_set(cache_key, cube_eras)
+        return cube_eras
     on_disk = disk_get(cache_key, ttl=_DISK_TTL)
     if on_disk:
         _cache_set(cache_key, on_disk)

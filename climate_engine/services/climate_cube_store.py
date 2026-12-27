@@ -21,6 +21,7 @@ import pyarrow.parquet as pq
 
 logger = logging.getLogger(__name__)
 
+_DEFAULT_R2_URL = "https://pub-f6f5eba8665a48199b74a75c3bb5f290.r2.dev/v1/climate_cube_11k.parquet"
 _LOCAL_PARQUET_PATH = Path(__file__).resolve().parents[1] / "data" / "climate_cube_11k.parquet"
 _TMP_PARQUET_PATH = Path("/tmp/openplanet_climate_cube_11k.parquet")
 _STR_COLS = ("ucdb_id", "city_name", "country_name", "iso3")
@@ -39,9 +40,7 @@ def _resolve_parquet_path() -> Optional[Path]:
     if _TMP_PARQUET_PATH.exists() and _TMP_PARQUET_PATH.stat().st_size > 1_000_000:
         return _TMP_PARQUET_PATH
 
-    url = os.getenv("CLIMATE_CUBE_PARQUET_URL", "").strip()
-    if not url:
-        return None
+    url = os.getenv("CLIMATE_CUBE_PARQUET_URL", _DEFAULT_R2_URL).strip() or _DEFAULT_R2_URL
     tmp_part = Path(f"{_TMP_PARQUET_PATH}.tmp")
     try:
         logger.info("[climate_cube] Downloading climate_cube_11k.parquet from %s", url)
