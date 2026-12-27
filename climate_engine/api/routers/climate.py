@@ -56,6 +56,7 @@ async def _compute_spatial_grid_payload(city: str, lat: float, lng: float, safe_
         hex_ids=hex_ids,
         res=hex_cov.resolution_used,
         dem_points=dem_pts if has_dem else None,
+        cache_suffix="_hf60" if hex_cov.dropped_small_holes else "",
     )
     if wc is None:
         return {"res": hex_cov.resolution_used, "cells": [], "source": "fallback_unavailable"}

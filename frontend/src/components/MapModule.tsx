@@ -180,6 +180,7 @@ const MapModule = React.memo(function MapModule({
   }, [unlockMap]);
 
   const lastFittedKeyRef = useRef<string>('');
+  const [loadedHexMeta, setLoadedHexMeta] = useState<{ city: string; lat: number; lng: number } | null>(null);
   const [pdfBusy, setPdfBusy] = useState(false);
   const legendRef = useRef<HTMLDivElement | null>(null);
   const [hexData, setHexData] = useState<Array<RawHexInput & { position: [number, number]; risk_weight?: number }>>([]);
@@ -311,10 +312,9 @@ const MapModule = React.memo(function MapModule({
   const baseDeathsNum = currentProjection?.attributable_deaths ?? 0;
 
   useEffect(() => {
-    if (!hexData || hexData.length === 0) return;
+    if (!hexData || hexData.length === 0 || !loadedHexMeta) return;
     const firstHex = hexData[0]?.hex_id ?? '';
-    const lastHex = hexData[hexData.length - 1]?.hex_id ?? '';
-    const fitKey = `${selectedCity?.locationQuery ?? ''}|${hexData.length}|${firstHex}|${lastHex}`;
+    const fitKey = `${loadedHexMeta.city}|${loadedHexMeta.lat.toFixed(4)}|${loadedHexMeta.lng.toFixed(4)}|${hexData.length}|${firstHex}`;
     if (lastFittedKeyRef.current === fitKey) return;
     lastFittedKeyRef.current = fitKey;
 
@@ -358,7 +358,7 @@ const MapModule = React.memo(function MapModule({
     return () => {
       cancelAnimationFrame(raf);
     };
-  }, [hexData, selectedCity?.locationQuery]);
+  }, [hexData, loadedHexMeta]);
 
   const handleInitialize = useCallback(async (passedCity?: SelectedCity | unknown) => {
     // Guard against React synthetic mouse/form event being treated as a SelectedCity
@@ -479,6 +479,7 @@ const MapModule = React.memo(function MapModule({
         mapRef.current?.flyTo({ center: [resolvedLng, resolvedLat], zoom: 11, duration: 580, essential: true });
       }
       const aiPayload = (data.aiAnalysis as Record<string, string>) ?? null;
+      setLoadedHexMeta({ city: cleanName, lat: resolvedLat, lng: resolvedLng });
       setHexData(hexList); setAuditTrail((data.auditTrail as Record<string, unknown>) ?? null); setAiAnalysis(aiPayload); setPrimaryAiAnalysis(aiPayload);
       setHistoricalEras((data.historicalEras as Record<string, { label: string; peak_temp: string; avg_mean_temp: string }>) ?? null);
       const ciIntel = (data.climateIntelligence as Record<string, unknown>) ?? null;

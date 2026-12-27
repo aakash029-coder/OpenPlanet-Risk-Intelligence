@@ -1187,19 +1187,20 @@ async def get_or_build_worldcover_h3(
     hex_ids: list[str],
     res: int,
     dem_points: Optional[list[tuple[float, float, float]]] = None,
+    cache_suffix: str = "",
 ) -> Optional[WorldCoverGridResult]:
     """
-    Resolve compact WorldCover v2 H3 scores + real per-hex attributes via:
+    Resolve compact WorldCover v3 H3 scores + real per-hex attributes via:
       1. Memory LRU
-      2. Local disk cache (/tmp/worldcover_cache/v2_*)
-      3. Cloudflare R2 (`cache/worldcover_h3_v2/{city_key}_r{res}.json.gz`)
+      2. Local disk cache (/tmp/worldcover_cache/v3_*)
+      3. Cloudflare R2 (`cache/worldcover_h3_v3/{city_key}_r{res}{cache_suffix}.json.gz`)
       4. Live AWS Open Data S3 COG overview Range read
     Returns None cleanly when offline or unavailable.
     """
     if not hex_ids:
         return None
-    ckey = f"{WORLDCOVER_DISK_PREFIX}_{city_cache_key(city_name, lat, lng)}_r{res}"
-    r2_key = f"{WORLDCOVER_CACHE_PREFIX}/{city_cache_key(city_name, lat, lng)}_r{res}.json.gz"
+    ckey = f"{WORLDCOVER_DISK_PREFIX}_{city_cache_key(city_name, lat, lng)}_r{res}{cache_suffix}"
+    r2_key = f"{WORLDCOVER_CACHE_PREFIX}/{city_cache_key(city_name, lat, lng)}_r{res}{cache_suffix}.json.gz"
 
     # Tier 1: memory
     mem = _GRID_MEM_CACHE.get(ckey)

@@ -255,3 +255,36 @@ def test_ucdb_polygons_store_adaptive_res_and_zero_nominatim():
         assert cov.coverage_method == "ucdb_r2024a_polygon"
         assert cov.resolution_used == expected_res
         assert 15 <= len(cov.hexagons) <= 5000
+
+
+def test_filter_small_polygon_holes_drops_le_60km2_and_keeps_large_holes():
+    # Exterior ~100 km x 100 km around Chicago
+    outer = [[-88.4, 41.4], [-87.2, 41.4], [-87.2, 42.3], [-88.4, 42.3], [-88.4, 41.4]]
+    # Small hole (~25 km² — airport / urban park -> must be DROPPED)
+    small_hole = [[-87.95, 41.96], [-87.89, 41.96], [-87.89, 42.005], [-87.95, 42.005], [-87.95, 41.96]]
+    # Huge rural floodplain hole (~220 km² -> must be KEPT)
+    large_hole = [[-87.70, 41.60], [-87.52, 41.60], [-87.52, 41.73], [-87.70, 41.73], [-87.70, 41.60]]
+
+    small_area = hex_grid._ring_geodesic_area_km2(small_hole)
+    large_area = hex_grid._ring_geodesic_area_km2(large_hole)
+    assert small_area <= 60.0
+    assert large_area > 60.0
+
+    poly = {"type": "Polygon", "coordinates": [outer, small_hole, large_hole]}
+    filtered, dropped = hex_grid._filter_small_polygon_holes(poly, max_hole_km2=60.0)
+    assert dropped is True
+    assert len(filtered["coordinates"]) == 2  # outer + large_hole only
+    assert filtered["coordinates"][1] == large_hole
+
+    # Polygon with only large holes must report dropped=False (keeps v3 cache key untouched)
+    large_only = {"type": "Polygon", "coordinates": [outer, large_hole]}
+    filtered2, dropped2 = hex_grid._filter_small_polygon_holes(large_only, max_hole_km2=60.0)
+    assert dropped2 is False
+    assert len(filtered2["coordinates"]) == 2
+
+    # MultiPolygon support
+    mp = {"type": "MultiPolygon", "coordinates": [[outer, small_hole], [outer, large_hole]]}
+    mp_out, mp_dropped = hex_grid._filter_small_polygon_holes(mp, max_hole_km2=60.0)
+    assert mp_dropped is True
+    assert len(mp_out["coordinates"][0]) == 1
+    assert len(mp_out["coordinates"][1]) == 2

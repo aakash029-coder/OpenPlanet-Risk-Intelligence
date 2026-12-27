@@ -330,12 +330,12 @@ const CitySearchBox = React.memo(function CitySearchBox({
 
   return (
     <div className="space-y-1.5">
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between h-4">
         <label htmlFor="city-search-input" className="text-xs font-sans font-medium text-slate-300">
           Location
         </label>
         {isSearchingRemote && (
-          <span className="flex items-center gap-1 text-[11px] font-sans text-[#8b95a5]">
+          <span className="flex items-center gap-1 text-[11px] font-sans text-[#8b95a5] leading-none">
             <Loader2 size={11} className="animate-spin" />
             <span>Searching…</span>
           </span>
@@ -481,16 +481,18 @@ const CitySearchBox = React.memo(function CitySearchBox({
           </div>
         )}
       </div>
-      {selectedCity && !hasEditedSinceLock && (
-        <p className="text-[11px] font-sans tabular-nums text-[#9AA5B4] pl-0.5 mt-1" data-coord-readout="true">
-          {formatCoord(selectedCity.lat ?? null, selectedCity.lng ?? null)}
-        </p>
-      )}
-      {hasEditedSinceLock && inputValue.trim().length >= 2 && !isLoading && (
-        <p className="text-[10.5px] font-sans text-amber-300/90 pl-0.5 leading-tight">
-          Select a city from the dropdown to update projection.
-        </p>
-      )}
+      {/* Fixed single-line slot so typing/editing NEVER changes sidebar height or bounces the map */}
+      <div className="h-[18px] flex items-center pl-0.5 overflow-hidden">
+        {selectedCity && !hasEditedSinceLock ? (
+          <p className="text-[11px] font-sans tabular-nums text-[#9AA5B4] truncate" data-coord-readout="true">
+            {formatCoord(selectedCity.lat ?? null, selectedCity.lng ?? null)}
+          </p>
+        ) : hasEditedSinceLock && inputValue.trim().length >= 2 && !isLoading ? (
+          <p className="text-[10.5px] font-sans text-amber-300/90 truncate">
+            Select a city from the dropdown to update.
+          </p>
+        ) : null}
+      </div>
     </div>
   );
 });

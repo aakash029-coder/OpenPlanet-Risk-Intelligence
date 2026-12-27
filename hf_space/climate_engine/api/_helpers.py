@@ -277,6 +277,7 @@ async def _generate_hex_grid_data(
             hex_ids=[hx for hx, _, _ in active_cells],
             res=hex_coverage.resolution_used,
             dem_points=dem_pts if has_dem else None,
+            cache_suffix="_hf60" if hex_coverage.dropped_small_holes else "",
         )
 
         hex_grid_data: list[dict] = []

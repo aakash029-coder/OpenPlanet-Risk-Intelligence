@@ -127,6 +127,7 @@ class H3CoverageResult:
     boundary_source: str
     coverage_area_km2: Optional[float] = None
     resolution_used: int = 9
+    dropped_small_holes: bool = False
 
 
 # ── GeoJSON coordinate extraction ─────────────────────────────────────────────
@@ -634,6 +635,55 @@ def choose_ucdb_h3_res(area_km2: float) -> int:
     return 9
 
 
+def _ring_geodesic_area_km2(ring: list[list[float]]) -> float:
+    """Fast planar shoelace area in km² over [lon, lat] ring (111.32 km/deg, cos mean lat)."""
+    n = len(ring)
+    if n < 4:
+        return 0.0
+    mean_lat = sum(float(pt[1]) for pt in ring) / n
+    cos_lat = max(0.05, math.cos(math.radians(mean_lat)))
+    area_deg2 = 0.0
+    for i in range(n - 1):
+        x0, y0 = float(ring[i][0]), float(ring[i][1])
+        x1, y1 = float(ring[i + 1][0]), float(ring[i + 1][1])
+        area_deg2 += x0 * y1 - x1 * y0
+    return (abs(area_deg2) * 0.5) * 111.32 * (111.32 * cos_lat)
+
+
+def _filter_small_polygon_holes(geojson: dict, max_hole_km2: float = 60.0) -> tuple[dict, bool]:
+    """
+    Drop small/medium interior holes (<= max_hole_km2, e.g. airports & urban parks) so
+    ESA WorldCover 10m classifies them cleanly (paved airports/parks kept, real lakes/rivers
+    masked), while preserving massive rural floodplain holes (> max_hole_km2).
+    """
+    gtype = geojson.get("type")
+    coords = geojson.get("coordinates") or []
+    dropped_any = False
+
+    def _filter_poly(poly_rings: list) -> list:
+        nonlocal dropped_any
+        if len(poly_rings) <= 1:
+            return poly_rings
+        kept = [poly_rings[0]]
+        for hole in poly_rings[1:]:
+            if not hole or len(hole) < 4:
+                continue
+            if _ring_geodesic_area_km2(hole) <= max_hole_km2:
+                dropped_any = True
+            else:
+                kept.append(hole)
+        return kept
+
+    if gtype == "Polygon":
+        if not coords:
+            return geojson, False
+        return {"type": "Polygon", "coordinates": _filter_poly(coords)}, dropped_any
+    if gtype == "MultiPolygon":
+        new_polys = [_filter_poly(poly) for poly in coords if poly]
+        return {"type": "MultiPolygon", "coordinates": new_polys}, dropped_any
+    return geojson, False
+
+
 def _polyfill_geojson_to_cells(geojson: dict, res: int) -> set[str]:
     """Convert GeoJSON Polygon/MultiPolygon (with optional holes) into H3 cell indices."""
     gtype = geojson.get("type")
@@ -696,6 +746,7 @@ def _try_ucdb_r2024a_polygon(
     c_lat = float(center_lat) if has_auth else 0.5 * (float(bounds[1]) + float(bounds[3]))
     c_lng = float(center_lng) if has_auth else 0.5 * (float(bounds[0]) + float(bounds[2]))
 
+    gj, dropped_small_holes = _filter_small_polygon_holes(gj, max_hole_km2=60.0)
     res_used = choose_ucdb_h3_res(area_km2)
     cell_set = _polyfill_geojson_to_cells(gj, res_used)
 
@@ -730,6 +781,7 @@ def _try_ucdb_r2024a_polygon(
         boundary_source="ucdb_r2024a_polygon",
         coverage_area_km2=round(area_km2, 2) if area_km2 > 0 else None,
         resolution_used=res_used,
+        dropped_small_holes=dropped_small_holes,
     )
 
 
