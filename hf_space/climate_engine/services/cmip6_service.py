@@ -1552,7 +1552,8 @@ async def fetch_cmip6_projection(
         return cached
 
     from climate_engine.services.climate_cube_store import get_cube_cmip6_projection
-    cube_res = get_cube_cmip6_projection(lat, lng, ssp_param, target_year, baseline, total_cooling, ssp_scale, min_delta, CMIP6_SPREAD_METHOD)
+    # Cube stores native SSP2-4.5 / SSP5-8.5 NEX-GDDP-CMIP6 deltas; never double-scale with HighResMIP ssp_scale.
+    cube_res = get_cube_cmip6_projection(lat, lng, ssp_param, target_year, baseline, total_cooling, 1.0, min_delta, CMIP6_SPREAD_METHOD)
     if cube_res is not None:
         _cache_set(cache_key, cube_res)
         return cube_res
@@ -1831,7 +1832,8 @@ async def fetch_wetbulb_profile(
 
     from climate_engine.services.climate_cube_store import get_cube_wetbulb_profile
     _ssp_p = SSP_PARAM_MAP.get(ssp, 'ssp245')
-    cube_wb = get_cube_wetbulb_profile(lat, lng, _ssp_p, target_year, _ssp_scale_factor(_ssp_p), _SURVIVABILITY_CAP_C)
+    # Cube stores native SSP2-4.5 / SSP5-8.5 Δwbt_tx_p95 deltas; pass ssp_scale=1.0 to avoid double-scaling.
+    cube_wb = get_cube_wetbulb_profile(lat, lng, _ssp_p, target_year, 1.0, _SURVIVABILITY_CAP_C)
     if cube_wb is not None:
         _cache_set(cache_key, cube_wb)
         return cube_wb

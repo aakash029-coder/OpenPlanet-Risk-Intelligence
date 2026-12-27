@@ -5,6 +5,7 @@ import type { UrbanProfileData } from '@/types/climate';
 import { formatCoord } from '@/lib/format';
 import { ASSUMED_BANDS } from '@/lib/assumedBands';
 import { computeMitigatedImpacts } from '@/lib/adaptationPhysics';
+import { formatEnsembleLabel } from '@/lib/ensembleLabel';
 import { MapPin, X, Loader2, SlidersHorizontal } from 'lucide-react';
 import {
   formatCityCountry,
@@ -1118,7 +1119,7 @@ export const RightPanel = React.memo(function RightPanel({ isInitialized, isLoad
           {[
             { label: 'Attributable Deaths', sub: 'Gasparrini (2017) · LOOCV S=∞, AF≤0.65' },
             { label: 'Economic Impact', sub: 'Burke (2018) + WBGT labor blend' },
-            { label: 'Heatwave Days', sub: 'Days > ERA5 P95 · 7-model CMIP6' },
+            { label: 'Heatwave Days', sub: 'Days > ERA5 P95 · CMIP6 ensemble' },
             { label: 'Peak TXx', sub: 'Annual max TXx · P50 (P10–P90)' },
           ].map((card, idx) => (
             <div
@@ -1262,7 +1263,7 @@ export const RightPanel = React.memo(function RightPanel({ isInitialized, isLoad
               </p>
             )}
             <p className="text-[10.5px] font-sans text-[#8b95a5] leading-snug">
-              Days &gt; P95 · 7-model CMIP6 ensemble
+              Days &gt; P95 · {formatEnsembleLabel(projection, { short: true })}
             </p>
             {hwChanged && mitigatedData ? (() => {
               const hwDeltaVal = Math.max(0, Math.round(Number(heatwave) - mitigatedData.heatwaveNum));
@@ -1303,7 +1304,7 @@ export const RightPanel = React.memo(function RightPanel({ isInitialized, isLoad
               </p>
             )}
             <p className="text-[10.5px] font-sans text-[#8b95a5] leading-snug">
-              Annual max TXx · 7-model CMIP6 ensemble
+              Annual max TXx · {formatEnsembleLabel(projection, { short: true })}
             </p>
             {tempChanged && mitigatedData ? (() => {
               const txxDelta = Math.max(0, Number(temp) - Number(mitigatedData.temp));

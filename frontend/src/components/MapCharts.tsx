@@ -16,6 +16,7 @@ import { fmtLoss } from './MapHelpers';
 import type { Projection } from '@/context/ClimateDataContext';
 import { computeAdaptationCooling, computeMitigatedImpacts } from '@/lib/adaptationPhysics';
 import { buildCityBriefing } from '@/lib/cityBriefing';
+import { formatEnsembleLabel } from '@/lib/ensembleLabel';
 import type { UrbanProfileData } from '@/types/climate';
 
 const HISTORICAL_P95_BASELINE_DAYS = 18.25; // Exact 5% of 365 days/yr
@@ -115,6 +116,7 @@ export function AnalystSummaryCards({
   albedoMax = 0.8,
   targetYear = 2050,
   className = 'mb-6',
+  projection = null,
 }: {
   aiAnalysis: Record<string, string>;
   canopy?: number;
@@ -123,6 +125,7 @@ export function AnalystSummaryCards({
   albedoMax?: number;
   targetYear?: number | string;
   className?: string;
+  projection?: Projection | null;
 }) {
   const isAdapting = canopy > 0 || coolRoof > 0;
   return (
@@ -174,8 +177,8 @@ export function AnalystSummaryCards({
             let text =
               aiAnalysis.scope_and_caveats ||
               aiAnalysis.mitigation ||
-              'CMIP6 7-model HighResMIP ensemble projections calibrated against ERA5 historical baselines.';
-            text = text.replace(/CMIP6 2-model mean/gi, '7-model CMIP6 HighResMIP ensemble');
+              `${formatEnsembleLabel(projection)} projections calibrated against ERA5 historical baselines.`;
+            text = text.replace(/CMIP6 2-model mean/gi, formatEnsembleLabel(projection));
             if (isAdapting) {
               const updatedLead = `Baseline figures above represent unmitigated ${targetYear} forcing; active mitigation sliders (+${canopy}% canopy, +${coolRoof}% roof albedo) are reflected in the impact cards below.`;
               text = text.replace(
@@ -798,7 +801,7 @@ export const AnalyticsSection = React.memo(function AnalyticsSection({
               )}
             </div>
             <span className="font-sans tabular-nums text-[11.5px] px-2.5 py-1 rounded-md border border-white/[0.08] bg-[#131922] text-[#9AA5B4] w-fit">
-              7-model CMIP6 HighResMIP ensemble · computed projection
+              {formatEnsembleLabel(projection)} · computed projection
             </span>
           </div>
 

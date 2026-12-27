@@ -1024,7 +1024,16 @@ export const fmtCoord = (lat: number, lng: number): string => {
 };
 
 export function sourceLabel(source: string): string {
-  if (source.includes('cmip6_ensemble')) return '7-model CMIP6 HighResMIP ensemble';
+  if (source.startsWith('openplanet_cube_')) {
+    const match = source.match(/(\d+)models?/i);
+    const n = match ? match[1] : '12';
+    return `NEX-GDDP-CMIP6 v2.0 ${n}-model ensemble`;
+  }
+  if (source.includes('cmip6_ensemble') || source.includes('open_meteo_cmip6')) {
+    const match = source.match(/(\d+)models?/i);
+    const n = match ? match[1] : '7';
+    return `${n}-model CMIP6 HighResMIP ensemble`;
+  }
   if (source.includes('ipcc_ar6')) return 'IPCC AR6 WG1 delta method';
   if (source.includes('extrapolation')) return 'IPCC AR6 decadal extrapolation';
   return 'Open-Meteo / ERA5';

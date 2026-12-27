@@ -1,10 +1,11 @@
 /**
  * Browser-direct Open-Meteo fallback for cache-miss HTTP 429 responses.
  *
- * Shared cloud egress IPs (Hugging Face Space, Vercel serverless) occasionally
- * hit HTTP 429 from Open-Meteo's free tier on uncached cities. Because
- * Open-Meteo serves permissive CORS headers, the user's browser can fetch the
- * exact validated URL(s) directly once and write them through to `/api/compute`
+ * Strictly gated to out-of-cube coordinates, unsupported SSPs, or
+ * `CLIMATE_CUBE_ENABLED=0` — never invoked when the backend serves offline
+ * 11,117-city cube responses (`openplanet_cube_*`). When a cache miss hits
+ * HTTP 429 from Open-Meteo's free tier, the browser fetches the validated
+ * URL(s) directly once and writes them through to `/api/compute`
  * (`client_climate_payload`), populating Cloudflare R2 for all future requests.
  */
 

@@ -10,6 +10,7 @@ import { computeMitigatedImpacts, resolveCityMitigationCaps } from "@/lib/adapta
 import { getInfrastructureStatus } from "@/lib/statusThresholds";
 import { ExcelExportIconButton, type ExcelExportData } from "@/components/ExcelExport";
 import { buildCityBriefing } from "@/lib/cityBriefing";
+import { formatEnsembleLabel, isCubeProjection } from "@/lib/ensembleLabel";
 
 import {
   fmt, fmtUSD, getWBTStatus,
@@ -294,7 +295,7 @@ export default function ResearchModule({ baseTarget }: { baseTarget: string }) {
         </div>
         <div className="text-left sm:text-right shrink-0">
           <p className="text-[11.5px] font-sans text-[#8B95A5]">Physics Engine</p>
-          <p className="text-[13px] font-sans font-medium tabular-nums text-[#CBD5E1]">ERA5 · 7-model CMIP6 ensemble</p>
+          <p className="text-[13px] font-sans font-medium tabular-nums text-[#CBD5E1]">ERA5 · {formatEnsembleLabel(selectedProj)}</p>
         </div>
       </div>
 
@@ -364,7 +365,7 @@ export default function ResearchModule({ baseTarget }: { baseTarget: string }) {
           </div>
         </div>
         <div className="font-sans tabular-nums text-[12px] text-[#8B95A5] border border-white/[0.06] bg-[#07090D] rounded-lg px-3.5 py-2 mt-3">
-          7-model CMIP6 HighResMIP ensemble · P50 median &amp; P10–P90 spread vs ERA5 2011–2020
+          {formatEnsembleLabel(selectedProj)} · P50 median &amp; P10–P90 spread vs ERA5 {isCubeProjection(selectedProj) ? '1995–2024 / 2011–2020' : '2011–2020'}
         </div>
       </div>
 
@@ -562,7 +563,7 @@ export default function ResearchModule({ baseTarget }: { baseTarget: string }) {
                   </div>
                 );
               })()}
-              <SourceLine source="7-model CMIP6 ensemble · ERA5 P95" />
+              <SourceLine source={`${formatEnsembleLabel(selectedProj, { short: true })} · ERA5 P95`} />
             </div>
           </div>
           </MobileSection>

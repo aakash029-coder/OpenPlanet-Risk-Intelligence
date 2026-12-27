@@ -1052,10 +1052,12 @@ async def generate_dossier_pdf(
     conf_raw = primary.get("confidence") or {}
     n_models = int(base_proj.get("ensemble_size") or conf_raw.get("n_models") or base_proj.get("n_models") or 2)
     ens_total = int(base_proj.get("ensemble_total") or conf_raw.get("ensemble_total") or 7)
+    _pdf_is_cube = str(base_proj.get("source", "")).startswith("openplanet_cube_")
+    _pdf_family = "NEX-GDDP-CMIP6 v2.0" if _pdf_is_cube else "CMIP6 HighResMIP"
     ens_label = (
-        f"High — 7-Model CMIP6 HighResMIP Ensemble ({n_models}/{ens_total} active models)"
+        f"High — {ens_total}-Model {_pdf_family} Ensemble ({n_models}/{ens_total} active models)"
         if n_models >= 5
-        else f"Moderate — {n_models}/{ens_total} HighResMIP Models Active"
+        else f"Moderate — {n_models}/{ens_total} {_pdf_family} Models Active"
     )
     confidence = {
         "input_data_quality": conf_raw.get("input_data_quality") or ("Verified" if up else "Partial"),

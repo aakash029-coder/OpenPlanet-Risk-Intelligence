@@ -508,7 +508,7 @@ const MapCanvas = React.memo(function MapCanvas({
               Search a location to generate the risk exposure grid
             </p>
             <p className="font-sans tabular-nums text-[12px] text-[#8b95a5]">
-              H3 hexagonal grid · 7-model CMIP6 ensemble · ERA5 baseline
+              H3 hexagonal grid · CMIP6 ensemble · ERA5 baseline
             </p>
           </div>
         </div>
@@ -528,7 +528,7 @@ const MapCanvas = React.memo(function MapCanvas({
                 Computing {pendingCityName || selectedCity?.name || 'city'}…
               </p>
               <p className="font-sans text-[11px] text-[#8b95a5]">
-                Fetching ERA5 + 7-model CMIP6 &amp; WorldCover grid
+                Fetching ERA5 + CMIP6 &amp; WorldCover grid
               </p>
             </div>
             {onCancelLoading && (

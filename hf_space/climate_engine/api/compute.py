@@ -206,8 +206,11 @@ async def compute_city_projection(
         ) from exc
 
     # ── 3a. External climate inputs ──────────────────────────────────────────
+    from climate_engine.services.climate_cube_store import get_cube_rh_p95
+    _cube_has_rh = get_cube_rh_p95(res_lat, res_lng) is not None
     tasks = [
-        _fetch_relative_humidity_live(res_lat, res_lng) if include_ai else asyncio.sleep(0, result=None),
+        # Skip live Open-Meteo Forecast RH call for covered cube cities (baseline WBT comes from cube).
+        _fetch_relative_humidity_live(res_lat, res_lng) if (include_ai and not _cube_has_rh) else asyncio.sleep(0, result=None),
         _fetch_era5_humidity_p95(res_lat, res_lng),
         (
             fetch_historical_eras(
@@ -478,6 +481,7 @@ async def compute_city_projection(
             ppp_price_level_ratio=ppp_ratio,
             ppp_year=ppp_year,
             ppp_source_label=ppp_source_label,
+            wbt_source=(str(wb_yr.get("source")) if wb_yr and wb_yr.get("source") else None),
         )
 
         # ── Real inter-model P10–P90 climate forcing propagated through physics (<2ms) ──
@@ -580,7 +584,11 @@ async def compute_city_projection(
             "spread_method": spread_method_yr,
             "model_deltas": proj.get("model_deltas") or {},
             "uncertainty": {
-                "source": "cmip6_highresmip_7model_spread",
+                "source": (
+                    f"openplanet_cube_cmip6_v2_{ens_total_yr}model_spread"
+                    if str(proj.get("source", "")).startswith("openplanet_cube_")
+                    else "cmip6_highresmip_7model_spread"
+                ),
                 "spread_method": spread_method_yr,
                 "ensemble_size": ens_size_yr,
                 "ensemble_total": ens_total_yr,
@@ -701,10 +709,16 @@ async def compute_city_projection(
     n_models = int(tgt.get("n_models", 1) or 1)
     ens_total = int(tgt.get("ensemble_total") or 7)
     ens_models_used = list(tgt.get("ensemble_models_used") or [])
+    is_cube_proj = str(tgt.get("source", "")).startswith("openplanet_cube_")
+    ens_family = "NEX-GDDP-CMIP6 v2.0" if is_cube_proj else "CMIP6 HighResMIP"
     has_urban_profile = socio.get("urban_profile") is not None
     gdp_is_proxy = bool(socio.get("_gdp_is_proxy", False))
-    ens_high_label = f"High — 7-Model CMIP6 HighResMIP Ensemble ({n_models}/{ens_total} active models)"
-    ens_mod_label = f"Moderate — {n_models}-Model HighResMIP Subset"
+    ens_high_label = f"High — {ens_total}-Model {ens_family} Ensemble ({n_models}/{ens_total} active models)"
+    ens_mod_label = (
+        f"Moderate — {n_models}-Model NEX-GDDP-CMIP6 v2.0 Subset"
+        if is_cube_proj
+        else f"Moderate — {n_models}-Model HighResMIP Subset"
+    )
 
     if (
         any_fallback
@@ -739,7 +753,7 @@ async def compute_city_projection(
         ensemble_label = ens_high_label if n_models >= 5 else ens_mod_label
         conf_tier = "HIGH" if n_models >= 5 else "MODERATE"
         conf_label = (
-            f"Verified · 7-Model CMIP6 Ensemble ({n_models}/{ens_total})"
+            f"Verified · {ens_total}-Model CMIP6 Ensemble ({n_models}/{ens_total})"
             if n_models >= 5
             else f"Verified Inputs · {n_models}-Model Subset"
         )
@@ -928,10 +942,14 @@ async def compute_city_projection(
             "peak_heat_season": peak_season_label,
         },
         "_data_confidence": {
-            "peak_tx5d":     {"level": "high",   "source": f"CMIP6 7-model HighResMIP ensemble ({n_models}/{ens_total}, P50/P10–P90) + ERA5 P95"},
-            "peak_txx":      {"level": "high",   "source": f"CMIP6 7-model HighResMIP ensemble ({n_models}/{ens_total}, P50/P10–P90) + ERA5 TXx"},
-            "wet_bulb":      {"level": "high",   "source": "ERA5 co-occurring WBT + CMIP6 ensemble delta (Stull 2011 fallback)"},
-            "heatwave_days": {"level": "high",   "source": f"CMIP6 7-model HighResMIP ensemble ({n_models}/{ens_total}) + ERA5 P95",
+            "peak_tx5d":     {"level": "high",   "source": f"{ens_family} {ens_total}-model ensemble ({n_models}/{ens_total}, P50/P10–P90) + ERA5 P95"},
+            "peak_txx":      {"level": "high",   "source": f"{ens_family} {ens_total}-model ensemble ({n_models}/{ens_total}, P50/P10–P90) + ERA5 TXx"},
+            "wet_bulb":      {"level": "high",   "source": (
+                f"{wb_profile['source']} (precomputed ERA5 daily-max WBT P95 + NEX-GDDP-CMIP6 v2.0 Δwbt_tx_p95)"
+                if wb_profile and str(wb_profile.get("source", "")).startswith("openplanet_cube_")
+                else "ERA5 co-occurring WBT + CMIP6 ensemble delta (Stull 2011 fallback)"
+            )},
+            "heatwave_days": {"level": "high",   "source": f"{ens_family} {ens_total}-model ensemble ({n_models}/{ens_total}) + ERA5 P95",
                               "definition": "Days/year exceeding the 2011-2020 local 95th-percentile daily max temperature (extreme-heat days vs the city's own historical baseline), not absolute-threshold heatwaves."},
             "deaths":        mort_conf,
             "economic_loss": {"level": "medium", "source": "Burke 2018 + Dunne/Kjellstrom WBGT",
@@ -945,7 +963,11 @@ async def compute_city_projection(
         "historicalEras": historical_eras,
         "uncertainty": tgt_record_unc if (tgt_record_unc := next((r.get("uncertainty") for r in projection_records if r["year"] == target_year), None)) else {},
         "ensemble_spread": {
-            "source": "cmip6_highresmip_7model_spread",
+            "source": (
+                f"openplanet_cube_cmip6_v2_{ens_total}model_spread"
+                if is_cube_proj
+                else "cmip6_highresmip_7model_spread"
+            ),
             "spread_method": str(tgt.get("spread_method") or "cmip6_highresmip_intermodel_p10_p90"),
             "ensemble_models_used": ens_models_used,
             "ensemble_size": n_models,

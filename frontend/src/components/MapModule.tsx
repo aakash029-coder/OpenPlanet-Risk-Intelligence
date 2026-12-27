@@ -31,6 +31,7 @@ import type { ExportOpenDataPayload } from '@/lib/exportOpenData';
 import { mergeDashboardUrlInPlace, parseDashboardUrlState } from '@/lib/urlState';
 import { computeMitigatedImpacts, resolveCityMitigationCaps } from '@/lib/adaptationPhysics';
 import { fetchEngineComputeWithFallback } from '@/lib/clientClimateFallback';
+import { formatEnsembleLabel } from '@/lib/ensembleLabel';
 import {
   searchLocalCities,
   type KoppenFilter,
@@ -1342,13 +1343,13 @@ const MapModule = React.memo(function MapModule({
           </summary>
           <div className="px-4 pb-4 space-y-2 border-t border-white/[0.06] pt-3 text-[11px] font-sans text-[#8B95A5] leading-relaxed">
             <p>
-              <strong className="text-[#CBD5E1]">H3 &amp; Coordinate Metadata:</strong> Coordinates {selectedCity?.lat?.toFixed(4) ?? '—'}, {selectedCity?.lng?.toFixed(4) ?? '—'} · Modelled UHI weighted by ESA WorldCover 10 m land cover &amp; DEM elevation (permanent water masked; not direct satellite LST) on dynamic H3 lattice (r7/r8/r9 by city footprint), calibrated to Copernicus ERA5 (0.25°) &amp; CMIP6 7-model HighResMIP ensemble.
+              <strong className="text-[#CBD5E1]">H3 &amp; Coordinate Metadata:</strong> Coordinates {selectedCity?.lat?.toFixed(4) ?? '—'}, {selectedCity?.lng?.toFixed(4) ?? '—'} · Modelled UHI weighted by ESA WorldCover 10 m land cover &amp; DEM elevation (permanent water masked; not direct satellite LST) on dynamic H3 lattice (r7/r8/r9 by city footprint), calibrated to Copernicus ERA5 (0.25°) &amp; {formatEnsembleLabel(primaryData?.projections?.find(p => String(p.year) === String(year)) ?? primaryData?.projections?.[0])}.
             </p>
             <p>
               <strong className="text-[#CBD5E1]">Decadal Masking Note:</strong> 10-year ERA5 daytime maxima can exhibit short-term regional variability (aerosols, irrigation, ENSO/NAO) before forced radiative warming accelerates post-2030.
             </p>
             <p>
-              <strong className="text-[#CBD5E1]">GHG Scenario Footnote:</strong> Active forcing at target horizon {year} — CMIP6 7-model HighResMIP ensemble (P50 median, P10–P90 spread) — {ssp === 'SSP5-8.5' ? 'SSP5-8.5 (High Emissions)' : 'SSP2-4.5 (Moderate Emissions)'}.
+              <strong className="text-[#CBD5E1]">GHG Scenario Footnote:</strong> Active forcing at target horizon {year} — {formatEnsembleLabel(primaryData?.projections?.find(p => String(p.year) === String(year)) ?? primaryData?.projections?.[0])} (P50 median, P10–P90 spread) — {ssp === 'SSP5-8.5' ? 'SSP5-8.5 (High Emissions)' : 'SSP2-4.5 (Moderate Emissions)'}.
             </p>
           </div>
         </details>

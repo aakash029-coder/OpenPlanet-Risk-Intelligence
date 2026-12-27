@@ -44,6 +44,7 @@ def _build_audit_trail(
     ppp_price_level_ratio: Optional[float] = None,
     ppp_year: Optional[int] = None,
     ppp_source_label: Optional[str] = None,
+    wbt_source: Optional[str] = None,
 ) -> dict:
     """Build a transparent, human-readable audit trail for all scientific formulas."""
     if zone is None:
@@ -134,12 +135,26 @@ def _build_audit_trail(
     if true_wbt is not None and wbt_baseline_p95_c is not None:
         wb_base = round(wbt_baseline_p95_c, 2)
         wb_delta = round(wbt_display - wb_base, 2)
-        wb_formula = "WBT = ERA5_WBT_p95 (co-occurring Stull 2011) + CMIP6_ΔWBT"
         wb_sign = "+" if wb_delta >= 0 else "−"
-        wb_computation = (
-            f"{wbt_display:.2f}°C = {wb_base:.2f}°C (ERA5 P95 co-occurring WBT) "
-            f"{wb_sign} {abs(wb_delta):.2f}°C (CMIP6 delta)"
-        )
+        if wbt_source and str(wbt_source).startswith("openplanet_cube_"):
+            wb_formula = "WBT = ERA5_WBT_p95 + CMIP6_v2_ΔWBT"
+            wb_computation = (
+                f"{wbt_display:.2f}°C = {wb_base:.2f}°C (ERA5 P95 WBT) "
+                f"{wb_sign} {abs(wb_delta):.2f}°C (NEX-GDDP-CMIP6 v2 delta)"
+            )
+            wb_audit_source = (
+                f"{wbt_source} (precomputed ERA5 daily-max WBT P95 + NEX-GDDP-CMIP6 v2.0 Δwbt_tx_p95)"
+            )
+        else:
+            wb_formula = "WBT = ERA5_WBT_p95 (co-occurring Stull 2011) + CMIP6_ΔWBT"
+            wb_computation = (
+                f"{wbt_display:.2f}°C = {wb_base:.2f}°C (ERA5 P95 co-occurring WBT) "
+                f"{wb_sign} {abs(wb_delta):.2f}°C (CMIP6 delta)"
+            )
+            wb_audit_source = (
+                "ERA5 observed daily-max wet-bulb (P95) + CMIP6 warming delta; "
+                "Stull (2011) empirical equation on co-occurring T/RH"
+            )
         wb_vars = {
             "wbt_baseline_p95_c": wb_base,
             "wbt_warming_delta_c": wb_delta,
@@ -150,6 +165,10 @@ def _build_audit_trail(
     else:
         wb_formula = "WBT = Stull (2011) empirical equation (fallback)"
         wb_computation = f"{wbt_display:.2f}°C = Stull({tx5d:.2f}°C, {rh:.1f}%)"
+        wb_audit_source = (
+            "ERA5 observed daily-max wet-bulb (P95) + CMIP6 warming delta; "
+            "Stull (2011) empirical equation on co-occurring T/RH"
+        )
         wb_vars = {
             "wbt_baseline_p95_c": None,
             "wbt_warming_delta_c": None,
@@ -257,9 +276,6 @@ def _build_audit_trail(
             "theoretical_uncapped": wbt_result.theoretical_uncapped_wbt,
             "lethal_risk_flag": bool(wbt_display >= WBT_LETHAL_DANGER_THRESHOLD_C),
             "theoretical_35c_flag": bool(wbt_result.capped_at_survivability_limit or wbt_display >= 35.0),
-            "source": (
-                "ERA5 observed daily-max wet-bulb (P95) + CMIP6 warming delta; "
-                "Stull (2011) empirical equation on co-occurring T/RH"
-            ),
+            "source": wb_audit_source,
         },
     }
