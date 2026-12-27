@@ -1331,6 +1331,12 @@ async def fetch_historical_baseline_full(
     if cached is not None:
         return cached
 
+    from climate_engine.services.climate_cube_store import get_cube_baseline_full
+    cube_res = get_cube_baseline_full(lat, lng, target_elevation_m=target_elevation_m)
+    if cube_res is not None:
+        _cache_set(cache_key, cube_res)
+        return cube_res
+
     # ── Tier 1: ERA5 (shared single-call bundle) ─────────────────────────────
     try:
         daily = await fetch_era5_bundle(lat, lng)
@@ -1544,6 +1550,12 @@ async def fetch_cmip6_projection(
     cached = _cache_get(cache_key)
     if cached is not None:
         return cached
+
+    from climate_engine.services.climate_cube_store import get_cube_cmip6_projection
+    cube_res = get_cube_cmip6_projection(lat, lng, ssp_param, target_year, baseline, total_cooling, ssp_scale, min_delta, CMIP6_SPREAD_METHOD)
+    if cube_res is not None:
+        _cache_set(cache_key, cube_res)
+        return cube_res
 
     models = CMIP6_MODELS_BY_SSP.get(ssp_param, CMIP6_MODELS_BY_SSP["ssp245"])
     quorum = min(len(models), CMIP6_MIN_QUORUM) if len(models) >= CMIP6_MIN_QUORUM else len(models)
@@ -1816,6 +1828,13 @@ async def fetch_wetbulb_profile(
     cached = _cache_get(cache_key)
     if cached is not None:
         return cached
+
+    from climate_engine.services.climate_cube_store import get_cube_wetbulb_profile
+    _ssp_p = SSP_PARAM_MAP.get(ssp, 'ssp245')
+    cube_wb = get_cube_wetbulb_profile(lat, lng, _ssp_p, target_year, _ssp_scale_factor(_ssp_p), _SURVIVABILITY_CAP_C)
+    if cube_wb is not None:
+        _cache_set(cache_key, cube_wb)
+        return cube_wb
 
     summer = _summer_months(lat)
 

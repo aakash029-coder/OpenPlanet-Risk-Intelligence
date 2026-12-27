@@ -62,3 +62,5 @@ data/etl/
 scripts/audit_100_cities_report.json
 gee-key.json
 audit_output/
+
+climate_engine/data/climate_cube_11k.parquet

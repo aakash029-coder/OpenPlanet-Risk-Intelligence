@@ -52,6 +52,12 @@ async def _fetch_era5_humidity_p95(lat: float, lng: float) -> float:
     if cached is not None:
         return cached
 
+    from climate_engine.services.climate_cube_store import get_cube_rh_p95
+    cube_rh = get_cube_rh_p95(lat, lng)
+    if cube_rh is not None:
+        _cache_set(_ERA5_CACHE, cache_key, cube_rh)
+        return cube_rh
+
     def _p95_from_daily(daily: dict) -> Optional[float]:
         times = daily.get("time", [])
         rh_vals = daily.get("relative_humidity_2m_mean", [])
