@@ -223,3 +223,63 @@ test('LST domain helper handles small towns (<5 cells), uniform flat scenes, and
   assert.ok(canvasSrc.includes('Cloud/water masked in Landsat scene'));
   assert.ok(typeof buildHexGeometryBase === 'function');
 });
+
+test('MapLibre hex layer paint expressions never nest ["zoom"] inside ["case", ...]', async () => {
+  const canvasSrc = fs.readFileSync(path.join(srcRoot, 'components/map/MapCanvas.tsx'), 'utf-8');
+
+  // Extract paint blocks for openplanet-hex-fill and openplanet-hex-outline
+  const fillMatch = canvasSrc.match(/id:\s*HEX_FILL_LAYER_ID[\s\S]*?paint:\s*(\{[\s\S]*?\n\s*\}),/);
+  const outlineMatch = canvasSrc.match(/id:\s*HEX_OUTLINE_LAYER_ID[\s\S]*?paint:\s*(\{[\s\S]*?\n\s*\}),/);
+  assert.ok(fillMatch && outlineMatch, 'Could not locate fill/outline paint blocks in MapCanvas.tsx');
+
+  const fillPaint = new Function(`return (${fillMatch[1]});`)();
+  const outlinePaint = new Function(`return (${outlineMatch[1]});`)();
+
+  const containsZoom = (node) =>
+    Array.isArray(node) && (node[0] === 'zoom' || node.some(containsZoom));
+
+  for (const [layerName, paint] of [
+    ['openplanet-hex-fill', fillPaint],
+    ['openplanet-hex-outline', outlinePaint],
+  ]) {
+    for (const [prop, expr] of Object.entries(paint)) {
+      if (containsZoom(expr)) {
+        assert.ok(
+          Array.isArray(expr) && (expr[0] === 'interpolate' || expr[0] === 'step'),
+          `${layerName}.paint.${prop}: ["zoom"] must live inside a top-level "interpolate" or "step" expression`,
+        );
+        const zoomInput = expr[0] === 'interpolate' ? expr[2] : expr[1];
+        assert.deepEqual(
+          zoomInput,
+          ['zoom'],
+          `${layerName}.paint.${prop}: ["zoom"] must be the direct input to top-level "${expr[0]}"`,
+        );
+        // Ensure no nested ["zoom"] inside stop values or case branches
+        const rest = expr[0] === 'interpolate' ? expr.slice(3) : expr.slice(2);
+        assert.equal(
+          rest.some(containsZoom),
+          false,
+          `${layerName}.paint.${prop}: nested ["zoom"] forbidden inside stop outputs`,
+        );
+      }
+    }
+  }
+
+  // Validate full style against @maplibre/maplibre-gl-style-spec
+  const styleSpec = await import('@maplibre/maplibre-gl-style-spec');
+  const style = {
+    version: 8,
+    sources: {
+      'openplanet-hex-source': {
+        type: 'geojson',
+        data: { type: 'FeatureCollection', features: [] },
+      },
+    },
+    layers: [
+      { id: 'openplanet-hex-fill', type: 'fill', source: 'openplanet-hex-source', paint: fillPaint },
+      { id: 'openplanet-hex-outline', type: 'line', source: 'openplanet-hex-source', paint: outlinePaint },
+    ],
+  };
+  const errors = styleSpec.validateStyleMin(style);
+  assert.deepEqual(errors, [], `MapLibre style validation errors: ${JSON.stringify(errors)}`);
+});

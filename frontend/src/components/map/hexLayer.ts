@@ -57,8 +57,8 @@ export const COOLING_STOPS: ReadonlyArray<{ t: number; hex: string; rgb: Rgb }> 
 export const COOLING_GRADIENT_CSS =
   'linear-gradient(90deg, #1E293B 0%, #38BDF8 35%, #2DD4BF 70%, #10B981 100%)';
 
-export const LST_MASKED_FILL_COLOR = 'rgb(71, 85, 105)'; // paired with MapLibre fill-opacity 0.22 -> rgba(71,85,105,0.22)
-export const LST_MASKED_OUTLINE_COLOR = 'rgba(148, 163, 184, 0.22)';
+export const LST_MASKED_FILL_COLOR = 'rgba(71, 85, 105, 0.30)'; // effective ~0.22 muted translucent slate under top-level zoom fill-opacity
+export const LST_MASKED_OUTLINE_COLOR = 'rgba(148, 163, 184, 0.85)';
 
 const MIN_SPAN_C = 1.5;
 const MIN_LST_SPAN_C = 0.5;

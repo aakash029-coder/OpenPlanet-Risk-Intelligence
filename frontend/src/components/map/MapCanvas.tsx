@@ -177,20 +177,15 @@ const MapCanvas = React.memo(function MapCanvas({
             source: HEX_SOURCE_ID,
             paint: {
               'fill-color': ['get', 'fillColor'],
-              // Zoom-adaptive translucent glass; cloud/water-masked LST cells stay subtle muted slate
+              // Top-level zoom interpolate (MapLibre forbids nesting ["zoom"] inside ["case", ...])
               'fill-opacity': [
-                'case',
-                ['==', ['get', 'isMasked'], true],
-                0.22,
-                [
-                  'interpolate',
-                  ['linear'],
-                  ['zoom'],
-                  9.5, 0.72,
-                  11.5, 0.48,
-                  13.5, 0.26,
-                  15.0, 0.15,
-                ],
+                'interpolate',
+                ['linear'],
+                ['zoom'],
+                9.5, 0.72,
+                11.5, 0.48,
+                13.5, 0.26,
+                15.0, 0.15,
               ],
             },
           },
@@ -205,20 +200,16 @@ const MapCanvas = React.memo(function MapCanvas({
             type: 'line',
             source: HEX_SOURCE_ID,
             paint: {
-              'line-color': ['case', ['==', ['get', 'isMasked'], true], '#94A3B8', '#FFFFFF'],
+              'line-color': ['case', ['boolean', ['get', 'isMasked'], false], 'rgba(148, 163, 184, 0.85)', '#FFFFFF'],
+              // Top-level zoom interpolate (MapLibre forbids nesting ["zoom"] inside ["case", ...])
               'line-opacity': [
-                'case',
-                ['==', ['get', 'isMasked'], true],
-                0.18,
-                [
-                  'interpolate',
-                  ['linear'],
-                  ['zoom'],
-                  9.5, 0.16,
-                  11.5, 0.11,
-                  13.5, 0.06,
-                  15.0, 0.03,
-                ],
+                'interpolate',
+                ['linear'],
+                ['zoom'],
+                9.5, 0.16,
+                11.5, 0.11,
+                13.5, 0.06,
+                15.0, 0.03,
               ],
               'line-width': ['interpolate', ['linear'], ['zoom'], 8, 0.45, 11, 0.55, 14, 0.65],
             },
@@ -695,7 +686,7 @@ const MapCanvas = React.memo(function MapCanvas({
       </div>
 
       {/* Slim bottom-left Risk Legend (measured via legendRef for collision-safe fitBounds) */}
-      {isInitialized && (
+      {(isInitialized || (hexGeoJson?.features?.length ?? 0) > 0) && (
         <div
           ref={legendRef}
           draggable={false}
