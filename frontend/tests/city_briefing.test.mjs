@@ -121,7 +121,7 @@ test('cityBriefing deduplicates repeated morphology sentences from backend causa
   assert.match(researchSrc, /Physical Risk Memo/);
   assert.match(researchSrc, /Exposure &amp; Impact/);
   assert.match(researchSrc, /Adaptation &amp; Headroom/);
-  assert.match(researchSrc, /Urban Morphology &amp; Model Basis/);
+  assert.doesNotMatch(researchSrc, /Urban Morphology &amp; Model Basis/);
   assert.doesNotMatch(researchSrc, /01 · Human|02 · Adaptation|03 · Climate Physics|City Risk Briefing/);
   assert.match(researchSrc, /\{shortCity\} · \{ssp\} · \{memoYear\} Horizon/);
   assert.doesNotMatch(researchSrc, /Executive &amp; scientific risk synthesis/);
