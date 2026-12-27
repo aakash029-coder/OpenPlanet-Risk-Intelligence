@@ -78,7 +78,7 @@ def main() -> int:
         print(
             f"ERROR: Shapefile not found at {shp_path}\n"
             "Extract it first with:\n"
-            '  mkdir -p /tmp/ghsl_ucdb && unzip -j -o /Users/aakash/Desktop/RR_THA_2026_675.zip '
+            '  mkdir -p /tmp/ghsl_ucdb && unzip -j -o <path-to-RR_THA_2026_675.zip> '
             '"*GHS_UCDB_GLOBE_R2024A_UC_Boundaries.*" -d /tmp/ghsl_ucdb/',
             file=sys.stderr,
         )
