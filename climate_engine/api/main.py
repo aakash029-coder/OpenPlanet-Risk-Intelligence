@@ -33,6 +33,7 @@ from climate_engine.api.routers.export import router as export_router
 
 # Route sub-modules
 from climate_engine.api.routers.predict import router as predict_router
+from climate_engine.api.routers.thermal import router as thermal_router
 from climate_engine.api.security import (
     add_security_headers,
     get_rate_limit_string,
@@ -195,6 +196,7 @@ def create_app() -> FastAPI:
     app.include_router(analysis_router)
     app.include_router(asi_router)
     app.include_router(export_router)
+    app.include_router(thermal_router)
 
     return app
 

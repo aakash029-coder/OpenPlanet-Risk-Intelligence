@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getEngineBaseUrl } from '@/lib/engine';
 
 const ALLOWED_POST = new Set(['/api/predict', '/api/climate-risk', '/api/compute', '/api/analyst-summary']);
-const ALLOWED_GET = new Set(['/health', '/api/geocode-search', '/']);
+const ALLOWED_GET = new Set(['/health', '/api/geocode-search', '/api/thermal-lst', '/']);
 
 const RATE_LIMIT_MESSAGE =
   'Climate data server is momentarily busy for uncached cities. Retry in ~45 seconds, or explore one of our 25 instant pre-loaded cities.';

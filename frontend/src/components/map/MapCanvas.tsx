@@ -51,6 +51,12 @@ export interface MapCanvasProps {
   maxCoolingDelta?: number;
   hexMapMode?: HexMapMode;
   onHexMapModeChange?: (mode: HexMapMode) => void;
+  thermalLayerMode?: 'air' | 'lst';
+  onThermalLayerModeChange?: (mode: 'air' | 'lst') => void;
+  lstLoading?: boolean;
+  lstError?: string | null;
+  lstDomain?: [number, number] | null;
+  lstDateLabel?: string | null;
   onZoomIn: () => void;
   onZoomOut: () => void;
   onLockMap: () => void;
@@ -84,6 +90,12 @@ const MapCanvas = React.memo(function MapCanvas({
   maxCoolingDelta = 0,
   hexMapMode = 'txx',
   onHexMapModeChange,
+  thermalLayerMode = 'air',
+  onThermalLayerModeChange,
+  lstLoading = false,
+  lstError = null,
+  lstDomain = null,
+  lstDateLabel = null,
   onZoomIn,
   onZoomOut,
   onLockMap,
@@ -271,6 +283,8 @@ const MapCanvas = React.memo(function MapCanvas({
             risk: 0,
             temp_c: Number(props.temp_c ?? 0),
             cooling_delta_c: toNumOrNull(props.cooling_delta_c) ?? 0,
+            lst_c: toNumOrNull(props.lst_c),
+            lst_anomaly_c: toNumOrNull(props.lst_anomaly_c),
             built_pct: toNumOrNull(props.built_pct),
             tree_pct: toNumOrNull(props.tree_pct),
             veg_pct: toNumOrNull(props.veg_pct),
@@ -634,14 +648,53 @@ const MapCanvas = React.memo(function MapCanvas({
           onDragStart={(e) => e.preventDefault()}
           className="absolute bottom-3 left-3 z-[45] max-w-[312px] bg-[#0B1018]/90 backdrop-blur-sm px-2.5 py-1.5 rounded-[4px] origin-bottom-left border border-white/[0.12] shadow-lg select-none"
         >
+          {onThermalLayerModeChange && (
+            <div
+              role="group"
+              aria-label="Thermal data layer"
+              className="flex items-center gap-1 mb-1.5 p-[2px] rounded-[4px] border border-white/[0.10] bg-[#07090D]/90"
+            >
+              <button
+                type="button"
+                onClick={() => onThermalLayerModeChange('air')}
+                className={`flex-1 px-1.5 py-[2px] rounded-[3px] text-[9.5px] font-sans font-medium whitespace-nowrap transition-colors cursor-pointer ${
+                  thermalLayerMode === 'air'
+                    ? 'bg-white/[0.14] text-white'
+                    : 'text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                Air Temp (ERA5+CMIP6)
+              </button>
+              <button
+                type="button"
+                onClick={() => onThermalLayerModeChange('lst')}
+                disabled={lstLoading}
+                className={`flex-1 inline-flex items-center justify-center gap-1 px-1.5 py-[2px] rounded-[3px] text-[9.5px] font-sans font-medium whitespace-nowrap transition-colors cursor-pointer disabled:cursor-wait ${
+                  thermalLayerMode === 'lst'
+                    ? 'bg-amber-500/25 text-amber-200 border border-amber-400/30'
+                    : 'text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                {lstLoading && (
+                  <span
+                    className="inline-block w-2.5 h-2.5 border border-amber-200/30 border-t-amber-200 rounded-full animate-spin"
+                    aria-hidden="true"
+                  />
+                )}
+                <span>Satellite LST (Landsat 8/9)</span>
+              </button>
+            </div>
+          )}
           <div className="flex items-center justify-between gap-2 mb-1">
-            <p className="font-sans font-medium tabular-nums text-[10.5px] text-slate-200 whitespace-nowrap">
-              {hexMapMode === 'cooling' && activeCoolingOffset > 0
-                ? 'Cooling ΔT (°C)'
-                : `Peak TXx (°C) · ${year} · ${ssp}`}
+            <p className="font-sans font-medium tabular-nums text-[10.5px] text-slate-200 whitespace-nowrap truncate">
+              {thermalLayerMode === 'lst' && lstDomain
+                ? `Observed LST (°C) · Landsat 8/9${lstDateLabel ? ` · ${lstDateLabel}` : ''}`
+                : hexMapMode === 'cooling' && activeCoolingOffset > 0
+                  ? 'Cooling ΔT (°C)'
+                  : `Peak TXx (°C) · ${year} · ${ssp}`}
             </p>
             <div className="flex items-center gap-1.5 shrink-0">
-              {activeCoolingOffset > 0 && onHexMapModeChange && (
+              {thermalLayerMode === 'air' && activeCoolingOffset > 0 && onHexMapModeChange && (
                 <div
                   role="group"
                   aria-label="Map layer mode"
@@ -667,7 +720,7 @@ const MapCanvas = React.memo(function MapCanvas({
                   </button>
                 </div>
               )}
-              {selectedCity && activeCoolingOffset <= 0 && (
+              {selectedCity && (thermalLayerMode === 'lst' || activeCoolingOffset <= 0) && (
                 <span className="font-sans tabular-nums text-[10px] text-[#8b95a5] shrink-0">
                   H3 r{(() => {
                     const id = hexGeoJson?.features?.[0]?.properties?.h3;
@@ -687,16 +740,18 @@ const MapCanvas = React.memo(function MapCanvas({
               className="w-full h-2 rounded-full"
               style={{
                 background:
-                  hexMapMode === 'cooling' && activeCoolingOffset > 0
+                  thermalLayerMode === 'air' && hexMapMode === 'cooling' && activeCoolingOffset > 0
                     ? COOLING_GRADIENT_CSS
                     : THERMAL_GRADIENT_CSS,
               }}
               aria-hidden="true"
             />
             <div className="flex items-center justify-between mt-0.5">
-              {(hexMapMode === 'cooling' && activeCoolingOffset > 0
-                ? getCoolingLegendStops(maxCoolingDelta || activeCoolingOffset)
-                : getLegendStops(colorScaleDomain)
+              {(thermalLayerMode === 'lst' && lstDomain
+                ? getLegendStops(lstDomain)
+                : hexMapMode === 'cooling' && activeCoolingOffset > 0
+                  ? getCoolingLegendStops(maxCoolingDelta || activeCoolingOffset)
+                  : getLegendStops(colorScaleDomain)
               ).map(({ label }, idx) => (
                 <span key={`${idx}-${label}`} className="font-sans tabular-nums text-[9.5px] text-slate-300">
                   {label}
@@ -704,9 +759,17 @@ const MapCanvas = React.memo(function MapCanvas({
               ))}
             </div>
           </div>
-          <p className="font-sans mt-0.5 text-[9.5px] text-[#8b95a5] leading-tight whitespace-nowrap">
-            ESA WorldCover 10 m + DEM · Water Masked (Not LST)
-          </p>
+          {thermalLayerMode === 'lst' && lstError ? (
+            <p className="font-sans mt-0.5 text-[9.5px] text-amber-300/90 leading-tight whitespace-nowrap">
+              {lstError}
+            </p>
+          ) : (
+            <p className="font-sans mt-0.5 text-[9.5px] text-[#8b95a5] leading-tight whitespace-nowrap">
+              {thermalLayerMode === 'lst' && lstDomain
+                ? 'NASA/USGS C2 L2 lwir11 · 100 m native (cloud/water masked)'
+                : 'ESA WorldCover 10 m + DEM · Water Masked (Not LST)'}
+            </p>
+          )}
         </div>
       )}
 
@@ -784,27 +847,51 @@ const MapCanvas = React.memo(function MapCanvas({
               border: '1px solid var(--hairline-strong)',
             }}
           >
-            {/* 1. Modelled Heat */}
+            {/* 1. Modelled Heat or Observed Landsat LST */}
             <div className="flex items-start justify-between gap-2 pb-1.5 border-b border-white/[0.08]">
               <div>
                 <p className="text-[9.5px] uppercase tracking-wider text-[#8b95a5]">
-                  Modelled · Not Station Reading
+                  {thermalLayerMode === 'lst' && lstDomain
+                    ? 'Observed · Landsat 8/9 LST'
+                    : 'Modelled · Not Station Reading'}
                 </p>
-                <div className="flex items-baseline gap-2 mt-0.5">
-                  <span className="text-[16px] font-semibold tabular-nums text-[#F3F6FA]">
-                    {d.temp_c.toFixed(1)} °C
-                  </span>
-                  {typeof d.local_uhi_delta_c === 'number' && (
-                    <span className="text-[11px] font-medium tabular-nums text-amber-300">
-                      +{d.local_uhi_delta_c.toFixed(1)} °C UHI
+                {thermalLayerMode === 'lst' && lstDomain ? (
+                  typeof d.lst_c === 'number' ? (
+                    <div className="flex items-baseline gap-2 mt-0.5">
+                      <span className="text-[16px] font-semibold tabular-nums text-[#F3F6FA]">
+                        {d.lst_c.toFixed(1)} °C
+                      </span>
+                      {typeof d.lst_anomaly_c === 'number' && (
+                        <span
+                          className={`text-[10.5px] font-medium tabular-nums ${
+                            d.lst_anomaly_c >= 0 ? 'text-rose-300' : 'text-teal-300'
+                          }`}
+                        >
+                          {d.lst_anomaly_c >= 0 ? '+' : '−'}
+                          {Math.abs(d.lst_anomaly_c).toFixed(1)} °C ΔLST
+                        </span>
+                      )}
+                    </div>
+                  ) : (
+                    <p className="text-[11.5px] text-slate-400 mt-0.5">Cloud / water masked</p>
+                  )
+                ) : (
+                  <div className="flex items-baseline gap-2 mt-0.5">
+                    <span className="text-[16px] font-semibold tabular-nums text-[#F3F6FA]">
+                      {d.temp_c.toFixed(1)} °C
                     </span>
-                  )}
-                  {typeof d.cooling_delta_c === 'number' && d.cooling_delta_c >= 0.05 && (
-                    <span className="text-[10.5px] font-medium tabular-nums text-emerald-300">
-                      −{d.cooling_delta_c.toFixed(2)} °C
-                    </span>
-                  )}
-                </div>
+                    {typeof d.local_uhi_delta_c === 'number' && (
+                      <span className="text-[11px] font-medium tabular-nums text-amber-300">
+                        +{d.local_uhi_delta_c.toFixed(1)} °C UHI
+                      </span>
+                    )}
+                    {typeof d.cooling_delta_c === 'number' && d.cooling_delta_c >= 0.05 && (
+                      <span className="text-[10.5px] font-medium tabular-nums text-emerald-300">
+                        −{d.cooling_delta_c.toFixed(2)} °C
+                      </span>
+                    )}
+                  </div>
+                )}
               </div>
               {isMobile && (
                 <button

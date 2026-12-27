@@ -81,6 +81,26 @@ const MapModule = React.memo(function MapModule({
   const [isLoading, setIsLoading] = useState(false);
   const [pendingCityName, setPendingCityName] = useState<string | null>(null);
   const [hexMapMode, setHexMapMode] = useState<HexMapMode>('txx');
+  const [thermalLayerMode, setThermalLayerMode] = useState<'air' | 'lst'>('air');
+  const [lstLoading, setLstLoading] = useState(false);
+  const [lstError, setLstError] = useState<string | null>(null);
+  const [lstData, setLstData] = useState<{
+    available: boolean;
+    scene_dates?: string[];
+    min_lst_c?: number;
+    max_lst_c?: number;
+    city_median_lst_c?: number;
+    cells: Record<string, { lst_c: number; anomaly_c: number }>;
+  } | null>(null);
+  const lstCacheRef = useRef<Map<string, {
+    available: boolean;
+    scene_dates?: string[];
+    min_lst_c?: number;
+    max_lst_c?: number;
+    city_median_lst_c?: number;
+    cells: Record<string, { lst_c: number; anomaly_c: number }>;
+  }>>(new Map());
+  const lstAbortRef = useRef<AbortController | null>(null);
   const [apiError, setApiError] = useState<string | null>(null);
   const [committedSearchLabel, setCommittedSearchLabel] = useState('');
   const [koppenFilter, setKoppenFilter] = useState<KoppenFilter>('ALL');
@@ -437,6 +457,14 @@ const MapModule = React.memo(function MapModule({
     setCanopy(pendingMit ? pendingMit.canopy : 0);
     setCoolRoof(pendingMit ? pendingMit.albedo : 0);
     setHexMapMode('txx');
+    if (lstAbortRef.current) {
+      lstAbortRef.current.abort();
+      lstAbortRef.current = null;
+    }
+    setThermalLayerMode('air');
+    setLstLoading(false);
+    setLstError(null);
+    setLstData(null);
     const cacheKey = `${cleanName.toLowerCase()}_${requestLat.toFixed(2)}_${requestLng.toFixed(2)}_${year}_${ssp}_0_0`;
     try {
       let data = PREDICT_CACHE.get(cacheKey);
@@ -798,18 +826,120 @@ const MapModule = React.memo(function MapModule({
   useEffect(() => {
     if (activeCoolingOffset <= 0 && hexMapMode !== 'txx') {
       setHexMapMode('txx');
+    if (lstAbortRef.current) {
+      lstAbortRef.current.abort();
+      lstAbortRef.current = null;
+    }
+    setThermalLayerMode('air');
+    setLstLoading(false);
+    setLstError(null);
+    setLstData(null);
     }
   }, [activeCoolingOffset, hexMapMode]);
+
+  const lstDomain = useMemo<[number, number] | null>(() => {
+    if (!lstData?.available || typeof lstData.min_lst_c !== 'number' || typeof lstData.max_lst_c !== 'number') {
+      return null;
+    }
+    const lo = Number(lstData.min_lst_c.toFixed(1));
+    const hi = Number(lstData.max_lst_c.toFixed(1));
+    if (hi - lo >= 1.5) return [lo, hi];
+    const mid = (lo + hi) / 2;
+    return [Number((mid - 0.75).toFixed(1)), Number((mid + 0.75).toFixed(1))];
+  }, [lstData]);
+
+  const lstDateLabel = useMemo(() => {
+    const dates = lstData?.scene_dates;
+    if (!dates || dates.length === 0) return null;
+    return dates[0];
+  }, [lstData]);
+
+  const handleThermalLayerModeChange = useCallback(async (mode: 'air' | 'lst') => {
+    if (mode === 'air') {
+      setThermalLayerMode('air');
+      setLstError(null);
+      return;
+    }
+    setThermalLayerMode('lst');
+    setLstError(null);
+    const activeCityName = (selectedCity?.locationQuery || selectedCity?.name || primaryData?.city_name || '').trim();
+    const activeLat = selectedCity?.lat ?? selectedCity?.latitude ?? primaryData?.lat;
+    const activeLng = selectedCity?.lng ?? selectedCity?.longitude ?? primaryData?.lng;
+    if (!activeCityName || typeof activeLat !== 'number' || typeof activeLng !== 'number') {
+      setLstError('Cloud-free Landsat scene unavailable');
+      return;
+    }
+    const activeRes =
+      hexGeomBase.length > 0
+        ? detectH3Resolution([{ hex: hexGeomBase[0].h3, risk: 0, temp_c: 0 }]) || 8
+        : 8;
+    const key = `${activeCityName.toLowerCase()}:${activeLat.toFixed(3)}:${activeLng.toFixed(3)}:r${activeRes}`;
+    const cached = lstCacheRef.current.get(key);
+    if (cached) {
+      setLstData(cached);
+      if (!cached.available) setLstError('Cloud-free Landsat scene unavailable');
+      return;
+    }
+    if (lstAbortRef.current) {
+      lstAbortRef.current.abort();
+    }
+    const ctrl = new AbortController();
+    lstAbortRef.current = ctrl;
+    setLstLoading(true);
+    try {
+      const qs = new URLSearchParams({
+        endpoint: '/api/thermal-lst',
+        city: activeCityName,
+        lat: activeLat.toFixed(4),
+        lng: activeLng.toFixed(4),
+        res: String(activeRes),
+      });
+      const resp = await fetch(`/api/engine?${qs.toString()}`, {
+        method: 'GET',
+        signal: ctrl.signal,
+      });
+      if (ctrl.signal.aborted) return;
+      if (!resp.ok) {
+        setLstData(null);
+        setLstError('Cloud-free Landsat scene unavailable');
+        return;
+      }
+      const data = await resp.json();
+      if (ctrl.signal.aborted) return;
+      if (data && data.available && data.cells && Object.keys(data.cells).length > 0) {
+        lstCacheRef.current.set(key, data);
+        setLstData(data);
+        setLstError(null);
+      } else {
+        lstCacheRef.current.set(key, { available: false, cells: {} });
+        setLstData(null);
+        setLstError('Cloud-free Landsat scene unavailable');
+      }
+    } catch (err) {
+      if ((err as { name?: string })?.name === 'AbortError') return;
+      setLstData(null);
+      setLstError('Cloud-free Landsat scene unavailable');
+    } finally {
+      if (lstAbortRef.current === ctrl) {
+        lstAbortRef.current = null;
+      }
+      if (!ctrl.signal.aborted) {
+        setLstLoading(false);
+      }
+    }
+  }, [selectedCity, primaryData?.city_name, primaryData?.lat, primaryData?.lng, hexGeomBase]);
 
   const hexGeoJson = useMemo(
     () =>
       recolorHexGeoJson(hexGeomBase, colorScaleDomain, activeCoolingOffset, {
-        mode: hexMapMode,
+        mode: thermalLayerMode === 'lst' && lstDomain ? 'lst' : hexMapMode,
         canopyPct: effCanopyMap,
         albedoPct: effAlbedoMap,
         coolingMaxC: maxCoolingDelta,
+        lstCells: thermalLayerMode === 'lst' && lstData?.available ? lstData.cells : null,
+        lstDomain: thermalLayerMode === 'lst' ? lstDomain : null,
       }),
-    [hexGeomBase, colorScaleDomain, activeCoolingOffset, hexMapMode, effCanopyMap, effAlbedoMap, maxCoolingDelta],
+    [hexGeomBase, colorScaleDomain, activeCoolingOffset, hexMapMode, thermalLayerMode, lstData, lstDomain, effCanopyMap, effAlbedoMap, maxCoolingDelta],
   );
 
   // Server-side WeasyPrint A4 City Climate Risk Dossier exporter (Dashboard === Excel === PDF)
@@ -1140,6 +1270,12 @@ const MapModule = React.memo(function MapModule({
             maxCoolingDelta={maxCoolingDelta}
             hexMapMode={hexMapMode}
             onHexMapModeChange={setHexMapMode}
+            thermalLayerMode={thermalLayerMode}
+            onThermalLayerModeChange={handleThermalLayerModeChange}
+            lstLoading={lstLoading}
+            lstError={lstError}
+            lstDomain={lstDomain}
+            lstDateLabel={lstDateLabel}
             onZoomIn={handleZoomIn} onZoomOut={handleZoomOut}
             onLockMap={lockMap} handleOverlayTouchStart={handleOverlayTouchStart}
             handleOverlayTouchEnd={handleOverlayTouchEnd}

@@ -162,13 +162,13 @@ Urban GDP comes from GHS-UCDB R2024A Kummu PPP downscaling scaled to World Bank 
 
 ### Step 6 — Spatial Architecture
 
-**Source:** Uber H3 geospatial indexing library at Resolution 9.
+**Source:** Uber H3 geospatial indexing library (adaptive `r7`/`r8`/`r9` resolution) + offline EC JRC GHS-UCDB R2024A urban footprints (11,117 cities) + ESA WorldCover 10 m (2021 v200) land cover + Open-Meteo DEM elevation.
 
-The city boundary is polyfilled using Adaptive Uber H3 hex grids (Resolutions 7–9 scaled dynamically by urban footprint; r9 avg. hexagon area ≈ 0.1053 km², r8 ≈ 0.737 km², r7 ≈ 5.16 km²). Each hex cell is assigned a thermal risk weight derived from the ERA5 P95 temperature relative to global baselines, the CMIP6 projected anomaly, and a distance-decay urban heat island function anchored at the geocoded city centroid.
+Each city boundary is loaded directly from the offline EC JRC GHS-UCDB R2024A polygon store (`ucdb_polygons.parquet`, zero external geocoding) and polyfilled using adaptive Uber H3 hex grids (Resolutions 7–9 scaled dynamically by urban footprint; r9 avg. hexagon area ≈ 0.1053 km², r8 ≈ 0.737 km², r7 ≈ 5.16 km²). Small interior holes (≤ 60 km², such as urban parks or airports) are filled before polyfilling so ESA WorldCover 10 m classifies them naturally while permanent water bodies (rivers, lakes, bays, oceans) are strictly masked out. Each land hex cell's thermal intensity reflects its real satellite land-cover fractions (built-up, tree cover, vegetation, bare ground, water-edge proximity) and DEM elevation anchored to the city's ERA5/CMIP6 projection.
 
-**Spatial scope note:** Risk calculations are computed at the city centroid and projected outward via a spatial decay model. The hex grid provides a city-scale risk surface for visual orientation; it does not represent independent sub-cell temperature measurements. ERA5 native resolution is ~31 km and CMIP6 native resolution is ~20–50 km — H3 Resolutions 7–9 exceed the source data resolution and should be understood as a spatial indexing framework, not a measurement grid.
+**Spatial scope note:** Headline mortality and economic risk calculations are computed at the city centroid and distributed across land H3 cells via the ESA WorldCover 10 m + DEM morphological urban heat island surface. The hex grid provides a city-scale spatial surface for visual orientation; ERA5 native resolution is ~31 km and CMIP6 native resolution is ~20–50 km, so H3 Resolutions 7–9 should be understood as a downscaled spatial indexing framework rather than station-level air-temperature measurements.
 
-The resulting hex grid is rendered client-side via a **native MapLibre GL H3 polygon layer** with zoom-aware translucent fill opacity and fixed absolute thermal color anchors (`<28°C` slate-gold, `28–34°C` amber-orange, `34–40°C` orange-red, `40°C+` deep crimson — never blue on hot cities).
+The resulting hex grid is rendered client-side via a **native MapLibre GL H3 polygon layer** with zoom-aware translucent fill opacity and the 4-stop scientific thermal ramp (`#2DD4BF` teal → `#FACC15` warm gold → `#FB7185` bright coral → `#E11D48` crisp crimson) interpolated across each city's active hex temperature range (minimum 1.5 °C span).
 
 ---
 

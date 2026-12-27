@@ -20,6 +20,8 @@ export type H3Datum = {
   temp_c: number;
   uhi_delta?: number;
   cooling_delta_c?: number;
+  lst_c?: number | null;
+  lst_anomaly_c?: number | null;
   built_pct?: number | null;
   tree_pct?: number | null;
   veg_pct?: number | null;
@@ -31,7 +33,7 @@ export type H3Datum = {
   local_uhi_delta_c?: number | null;
 };
 
-export type HexMapMode = 'txx' | 'cooling';
+export type HexMapMode = 'txx' | 'cooling' | 'lst';
 
 type Rgb = [number, number, number];
 
@@ -244,6 +246,8 @@ export interface HexFeatureProperties {
   h3: string;
   temp_c: number;
   cooling_delta_c: number;
+  lst_c?: number | null;
+  lst_anomaly_c?: number | null;
   fillColor: string;
   built_pct?: number | null;
   tree_pct?: number | null;
@@ -354,10 +358,19 @@ export function recolorHexGeoJson(
     canopyPct?: number;
     albedoPct?: number;
     coolingMaxC?: number;
+    lstCells?: Record<string, { lst_c: number; anomaly_c: number }> | null;
+    lstDomain?: [number, number] | null;
   },
 ): HexGeoJsonCollection {
   const cool = Number.isFinite(coolingOffsetC) && coolingOffsetC > 0 ? coolingOffsetC : 0;
-  const mode: HexMapMode = cool > 0 && options?.mode === 'cooling' ? 'cooling' : 'txx';
+  const lstCells = options?.lstCells ?? null;
+  const lstDomain = options?.lstDomain ?? null;
+  const mode: HexMapMode =
+    options?.mode === 'lst' && lstCells && lstDomain
+      ? 'lst'
+      : cool > 0 && options?.mode === 'cooling'
+        ? 'cooling'
+        : 'txx';
   const canopyPct = options?.canopyPct ?? 0;
   const albedoPct = options?.albedoPct ?? 0;
 
@@ -372,16 +385,27 @@ export function recolorHexGeoJson(
   const features: HexGeoJsonFeature[] = entries.map((entry, idx) => {
     const localCool = deltas[idx];
     const effTemp = Math.max(-50, entry.baseTempC - localCool);
+    const lstEntry = lstCells ? lstCells[entry.h3] : undefined;
+    const lstC = lstEntry && Number.isFinite(lstEntry.lst_c) ? Number(lstEntry.lst_c.toFixed(2)) : null;
+    const lstAnom =
+      lstEntry && Number.isFinite(lstEntry.anomaly_c) ? Number(lstEntry.anomaly_c.toFixed(2)) : null;
+    let fillColor: string;
+    if (mode === 'lst' && lstDomain) {
+      fillColor = lstC !== null ? tempToCssColor(lstC, lstDomain) : 'rgb(51, 65, 85)';
+    } else if (mode === 'cooling') {
+      fillColor = coolingToCssColor(localCool, maxLocalDelta);
+    } else {
+      fillColor = tempToCssColor(effTemp, domain);
+    }
     return {
       type: 'Feature',
       properties: {
         h3: entry.h3,
         temp_c: Number(effTemp.toFixed(2)),
         cooling_delta_c: Number(localCool.toFixed(2)),
-        fillColor:
-          mode === 'cooling'
-            ? coolingToCssColor(localCool, maxLocalDelta)
-            : tempToCssColor(effTemp, domain),
+        lst_c: lstC,
+        lst_anomaly_c: lstAnom,
+        fillColor,
         built_pct: entry.built_pct ?? null,
         tree_pct: entry.tree_pct ?? null,
         veg_pct: entry.veg_pct ?? null,
