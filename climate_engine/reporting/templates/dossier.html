@@ -36,7 +36,7 @@
         </div>
         <p class="caption">
           <strong>Figure 1.</strong> Clean light-mode study-area map of {{ short_city }}, {{ country_name }} (WGS84
-          centroid {{ coords_label }}; GHS-UCDB R2024A urban centre). Basemap: Esri World Topographic Map, ©
+          centroid {{ coords_label }}; GHS-UCDB R2024A urban centre). Basemap: Esri World Light Gray Base, ©
           OpenStreetMap contributors (ODbL 1.0); grid: Uber H3 (Apache-2.0).
         </p>
       </div>
@@ -443,7 +443,7 @@
       is_adapted %}, active adaptation −{{ active.cooling_c_str }} °C applied{% endif %}; domain {{ thermal_domain_str
       }}) over {{ short_city }}, {{ country_name }}. Anchored to Table 1 Peak TXx; modelled UHI weighted by ESA
       WorldCover 10 m land cover &amp; DEM elevation (permanent water masked; not direct satellite LST). Basemap: Esri
-      World Topographic Map, © OpenStreetMap contributors (ODbL 1.0); land cover: ESA WorldCover 2021 v200 (CC BY 4.0);
+      World Light Gray Base, © OpenStreetMap contributors (ODbL 1.0); land cover: ESA WorldCover 2021 v200 (CC BY 4.0);
       grid: Uber H3 (Apache-2.0).
     </p>
   </div>
@@ -458,12 +458,30 @@
       </tr>
     </thead>
     <tbody>
-      <tr><td>H3 Grid Level</td><td>{{ h3_resolution_label }} (adaptive r7/r8/r9 by urban footprint)</td></tr>
-      <tr><td>Boundary Source</td><td>{{ coverage_label }}</td></tr>
-      <tr><td>Rendered Cell Count</td><td>{{ h3_cell_count_str }}</td></tr>
-      <tr><td>Coordinate Reference System</td><td>WGS84 (EPSG:4326) · RFC 7946 GeoJSON</td></tr>
-      <tr><td>Surface UHI Intensity</td><td>{{ uhi_str }} magnitude (Oke 1973/1982); spatial weights via ESA WorldCover 10 m + DEM (water masked)</td></tr>
-      <tr><td>Thermal Color Scale</td><td>5 discrete equal-interval classes (#CFEAE2 → #B52B38), domain {{ thermal_domain_str }}</td></tr>
+      <tr>
+        <td>H3 Grid Level</td>
+        <td>{{ h3_resolution_label }} (adaptive r7/r8/r9 by urban footprint)</td>
+      </tr>
+      <tr>
+        <td>Boundary Source</td>
+        <td>{{ coverage_label }}</td>
+      </tr>
+      <tr>
+        <td>Rendered Cell Count</td>
+        <td>{{ h3_cell_count_str }}</td>
+      </tr>
+      <tr>
+        <td>Coordinate Reference System</td>
+        <td>WGS84 (EPSG:4326) · RFC 7946 GeoJSON</td>
+      </tr>
+      <tr>
+        <td>Surface UHI Intensity</td>
+        <td>{{ uhi_str }} magnitude (Oke 1973/1982); spatial weights via ESA WorldCover 10 m + DEM (water masked)</td>
+      </tr>
+      <tr>
+        <td>Thermal Color Scale</td>
+        <td>5 discrete equal-interval classes (#CFEAE2 → #B52B38), domain {{ thermal_domain_str }}</td>
+      </tr>
     </tbody>
   </table>
 

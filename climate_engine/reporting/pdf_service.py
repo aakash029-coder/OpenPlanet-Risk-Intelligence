@@ -362,11 +362,11 @@ def _sanitize_methodology_for_pdf(methodology: dict[str, Any]) -> dict[str, Any]
                 s = f"{v:+.1f}%"
                 b[f"{k}_str"] = s.replace("-", "\u2212")
 
-    # Ensure Table 14 accurately credits Esri World_Topo_Map + OpenStreetMap + Uber H3
+    # Ensure Table 14 accurately credits Esri World_Light_Gray_Base + OpenStreetMap + Uber H3
     for ds in cleaned.get("upstream_datasets") or []:
         if "OpenStreetMap" in str(ds.get("dataset") or ""):
-            ds["scope"] = "Admin boundaries, English light basemap, hex spatial index"
-            ds["license"] = "Esri World Topo / OSM ODbL 1.0 / Apache-2.0 (H3)"
+            ds["scope"] = "Fallback boundaries, light basemap, hex spatial index"
+            ds["license"] = "Esri Light Gray Base / OSM ODbL 1.0 / Apache-2.0 (H3)"
 
     return cleaned
 

@@ -20,9 +20,11 @@ import {
   buildHexGeometryBase,
   computeColorScaleDomain,
   computeHexCoolingDeltaC,
+  computeLstColorScaleDomain,
   recolorHexGeoJson,
   type H3Datum,
   type HexMapMode,
+  type LstDomainResult,
   type RawHexInput,
 } from './map/hexLayer';
 import type { ExportOpenDataPayload } from '@/lib/exportOpenData';
@@ -837,15 +839,15 @@ const MapModule = React.memo(function MapModule({
     }
   }, [activeCoolingOffset, hexMapMode]);
 
-  const lstDomain = useMemo<[number, number] | null>(() => {
-    if (!lstData?.available || typeof lstData.min_lst_c !== 'number' || typeof lstData.max_lst_c !== 'number') {
-      return null;
+  const lstDomainInfo = useMemo<LstDomainResult | null>(() => {
+    if (!lstData?.available || !lstData.cells) return null;
+    const vals: number[] = [];
+    for (const entry of Object.values(lstData.cells)) {
+      if (entry && typeof entry.lst_c === 'number' && Number.isFinite(entry.lst_c)) {
+        vals.push(entry.lst_c);
+      }
     }
-    const lo = Number(lstData.min_lst_c.toFixed(1));
-    const hi = Number(lstData.max_lst_c.toFixed(1));
-    if (hi - lo >= 1.5) return [lo, hi];
-    const mid = (lo + hi) / 2;
-    return [Number((mid - 0.75).toFixed(1)), Number((mid + 0.75).toFixed(1))];
+    return computeLstColorScaleDomain(vals);
   }, [lstData]);
 
   const lstDateLabel = useMemo(() => {
@@ -932,14 +934,14 @@ const MapModule = React.memo(function MapModule({
   const hexGeoJson = useMemo(
     () =>
       recolorHexGeoJson(hexGeomBase, colorScaleDomain, activeCoolingOffset, {
-        mode: thermalLayerMode === 'lst' && lstDomain ? 'lst' : hexMapMode,
+        mode: thermalLayerMode === 'lst' && lstDomainInfo ? 'lst' : hexMapMode,
         canopyPct: effCanopyMap,
         albedoPct: effAlbedoMap,
         coolingMaxC: maxCoolingDelta,
         lstCells: thermalLayerMode === 'lst' && lstData?.available ? lstData.cells : null,
-        lstDomain: thermalLayerMode === 'lst' ? lstDomain : null,
+        lstDomain: thermalLayerMode === 'lst' && lstDomainInfo ? lstDomainInfo.domain : null,
       }),
-    [hexGeomBase, colorScaleDomain, activeCoolingOffset, hexMapMode, thermalLayerMode, lstData, lstDomain, effCanopyMap, effAlbedoMap, maxCoolingDelta],
+    [hexGeomBase, colorScaleDomain, activeCoolingOffset, hexMapMode, thermalLayerMode, lstData, lstDomainInfo, effCanopyMap, effAlbedoMap, maxCoolingDelta],
   );
 
   // Server-side WeasyPrint A4 City Climate Risk Dossier exporter (Dashboard === Excel === PDF)
@@ -1274,7 +1276,7 @@ const MapModule = React.memo(function MapModule({
             onThermalLayerModeChange={handleThermalLayerModeChange}
             lstLoading={lstLoading}
             lstError={lstError}
-            lstDomain={lstDomain}
+            lstDomainInfo={lstDomainInfo}
             lstDateLabel={lstDateLabel}
             onZoomIn={handleZoomIn} onZoomOut={handleZoomOut}
             onLockMap={lockMap} handleOverlayTouchStart={handleOverlayTouchStart}

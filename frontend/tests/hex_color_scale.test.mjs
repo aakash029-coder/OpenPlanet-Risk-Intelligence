@@ -23,6 +23,13 @@ const {
   shiftColorScaleDomain,
   computeHexCoolingDeltaC,
   getCoolingLegendStops,
+  computeLstColorScaleDomain,
+  linearPercentile,
+  lstTempToCssColor,
+  getLstLegendStops,
+  LST_MASKED_FILL_COLOR,
+  buildHexGeometryBase,
+  recolorHexGeoJson,
   tempToRgba,
   tempToCssColor,
   getLegendStops,
@@ -138,4 +145,81 @@ test('getBiomeAdaptationNote returns biome-specific text with zero Mumbai/Chenna
     assert.equal(note.includes('Mumbai'), false);
     assert.equal(note.includes('Chennai'), false);
   }
+});
+
+test('LST P5–P95 scaling handles outlier-heavy Mumbai/Phoenix distributions without compressing the core', () => {
+  // Mumbai-like distribution: 18 core cells 40–45°C + 2 extreme industrial roofs at 58.5°C
+  const mumbaiVals = [
+    36.2, 39.8, 40.4, 40.9, 41.2, 41.5, 41.8, 42.0, 42.1, 42.4,
+    42.7, 43.0, 43.2, 43.5, 43.8, 44.1, 44.5, 45.0, 56.8, 58.5,
+  ];
+  const mumRes = computeLstColorScaleDomain(mumbaiVals);
+  assert.ok(mumRes);
+  assert.ok(mumRes.domain[1] < 57.5, `P95 should clip 58.5°C spike (got ${mumRes.domain[1]})`);
+  assert.equal(mumRes.hasHighOutliers, true);
+  const mumStops = getLstLegendStops(mumRes.domain, mumRes);
+  assert.ok(mumStops[4].label.startsWith('≥'), `Expected ≥ prefix on clipped top tick, got ${mumStops[4].label}`);
+  // Outlier roof clamps cleanly to top crimson stop (#E11D48 -> rgb(225, 29, 72))
+  assert.equal(lstTempToCssColor(58.5, mumRes.domain), 'rgb(225, 29, 72)');
+
+  // Phoenix-like desert distribution: cool parks vs blazing asphalt
+  const phoenixVals = [
+    38.0, 44.5, 46.2, 47.0, 48.1, 49.0, 49.6, 50.2, 50.8, 51.4,
+    52.0, 52.6, 53.3, 54.0, 54.8, 55.5, 56.2, 57.0, 65.0, 66.5,
+  ];
+  const phxRes = computeLstColorScaleDomain(phoenixVals);
+  assert.ok(phxRes);
+  assert.ok(phxRes.domain[0] > 38.5 && phxRes.domain[1] < 66.0);
+  assert.equal(phxRes.hasLowOutliers, true);
+  assert.equal(phxRes.hasHighOutliers, true);
+  const phxStops = getLstLegendStops(phxRes.domain, phxRes);
+  assert.ok(phxStops[0].label.startsWith('≤'));
+  assert.ok(phxStops[4].label.startsWith('≥'));
+});
+
+test('LST domain helper handles small towns (<5 cells), uniform flat scenes, and masked cells', () => {
+  // Small town (3 cells) falls back to [min, max]
+  const small = computeLstColorScaleDomain([28.0, 30.0, 32.0]);
+  assert.ok(small);
+  assert.deepEqual(small.domain, [28.0, 32.0]);
+  assert.equal(small.hasLowOutliers, false);
+  assert.equal(small.hasHighOutliers, false);
+
+  // Uniform/flat scene (span < 0.5°C) pads symmetrically around median with zero NaN
+  const flat = computeLstColorScaleDomain([30.0, 30.0, 30.1, 30.1, 30.2, 30.2]);
+  assert.ok(flat);
+  assert.ok(Number.isFinite(flat.domain[0]) && Number.isFinite(flat.domain[1]));
+  assert.ok(Math.abs((flat.domain[1] - flat.domain[0]) - 2.0) < 0.05);
+  assert.ok(lstTempToCssColor(30.1, flat.domain).startsWith('rgb('));
+  assert.equal(computeLstColorScaleDomain([]), null);
+
+  // Linear percentile edge check
+  assert.equal(linearPercentile([10, 20, 30, 40], 50), 25);
+
+  // Partial-coverage city: missing/cloud-masked hexes render neutral muted slate, never 0°C teal
+  const entries = [
+    { h3: 'hex_valid', baseTempC: 38.0, ring: [[0, 0], [1, 0], [1, 1], [0, 0]] },
+    { h3: 'hex_masked', baseTempC: 38.5, ring: [[0, 0], [1, 0], [1, 1], [0, 0]] },
+  ];
+  const fc = recolorHexGeoJson(entries, [34, 42], 0, {
+    mode: 'lst',
+    lstCells: { hex_valid: { lst_c: 44.0, anomaly_c: 2.0 } },
+    lstDomain: [39.0, 46.0],
+  });
+  const validFeat = fc.features.find((f) => f.properties.h3 === 'hex_valid');
+  const maskedFeat = fc.features.find((f) => f.properties.h3 === 'hex_masked');
+  assert.equal(validFeat.properties.isMasked, false);
+  assert.equal(validFeat.properties.lst_c, 44.0);
+  assert.equal(maskedFeat.properties.isMasked, true);
+  assert.equal(maskedFeat.properties.lst_c, null);
+  assert.equal(maskedFeat.properties.fillColor, LST_MASKED_FILL_COLOR);
+  assert.notEqual(maskedFeat.properties.fillColor, 'rgb(45, 212, 191)'); // never 0°C teal
+
+  // Verify top-left switcher & dynamic legend note are wired cleanly in MapCanvas
+  const canvasSrc = fs.readFileSync(path.join(srcRoot, 'components/map/MapCanvas.tsx'), 'utf-8');
+  assert.ok(canvasSrc.includes('Projected Heat') && canvasSrc.includes('Satellite Thermal'));
+  assert.ok(canvasSrc.includes('Modelled 2m air temp (ERA5 + CMIP6, land-cover weighted). Drives KPIs & adaptation sliders.'));
+  assert.ok(canvasSrc.includes('Observed ground & roof surface temp (100 m LST), hotter than 2m air temp. Diagnostic view only — KPIs stay air-temp calibrated.'));
+  assert.ok(canvasSrc.includes('Cloud/water masked in Landsat scene'));
+  assert.ok(typeof buildHexGeometryBase === 'function');
 });

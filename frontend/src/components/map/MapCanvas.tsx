@@ -10,10 +10,12 @@ import {
   COOLING_GRADIENT_CSS,
   getCoolingLegendStops,
   getLegendStops,
+  getLstLegendStops,
   THERMAL_GRADIENT_CSS,
   type H3Datum,
   type HexGeoJsonCollection,
   type HexMapMode,
+  type LstDomainResult,
 } from './hexLayer';
 
 type ViewState = { longitude: number; latitude: number; zoom: number; pitch: number; bearing: number };
@@ -55,7 +57,7 @@ export interface MapCanvasProps {
   onThermalLayerModeChange?: (mode: 'air' | 'lst') => void;
   lstLoading?: boolean;
   lstError?: string | null;
-  lstDomain?: [number, number] | null;
+  lstDomainInfo?: LstDomainResult | null;
   lstDateLabel?: string | null;
   onZoomIn: () => void;
   onZoomOut: () => void;
@@ -94,7 +96,7 @@ const MapCanvas = React.memo(function MapCanvas({
   onThermalLayerModeChange,
   lstLoading = false,
   lstError = null,
-  lstDomain = null,
+  lstDomainInfo = null,
   lstDateLabel = null,
   onZoomIn,
   onZoomOut,
@@ -175,15 +177,20 @@ const MapCanvas = React.memo(function MapCanvas({
             source: HEX_SOURCE_ID,
             paint: {
               'fill-color': ['get', 'fillColor'],
-              // Zoom-adaptive translucent glass: vivid overview -> clear streets at street zoom
+              // Zoom-adaptive translucent glass; cloud/water-masked LST cells stay subtle muted slate
               'fill-opacity': [
-                'interpolate',
-                ['linear'],
-                ['zoom'],
-                9.5, 0.72,
-                11.5, 0.48,
-                13.5, 0.26,
-                15.0, 0.15,
+                'case',
+                ['==', ['get', 'isMasked'], true],
+                0.22,
+                [
+                  'interpolate',
+                  ['linear'],
+                  ['zoom'],
+                  9.5, 0.72,
+                  11.5, 0.48,
+                  13.5, 0.26,
+                  15.0, 0.15,
+                ],
               ],
             },
           },
@@ -198,15 +205,20 @@ const MapCanvas = React.memo(function MapCanvas({
             type: 'line',
             source: HEX_SOURCE_ID,
             paint: {
-              'line-color': '#FFFFFF',
+              'line-color': ['case', ['==', ['get', 'isMasked'], true], '#94A3B8', '#FFFFFF'],
               'line-opacity': [
-                'interpolate',
-                ['linear'],
-                ['zoom'],
-                9.5, 0.16,
-                11.5, 0.11,
-                13.5, 0.06,
-                15.0, 0.03,
+                'case',
+                ['==', ['get', 'isMasked'], true],
+                0.18,
+                [
+                  'interpolate',
+                  ['linear'],
+                  ['zoom'],
+                  9.5, 0.16,
+                  11.5, 0.11,
+                  13.5, 0.06,
+                  15.0, 0.03,
+                ],
               ],
               'line-width': ['interpolate', ['linear'], ['zoom'], 8, 0.45, 11, 0.55, 14, 0.65],
             },
@@ -620,6 +632,48 @@ const MapCanvas = React.memo(function MapCanvas({
         </button>
       )}
 
+      {/* Top-Left Editorial Thermal Layer Switcher (Bloomberg/Mapbox restraint) */}
+      {isInitialized && onThermalLayerModeChange && (
+        <div
+          role="group"
+          aria-label="Thermal data layer"
+          draggable={false}
+          onDragStart={(e) => e.preventDefault()}
+          className="absolute top-3 left-3 z-[45] inline-flex items-center gap-0.5 bg-slate-950/85 backdrop-blur-sm border border-slate-700/70 rounded-md p-0.5 shadow-lg select-none"
+        >
+          <button
+            type="button"
+            onClick={() => onThermalLayerModeChange('air')}
+            className={`px-2.5 py-1 rounded-[4px] font-sans text-[11px] font-medium whitespace-nowrap transition-colors cursor-pointer ${
+              thermalLayerMode === 'air'
+                ? 'bg-slate-800 text-slate-100 border border-slate-600/80'
+                : 'text-slate-400 hover:text-slate-200 border border-transparent'
+            }`}
+          >
+            Projected Heat
+          </button>
+          <button
+            type="button"
+            onClick={() => onThermalLayerModeChange('lst')}
+            disabled={lstLoading}
+            title="Optional: NASA/USGS Landsat 8 & 9 observed surface temperature (100 m, cloud & water masked)"
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[4px] font-sans text-[11px] font-medium whitespace-nowrap transition-colors cursor-pointer disabled:cursor-wait ${
+              thermalLayerMode === 'lst'
+                ? 'bg-slate-800 text-slate-100 border border-slate-600/80'
+                : 'text-slate-400 hover:text-slate-200 border border-transparent'
+            }`}
+          >
+            {lstLoading && (
+              <span
+                className="inline-block w-2.5 h-2.5 border border-slate-400/40 border-t-slate-200 rounded-full animate-spin"
+                aria-hidden="true"
+              />
+            )}
+            <span>Satellite Thermal</span>
+          </button>
+        </div>
+      )}
+
       {/* Zoom controls */}
       <div
         draggable={false}
@@ -648,46 +702,9 @@ const MapCanvas = React.memo(function MapCanvas({
           onDragStart={(e) => e.preventDefault()}
           className="absolute bottom-3 left-3 z-[45] max-w-[312px] bg-[#0B1018]/90 backdrop-blur-sm px-2.5 py-1.5 rounded-[4px] origin-bottom-left border border-white/[0.12] shadow-lg select-none"
         >
-          {onThermalLayerModeChange && (
-            <div
-              role="group"
-              aria-label="Thermal data layer"
-              className="flex items-center gap-1 mb-1.5 p-[2px] rounded-[4px] border border-white/[0.10] bg-[#07090D]/90"
-            >
-              <button
-                type="button"
-                onClick={() => onThermalLayerModeChange('air')}
-                className={`flex-1 px-1.5 py-[2px] rounded-[3px] text-[9.5px] font-sans font-medium whitespace-nowrap transition-colors cursor-pointer ${
-                  thermalLayerMode === 'air'
-                    ? 'bg-white/[0.14] text-white'
-                    : 'text-slate-400 hover:text-slate-200'
-                }`}
-              >
-                Air Temp (ERA5+CMIP6)
-              </button>
-              <button
-                type="button"
-                onClick={() => onThermalLayerModeChange('lst')}
-                disabled={lstLoading}
-                className={`flex-1 inline-flex items-center justify-center gap-1 px-1.5 py-[2px] rounded-[3px] text-[9.5px] font-sans font-medium whitespace-nowrap transition-colors cursor-pointer disabled:cursor-wait ${
-                  thermalLayerMode === 'lst'
-                    ? 'bg-amber-500/25 text-amber-200 border border-amber-400/30'
-                    : 'text-slate-400 hover:text-slate-200'
-                }`}
-              >
-                {lstLoading && (
-                  <span
-                    className="inline-block w-2.5 h-2.5 border border-amber-200/30 border-t-amber-200 rounded-full animate-spin"
-                    aria-hidden="true"
-                  />
-                )}
-                <span>Satellite LST (Landsat 8/9)</span>
-              </button>
-            </div>
-          )}
           <div className="flex items-center justify-between gap-2 mb-1">
             <p className="font-sans font-medium tabular-nums text-[10.5px] text-slate-200 whitespace-nowrap truncate">
-              {thermalLayerMode === 'lst' && lstDomain
+              {thermalLayerMode === 'lst' && lstDomainInfo
                 ? `Observed LST (°C) · Landsat 8/9${lstDateLabel ? ` · ${lstDateLabel}` : ''}`
                 : hexMapMode === 'cooling' && activeCoolingOffset > 0
                   ? 'Cooling ΔT (°C)'
@@ -747,8 +764,11 @@ const MapCanvas = React.memo(function MapCanvas({
               aria-hidden="true"
             />
             <div className="flex items-center justify-between mt-0.5">
-              {(thermalLayerMode === 'lst' && lstDomain
-                ? getLegendStops(lstDomain)
+              {(thermalLayerMode === 'lst' && lstDomainInfo
+                ? getLstLegendStops(lstDomainInfo.domain, {
+                    hasLowOutliers: lstDomainInfo.hasLowOutliers,
+                    hasHighOutliers: lstDomainInfo.hasHighOutliers,
+                  })
                 : hexMapMode === 'cooling' && activeCoolingOffset > 0
                   ? getCoolingLegendStops(maxCoolingDelta || activeCoolingOffset)
                   : getLegendStops(colorScaleDomain)
@@ -760,14 +780,14 @@ const MapCanvas = React.memo(function MapCanvas({
             </div>
           </div>
           {thermalLayerMode === 'lst' && lstError ? (
-            <p className="font-sans mt-0.5 text-[9.5px] text-amber-300/90 leading-tight whitespace-nowrap">
+            <p className="font-sans mt-1 text-[10px] text-slate-400 leading-snug">
               {lstError}
             </p>
           ) : (
-            <p className="font-sans mt-0.5 text-[9.5px] text-[#8b95a5] leading-tight whitespace-nowrap">
-              {thermalLayerMode === 'lst' && lstDomain
-                ? 'NASA/USGS C2 L2 lwir11 · 100 m native (cloud/water masked)'
-                : 'ESA WorldCover 10 m + DEM · Water Masked (Not LST)'}
+            <p className="font-sans mt-1 text-[10px] text-slate-400 leading-snug">
+              {thermalLayerMode === 'lst' && lstDomainInfo
+                ? 'Observed ground & roof surface temp (100 m LST), hotter than 2m air temp. Diagnostic view only — KPIs stay air-temp calibrated.'
+                : 'Modelled 2m air temp (ERA5 + CMIP6, land-cover weighted). Drives KPIs & adaptation sliders.'}
             </p>
           )}
         </div>
@@ -851,11 +871,11 @@ const MapCanvas = React.memo(function MapCanvas({
             <div className="flex items-start justify-between gap-2 pb-1.5 border-b border-white/[0.08]">
               <div>
                 <p className="text-[9.5px] uppercase tracking-wider text-[#8b95a5]">
-                  {thermalLayerMode === 'lst' && lstDomain
+                  {thermalLayerMode === 'lst' && lstDomainInfo
                     ? 'Observed · Landsat 8/9 LST'
                     : 'Modelled · Not Station Reading'}
                 </p>
-                {thermalLayerMode === 'lst' && lstDomain ? (
+                {thermalLayerMode === 'lst' && lstDomainInfo ? (
                   typeof d.lst_c === 'number' ? (
                     <div className="flex items-baseline gap-2 mt-0.5">
                       <span className="text-[16px] font-semibold tabular-nums text-[#F3F6FA]">
@@ -873,7 +893,9 @@ const MapCanvas = React.memo(function MapCanvas({
                       )}
                     </div>
                   ) : (
-                    <p className="text-[11.5px] text-slate-400 mt-0.5">Cloud / water masked</p>
+                    <p className="text-[11px] text-slate-400 mt-0.5 leading-snug">
+                      Cloud/water masked in Landsat scene
+                    </p>
                   )
                 ) : (
                   <div className="flex items-baseline gap-2 mt-0.5">

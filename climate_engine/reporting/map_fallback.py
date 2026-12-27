@@ -3,14 +3,14 @@ climate_engine/reporting/map_fallback.py
 Zero-API-key server-side raster map renderer for the unified academic PDF plates.
 
 Both plates share ONE restrained research-publication cartographic identity
-(lightly softened Esri World_Topo_Map basemap with English/Latin place labels
-globally, graceful fallback to OSM Standard):
+(clean label-free Esri World_Light_Gray_Base canvas, zero API key, zero
+watermarks, zero clipped edge labels; graceful fallback to OSM Standard):
   1. Figure 1 (Cover — Clean Study-Area Map, NO H3 Inset):
-     Clean light basemap + crisp #1F2937 urban boundary outline + crimson
-     centroid + white English city-name pill.
+     Clean label-free light basemap + subtle crimson-tinted UCDB polygon +
+     anti-aliased #1E293B outline + centroid dot + clamped city label.
   2. Figure 4 (Section 5 — 5-Class Discrete Academic H3 Heat-Risk Map):
-     Identical light basemap overlaid with five equal-interval intra-city classes
-     anchored to Table 1 Peak TXx:
+     Identical label-free light basemap overlaid with five equal-interval
+     intra-city classes anchored to Table 1 Peak TXx:
        Very low (#CFEAE2) · Low (#8ACAB7) · Moderate (#F4CF65) ·
        High (#E47D4B) · Very high (#B52B38)
 """
@@ -243,12 +243,12 @@ async def _fetch_single_tile(
         return None
     x_wrap = x % n
     _ = provider
-    # Primary: free keyless Esri World_Topo_Map (English/Latin labels globally, light academic style).
-    # Namespace cache prefix as "esri_topo" so legacy non-Latin OSM tiles are never reused.
-    esri_url = (
-        f"https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x_wrap}"
+    # Primary: free keyless Esri World_Light_Gray_Base (label-free minimalist light canvas,
+    # zero watermarks, zero clipped edge labels). Namespaced separately from legacy tiles.
+    esri_gray_url = (
+        f"https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x_wrap}"
     )
-    img = await _fetch_tile_from_url(client, "esri_topo", esri_url, z, x_wrap, y)
+    img = await _fetch_tile_from_url(client, "esri_light_gray", esri_gray_url, z, x_wrap, y)
     if img is not None:
         return img
     # Graceful fallback to standard OSM tiles if Esri times out or errors.
@@ -261,10 +261,11 @@ async def _stitch_basemap(
     min_lat: float,
     max_lng: float,
     max_lat: float,
-    provider: str = "osm",
+    provider: str = "esri_light_gray",
+    pad_frac: float = 0.20,
 ) -> tuple[Image.Image, int, float, float]:
     """Return (RGBA canvas 1100x680, zoom, top_left_world_x, top_left_world_y)."""
-    z = _choose_zoom(min_lng, min_lat, max_lng, max_lat, pad_frac=0.10, max_zoom=14)
+    z = _choose_zoom(min_lng, min_lat, max_lng, max_lat, pad_frac=pad_frac, max_zoom=14)
     cx, cy = _lnglat_to_world_px((min_lng + max_lng) / 2.0, (min_lat + max_lat) / 2.0, z)
     tl_x = cx - _OUT_W / 2.0
     tl_y = cy - _OUT_H / 2.0
@@ -307,25 +308,24 @@ async def _stitch_basemap(
 
 def _soften_light_neutral(img: Image.Image) -> Image.Image:
     """
-    Publication-grade light academic basemap grading:
-    preserves warm ivory land (#F5F3EC), pale-azure water (#C5DFEE), gentle sage
-    parks (#D9E8D2), and crisp slate roads instead of draining into flat grey.
+    Minimalist IPCC / Financial Times light academic canvas grading for Esri
+    World_Light_Gray_Base: warm ivory land, clean cool-slate water, crisp white
+    arterial hairlines, zero text clutter.
     """
     rgb = img.convert("RGB")
-    rgb = ImageEnhance.Color(rgb).enhance(0.76)
-    rgb = ImageEnhance.Contrast(rgb).enhance(1.06)
-    rgb = ImageEnhance.Brightness(rgb).enhance(1.03)
-    ivory_wash = Image.new("RGB", rgb.size, (245, 243, 236))
-    return Image.blend(rgb, ivory_wash, 0.12).convert("RGBA")
+    rgb = ImageEnhance.Contrast(rgb).enhance(1.08)
+    rgb = ImageEnhance.Brightness(rgb).enhance(1.04)
+    paper_tint = Image.new("RGB", rgb.size, (246, 245, 241))
+    return Image.blend(rgb, paper_tint, 0.14).convert("RGBA")
 
 
 def _soften_h3_underlay(img: Image.Image) -> Image.Image:
-    """Slightly softer academic underlay beneath 5-class H3 polygons so thermal tones pop."""
+    """Ultra-clean pale underlay beneath 5-class H3 polygons so thermal tones pop."""
     rgb = img.convert("RGB")
-    rgb = ImageEnhance.Color(rgb).enhance(0.58)
-    rgb = ImageEnhance.Brightness(rgb).enhance(1.05)
-    ivory_wash = Image.new("RGB", rgb.size, (248, 247, 243))
-    return Image.blend(rgb, ivory_wash, 0.18).convert("RGBA")
+    rgb = ImageEnhance.Contrast(rgb).enhance(1.04)
+    rgb = ImageEnhance.Brightness(rgb).enhance(1.06)
+    paper_tint = Image.new("RGB", rgb.size, (249, 248, 246))
+    return Image.blend(rgb, paper_tint, 0.22).convert("RGBA")
 
 
 def _load_label_font(size: int = 22) -> ImageFont.ImageFont | ImageFont.FreeTypeFont:
@@ -499,44 +499,70 @@ def _render_cover_clean(
     city_label: str,
     proj,
 ) -> Image.Image:
-    """Clean unobstructed light academic cover plate (no H3 inset box)."""
-    cov = light_base.copy()
-    overlay = Image.new("RGBA", cov.size, (0, 0, 0, 0))
-    odraw = ImageDraw.Draw(overlay)
+    """Clean unobstructed light academic cover plate with 2x anti-aliased vector overlay."""
+    scale = 2
+    ow, oh = _OUT_W * scale, _OUT_H * scale
+    overlay_hi = Image.new("RGBA", (ow, oh), (0, 0, 0, 0))
+    odraw = ImageDraw.Draw(overlay_hi)
     for ring in boundary_rings:
-        pts = [proj(pl, pa) for pl, pa in ring]
+        pts = [(proj(pl, pa)[0] * scale, proj(pl, pa)[1] * scale) for pl, pa in ring]
         if len(pts) >= 3:
-            # Subtle white outer halo separates boundary cleanly from dark roads
-            odraw.line(pts + [pts[0]], fill=(255, 255, 255, 210), width=5)
-            odraw.polygon(pts, fill=(30, 41, 59, 10), outline=(30, 41, 59, 245), width=3)
-    cx, cy = proj(lng, lat)
-    odraw.ellipse([(cx - 13, cy - 13), (cx + 13, cy + 13)], fill=(181, 43, 56, 52), outline=(181, 43, 56, 235), width=2)
-    odraw.ellipse([(cx - 5.2, cy - 5.2), (cx + 5.2, cy + 5.2)], fill=(181, 43, 56, 255), outline=(255, 255, 255, 255), width=2)
-    font = _load_label_font(19)
+            # Subtle editorial tint rgba(181, 43, 56, 0.08) + crisp anti-aliased #1E293B outline
+            odraw.polygon(pts, fill=(181, 43, 56, 20))
+            odraw.line(pts + [pts[0]], fill=(255, 255, 255, 190), width=5)
+            odraw.line(pts + [pts[0]], fill=(30, 41, 59, 238), width=3)
+    cx_raw, cy_raw = proj(lng, lat)
+    cx, cy = cx_raw * scale, cy_raw * scale
+    # Soft outer halo + crisp crimson centroid dot with thin white halo
+    odraw.ellipse(
+        [(cx - 22, cy - 22), (cx + 22, cy + 22)],
+        fill=(181, 43, 56, 44),
+        outline=(181, 43, 56, 200),
+        width=2,
+    )
+    odraw.ellipse(
+        [(cx - 10.5, cy - 10.5), (cx + 10.5, cy + 10.5)],
+        fill=(181, 43, 56, 255),
+        outline=(255, 255, 255, 255),
+        width=4,
+    )
+    font = _load_label_font(20 * scale)
     bbox = odraw.textbbox((0, 0), city_label, font=font)
     tw = bbox[2] - bbox[0]
     th = bbox[3] - bbox[1]
-    pad_x, pad_y = 6, 4
-    # Opaque white pill badge offset cleanly northeast so it never collides with basemap city labels
-    bx0 = cx + 10
-    by1 = cy - 16
-    by0 = by1 - th - pad_y * 2
-    bx1 = bx0 + tw + pad_x * 2
-    if bx1 > _OUT_W - 12:
-        bx1 = cx - 10
-        bx0 = bx1 - tw - pad_x * 2
-    if by0 < 12:
-        by0 = cy + 16
-        by1 = by0 + th + pad_y * 2
+    pad_x, pad_y = 9 * scale, 5 * scale
+    safe_margin = 20 * scale
+    box_w = tw + pad_x * 2
+    box_h = th + pad_y * 2
+
+    # Offset cleanly northeast; flip if near right/top edge, then clamp strictly inside safe margin
+    bx0 = cx + 14 * scale
+    by1 = cy - 16 * scale
+    by0 = by1 - box_h
+    if bx0 + box_w > ow - safe_margin:
+        bx0 = cx - 14 * scale - box_w
+    if by0 < safe_margin:
+        by0 = cy + 18 * scale
+    bx0 = max(safe_margin, min(ow - safe_margin - box_w, bx0))
+    by0 = max(safe_margin, min(oh - safe_margin - box_h, by0))
+    bx1 = bx0 + box_w
+    by1 = by0 + box_h
+
     odraw.rounded_rectangle(
         [(bx0, by0), (bx1, by1)],
-        radius=4,
-        fill=(255, 255, 255, 244),
-        outline=(203, 213, 225, 255),
-        width=1,
+        radius=5 * scale,
+        fill=(255, 255, 255, 246),
+        outline=(148, 163, 184, 210),
+        width=2,
     )
-    odraw.text((bx0 + pad_x - bbox[0], by0 + pad_y - bbox[1]), city_label, font=font, fill=(22, 26, 32, 255))
-    cov = Image.alpha_composite(cov, overlay)
+    odraw.text(
+        (bx0 + pad_x - bbox[0], by0 + pad_y - bbox[1]),
+        city_label,
+        font=font,
+        fill=(15, 23, 42, 255),
+    )
+    overlay = overlay_hi.resize((_OUT_W, _OUT_H), Image.Resampling.LANCZOS)
+    cov = Image.alpha_composite(light_base.copy(), overlay)
     _draw_frame(cov)
     return cov
 
@@ -567,10 +593,17 @@ async def render_fallback_maps(
     raw_vals = [t - max(0.0, cooling_c) for item in hex_grid if (t := _extract_hex_temp(item)) is not None]
     temp_shift = (float(anchor_max_c) - max(raw_vals)) if (raw_vals and anchor_max_c is not None and math.isfinite(float(anchor_max_c))) else 0.0
 
-    raw_base, z, tl_x, tl_y = await _stitch_basemap(min_lng, min_lat, max_lng, max_lat, provider="esri_topo")
-    tight_raw, proj = _crop_and_fit_tight(raw_base, min_lng, min_lat, max_lng, max_lat, z, tl_x, tl_y, pad_frac=0.11)
-    light_base = _soften_light_neutral(tight_raw)
-    h3_underlay = _soften_h3_underlay(tight_raw)
+    raw_base, z, tl_x, tl_y = await _stitch_basemap(
+        min_lng, min_lat, max_lng, max_lat, provider="esri_light_gray"
+    )
+    tight_cover_raw, proj_cover = _crop_and_fit_tight(
+        raw_base, min_lng, min_lat, max_lng, max_lat, z, tl_x, tl_y, pad_frac=0.20
+    )
+    tight_h3_raw, proj_h3 = _crop_and_fit_tight(
+        raw_base, min_lng, min_lat, max_lng, max_lat, z, tl_x, tl_y, pad_frac=0.14
+    )
+    light_base = _soften_light_neutral(tight_cover_raw)
+    h3_underlay = _soften_h3_underlay(tight_h3_raw)
 
     cover_url: Optional[str] = None
     h3_url: Optional[str] = None
@@ -581,7 +614,7 @@ async def render_fallback_maps(
             lng=lng,
             lat=lat,
             city_label=city_label,
-            proj=proj,
+            proj=proj_cover,
         )
         cover_url = _to_jpeg_data_url(cov_img)
     if need_h3:
@@ -593,7 +626,7 @@ async def render_fallback_maps(
             domain_min=domain_min,
             domain_max=domain_max,
             temp_shift=temp_shift,
-            proj=proj,
+            proj=proj_h3,
         )
         h3_url = _to_jpeg_data_url(h3_img)
 

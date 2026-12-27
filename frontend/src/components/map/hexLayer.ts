@@ -57,7 +57,11 @@ export const COOLING_STOPS: ReadonlyArray<{ t: number; hex: string; rgb: Rgb }> 
 export const COOLING_GRADIENT_CSS =
   'linear-gradient(90deg, #1E293B 0%, #38BDF8 35%, #2DD4BF 70%, #10B981 100%)';
 
+export const LST_MASKED_FILL_COLOR = 'rgb(71, 85, 105)'; // paired with MapLibre fill-opacity 0.22 -> rgba(71,85,105,0.22)
+export const LST_MASKED_OUTLINE_COLOR = 'rgba(148, 163, 184, 0.22)';
+
 const MIN_SPAN_C = 1.5;
+const MIN_LST_SPAN_C = 0.5;
 
 const lerpRgb = (a: Rgb, b: Rgb, t: number): Rgb => {
   const k = Math.max(0, Math.min(1, t));
@@ -151,6 +155,108 @@ export function shiftColorScaleDomain(
 ): [number, number] {
   const c = Number.isFinite(coolingOffsetC) && coolingOffsetC > 0 ? coolingOffsetC : 0;
   return [Number((domain[0] - c).toFixed(1)), Number((domain[1] - c).toFixed(1))];
+}
+
+export interface LstDomainResult {
+  domain: [number, number];
+  rawMin: number;
+  rawMax: number;
+  median: number;
+  hasLowOutliers: boolean;
+  hasHighOutliers: boolean;
+}
+
+/**
+ * Linear interpolation percentile (0–100) over an already-sorted numeric array.
+ */
+export function linearPercentile(sorted: number[], p: number): number {
+  if (sorted.length === 0) return Number.NaN;
+  if (sorted.length === 1) return sorted[0];
+  const clamped = Math.max(0, Math.min(100, p));
+  const idx = (sorted.length - 1) * (clamped / 100);
+  const lo = Math.floor(idx);
+  const hi = Math.ceil(idx);
+  if (lo === hi) return sorted[lo];
+  return sorted[lo] + (sorted[hi] - sorted[lo]) * (idx - lo);
+}
+
+/**
+ * Global outlier-proof P5–P95 Landsat LST color domain across valid observed cells:
+ *   - >= 5 valid cells and (p95 - p5 >= 1.5°C): use [p5, p95] so industrial roofs
+ *     or asphalt outliers do not compress the urban core into yellow.
+ *   - Otherwise fall back to [min, max].
+ *   - Uniform/flat scene (span < 0.5°C): pad symmetrically [median - 1.0, median + 1.0]
+ *     so normalization never divides by zero or produces NaN.
+ */
+export function computeLstColorScaleDomain(values: number[]): LstDomainResult | null {
+  const sorted = values.filter((v) => Number.isFinite(v)).sort((a, b) => a - b);
+  if (sorted.length === 0) return null;
+
+  const rawMin = sorted[0];
+  const rawMax = sorted[sorted.length - 1];
+  const median = linearPercentile(sorted, 50);
+
+  let dMin = rawMin;
+  let dMax = rawMax;
+  if (sorted.length >= 5) {
+    const p5 = linearPercentile(sorted, 5);
+    const p95 = linearPercentile(sorted, 95);
+    if (p95 - p5 >= MIN_SPAN_C) {
+      dMin = p5;
+      dMax = p95;
+    }
+  }
+  if (dMax - dMin < MIN_LST_SPAN_C) {
+    dMin = median - 1.0;
+    dMax = median + 1.0;
+  }
+
+  const domain: [number, number] = [Number(dMin.toFixed(1)), Number(dMax.toFixed(1))];
+  return {
+    domain,
+    rawMin,
+    rawMax,
+    median,
+    hasLowOutliers: rawMin < domain[0] - 0.5,
+    hasHighOutliers: rawMax > domain[1] + 0.5,
+  };
+}
+
+/**
+ * Clamped 4-stop thermal color mapping for Landsat LST (never divides by zero;
+ * values beyond [dMin, dMax] pin cleanly to the outer teal/crimson stops).
+ */
+export function lstTempToCssColor(tempC: number, domain: [number, number]): string {
+  const [dMin, dMax] = domain;
+  const span = Math.max(MIN_LST_SPAN_C, dMax - dMin);
+  const rel = Number.isFinite(tempC) ? Math.max(0, Math.min(1, (tempC - dMin) / span)) : 0;
+  const [r, g, b] = normalizedToRgb(rel);
+  return `rgb(${r}, ${g}, ${b})`;
+}
+
+/**
+ * Generate 5 evenly spaced LST legend ticks with optional <= / >= outlier markers.
+ */
+export function getLstLegendStops(
+  domain: [number, number],
+  outliers?: { hasLowOutliers?: boolean; hasHighOutliers?: boolean },
+): Array<{ temp: number; label: string; color: string }> {
+  const [dMin, dMax] = domain;
+  const span = Math.max(MIN_LST_SPAN_C, dMax - dMin);
+  const stops: Array<{ temp: number; label: string; color: string }> = [];
+  for (let i = 0; i < 5; i++) {
+    const val = dMin + (span * i) / 4;
+    const rounded = Number(val.toFixed(1));
+    let prefix = '';
+    if (i === 0 && outliers?.hasLowOutliers) prefix = '≤';
+    else if (i === 4 && outliers?.hasHighOutliers) prefix = '≥';
+    stops.push({
+      temp: rounded,
+      label: `${prefix}${rounded.toFixed(1)}°`,
+      color: lstTempToCssColor(rounded, [dMin, dMin + span]),
+    });
+  }
+  return stops;
 }
 
 /**
@@ -248,6 +354,7 @@ export interface HexFeatureProperties {
   cooling_delta_c: number;
   lst_c?: number | null;
   lst_anomaly_c?: number | null;
+  isMasked?: boolean;
   fillColor: string;
   built_pct?: number | null;
   tree_pct?: number | null;
@@ -390,8 +497,14 @@ export function recolorHexGeoJson(
     const lstAnom =
       lstEntry && Number.isFinite(lstEntry.anomaly_c) ? Number(lstEntry.anomaly_c.toFixed(2)) : null;
     let fillColor: string;
+    let isMasked = false;
     if (mode === 'lst' && lstDomain) {
-      fillColor = lstC !== null ? tempToCssColor(lstC, lstDomain) : 'rgb(51, 65, 85)';
+      if (lstC !== null) {
+        fillColor = lstTempToCssColor(lstC, lstDomain);
+      } else {
+        fillColor = LST_MASKED_FILL_COLOR;
+        isMasked = true;
+      }
     } else if (mode === 'cooling') {
       fillColor = coolingToCssColor(localCool, maxLocalDelta);
     } else {
@@ -405,6 +518,7 @@ export function recolorHexGeoJson(
         cooling_delta_c: Number(localCool.toFixed(2)),
         lst_c: lstC,
         lst_anomaly_c: lstAnom,
+        isMasked,
         fillColor,
         built_pct: entry.built_pct ?? null,
         tree_pct: entry.tree_pct ?? null,
