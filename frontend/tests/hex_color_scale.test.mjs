@@ -218,8 +218,10 @@ test('LST domain helper handles small towns (<5 cells), uniform flat scenes, and
   // Verify top-left switcher & dynamic legend note are wired cleanly in MapCanvas
   const canvasSrc = fs.readFileSync(path.join(srcRoot, 'components/map/MapCanvas.tsx'), 'utf-8');
   assert.ok(canvasSrc.includes('Projected Heat') && canvasSrc.includes('Satellite Thermal'));
-  assert.ok(canvasSrc.includes('Modelled 2m air temp (ERA5 + CMIP6, land-cover weighted). Drives KPIs & adaptation sliders.'));
-  assert.ok(canvasSrc.includes('Observed ground & roof surface temp (100 m LST), hotter than 2m air temp. Diagnostic view only — KPIs stay air-temp calibrated.'));
+  assert.ok(canvasSrc.includes('Cooler') && canvasSrc.includes('Hotter (within city)'));
+  assert.ok(canvasSrc.includes('Relative 2050 2m air-heat intensity (ERA5 + CMIP6). Ranks cooler → hotter zones within this city; drives KPIs & sliders.'));
+  assert.ok(canvasSrc.includes('Observed ground & roof heat (100 m LST). Ranks relative hotspots on capture date—roofs/asphalt spike hotter than 2m air; diagnostic only.'));
+  assert.ok(canvasSrc.includes('Masked (cloud/swath)'));
   assert.ok(canvasSrc.includes('Cloud/water masked in Landsat scene'));
   assert.ok(typeof buildHexGeometryBase === 'function');
 });

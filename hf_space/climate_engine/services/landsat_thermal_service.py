@@ -62,8 +62,8 @@ logger = logging.getLogger(__name__)
 STAC_SEARCH_URL = "https://planetarycomputer.microsoft.com/api/stac/v1/search"
 SAS_TOKEN_URL = "https://planetarycomputer.microsoft.com/api/sas/v1/token/landsat-c2-l2"
 SOURCE_ID = "nasa_usgs_landsat_c2_l2"
-LANDSAT_CACHE_PREFIX = "cache/landsat_lst_v1"
-_CACHE_DIR = Path(os.environ.get("OPENPLANET_LANDSAT_CACHE_DIR", "/tmp/landsat_lst_cache"))
+LANDSAT_CACHE_PREFIX = "cache/landsat_lst_v2"
+_CACHE_DIR = Path(os.environ.get("OPENPLANET_LANDSAT_CACHE_DIR", "/tmp/landsat_lst_cache_v2"))
 
 # USGS Collection 2 Level-2 Surface Temperature scaling constants
 LST_SCALE_FACTOR = 0.00341802
@@ -81,8 +81,8 @@ COG_HEADER_TIMEOUT_S = 6.0
 COG_TILE_TIMEOUT_S = 6.0
 TOTAL_COG_BUDGET_S = 15.0
 MAX_TILE_CONCURRENCY = 6
-MAX_SCENES_TO_MERGE = 2
-MAX_TILES_PER_ASSET = 36
+MAX_SCENES_TO_MERGE = 3
+MAX_TILES_PER_ASSET = 48
 
 # TIFF tag constants
 _TAG_IMAGE_WIDTH = 256
@@ -311,6 +311,40 @@ def _feature_cell_coverage_fraction(
     return _bbox_overlap_fraction(feat.get("bbox"), city_bbox)
 
 
+def _extract_wrs_path_row(feat: dict[str, Any]) -> str:
+    """Extract canonical WRS-2 'PPP/RRR' from STAC properties or scene ID."""
+    props = feat.get("properties") or {}
+    wp = props.get("landsat:wrs_path")
+    wr = props.get("landsat:wrs_row")
+    if wp is not None and wr is not None:
+        return f"{str(wp).zfill(3)}/{str(wr).zfill(3)}"
+    item_id = str(feat.get("id") or "")
+    parts = item_id.split("_")
+    if len(parts) >= 3 and len(parts[2]) == 6 and parts[2].isdigit():
+        return f"{parts[2][:3]}/{parts[2][3:]}"
+    return item_id
+
+
+def _covered_cell_indices(
+    feat: dict[str, Any],
+    sample_pts: list[tuple[str, float, float]],
+    city_bbox: Optional[list[float]],
+) -> set[int]:
+    """Return indices of sampled H3 centroids covered by the STAC footprint."""
+    geom = feat.get("geometry") or {}
+    if sample_pts and geom.get("type") == "Polygon" and geom.get("coordinates"):
+        ring = geom["coordinates"][0]
+        return {i for i, (_, clat, clng) in enumerate(sample_pts) if _point_in_ring(clng, clat, ring)}
+    if sample_pts:
+        sb = feat.get("bbox")
+        if sb and len(sb) >= 4:
+            x0, y0, x1, y1 = float(sb[0]), float(sb[1]), float(sb[2]), float(sb[3])
+            return {i for i, (_, clat, clng) in enumerate(sample_pts) if x0 <= clng <= x1 and y0 <= clat <= y1}
+    if not sample_pts and _bbox_overlap_fraction(feat.get("bbox"), city_bbox) >= 0.05:
+        return {0}
+    return set()
+
+
 def select_best_landsat_scenes(
     features: list[dict[str, Any]],
     city_lat: float,
@@ -320,10 +354,18 @@ def select_best_landsat_scenes(
     max_scenes: int = MAX_SCENES_TO_MERGE,
 ) -> list[dict[str, Any]]:
     """
-    Filter to Landsat 8/9 L2SP scenes containing both lwir11 and qa_pixel assets,
-    then rank for city-footprint coverage, low cloud cover, warm-season relevance,
-    and recency.
+    Greedy multi-swath WRS-2 scene selector for Landsat 8/9 L2SP scenes:
+      1. Pick Scene 1 with best footprint overlap + low cloud cover + warm season.
+      2. For Scene 2 (and Scene 3 only if >15% of centroids remain uncovered),
+         greedily pick the scene covering the maximum STILL-UNCOVERED centroids,
+         preferring a distinct WRS-2 path/row first and only falling back to a
+         same-path/row backup scene when no new swath helps fill cloud gaps.
     """
+    sample_pts: list[tuple[str, float, float]] = []
+    if sample_coords:
+        step = max(1, len(sample_coords) // 128)
+        sample_pts = sample_coords[::step]
+
     candidates: list[dict[str, Any]] = []
     for feat in features:
         item_id = str(feat.get("id") or "")
@@ -345,9 +387,15 @@ def select_best_landsat_scenes(
             continue
         if cloud_f >= 25.0:
             continue
-        overlap = _feature_cell_coverage_fraction(feat, sample_coords, city_bbox)
+
+        covered_idxs = _covered_cell_indices(feat, sample_pts, city_bbox)
+        if sample_pts:
+            overlap = len(covered_idxs) / max(1, len(sample_pts))
+        else:
+            overlap = _bbox_overlap_fraction(feat.get("bbox"), city_bbox)
         if overlap < 0.05:
             continue
+
         dt_str = str(props.get("datetime") or "")
         month = 7 if city_lat >= 0 else 1
         ts = 0.0
@@ -359,25 +407,75 @@ def select_best_landsat_scenes(
             except Exception:
                 pass
         warm_dist = _warm_season_distance(month, city_lat)
-        # Prioritize full city footprint coverage, then low cloud cover & warm season.
-        coverage_penalty = (1.0 - overlap) * 60.0
         warm_penalty = 0.0 if warm_dist <= 2 else (warm_dist - 2) * 3.0
-        score = coverage_penalty + cloud_f + warm_penalty - (ts / 1e10)
-        candidates.append({"feature": feat, "score": score, "id": item_id, "date": dt_str[:10], "overlap": overlap})
+        quality_cost = cloud_f + warm_penalty - (ts / 1e10)
+        path_row = _extract_wrs_path_row(feat)
+        parts = item_id.split("_")
+        dedup_key = f"{path_row}_{parts[3]}" if len(parts) >= 4 else item_id
 
-    candidates.sort(key=lambda c: c["score"])
+        candidates.append({
+            "feature": feat,
+            "id": item_id,
+            "path_row": path_row,
+            "dedup_key": dedup_key,
+            "overlap": overlap,
+            "covered": covered_idxs,
+            "quality_cost": quality_cost,
+            "score": (1.0 - overlap) * 60.0 + quality_cost,
+        })
+
+    if not candidates:
+        return []
 
     selected: list[dict[str, Any]] = []
-    seen_dates_paths: set[str] = set()
-    for cand in candidates:
-        parts = cand["id"].split("_")
-        dedup_key = f"{parts[2]}_{parts[3]}" if len(parts) >= 4 else cand["id"]
-        if dedup_key in seen_dates_paths:
-            continue
-        seen_dates_paths.add(dedup_key)
-        selected.append(cand["feature"])
-        if len(selected) >= max_scenes:
+    used_dedup: set[str] = set()
+    used_path_rows: set[str] = set()
+    covered_union: set[int] = set()
+    total_pts = len(sample_pts)
+
+    # Scene 1: best overall overlap + cloud + warm-season balance
+    candidates.sort(key=lambda c: c["score"])
+    first = candidates[0]
+    selected.append(first["feature"])
+    used_dedup.add(first["dedup_key"])
+    used_path_rows.add(first["path_row"])
+    covered_union |= first["covered"]
+
+    # Scene 2..max_scenes: greedy uncovered-centroid maximization (distinct WRS-2 first)
+    while len(selected) < max_scenes:
+        if total_pts > 0:
+            uncovered_frac = (total_pts - len(covered_union)) / total_pts
+            # Stop after Scene 2 if <= 15% remains uncovered; still allow Scene 2 for cloud gaps
+            if len(selected) >= 2 and uncovered_frac <= 0.15:
+                break
+        remaining = [c for c in candidates if c["dedup_key"] not in used_dedup]
+        if not remaining:
             break
+
+        if total_pts > 0:
+            best_gain_new = max(
+                (len(c["covered"] - covered_union) for c in remaining if c["path_row"] not in used_path_rows),
+                default=0,
+            )
+            if best_gain_new > 0:
+                pool = [c for c in remaining if c["path_row"] not in used_path_rows and len(c["covered"] - covered_union) > 0]
+                pool.sort(key=lambda c: (-(len(c["covered"] - covered_union) / total_pts) * 100.0 + c["quality_cost"]))
+                nxt = pool[0]
+            else:
+                # No distinct WRS-2 swath adds new footprint; pick lowest-cloud backup on same path/row
+                remaining.sort(key=lambda c: ((1.0 - c["overlap"]) * 60.0 + c["quality_cost"]))
+                nxt = remaining[0]
+        else:
+            distinct = [c for c in remaining if c["path_row"] not in used_path_rows]
+            pool = distinct if distinct else remaining
+            pool.sort(key=lambda c: c["score"])
+            nxt = pool[0]
+
+        selected.append(nxt["feature"])
+        used_dedup.add(nxt["dedup_key"])
+        used_path_rows.add(nxt["path_row"])
+        covered_union |= nxt["covered"]
+
     return selected
 
 
@@ -466,6 +564,7 @@ async def _read_cog_metadata(
     deadline: float,
     *,
     prefer_overview: bool = True,
+    overview_index: int = 1,
 ) -> dict[str, Any]:
     """Parse Classic TIFF COG header, GeoKey UTM EPSG, tiepoint/scale, and chosen IFD."""
     remaining = max(1.0, deadline - time.monotonic())
@@ -507,17 +606,25 @@ async def _read_cog_metadata(
     if not (32601 <= epsg_code <= 32660 or 32701 <= epsg_code <= 32760):
         raise ValueError(f"Unsupported or missing UTM EPSG in COG: {epsg_code}")
 
-    # Prefer IFD1 (~60m spacing, still finer than Landsat 100m native thermal band) for speed.
+    # Walk overview chain so large r7 megacities (e.g. Dhaka 125x170 km) can read IFD2 (~120m)
+    # matching Landsat's native 100m thermal resolution without truncating at 36-48 tiles.
     chosen = ifd0
-    if prefer_overview and next_ifd and next_ifd + 2 <= len(buf):
-        try:
-            ifd1, _ = _parse_ifd_entries(buf, endian, next_ifd)
-            w1 = _read_tag_scalar(buf, endian, ifd1.get(_TAG_IMAGE_WIDTH))
-            h1 = _read_tag_scalar(buf, endian, ifd1.get(_TAG_IMAGE_LENGTH))
-            if w1 > 0 and h1 > 0 and _TAG_TILE_OFFSETS in ifd1 and _TAG_TILE_BYTE_COUNTS in ifd1:
-                chosen = ifd1
-        except Exception:
-            chosen = ifd0
+    if prefer_overview and overview_index > 0:
+        cur_next = next_ifd
+        for _ in range(overview_index):
+            if not cur_next or cur_next + 2 > len(buf):
+                break
+            try:
+                cand_ifd, cand_next = _parse_ifd_entries(buf, endian, cur_next)
+                cw = _read_tag_scalar(buf, endian, cand_ifd.get(_TAG_IMAGE_WIDTH))
+                ch = _read_tag_scalar(buf, endian, cand_ifd.get(_TAG_IMAGE_LENGTH))
+                if cw > 0 and ch > 0 and _TAG_TILE_OFFSETS in cand_ifd and _TAG_TILE_BYTE_COUNTS in cand_ifd:
+                    chosen = cand_ifd
+                    cur_next = cand_next
+                else:
+                    break
+            except Exception:
+                break
 
     width = _read_tag_scalar(buf, endian, chosen.get(_TAG_IMAGE_WIDTH))
     height = _read_tag_scalar(buf, endian, chosen.get(_TAG_IMAGE_LENGTH))
@@ -614,9 +721,21 @@ async def _sample_scene_cells(
     lwir_url = _append_sas_token(assets["lwir11"]["href"], sas_token)
     qa_url = _append_sas_token(assets["qa_pixel"]["href"], sas_token)
 
+    # Adaptive overview selection: IFD1 (~60m) for compact cities; IFD2 (~120m) for massive r7 footprints
+    # (120m still matches Landsat's 100m native thermal band while covering 4x area per HTTP Range tile).
+    ov_idx = 1
+    if cell_coords:
+        c_lats = [c[1] for c in cell_coords]
+        c_lngs = [c[2] for c in cell_coords]
+        lat_span_km = (max(c_lats) - min(c_lats)) * 111.32
+        mid_cos = max(0.2, math.cos(math.radians(sum(c_lats) / len(c_lats))))
+        lng_span_km = (max(c_lngs) - min(c_lngs)) * 111.32 * mid_cos
+        if max(lat_span_km, lng_span_km) > 48.0:
+            ov_idx = 2
+
     lwir_meta, qa_meta = await asyncio.gather(
-        _read_cog_metadata(client, lwir_url, deadline, prefer_overview=True),
-        _read_cog_metadata(client, qa_url, deadline, prefer_overview=True),
+        _read_cog_metadata(client, lwir_url, deadline, prefer_overview=True, overview_index=ov_idx),
+        _read_cog_metadata(client, qa_url, deadline, prefer_overview=True, overview_index=ov_idx),
     )
 
     # Confirm both bands share identical grid geometry
@@ -824,7 +943,7 @@ async def fetch_landsat_lst_for_cells(
                     "platform": {"in": ["landsat-8", "landsat-9"]},
                     "eo:cloud_cover": {"lt": 25},
                 },
-                "limit": 50,
+                "limit": 60,
             }
             stac_resp = await client.post(STAC_SEARCH_URL, json=stac_body, timeout=STAC_TIMEOUT_S)
             stac_resp.raise_for_status()

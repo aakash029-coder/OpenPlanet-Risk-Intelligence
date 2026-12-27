@@ -92,6 +92,7 @@ const MapModule = React.memo(function MapModule({
     min_lst_c?: number;
     max_lst_c?: number;
     city_median_lst_c?: number;
+    coverage_pct?: number;
     cells: Record<string, { lst_c: number; anomaly_c: number }>;
   } | null>(null);
   const lstCacheRef = useRef<Map<string, {
@@ -100,6 +101,7 @@ const MapModule = React.memo(function MapModule({
     min_lst_c?: number;
     max_lst_c?: number;
     city_median_lst_c?: number;
+    coverage_pct?: number;
     cells: Record<string, { lst_c: number; anomaly_c: number }>;
   }>>(new Map());
   const lstAbortRef = useRef<AbortController | null>(null);
@@ -1308,6 +1310,7 @@ const MapModule = React.memo(function MapModule({
             lstError={lstError}
             lstDomainInfo={lstDomainInfo}
             lstDateLabel={lstDateLabel}
+            lstCoveragePct={typeof lstData?.coverage_pct === 'number' ? lstData.coverage_pct : null}
             onZoomIn={handleZoomIn} onZoomOut={handleZoomOut}
             onLockMap={lockMap} handleOverlayTouchStart={handleOverlayTouchStart}
             handleOverlayTouchEnd={handleOverlayTouchEnd}

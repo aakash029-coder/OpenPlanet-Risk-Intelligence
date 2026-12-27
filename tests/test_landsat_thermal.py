@@ -175,3 +175,65 @@ def test_thermal_lst_invalid_coords_returns_200_unavailable():
     body = resp.json()
     assert body["available"] is False
     assert body["cells"] == {}
+
+
+# ── 7. Greedy Multi-Swath WRS-2 Selection ────────────────────────────────────
+
+def test_greedy_multi_swath_picks_distinct_wrs_paths():
+    # City spans lng [90.0 .. 91.0], lat [23.0 .. 24.0] across 10 sample centroids
+    coords = [(f"h{i}", 23.5, 90.05 + i * 0.1) for i in range(10)]
+    city_bbox = [90.0, 23.0, 91.0, 24.0]
+    features = [
+        # Swath A (path 137/044) covers western 60% (cloud 0.2%)
+        {
+            "id": "LC09_L2SP_137044_20261110_02_T1",
+            "bbox": [89.5, 22.8, 90.6, 24.2],
+            "assets": {"lwir11": {}, "qa_pixel": {}},
+            "properties": {
+                "platform": "landsat-9",
+                "landsat:wrs_path": "137",
+                "landsat:wrs_row": "044",
+                "eo:cloud_cover": 0.2,
+                "datetime": "2026-11-10T04:30:00Z",
+            },
+        },
+        # Same Swath A (different date, slightly cleaner cloud 0.1%): MUST NOT beat Swath B!
+        {
+            "id": "LC08_L2SP_137044_20261102_02_T1",
+            "bbox": [89.5, 22.8, 90.6, 24.2],
+            "assets": {"lwir11": {}, "qa_pixel": {}},
+            "properties": {
+                "platform": "landsat-8",
+                "landsat:wrs_path": "137",
+                "landsat:wrs_row": "044",
+                "eo:cloud_cover": 0.1,
+                "datetime": "2026-11-02T04:30:00Z",
+            },
+        },
+        # Swath B (path 136/044) covers eastern 40% (cloud 2.5%) -> completes 100%!
+        {
+            "id": "LC09_L2SP_136044_20261025_02_T1",
+            "bbox": [90.6, 22.8, 91.5, 24.2],
+            "assets": {"lwir11": {}, "qa_pixel": {}},
+            "properties": {
+                "platform": "landsat-9",
+                "landsat:wrs_path": "136",
+                "landsat:wrs_row": "044",
+                "eo:cloud_cover": 2.5,
+                "datetime": "2026-10-25T04:30:00Z",
+            },
+        },
+    ]
+    picked = lts.select_best_landsat_scenes(
+        features,
+        23.5,
+        city_bbox=city_bbox,
+        sample_coords=coords,
+        max_scenes=3,
+    )
+    ids = [p["id"] for p in picked]
+    assert len(ids) == 2, f"Should stop after 2 scenes once 100% covered (got {ids})"
+    assert ids[0] == "LC08_L2SP_137044_20261102_02_T1"
+    assert ids[1] == "LC09_L2SP_136044_20261025_02_T1"
+    assert lts.LANDSAT_CACHE_PREFIX == "cache/landsat_lst_v2"
+

@@ -59,6 +59,7 @@ export interface MapCanvasProps {
   lstError?: string | null;
   lstDomainInfo?: LstDomainResult | null;
   lstDateLabel?: string | null;
+  lstCoveragePct?: number | null;
   onZoomIn: () => void;
   onZoomOut: () => void;
   onLockMap: () => void;
@@ -98,6 +99,7 @@ const MapCanvas = React.memo(function MapCanvas({
   lstError = null,
   lstDomainInfo = null,
   lstDateLabel = null,
+  lstCoveragePct = null,
   onZoomIn,
   onZoomOut,
   onLockMap,
@@ -744,6 +746,10 @@ const MapCanvas = React.memo(function MapCanvas({
             </div>
           </div>
           <div className="w-full min-w-[260px]">
+            <div className="flex items-center justify-between mb-0.5 text-[9px] font-sans text-slate-400">
+              <span>Cooler</span>
+              <span>Hotter (within city)</span>
+            </div>
             <div
               className="w-full h-2 rounded-full"
               style={{
@@ -777,9 +783,18 @@ const MapCanvas = React.memo(function MapCanvas({
           ) : (
             <p className="font-sans mt-1 text-[10px] text-slate-400 leading-snug">
               {thermalLayerMode === 'lst' && lstDomainInfo
-                ? 'Observed ground & roof surface temp (100 m LST), hotter than 2m air temp. Diagnostic view only — KPIs stay air-temp calibrated.'
-                : 'Modelled 2m air temp (ERA5 + CMIP6, land-cover weighted). Drives KPIs & adaptation sliders.'}
+                ? 'Observed ground & roof heat (100 m LST). Ranks relative hotspots on capture date—roofs/asphalt spike hotter than 2m air; diagnostic only.'
+                : 'Relative 2050 2m air-heat intensity (ERA5 + CMIP6). Ranks cooler → hotter zones within this city; drives KPIs & sliders.'}
             </p>
+          )}
+          {thermalLayerMode === 'lst' && lstDomainInfo && typeof lstCoveragePct === 'number' && lstCoveragePct < 99 && (
+            <div className="mt-1 flex items-center gap-1.5 text-[10px] font-sans text-slate-400">
+              <span
+                className="inline-block w-2.5 h-2.5 rounded-[2px] bg-slate-600/40 border border-slate-400/50 shrink-0"
+                aria-hidden="true"
+              />
+              <span>Masked (cloud/swath) · {Math.round(lstCoveragePct)}% covered</span>
+            </div>
           )}
         </div>
       )}
