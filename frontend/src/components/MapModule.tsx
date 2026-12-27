@@ -333,55 +333,6 @@ const MapModule = React.memo(function MapModule({
 
   const baseDeathsNum = currentProjection?.attributable_deaths ?? 0;
 
-  useEffect(() => {
-    if (!hexData || hexData.length === 0 || !loadedHexMeta) return;
-    const firstHex = hexData[0]?.hex_id ?? '';
-    const fitKey = `${loadedHexMeta.city}|${loadedHexMeta.lat.toFixed(4)}|${loadedHexMeta.lng.toFixed(4)}|${hexData.length}|${firstHex}`;
-    if (lastFittedKeyRef.current === fitKey) return;
-    lastFittedKeyRef.current = fitKey;
-
-    const lngs: number[] = [];
-    const lats: number[] = [];
-    for (const h of hexData) {
-      const lng = h.position[0], lat = h.position[1];
-      if (!Number.isFinite(lng) || !Number.isFinite(lat)) continue;
-      lngs.push(lng);
-      lats.push(lat);
-    }
-    if (lngs.length === 0 || lats.length === 0) return;
-
-    // Clip extreme rural/island speckles (P1–P99) when > 50 cells so core city fills frame cleanly
-    lngs.sort((a, b) => a - b);
-    lats.sort((a, b) => a - b);
-    const loIdx = lngs.length > 50 ? Math.floor(lngs.length * 0.01) : 0;
-    const hiIdx = lngs.length > 50 ? Math.min(lngs.length - 1, Math.ceil(lngs.length * 0.99)) : lngs.length - 1;
-    const padDeg = 0.008; // ~1 hex radius margin
-    const minLng = lngs[loIdx] - padDeg;
-    const maxLng = lngs[hiIdx] + padDeg;
-    const minLat = lats[loIdx] - padDeg;
-    const maxLat = lats[hiIdx] + padDeg;
-
-    const raf = requestAnimationFrame(() => {
-      try {
-        const legendH = legendRef.current?.offsetHeight ?? 68;
-        mapRef.current?.fitBounds(
-          [[minLng, minLat], [maxLng, maxLat]],
-          {
-            // Single smooth fit per city grid key with guaranteed clearance above legend
-            padding: { top: 68, right: 32, bottom: legendH + 28, left: 32 },
-            minZoom: 8.0,
-            maxZoom: 13.8,
-            duration: 500,
-            essential: true,
-          },
-        );
-      } catch { /* fitBounds failed */ }
-    });
-    return () => {
-      cancelAnimationFrame(raf);
-    };
-  }, [hexData, loadedHexMeta]);
-
   const handleInitialize = useCallback(async (passedCity?: SelectedCity | unknown) => {
     // Guard against React synthetic mouse/form event being treated as a SelectedCity
     const validPassedCity: SelectedCity | null =
@@ -506,7 +457,7 @@ const MapModule = React.memo(function MapModule({
       setSelectedCity(lockedCity); setCommittedSearchLabel(cleanName); writeShareUrl(cleanName, resolvedLat, resolvedLng);
       const hexList = (data.hexGrid as Array<RawHexInput & { position: [number, number]; risk_weight?: number }>) || [];
       if (hexList.length === 0 && resolvedLat !== 0 && resolvedLng !== 0) {
-        mapRef.current?.flyTo({ center: [resolvedLng, resolvedLat], zoom: 11, duration: 580, essential: true });
+        mapRef.current?.flyTo({ center: [resolvedLng, resolvedLat], zoom: 11.7, duration: 580, essential: true });
       }
       const aiPayload = (data.aiAnalysis as Record<string, string>) ?? null;
       setLoadedHexMeta({ city: cleanName, lat: resolvedLat, lng: resolvedLng });
@@ -801,6 +752,85 @@ const MapModule = React.memo(function MapModule({
     const fallbackTxx = currentProjection?.peak_txx_c ?? currentProjection?.peak_tx5d_c ?? 25.0;
     return buildHexGeometryBase(hexData, fallbackTxx);
   }, [hexData, currentProjection?.peak_txx_c, currentProjection?.peak_tx5d_c]);
+
+  useEffect(() => {
+    if (!hexData || hexData.length === 0 || !loadedHexMeta) return;
+    const firstHex = hexData[0]?.hex_id ?? '';
+    const fitKey = `${loadedHexMeta.city}|${loadedHexMeta.lat.toFixed(4)}|${loadedHexMeta.lng.toFixed(4)}|${hexData.length}|${firstHex}`;
+    if (lastFittedKeyRef.current === fitKey) return;
+    lastFittedKeyRef.current = fitKey;
+
+    const lngs: number[] = [];
+    const lats: number[] = [];
+    if (hexGeomBase.length > 0) {
+      for (const entry of hexGeomBase) {
+        for (const pt of entry.ring) {
+          const lng = pt[0], lat = pt[1];
+          if (!Number.isFinite(lng) || !Number.isFinite(lat)) continue;
+          lngs.push(lng);
+          lats.push(lat);
+        }
+      }
+    }
+    if (lngs.length === 0 || lats.length === 0) {
+      for (const h of hexData) {
+        const lng = h.position[0], lat = h.position[1];
+        if (!Number.isFinite(lng) || !Number.isFinite(lat)) continue;
+        lngs.push(lng);
+        lats.push(lat);
+      }
+    }
+    if (lngs.length === 0 || lats.length === 0) return;
+
+    // Clip extreme rural/island speckles (P1–P99) when > 50 cells so core city fills frame tightly
+    lngs.sort((a, b) => a - b);
+    lats.sort((a, b) => a - b);
+    const loIdx = hexData.length > 50 ? Math.floor(lngs.length * 0.01) : 0;
+    const hiIdx = hexData.length > 50 ? Math.min(lngs.length - 1, Math.ceil(lngs.length * 0.99)) : lngs.length - 1;
+    const minLng = lngs[loIdx];
+    const maxLng = lngs[hiIdx];
+    const minLat = lats[loIdx];
+    const maxLat = lats[hiIdx];
+    const dLng = Math.max(1e-6, maxLng - minLng);
+    const dLat = Math.max(1e-6, maxLat - minLat);
+    const midLatRad = (((minLat + maxLat) / 2) * Math.PI) / 180;
+    const geoAspect = (dLng * Math.cos(midLatRad)) / dLat;
+    const padding = isMobile
+      ? { top: 40, bottom: 40, left: 20, right: 20 }
+      : { top: 48, bottom: 48, left: 32, right: 44 };
+
+    const raf = requestAnimationFrame(() => {
+      try {
+        const mlMap = mapRef.current?.getMap?.();
+        const bounds: [[number, number], [number, number]] = [[minLng, minLat], [maxLng, maxLat]];
+        if (mlMap && typeof mlMap.cameraForBounds === 'function') {
+          const cam = mlMap.cameraForBounds(bounds, { padding, maxZoom: 13.5 });
+          if (cam && cam.center && typeof cam.zoom === 'number' && Number.isFinite(cam.zoom)) {
+            const isIrregular = geoAspect > 1.35 || geoAspect < 0.74;
+            const zoomBias = isIrregular ? 0.28 : 0.0;
+            const targetZoom = Math.min(13.5, Math.max(8.0, cam.zoom + zoomBias));
+            mlMap.easeTo({
+              center: cam.center,
+              zoom: targetZoom,
+              duration: 500,
+              essential: true,
+            });
+            return;
+          }
+        }
+        mapRef.current?.fitBounds(bounds, {
+          padding,
+          minZoom: 8.0,
+          maxZoom: 13.5,
+          duration: 500,
+          essential: true,
+        });
+      } catch { /* fitBounds failed */ }
+    });
+    return () => {
+      cancelAnimationFrame(raf);
+    };
+  }, [hexData, hexGeomBase, loadedHexMeta, isMobile]);
 
   // Lock Peak TXx color-scale domain to the UNMITIGATED baseline so dragging
   // Canopy / Cool-Roof sliders visibly cools urban hexes on the map.
