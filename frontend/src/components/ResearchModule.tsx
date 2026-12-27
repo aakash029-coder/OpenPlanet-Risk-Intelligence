@@ -768,72 +768,16 @@ export default function ResearchModule({ baseTarget }: { baseTarget: string }) {
               urbanProfile: result.urban_profile,
               aiAnalysis: primaryAiAnalysis,
             });
-            const shortCity = (result.city_name || baseTarget).split(',')[0]?.trim() || baseTarget;
-            const memoYear = selectedYear ?? selectedProj.year;
-            const lossUsdVal = brief.liveMetrics.lossUsd;
-            const lossCompact =
-              Math.abs(lossUsdVal) >= 1e12
-                ? `$${(lossUsdVal / 1e12).toFixed(2)}T`
-                : Math.abs(lossUsdVal) >= 1e9
-                  ? `$${(lossUsdVal / 1e9).toFixed(2)}B`
-                  : Math.abs(lossUsdVal) >= 1e6
-                    ? `$${(lossUsdVal / 1e6).toFixed(2)}M`
-                    : Math.abs(lossUsdVal) >= 1e3
-                      ? `$${Math.round(lossUsdVal / 1e3)}K`
-                      : `$${Math.round(lossUsdVal).toLocaleString('en-US')}`;
             return (
               <MobileSection title="Physical Risk Memo">
                 <article className="w-full border border-slate-800/90 bg-[#0D1117] rounded-xl p-5 sm:p-6">
-                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 pb-4 mb-5 border-b border-slate-800/80">
-                    <div>
-                      <h4 className="font-sans text-[15px] font-semibold text-slate-100">
-                        Physical Risk Memo
-                      </h4>
-                      <p className="font-sans text-xs text-slate-400 mt-0.5 tabular-nums [font-feature-settings:'zero'_0]">
-                        {shortCity} · {ssp} · {memoYear} Horizon
-                      </p>
-                    </div>
-                    <span className="inline-flex items-center gap-2 bg-slate-800/80 border border-slate-700/80 text-slate-300 text-xs font-sans tabular-nums [font-feature-settings:'zero'_0] px-2.5 py-1 rounded-md w-fit">
-                      <span
-                        className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                          brief.isMitigating ? 'bg-emerald-400/80' : 'bg-slate-400/70'
-                        }`}
-                        aria-hidden="true"
-                      />
-                      <span>{brief.sliderPill}</span>
-                    </span>
+                  <div className="pb-4 mb-5 border-b border-slate-800/80">
+                    <h4 className="font-sans text-[15px] font-semibold text-slate-100">
+                      Physical Risk Memo
+                    </h4>
                   </div>
 
                   <div className="w-full">
-                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 border-y border-slate-800 py-3.5 mb-5">
-                      <div>
-                        <p className="font-sans text-[11px] text-slate-400">Peak TXx</p>
-                        <p className="font-sans tabular-nums [font-feature-settings:'zero'_0] text-[15px] font-semibold text-slate-100 mt-0.5">
-                          {brief.liveMetrics.txxC.toFixed(1)} °C
-                        </p>
-                      </div>
-                      <div>
-                        <p className="font-sans text-[11px] text-slate-400">Attributable Deaths</p>
-                        <p className="font-sans tabular-nums [font-feature-settings:'zero'_0] text-[15px] font-semibold text-slate-100 mt-0.5">
-                          {Math.round(brief.liveMetrics.deaths).toLocaleString('en-US')}/yr
-                        </p>
-                      </div>
-                      <div>
-                        <p className="font-sans text-[11px] text-slate-400">Direct Loss</p>
-                        <p className="font-sans tabular-nums [font-feature-settings:'zero'_0] text-[15px] font-semibold text-slate-100 mt-0.5">
-                          {lossCompact}/yr
-                        </p>
-                      </div>
-                      <div>
-                        <p className="font-sans text-[11px] text-slate-400">Active Cooling (ΔT)</p>
-                        <p className="font-sans tabular-nums [font-feature-settings:'zero'_0] text-[15px] font-semibold text-slate-100 mt-0.5">
-                          {brief.liveMetrics.coolingC > 0
-                            ? `−${brief.liveMetrics.coolingC.toFixed(2)} °C`
-                            : '0.00 °C'}
-                        </p>
-                      </div>
-                    </div>
-
                     <section className="space-y-2">
                       <h5 className="font-sans text-xs uppercase tracking-wider text-slate-400 font-medium mb-2">
                         Exposure &amp; Impact
@@ -843,7 +787,7 @@ export default function ResearchModule({ baseTarget }: { baseTarget: string }) {
                       </p>
                     </section>
 
-                    <section className="space-y-2 border-t border-slate-800/80 pt-4 mt-5">
+                    <section className="space-y-2 border-t border-slate-800/80 pt-5 mt-5">
                       <h5 className="font-sans text-xs uppercase tracking-wider text-slate-400 font-medium mb-2">
                         Adaptation &amp; Headroom
                       </h5>
