@@ -762,71 +762,64 @@ const MapModule = React.memo(function MapModule({
     if (lastFittedKeyRef.current === fitKey) return;
     lastFittedKeyRef.current = fitKey;
 
-    const lngs: number[] = [];
-    const lats: number[] = [];
+    let minLng = Infinity;
+    let maxLng = -Infinity;
+    let minLat = Infinity;
+    let maxLat = -Infinity;
+
     if (hexGeomBase.length > 0) {
       for (const entry of hexGeomBase) {
         for (const pt of entry.ring) {
           const lng = pt[0], lat = pt[1];
           if (!Number.isFinite(lng) || !Number.isFinite(lat)) continue;
-          lngs.push(lng);
-          lats.push(lat);
+          if (lng < minLng) minLng = lng;
+          if (lng > maxLng) maxLng = lng;
+          if (lat < minLat) minLat = lat;
+          if (lat > maxLat) maxLat = lat;
         }
       }
-    }
-    if (lngs.length === 0 || lats.length === 0) {
+    } else {
       for (const h of hexData) {
         const lng = h.position[0], lat = h.position[1];
         if (!Number.isFinite(lng) || !Number.isFinite(lat)) continue;
-        lngs.push(lng);
-        lats.push(lat);
+        if (lng < minLng) minLng = lng;
+        if (lng > maxLng) maxLng = lng;
+        if (lat < minLat) minLat = lat;
+        if (lat > maxLat) maxLat = lat;
       }
     }
-    if (lngs.length === 0 || lats.length === 0) return;
-
-    // Clip extreme rural/island speckles (P1–P99) when > 50 cells so core city fills frame tightly
-    lngs.sort((a, b) => a - b);
-    lats.sort((a, b) => a - b);
-    const loIdx = hexData.length > 50 ? Math.floor(lngs.length * 0.01) : 0;
-    const hiIdx = hexData.length > 50 ? Math.min(lngs.length - 1, Math.ceil(lngs.length * 0.99)) : lngs.length - 1;
-    const minLng = lngs[loIdx];
-    const maxLng = lngs[hiIdx];
-    const minLat = lats[loIdx];
-    const maxLat = lats[hiIdx];
-    const dLng = Math.max(1e-6, maxLng - minLng);
-    const dLat = Math.max(1e-6, maxLat - minLat);
-    const midLatRad = (((minLat + maxLat) / 2) * Math.PI) / 180;
-    const geoAspect = (dLng * Math.cos(midLatRad)) / dLat;
-    const padding = isMobile
-      ? { top: 40, bottom: 40, left: 20, right: 20 }
-      : { top: 48, bottom: 48, left: 32, right: 44 };
+    if (!Number.isFinite(minLng) || !Number.isFinite(maxLng) || !Number.isFinite(minLat) || !Number.isFinite(maxLat)) {
+      return;
+    }
 
     const raf = requestAnimationFrame(() => {
       try {
         const mlMap = mapRef.current?.getMap?.();
+        const container = mlMap?.getContainer?.();
+        const w = container?.clientWidth || (isMobile ? 390 : 960);
+        const h = container?.clientHeight || (isMobile ? 420 : 640);
+        const padding = w >= 768
+          ? {
+              top: Math.max(72, Math.round(h * 0.10)),
+              bottom: Math.max(132, Math.round(h * 0.18)),
+              left: Math.max(40, Math.round(w * 0.06)),
+              right: Math.max(56, Math.round(w * 0.08)),
+            }
+          : { top: 64, bottom: 120, left: 24, right: 24 };
         const bounds: [[number, number], [number, number]] = [[minLng, minLat], [maxLng, maxLat]];
-        if (mlMap && typeof mlMap.cameraForBounds === 'function') {
-          const cam = mlMap.cameraForBounds(bounds, { padding, maxZoom: 13.5 });
-          if (cam && cam.center && typeof cam.zoom === 'number' && Number.isFinite(cam.zoom)) {
-            const isIrregular = geoAspect > 1.35 || geoAspect < 0.74;
-            const zoomBias = isIrregular ? 0.28 : 0.0;
-            const targetZoom = Math.min(13.5, Math.max(8.0, cam.zoom + zoomBias));
-            mlMap.easeTo({
-              center: cam.center,
-              zoom: targetZoom,
-              duration: 500,
-              essential: true,
-            });
-            return;
-          }
+        if (mlMap && typeof mlMap.fitBounds === 'function') {
+          mlMap.fitBounds(bounds, {
+            padding,
+            maxZoom: 12.8,
+            duration: 500,
+          });
+        } else {
+          mapRef.current?.fitBounds(bounds, {
+            padding,
+            maxZoom: 12.8,
+            duration: 500,
+          });
         }
-        mapRef.current?.fitBounds(bounds, {
-          padding,
-          minZoom: 8.0,
-          maxZoom: 13.5,
-          duration: 500,
-          essential: true,
-        });
       } catch { /* fitBounds failed */ }
     });
     return () => {
@@ -860,14 +853,6 @@ const MapModule = React.memo(function MapModule({
   useEffect(() => {
     if (activeCoolingOffset <= 0 && hexMapMode !== 'txx') {
       setHexMapMode('txx');
-    if (lstAbortRef.current) {
-      lstAbortRef.current.abort();
-      lstAbortRef.current = null;
-    }
-    setThermalLayerMode('air');
-    setLstLoading(false);
-    setLstError(null);
-    setLstData(null);
     }
   }, [activeCoolingOffset, hexMapMode]);
 
