@@ -245,7 +245,9 @@ export default function PrivacyPage() {
                   <ul className="list-disc pl-5 space-y-1.5 text-slate-300">
                     <li><strong className="text-white">Open-Meteo:</strong> ERA5 reanalysis, CMIP6 climate projections, DEM elevation, and geocoding.</li>
                     <li><strong className="text-white">NASA POWER:</strong> Meteorological reanalysis high-availability fallback.</li>
-                    <li><strong className="text-white">Nominatim / OpenStreetMap &amp; Photon:</strong> Municipal boundary extraction and city geocoding.</li>
+                    <li><strong className="text-white">EC JRC GHS-UCDB R2024A &amp; ESA WorldCover 10 m:</strong> Offline urban-centre footprints (11,117 cities) and permanent-water masking.</li>
+                    <li><strong className="text-white">Microsoft Planetary Computer STAC (Optional):</strong> NASA/USGS Landsat 8 &amp; 9 (100 m LST) diagnostic surface-temperature overlay.</li>
+                    <li><strong className="text-white">Photon / OpenStreetMap:</strong> City autocomplete and fallback geocoding for non-UCDB coordinates.</li>
                     <li><strong className="text-white">OpenTopoData:</strong> SRTM 30m elevation fallback.</li>
                     <li><strong className="text-white">UN Population Division &amp; World Bank:</strong> Baseline mortality and macroeconomic statistics.</li>
                     <li><strong className="text-white">CARTO / MapLibre:</strong> Vector/raster map styling tiles.</li>

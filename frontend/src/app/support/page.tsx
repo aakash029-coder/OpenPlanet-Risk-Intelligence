@@ -21,11 +21,11 @@ const FAQS = [
   },
   {
     q: 'How accurate are the climate risk models?',
-    a: 'Mortality follows Gasparrini et al. (2017, Lancet Planetary Health, β = 0.0801). Direct labor & macro economic loss follows Burke et al. (2018, Nature) combined with Dunne (2013)/Kjellstrom (2018) WBGT labor productivity loss. Wet-bulb temperature uses co-occurring ERA5 daily-max WBT + CMIP6 delta (Stull 2011) with ≥31°C uncompensable limit (Vecellio et al. 2022) and 35°C survivability cap (Sherwood & Huber 2010; Raymond et al. 2020). Under the production saturated model, 2 of 5 historical heatwave backtests stay within 2× (Andhra Pradesh −23.5%, England −45.3%), while Moscow (−54.8%), Paris (−84.9%), and Chicago (−82.9%) undershoot by >50%.',
+    a: 'Mortality follows Gasparrini et al. (2017, Lancet Planetary Health, β = 0.0801, LOOCV-calibrated S = ∞, AF_max = 0.65). Direct labor & macro economic loss follows Burke et al. (2018, Nature) combined with Dunne (2013)/Kjellstrom (2018)/Parsons (2021) WBGT labor productivity loss. Wet-bulb temperature uses co-occurring ERA5 daily-max WBT + CMIP6 delta (Stull 2011) with ≥31°C uncompensable limit (Vecellio et al. 2022) and 35°C survivability cap (Sherwood & Huber 2010; Raymond et al. 2020). Across the 20-event all-cause LOOCV mortality backtest, calibrated v2.4 achieves 54.3% MAPE / 54.0% MdAPE (9/20 within 2×), while short <10-day events undershoot acute spikes.',
   },
   {
     q: 'Can I export or audit the calculations?',
-    a: 'Yes. Every city view exposes interactive formula derivations alongside Excel workbook exports with peer-reviewed constants, inputs, and calculation provenance.',
+    a: 'Yes. Every city view exposes interactive formula derivations alongside Excel workbook exports and 12-page auditable PDF dossiers (plus an optional live NASA/USGS Landsat 8 & 9 100 m LST diagnostic toggle).',
   },
 ];
 

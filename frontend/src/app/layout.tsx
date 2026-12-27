@@ -36,12 +36,12 @@ const newsreader = localFont({
 
 export const metadata: Metadata = {
   metadataBase: new URL('https://www.openplanetrisk.com'),
-  title: 'OpenPlanet | Climate Risk Intelligence',
-  description: 'Research-grade heat risk projections for any city. Peer-reviewed methodology: Gasparrini 2017, Burke 2018, CMIP6. UNDRR PreventionWeb · Climatebase.',
+  title: 'OpenPlanet | Climate Risk Intelligence v2.4',
+  description: 'OpenPlanet v2.4: auditable heat risk across 11,117 GHS-UCDB R2024A urban centres. 7-model CMIP6 HighResMIP, ERA5 (2011–2020), ESA WorldCover 10 m, optional Landsat 8/9 LST, and 12-page PDF dossiers.',
   verification: { google: 'AteFZ_PNhw-ABwNOcaDMqNI6VD4Somp4TQ9xk7Eqmy8' },
   openGraph: {
-    title: 'OpenPlanet | Climate Risk Intelligence',
-    description: 'Research-grade heat risk projections for any city.',
+    title: 'OpenPlanet | Climate Risk Intelligence v2.4',
+    description: 'Auditable heat risk across 11,117 urban centres — 7-model CMIP6 HighResMIP, ERA5 (2011–2020), Landsat 8/9 LST, and 12-page PDF dossiers.',
     url: 'https://www.openplanetrisk.com',
     siteName: 'OpenPlanet',
     locale: 'en_US',
@@ -49,8 +49,8 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'OpenPlanet | Climate Risk Intelligence',
-    description: 'Research-grade heat risk projections for any city.',
+    title: 'OpenPlanet | Climate Risk Intelligence v2.4',
+    description: 'Auditable heat risk across 11,117 urban centres — 7-model CMIP6 HighResMIP, ERA5 (2011–2020), Landsat 8/9 LST, and 12-page PDF dossiers.',
   },
 };
 

@@ -15,7 +15,7 @@ export default function AboutPage() {
             Translating planetary atmospheric physics into city-scale heat risk intelligence.
           </p>
           <p className="text-[14.5px] text-[#9AA5B4] max-w-2xl leading-relaxed">
-            OpenPlanet bridges Copernicus ERA5 reanalysis, CMIP6 climate projections, and peer-reviewed epidemiology so municipalities and researchers worldwide have equal access to verifiable heat-stress risk metrics.
+            OpenPlanet v2.4 bridges Copernicus ERA5 (2011–2020), the 7-model CMIP6 HighResMIP ensemble (P10–P90 spread), and peer-reviewed epidemiology across 11,117 offline EC JRC GHS-UCDB R2024A urban footprints with ESA WorldCover 10 m water masking, optional NASA/USGS Landsat 8 &amp; 9 (100 m LST), and 12-page auditable PDF dossiers.
           </p>
         </div>
 
@@ -65,16 +65,16 @@ export default function AboutPage() {
             </p>
             <div className="space-y-5">
               <div className="border-l-2 border-[#2d3748] pl-4">
-                <span className="text-sm font-semibold text-[#eef2f6] block mb-1">Raw Atmospheric Reanalysis</span>
-                <span className="text-xs text-[#8b95a5] leading-relaxed">We ingest telemetry directly from the Copernicus Climate Data Store (ERA5) and NASA POWER archives.</span>
+                <span className="text-sm font-semibold text-[#eef2f6] block mb-1">Raw Atmospheric Reanalysis &amp; EO</span>
+                <span className="text-xs text-[#8b95a5] leading-relaxed">Copernicus ERA5 (2011–2020) and 7-model CMIP6 HighResMIP projections paired with ESA WorldCover 10 m water masking and an optional live NASA/USGS Landsat 8 &amp; 9 (100 m LST) diagnostic toggle.</span>
               </div>
               <div className="border-l-2 border-[#2d3748] pl-4">
                 <span className="text-sm font-semibold text-[#eef2f6] block mb-1">Hexagonal Spatial Normalization</span>
-                <span className="text-xs text-[#8b95a5] leading-relaxed">H3 equal-area hexagonal indexing reveals true intra-city heat islands across metropolitan boundaries.</span>
+                <span className="text-xs text-[#8b95a5] leading-relaxed">Adaptive Uber H3 hex grids (r7–r9) over 11,117 offline EC JRC GHS-UCDB R2024A urban footprints reveal intra-city heat gradients across every climate zone.</span>
               </div>
               <div className="border-l-2 border-[#2d3748] pl-4">
-                <span className="text-sm font-semibold text-[#eef2f6] block mb-1">Full Formula Auditability</span>
-                <span className="text-xs text-[#8b95a5] leading-relaxed">Every mortality, economic loss, and wet-bulb figure exposes its live variables and peer-reviewed equations.</span>
+                <span className="text-sm font-semibold text-[#eef2f6] block mb-1">Full Formula Auditability &amp; PDF Dossiers</span>
+                <span className="text-xs text-[#8b95a5] leading-relaxed">Every mortality, economic loss, and wet-bulb figure exposes live variables and peer-reviewed equations—exportable as Excel workbooks or 12-page auditable PDF dossiers.</span>
               </div>
             </div>
           </div>
@@ -133,7 +133,7 @@ export default function AboutPage() {
                 UNDRR PreventionWeb ↗
               </a>
               <a
-                href="https://github.com/aakash029-coder/openplanet-climate"
+                href="https://github.com/aakash029-coder/OpenPlanet-Risk-Intelligence"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="px-4 py-2 rounded-md border border-white/[0.12] bg-[#131922] hover:bg-[#19212D] font-sans text-[13px] font-medium text-[#F3F6FA] transition-colors"
@@ -196,7 +196,7 @@ export default function AboutPage() {
               Responsible Use &amp; Limitations
             </h3>
             <p className="font-sans text-[13px] text-[#CBD5E1] leading-relaxed">
-              OpenPlanet is an open research and macro-screening instrument—not a clinical alert system or certified insurance underwriting opinion. Validated on 5 historical heatwaves (within 2× on sustained events; short 5–9 day shocks underestimate acute spikes).
+              OpenPlanet v2.4 is an open research and macro-screening instrument—not a clinical alert system or certified insurance underwriting opinion. Validated on a 20-event all-cause LOOCV mortality backtest (54.3% MAPE / 54.0% MdAPE, S = ∞, AF_max = 0.65, 9/20 within 2×; short &lt;10-day shocks underestimate acute spikes).
             </p>
           </div>
         </div>

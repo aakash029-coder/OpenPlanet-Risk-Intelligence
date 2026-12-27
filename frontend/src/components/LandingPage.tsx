@@ -29,19 +29,19 @@ const PlanetaryGlobe = dynamic(() => import('./PlanetaryGlobe'), {
 const TELEMETRY_STRIP = [
   {
     value: '0.25° ERA5',
-    detail: '2011–2020 Copernicus ERA5 climatological baseline (with 1995–2024 decadal trend context)',
+    detail: '2011–2020 Copernicus ERA5 baseline (1995–2024 decadal context)',
   },
   {
-    value: 'CMIP6 Ensemble',
-    detail: 'SSP2-4.5 & SSP5-8.5 multi-model deltas',
+    value: '7-Model CMIP6',
+    detail: 'HighResMIP ensemble median with P10–P90 spread (SSP2-4.5 / SSP5-8.5)',
   },
   {
     value: 'Adaptive H3 (r7–r9)',
-    detail: 'Adaptive Uber H3 hex grids (Resolutions 7–9 by urban footprint)',
+    detail: '11,117 GHS-UCDB R2024A footprints + WorldCover 10 m water masking',
   },
   {
-    value: '2/5 Within 2×',
-    detail: 'Production saturated backtest (unsaturated acute: 3/5 within ±30%)',
+    value: '54.3% LOOCV MAPE',
+    detail: '20-event all-cause mortality backtest (54.0% MdAPE · 9/20 within 2×)',
   },
 ] as const;
 
@@ -49,39 +49,39 @@ const PIPELINE_STEPS = [
   {
     num: '01',
     title: 'Reanalysis Baseline',
-    body: 'Copernicus ERA5 daily maximum temperature, dewpoint humidity, DEM elevation, and Köppen-Geiger climate classification calibrated to the exact city coordinate.',
+    body: 'Copernicus ERA5 (2011–2020) daily maximum temperature, dewpoint humidity, DEM elevation, and Köppen-Geiger climate classification anchored to each city coordinate.',
   },
   {
     num: '02',
-    title: 'Ensemble Projection',
-    body: 'Latitude-aware seasonal CMIP6 SSP2-4.5 and SSP5-8.5 warming deltas mapped onto genuine OpenStreetMap administrative boundaries via adaptive H3 hexagonal meshes.',
+    title: '7-Model Ensemble & Satellite EO',
+    body: '7-model CMIP6 HighResMIP warming deltas (P10–P90 spread) mapped onto 11,117 offline EC JRC GHS-UCDB R2024A footprints with ESA WorldCover 10 m water masking, adaptive H3 grids (r7–r9), and an optional live NASA/USGS Landsat 8 & 9 (100 m LST) toggle.',
   },
   {
     num: '03',
-    title: 'Auditable Impact Physics',
-    body: 'Peer-reviewed Gasparrini (2017) mortality curves, Burke (2018) / ILO labor productivity models, and Stull (2011) wet-bulb physics—every equation inspectable in-app.',
+    title: 'Auditable Impact Physics & PDF Dossiers',
+    body: 'LOOCV-calibrated Gasparrini (2017) mortality (S = ∞, AF_max = 0.65), Burke (2018) / WBGT labor models, and Stull (2011) wet-bulb physics — exportable as Excel workbooks or 12-page auditable PDF dossiers.',
   },
 ] as const;
 
 const MOBILE_STACK_LAYERS = [
   {
     tier: 'L4',
-    title: 'Gasparrini 2017 · Burke & ILO Impact Layer',
+    title: 'Gasparrini 2017 · Burke & WBGT Impact Layer',
     accent: 'border-[#E05252]/45 text-[#E05252]',
   },
   {
     tier: 'L3',
-    title: 'OSM Boundary + Adaptive H3 UHI Hexagons',
+    title: 'GHS-UCDB R2024A + WorldCover 10 m + H3 (r7–r9)',
     accent: 'border-[#E89B3C]/45 text-[#E89B3C]',
   },
   {
     tier: 'L2',
-    title: 'CMIP6 SSP2-4.5 / SSP5-8.5 Quantile Deltas',
+    title: '7-Model CMIP6 HighResMIP (P10–P90 Spread)',
     accent: 'border-[#4B9CD3]/45 text-[#4B9CD3]',
   },
   {
     tier: 'L1',
-    title: 'Copernicus ERA5 (0.25°) + DEM Elevation',
+    title: 'Copernicus ERA5 (2011–2020) + Landsat 8/9 LST',
     accent: 'border-white/[0.18] text-[#9AA5B4]',
   },
 ] as const;
@@ -216,10 +216,10 @@ export default function LandingPage() {
                 className="font-sans leading-[1.58] text-[#CBD5E1] max-w-xl"
                 style={{ fontSize: 'clamp(0.9rem, 3.6vw, 1.03rem)' }}
               >
-                OpenPlanet combines Copernicus ERA5 reanalysis, CMIP6 multi-model
-                ensembles, and peer-reviewed epidemiology to project urban heat
-                exposure, mortality, and labor loss—every formula open and
-                verifiable.
+                OpenPlanet v2.4 combines Copernicus ERA5 (2011–2020), the 7-model
+                CMIP6 HighResMIP ensemble (P10–P90 spread), ESA WorldCover 10 m,
+                and an optional NASA/USGS Landsat 8 &amp; 9 (100 m LST) overlay—plus
+                12-page auditable PDF dossiers.
               </p>
 
               {/* Two clean CTAs side-by-side */}
@@ -420,7 +420,7 @@ export default function LandingPage() {
             </div>
             <div className="px-4 py-3.5 border-t border-white/[0.08] bg-[#0D1117]">
               <p className="font-sans text-[12.5px] leading-snug text-[#9AA5B4]">
-                Global orbital coverage — ERA5 historical grids downscaled onto real municipal boundaries across every Köppen climate zone.
+                Global orbital coverage — ERA5 (2011–2020) and 7-model CMIP6 HighResMIP downscaled onto 11,117 GHS-UCDB R2024A urban footprints with ESA WorldCover 10 m water masking.
               </p>
             </div>
           </div>
@@ -503,10 +503,10 @@ export default function LandingPage() {
                 className="font-serif font-medium tracking-[-0.015em] leading-[1.12] text-[#F3F6FA]"
                 style={{ fontSize: 'clamp(1.6rem, 4.2vw, 2.45rem)' }}
               >
-                Validated against five historic heatwaves—limitations stated upfront.
+                Validated on 20 historical heatwaves—limitations stated upfront.
               </h2>
               <p className="font-sans text-[14px] leading-relaxed text-[#9AA5B4] mt-2.5">
-                Under the live production saturated model (Gasparrini et al., 2017, β = 0.0801, 6°C asymptote, 35% AF cap), 2 of 5 historical events fall within 2× (Andhra Pradesh 2015 −23.5%, England 2022 −45.3%), while Moscow 2010 (−54.8%), Paris 2003 (−84.9%), and Chicago 1995 (−82.9%) undershoot by more than 50%. Each card also lists the unsaturated acute benchmark for full transparency.
+                Under the LOOCV-calibrated v2.4 production model (Gasparrini et al., 2017, β = 0.0801, S = ∞, AF_max = 0.65), the 20-event all-cause mortality backtest records out-of-sample <strong>54.3% MAPE / 54.0% MdAPE</strong> (9/20 within 2×; improving on the legacy S = 6°C / 35% cap at 60.4% MAPE). The cards below show a representative 5-event slice with honest residuals.
               </p>
             </div>
 

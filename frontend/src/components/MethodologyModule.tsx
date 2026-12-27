@@ -650,7 +650,7 @@ export default function MethodologyModule() {
                 City GDP Downscaling (UCDB)
               </h3>
               <p>
-                City-level GDP per capita derives from GHS-UCDB R2024A <code className="text-[#CBD5E1]">SC_GDP_SUM_2020</code> (PPP converted to nominal USD via World Bank ratios) divided by <code className="text-[#CBD5E1]">pop_2025</code>. Because the numerator reflects 2020 GDP and the denominator uses 2025 population, fast-growing cities may show modest downward per-capita dilution (<strong className="text-[#CBD5E1]">TODO(data)</strong>: align base years in v2.1 parquet rebuild).
+                City-level GDP per capita derives from GHS-UCDB R2024A <code className="text-[#CBD5E1]">SC_GDP_SUM_2020</code> (PPP converted to nominal USD via World Bank ratios) divided by <code className="text-[#CBD5E1]">pop_2025</code>. Because the numerator reflects 2020 GDP and the denominator uses 2025 population, fast-growing cities may show modest downward per-capita dilution (<strong className="text-[#CBD5E1]">TODO(data)</strong>: align base years in future parquet rebuild).
               </p>
             </div>
             <div>

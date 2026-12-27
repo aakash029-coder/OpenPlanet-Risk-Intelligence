@@ -56,7 +56,7 @@ export default function SiteFooter() {
           </Link>
 
           <p className="font-sans text-[13px] leading-relaxed text-[#9AA5B4] max-w-[300px]">
-            Research-grade heat risk projections for 11,117 verified global urban centres (GHS-UCDB R2024A). ERA5 reanalysis + CMIP6 ensemble projections, every formula auditable.
+            OpenPlanet v2.4 — heat risk across 11,117 GHS-UCDB R2024A urban footprints. ERA5 (2011–2020) + 7-model CMIP6 HighResMIP, WorldCover 10 m, optional Landsat 8/9 LST, and 12-page auditable PDF dossiers.
           </p>
 
           <div className="flex items-center gap-2.5 pt-1">

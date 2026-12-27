@@ -13,7 +13,7 @@ import { ASSUMED_BANDS } from '@/lib/assumedBands';
 export const DOSSIER_VERSION = {
   engine: 'OpenPlanet Science v2.4',
   dataset: 'GHS-UCDB R2024A + ERA5 2011–2020 + CMIP6 HighResMIP',
-  template: 'Dossier A4 v2.0',
+  template: 'Dossier A4 v2.4',
 } as const;
 
 export const MODEL_PARAMETERS = [
@@ -111,7 +111,7 @@ export const CANONICAL_METHODOLOGY_SECTIONS: ReadonlyArray<CanonicalMethodologyS
     num: '05',
     title: 'Urban Heat Island, H3 Spatial Decay & Adaptation Physics',
     paragraphs: [
-      'Intra-city heat gradients map onto adaptive Uber H3 hexagonal grids (r7/r8/r9 scaled by urban footprint) clipped to OpenStreetMap administrative boundaries and masked strictly against ESA WorldCover 10 m 2021 v200 permanent water (Class 80 rivers/lakes/coasts and Class 0 ocean). Modelled UHI weights reflect real built-up vs. tree/park/bare land-cover fractions, 1-ring urban-fabric smoothing, water-edge cooling, and DEM elevation lapse rate—not direct satellite LST.',
+      'Intra-city heat gradients map onto adaptive Uber H3 hexagonal grids (r7/r8/r9 scaled by urban footprint) using GHS-UCDB R2024A boundaries (OSM fallback) and masked strictly against ESA WorldCover 10 m 2021 v200 permanent water (Class 80 rivers/lakes/coasts and Class 0 ocean). Modelled UHI weights reflect real built-up vs. tree/park/bare land-cover fractions, 1-ring urban-fabric smoothing, water-edge cooling, and DEM elevation lapse rate—not direct satellite LST.',
       'Adaptation cooling sliders (tree canopy per Bowler et al. 2010; reflective cool roofs per Santamouris 2015) apply biome-gated dry-bulb cooling directly to temperature inputs (TXx, Tx5d, T_mean, HW_days) and humidity-dampened cooling to wet-bulb, then re-evaluate Gasparrini mortality and Burke/WBGT economics. Sliders respect city open-land and paintable-roof caps; 30-year ROI defaults to 0% discount rate (undiscounted nominal) with 3% (19.60×) and 5% (15.37×) PV toggles.',
     ],
   },
@@ -179,7 +179,7 @@ export const UPSTREAM_DATASETS: ReadonlyArray<UpstreamDatasetRow> = [
   {
     dataset: 'OpenStreetMap & Uber H3',
     version: 'ODbL 1.0 / H3 v4.x (r7–r9)',
-    scope: 'Admin boundaries, basemap & hex spatial index',
+    scope: 'Fallback bounds, basemap & hex index',
     url: 'https://www.openstreetmap.org/copyright',
     license: 'ODbL 1.0 (OSM) / Apache-2.0 (H3)',
   },
