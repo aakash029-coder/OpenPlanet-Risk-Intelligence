@@ -15,7 +15,7 @@
 
 ## Executive Summary
 
-OpenPlanet translates continental-scale atmospheric reanalysis and forward-projection datasets into city-scale physical climate risk indicators and human survival thresholds. It converts raw ERA5 climatology (2011–2020 analytical baseline with 1995–2024 decadal trend context), the 7-model CMIP6 HighResMIP ensemble (P50 median with true inter-model P10–P90 spread), and an offline ~218-country empirical vault (World Bank WDI / ILOSTAT CC BY 4.0, ICP PPP ratios, and IEA / Pavanello et al. 2021 AC anchors) into directly actionable screening metrics: heat-attributable mortality estimates, GDP-denominated direct economic damage proxies, and wet-bulb survivability assessments — rendered on adaptive Uber H3 hex grids (r7/r8/r9 scaled by urban footprint) across 11,117 verified GHS-UCDB R2024A urban centres.
+OpenPlanet (`v2.4`) translates continental-scale atmospheric reanalysis and forward-projection datasets into city-scale physical climate risk indicators and human survival thresholds. It converts raw Copernicus ERA5 climatology (`2011–2020` analytical baseline with `1995–2024` decadal trend context), the **7-model CMIP6 HighResMIP ensemble** (P50 median with true inter-model P10–P90 spread), and an offline ~218-economy empirical vault (World Bank WDI / ILOSTAT `CC BY 4.0`, ICP PPP ratios, and IEA / Pavanello et al. 2021 AC anchors) into directly actionable screening metrics: heat-attributable mortality estimates (**20-event all-cause LOOCV backtest: `54.3%` MAPE / `54.0%` MdAPE, `S = ∞`, `AF_max = 0.65`**), GDP-denominated direct economic damage proxies, and wet-bulb survivability assessments. Spatial risk maps render on adaptive Uber H3 hex grids (`r7–r9` scaled by urban footprint) over **11,117 offline EC JRC GHS-UCDB R2024A urban footprints** with **ESA WorldCover 10 m** permanent-water masking, an optional live **NASA/USGS Landsat 8 & 9 (`lwir11`) 100 m LST layer** (greedy multi-swath WRS-2 coverage), and a **12-page auditable WeasyPrint PDF dossier** (`Esri World_Light_Gray_Base` + `STIX Two`).
 
 The system is designed for climate risk researchers, portfolio screening teams, and urban resilience analysts who require transparent, auditable, and reproducible directional calculations. Every output is traceable to a peer-reviewed source, a public dataset API, and an explicit formula. All outputs are macro-scale directional proxies and do not constitute certified financial instruments, engineering assessments, or regulatory filings.
 
@@ -51,7 +51,7 @@ Full projection breakdown across the validated CMIP6 horizons (2030 and 2050) fo
 - SSP scenario and mitigation parameter re-configuration without page navigation — context re-fetches and re-populates all metrics from the same global state.
 - Optional AI narrative analysis (any OpenAI-compatible provider via `LLM_BASE_URL` — e.g. Ollama, vLLM, OpenAI, Groq — or deterministic zero-LLM scientific synthesis when unset).
 - One-click Excel export of the full 4-sheet actuarial model.
-- **One-click 12-page scientific PDF report** — a server-side WeasyPrint A4 publication with abstract, baseline climatology, projection tables, vector SVG charts, light-mode OSM + ESA WorldCover 10 m permanent-water-masked H3 plates, mortality/economic/wet-bulb sections, methodology, `&albedo=` deep-link QR code, and numbered references. Generated strictly from canonical backend parity outputs — missing data is omitted, never fabricated.
+- **One-click 12-page auditable PDF dossier** — a server-side WeasyPrint A4 publication typeset in `STIX Two Text`/`Math` with abstract, baseline climatology, projection tables, vector SVG charts, label-free `Esri World_Light_Gray_Base` + ESA WorldCover 10 m permanent-water-masked H3 plates, mortality/economic/wet-bulb sections, methodology, `&albedo=` deep-link QR code, and numbered references. Generated strictly from canonical backend parity outputs — missing data is omitted, never fabricated.
 
 ### 3. Side-by-Side Comparative Matrix
 
@@ -483,9 +483,35 @@ OpenPlanet is designed as a digital public good directly advancing two core Unit
 - **Target 3.d — Strengthen early warning, risk reduction and management of national and global health risks:** Quantifies heat-attributable excess mortality risk and lethal wet-bulb temperature exceedance (`≥31°C–35°C`) alongside healthcare capacity normalization (`OP-CVI`) across developing and developed cities alike.
 
 ### Demonstrated Capabilities vs Real-World Deployment Status
-- **Empirical Validation:** `499` automated backend pytest tests, `59` frontend unit & TS↔Python parity tests, an offline reproducible demo (`make demo`), 11,117-city dataset integrity checks (`tests/test_dataset_integrity.py` & `scripts/audit_dataset.py`), and 5 historical heatwave back-tests (Paris 2003, Chicago 1995, Moscow 2010, India 2015, England 2022).
+- **Empirical Validation:** `598` automated backend pytest tests, `78` frontend unit & TS↔Python parity tests, an offline reproducible demo (`make demo`), 11,117-city dataset integrity checks (`tests/test_dataset_integrity.py` & `scripts/audit_dataset.py`), a 20-event all-cause LOOCV mortality backtest (`54.3%` MAPE / `54.0%` MdAPE, `S = ∞`, `AF_max = 0.65`), and `4/4` deterministic PDF QA checks (`make qa-pdf`).
 - **Prospective Public Sector Use Cases:** Climate resilience screening for municipal heat action plans, academic spatial vulnerability mapping, and regional climate adaptation prioritization.
 - **Transparent Adoption Disclosure:** OpenPlanet is an open-source screening and research platform. The project does **not** claim completed formal municipal pilots, sovereign government partnerships, or verified population-level mortality reductions in live field operations. All outputs remain non-binding directional research proxies.
+
+---
+
+## Where We Need Pull Requests (Open Areas)
+
+OpenPlanet welcomes focused, reproducible PRs from climate scientists, epidemiologists, geospatial engineers, and frontend developers. High-value open areas:
+
+- **Science / Epidemiology:** Nocturnal $T_{min}$ heat-stress modeling, city-specific acute (`<10`-day) mortality slope calibration, and additional peer-reviewed regional heatwave validation events for the LOOCV benchmark.
+- **Geospatial / EO:** Additional satellite thermal/albedo indices (e.g., Sentinel-3 / MODIS nighttime LST, NDVI cooling sensitivity) and street-canyon / microclimate downscaling layers.
+- **Data & Licensing:** Pluggable commercial-safe adapters (e.g., direct Copernicus CDS / ERA5 & national health / UN WPP feeds) alongside existing open research feeds.
+- **Frontend & Hygiene:** Clearing remaining ESLint warnings, accessibility polish, and new comparative visualizations.
+
+### Run Checks Locally (Under 5 Minutes)
+
+```bash
+# Backend unit tests (offline, zero API keys required)
+.venv/bin/pytest tests/ -q
+
+# Keep hf_space/ mirror synced with climate_engine/
+make sync
+
+# Frontend typecheck, unit & TS↔Python parity tests
+cd frontend && npx tsc --noEmit && npm test
+```
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) and [`.github/PULL_REQUEST_TEMPLATE.md`](.github/PULL_REQUEST_TEMPLATE.md) before opening a PR.
 
 ---
 
@@ -495,11 +521,11 @@ Every push and pull request runs the CI pipeline (`.github/workflows/ci.yml`, Gi
 
 | Gate | What it enforces |
 |------|------------------|
-| `pytest tests/` (`499` tests) | Offline unit tests for mortality, WBGT/Burke blend, adaptation offsets, geocoding, dataset integrity, and replay parity |
+| `pytest tests/` (`598` tests) | Offline unit tests for mortality, WBGT/Burke blend, adaptation offsets, Landsat multi-swath WRS-2 selection, geocoding, dataset integrity, PDF generation, and replay parity |
 | `examples/run_local_demo.py --check` | Runs the production `compute_city_projection()` engine offline on bundled real ERA5/CMIP6 fixtures and asserts physical invariants |
 | `tests/test_science_formulas.py` | **Pins the scientific formulas** — β, AF cap, ΔT saturation, `V` bounds, wet-bulb < dry-bulb, Burke optimum at 13 °C, and the invariant that production mortality ≤ the un-saturated back-test at high ΔT |
 | `scripts/check_hf_sync.py` | Fails CI if the **shared scientific core** drifts between `climate_engine/` and the `hf_space/` deployment mirror, so the live Space can never report different numbers than the audited repo |
-| Frontend `tsc --noEmit` + `eslint` + `npm test` (`59` tests) + `next build` | Typecheck, lint, TS↔Python parity/URL/export tests, and production build of the Next.js app |
+| Frontend `tsc --noEmit` + `eslint` + `npm test` (`78` tests) + `next build` | Typecheck, lint, TS↔Python parity, MapLibre style-spec validation, P5–P95 LST scaling, URL/export tests, and production Next.js build |
 
 > The `hf_space/` mirror is intentionally a **superset** of the root package — it
 > adds the Agentverse/uAgents integration. Only the physics/services/validation

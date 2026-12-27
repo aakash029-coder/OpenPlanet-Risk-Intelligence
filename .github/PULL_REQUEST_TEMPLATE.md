@@ -1,19 +1,21 @@
 ## Summary
-<!-- Briefly explain what this PR changes and why. -->
+<!-- Briefly describe what this PR changes and why. -->
 
 ## Type of Change
-- [ ] Bug fix (non-breaking)
-- [ ] Science / physics update (verified DOIs required)
-- [ ] UI / UX / accessibility improvement
-- [ ] Refactor / documentation / tooling / CI
+- [ ] **Science / Epidemiology** (equations, mortality/economic calibration, validation events)
+- [ ] **Geospatial / EO** (H3 grids, UCDB, WorldCover, Landsat LST, basemaps)
+- [ ] **Frontend / UX / Accessibility** (UI, charts, MapLibre, ESLint, tests)
+- [ ] **Docs / Data / Tooling / CI**
 
-## Mandatory Pre-PR Checklist
-- [ ] Offline tests pass (`make test`: `pytest tests/ -q`, `npx tsc --noEmit`, `npm test`).
-- [ ] Linting passes (`make lint`: `ruff check`, `npm run lint` — zero errors).
-- [ ] `hf_space/` mirror is synced (`python scripts/check_hf_sync.py` reports 0 drift).
-- [ ] Dataset audit passes (`python scripts/audit_dataset.py` — 0 critical errors).
-- [ ] Zero silent fallbacks added (missing scientific inputs raise `ScientificDataUnavailableError`).
-- [ ] Any new constant/equation cites a verified primary DOI **or** is labeled `assumed` + `TODO(science)`.
-- [ ] TS ↔ Python ↔ Excel parity preserved (if math/inputs changed, report Old vs New for Chennai, Cairo, Pune).
-- [ ] Zero secrets, `.env` files, or hardcoded local paths (`/Users/...`) committed.
-- [ ] UI changes include screenshots or viewport notes (`375px`, `768px`, `1440px`).
+## Tests Run
+- [ ] Backend offline tests pass (`.venv/bin/pytest tests/ -q` and `.venv/bin/ruff check climate_engine/ scripts/ tests/`)
+- [ ] Deployment mirror in sync (`make sync` reports 0 drift, if `climate_engine/` changed)
+- [ ] Frontend checks pass (`cd frontend && npx tsc --noEmit && npm run lint && npm test`)
+- [ ] UI changes verified across desktop & mobile viewports (attach screenshot if visual)
+
+## Scientific / Data Provenance Note
+<!-- Required if touching equations, constants, backtests, or upstream datasets. -->
+- [ ] N/A — does not modify equations, coefficients, or datasets
+- [ ] Primary source / DOI cited in PR description (or constant marked `assumed` + `TODO(science)`)
+- [ ] Zero silent fallbacks added (missing scientific inputs raise `ScientificDataUnavailableError`)
+- [ ] No secrets, `.env` files, or hardcoded local paths committed
