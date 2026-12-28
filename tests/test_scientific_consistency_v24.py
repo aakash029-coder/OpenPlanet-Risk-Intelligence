@@ -154,6 +154,12 @@ def test_anlong_veng_crossover_note_has_no_duplicate_prefix_and_unclamped_values
     assert a585_2050 is not None
     assert f"{a585_2050['txx_raw_c']:.1f}" == "44.2"
     assert f"{a585_2050['txx_raw_c']:.2f}" == "44.15"
+    assert a585_2050["spread_method"] == "nex_gddp_cmip6_v2_intermodel_p10_p90"
+
+    # Ahmedabad 2050 parity note appends "(both round to 44.2 °C at 1 decimal)"
+    ahm_note = check_txx_median_crossover(23.0225, 72.5714, 2050, target_elevation_m=49)
+    assert ahm_note is not None
+    assert "(both round to 44.2 °C at 1 decimal)" in ahm_note["text"]
 
     note = check_txx_median_crossover(14.2333, 104.0933, 2050, target_elevation_m=405)
     assert note is not None
@@ -163,3 +169,19 @@ def test_anlong_veng_crossover_note_has_no_duplicate_prefix_and_unclamped_values
     assert "Wide inter-model spread. Wide inter-model spread" not in (
         f"Wide inter-model spread. {note['text']}"
     )
+
+
+def test_bsh_diagnostic_flags_and_south_asian_peak_heat_season():
+    from climate_engine.api.physics.climate_intelligence import resolve_peak_heat_season
+    from climate_engine.api.physics.climate_zone import detect_climate_archetype
+
+    zc = detect_climate_archetype(
+        mean_temp=28.5, p95_rh=87.0, tx5d=43.2, true_wbt=28.9, koppen_code="BSh"
+    )
+    flag_txt = " ".join(zc.diagnostic_flags).lower()
+    assert "humid/monsoon" not in flag_txt
+    assert "semi-arid" in flag_txt
+    assert "non-co-occurring" in flag_txt
+
+    assert "Pre-Monsoon" in resolve_peak_heat_season(23.0225, lng=72.5714, koppen_code="BSh")
+    assert "JJA" in resolve_peak_heat_season(51.5074, lng=-0.1278, koppen_code="Cfb")

@@ -191,7 +191,7 @@ const METRICS: MetricConfig[] = [
   {
     key: 'uhi_intensity_c',
     label: 'Urban Heat Island (ΔT)',
-    subLabel: 'Core-to-rural differential · Oke (1973)',
+    subLabel: 'Core-to-rural differential · Oke (1973, 1982)',
     unit: '°C',
     fmt: (v) => `+${fmt(v)}°C`,
     fmtDelta: (d) => `+${fmt(d)}°C`,

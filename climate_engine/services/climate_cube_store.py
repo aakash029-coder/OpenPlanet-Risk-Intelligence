@@ -367,7 +367,7 @@ def get_cube_cmip6_projection(
         "delta_mean_c": round(dm, 4), "delta_mean_ensemble_mean_c": round(bm["mean"] * ssp_scale, 4),
         "baseline_tx5d_c": round(e_tx5d, 4), "baseline_txx_c": round(e_txx, 4),
         "n_models": n_m, "ensemble_models_used": list(_CUBE_CMIP6_MODELS) if n_m == len(_CUBE_CMIP6_MODELS) else [],
-        "ensemble_size": n_m, "ensemble_total": n_m, "spread_method": spread_method,
+        "ensemble_size": n_m, "ensemble_total": n_m, "spread_method": "nex_gddp_cmip6_v2_intermodel_p10_p90",
         "model_deltas": {}, "source": f"openplanet_cube_cmip6_v2_{n_m}models",
     }
 
@@ -444,15 +444,17 @@ def evaluate_txx_crossover(
         and float(s585["txx_p90"]) >= float(s245["txx_p90"])
     ):
         is_tie = abs(txx_diff) < 1e-6
+        same_1dp = f"{t5:.1f}" == f"{t2:.1f}"
+        dp_note = f" (both round to {t5:.1f} °C at 1 decimal)" if same_1dp else ""
         if is_tie:
             lead = (
                 f"In {year}, the 12-model ensemble median single-day Peak TXx values match exactly "
-                f"(SSP5-8.5: {t5:.2f} °C vs. SSP2-4.5: {t2:.2f} °C)."
+                f"(SSP5-8.5: {t5:.2f} °C vs. SSP2-4.5: {t2:.2f} °C){dp_note}."
             )
         else:
             lead = (
                 f"In {year}, the 12-model ensemble median single-day Peak TXx under SSP5-8.5 "
-                f"({t5:.2f} °C) sits {abs(txx_diff):.2f} °C below SSP2-4.5 ({t2:.2f} °C)."
+                f"({t5:.2f} °C) sits {abs(txx_diff):.2f} °C below SSP2-4.5 ({t2:.2f} °C){dp_note}."
             )
         body = (
             f"{lead} This small mid-century overlap reflects single-day extreme sampling "

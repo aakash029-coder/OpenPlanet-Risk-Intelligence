@@ -418,6 +418,7 @@ async def compute_city_projection(
             p95_rh=rh_p95,
             tx5d=tx5d_yr,
             true_wbt=wbt_eff_yr,
+            koppen_code=effective_koppen,
         )
         deaths_yr = _gasparrini_mortality(
             pop=pop,
@@ -556,7 +557,12 @@ async def compute_city_projection(
         ens_models_yr = list(proj.get("ensemble_models_used") or [])
         ens_size_yr = int(proj.get("ensemble_size") or proj.get("n_models") or 1)
         ens_total_yr = int(proj.get("ensemble_total") or 7)
-        spread_method_yr = str(proj.get("spread_method") or "cmip6_highresmip_intermodel_p10_p90")
+        _is_cube_rec = str(proj.get("source", "")).startswith("openplanet_cube_")
+        spread_method_yr = (
+            "nex_gddp_cmip6_v2_intermodel_p10_p90"
+            if _is_cube_rec
+            else str(proj.get("spread_method") or "cmip6_highresmip_intermodel_p10_p90")
+        )
 
         heatwave_chart.append({"year": str(yr), "val": int(round(hw_raw_yr))})
         economic_chart.append({
@@ -897,7 +903,7 @@ async def compute_city_projection(
         audit["wetbulb"]["lethal_risk_flag"] = lethal_flag
         audit["wetbulb"]["theoretical_35c_flag"] = theoretical_35c_flag
     uhi_delta = compute_urban_uhi_delta(zone_obj_target.zone, pop)
-    peak_season_label = resolve_peak_heat_season(res_lat)
+    peak_season_label = resolve_peak_heat_season(res_lat, lng=res_lng, koppen_code=effective_koppen)
     ci_source = "ghs_ucdb_r2024a" if urban_prof.get("koppen_code") else koppen_source
     ci_dict = climate_intelligence_to_dict(
         city_climate_intelligence,

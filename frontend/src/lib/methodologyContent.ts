@@ -120,7 +120,7 @@ export const CANONICAL_METHODOLOGY_SECTIONS: ReadonlyArray<CanonicalMethodologyS
     title: 'Validation Benchmarks, Proxy Disclosures & Known Limitations',
     paragraphs: [
       'Reproducible 20-event all-cause historical heatwave backtests with strict Leave-One-Out Cross-Validation (scripts/calibrate_mortality_model.py → docs/production_backtest_report.json) show legacy S=6.0°C, AF_max=0.35 had MAPE = 60.4% (MdAPE = 59.8%, log-bias −0.921, 8/20 within 2×), while LOOCV-calibrated unsaturated S=∞, AF_max=0.65 improves out-of-sample MAPE = 54.3% (MdAPE = 54.0%, log-bias −0.615, 9/20 within 2×).',
-      'Limitations: projections are strictly capped at 2050 (no post-2050 extrapolation); coarse ERA5 (0.25°) and CMIP6 (~20–50 km) cells do not resolve individual street canyons; nocturnal T_min shock and institutional care-system failures are unmodelled; outputs are directional research/screening proxies, not certified forecasts, actuarial ratings, or engineering filings.',
+      'Limitations: projections are strictly capped at 2050 (no post-2050 extrapolation); coarse ERA5 (0.25°) and CMIP6 (0.25° / ~25–28 km cube; ~20–50 km live fallback) cells do not resolve individual street canyons; nocturnal T_min shock and institutional care-system failures are unmodelled; outputs are directional research/screening proxies, not certified forecasts, actuarial ratings, or engineering filings.',
     ],
   },
 ];

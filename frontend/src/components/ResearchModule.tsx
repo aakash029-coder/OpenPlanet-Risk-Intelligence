@@ -229,6 +229,10 @@ export default function ResearchModule({ baseTarget }: { baseTarget: string }) {
         albedo_pct:          effectiveAlbedo,
         attributable_deaths: selectedProj.attributable_deaths,
         economic_decay_usd:  selectedProj.economic_decay_usd,
+        deaths_low:          selectedProj.deaths_low ?? null,
+        deaths_high:         selectedProj.deaths_high ?? null,
+        econ_loss_low:       selectedProj.econ_loss_low ?? null,
+        econ_loss_high:      selectedProj.econ_loss_high ?? null,
         wbt_c:               selectedProj.wbt_max_c ?? 0,
         mitigated_deaths:    dynamicData?.deaths,
         mitigated_loss_usd:  dynamicData?.loss,
@@ -486,7 +490,13 @@ export default function ResearchModule({ baseTarget }: { baseTarget: string }) {
                   ERA5 historical mean: {fmt(result.baseline.baseline_mean_c)}°C (2011–2020)
                 </p>
               )}
-              <SourceLine source="Stull (2011) · ERA5 P95 Humidity" />
+              <SourceLine
+                source={
+                  isCubeProjection(selectedProj)
+                    ? 'ERA5 P95 WBT + NEX-GDDP-CMIP6 v2.0 ΔWBT'
+                    : 'Stull (2011) · ERA5 P95 Humidity'
+                }
+              />
             </div>
 
             {/* UHI */}
@@ -508,7 +518,7 @@ export default function ResearchModule({ baseTarget }: { baseTarget: string }) {
                     color: "text-[#E89B3C]",
                     barColor: "#E89B3C",
                     w: `${Math.min(100, Math.max(0, (dynamicData.uhi / 8) * 100))}%`,
-                    source: "Oke (1973) · scale 0–8°C ΔT",
+                    source: "Oke (1973, 1982) · scale 0–8°C ΔT",
                   },
                   {
                     label: "Albedo / Canopy Offset",
@@ -540,7 +550,7 @@ export default function ResearchModule({ baseTarget }: { baseTarget: string }) {
                 <div className="p-3.5 rounded-xl bg-[#131922] border border-white/[0.08] flex flex-col justify-center">
                   <span className="text-[11.5px] font-sans text-[#9AA5B4] block mb-1">Grid Stress</span>
                   <span className="text-2xl font-sans text-[#4B9CD3] font-semibold tabular-nums">{fmt(dynamicData.cdd, 0)} <span className="text-[12px] font-normal text-[#8B95A5]">°C·days</span></span>
-                  <span className="text-[11px] font-sans text-[#8B95A5] block mt-0.5">Annual CDD, base 18°C</span>
+                  <span className="text-[11px] font-sans text-[#8B95A5] block mt-0.5">Heatwave-period CDD, base 18°C</span>
                 </div>
                 <div className="p-3.5 rounded-xl bg-[#131922] border border-white/[0.08] flex flex-col justify-center">
                   <span className="text-[11.5px] font-sans text-[#9AA5B4] block mb-1">Surface Stress</span>
@@ -725,7 +735,12 @@ export default function ResearchModule({ baseTarget }: { baseTarget: string }) {
             baseP95={result.threshold_c}
             baseWbtEff={(result.climateIntelligence as { adaptation_params?: { wbt_efficiency?: number } } | null | undefined)?.adaptation_params?.wbt_efficiency}
             builtUpPct={result.urban_profile?.built_pct ?? null}
-            pppPriceLevelRatio={result.ppp_price_level_ratio ?? result.country_vault?.ppp_price_level_ratio ?? 1.0}
+            pppPriceLevelRatio={
+              result.ppp_price_level_ratio ??
+              result.country_vault?.ppp_price_level_ratio ??
+              (selectedProj.audit_trail?.economics?.variables?.ppp_price_level_ratio as number | undefined) ??
+              1.0
+            }
             pppYear={result.country_vault?.ppp_year ?? null}
           />
 

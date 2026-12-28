@@ -16,13 +16,24 @@ export function buildCoreEngine(d: ExcelExportData, calc: DerivedCalc): (string 
   push([`City: ${d.city_name}  |  Year: ${d.target_year}  |  SSP: ${d.ssp}  |  Source: ${d.cmip6_source}`, "", "", "", ""]);
   blank();
 
+  const isCube = String(d.cmip6_source ?? '').startsWith('openplanet_cube_');
+  const era5Src = isCube ? "ERA5 2011–2020 (offline cube)" : "Open-Meteo ERA5 2011–2020";
+  const hasDeathBand = typeof d.deaths_low === 'number' && typeof d.deaths_high === 'number';
+  const hasEconBand = typeof d.econ_loss_low === 'number' && typeof d.econ_loss_high === 'number';
+  const dLo = hasDeathBand ? Math.round(d.deaths_low as number) : Math.round(calc.attributable_deaths * 0.85);
+  const dHi = hasDeathBand ? Math.round(d.deaths_high as number) : Math.round(calc.attributable_deaths * 1.15);
+  const eLo = hasEconBand ? (d.econ_loss_low as number) : calc.economic_decay_usd * 0.92;
+  const eHi = hasEconBand ? (d.econ_loss_high as number) : calc.economic_decay_usd * 1.08;
+  const dBandNote = hasDeathBand ? "CMIP6 P10–P90 inter-model bound" : "Assumed ±15% fallback screening band";
+  const eBandNote = hasEconBand ? "CMIP6 P10–P90 inter-model bound" : "Assumed ±8% fallback screening band";
+
   push(["[ A ] CLIMATE DATA INPUTS", "Value", "Unit", "Formula / Link", "Source"]);
-  push(["  ERA5 P95 Threshold", F("'Control Panel'!B12", calc.era5_p95_c, FMT.dec2), "°C", "='Control Panel'!B12", "Open-Meteo ERA5 2011–2020"]);
-  push(["  ERA5 Annual Mean", N(calc.era5_baseline_c, FMT.dec2), "°C", "Backend baseline", "Open-Meteo ERA5 2011–2020"]);
+  push(["  ERA5 P95 Threshold", F("'Control Panel'!B12", calc.era5_p95_c, FMT.dec2), "°C", "='Control Panel'!B12", era5Src]);
+  push(["  ERA5 Annual Mean", N(calc.era5_baseline_c, FMT.dec2), "°C", "Backend baseline", era5Src]);
   push(["  CMIP6 Peak Tx5d", F("'Control Panel'!B11", calc.peak_tx5d_c, FMT.dec2), "°C", "='Control Panel'!B11", d.cmip6_source]);
-  push(["  CMIP6 Heatwave Days", F("'Control Panel'!B10", calc.heatwave_days, FMT.dec2), "days/yr", "='Control Panel'!B10", d.cmip6_source]);
+  push(["  CMIP6 Heatwave Days", F("'Control Panel'!B10", calc.heatwave_days_exact, FMT.dec2), "days/yr", "='Control Panel'!B10", d.cmip6_source]);
   push(["  CMIP6 Mean Temp", N(calc.mean_temp_c, FMT.dec2), "°C", "Backend mean_temp_c", d.cmip6_source]);
-  push(["  ERA5 Humidity P95", F("'Control Panel'!B17", calc.era5_humidity, FMT.dec2), "%", "='Control Panel'!B17", "Open-Meteo ERA5 2011–2020 (context)"]);
+  push(["  ERA5 Humidity P95", F("'Control Panel'!B17", calc.era5_humidity, FMT.dec2), "%", "='Control Panel'!B17", `${era5Src} (context)`]);
   push(["  Raw Temp Excess", F("MAX(0, B7 - B5)", calc.tempExcess, FMT.dec2), "°C", "=MAX(0, B7 - B5)", "Derived: CMIP6 Tx5d − ERA5 P95"]);
   blank();
 
@@ -35,15 +46,15 @@ export function buildCoreEngine(d: ExcelExportData, calc: DerivedCalc): (string 
   push(["  Vulnerability (V)", F("'Control Panel'!B16", calc.vulnerability, FMT.dec2), "multiplier", "='Control Panel'!B16", "Regime acclim × HDI composite capacity modifier"]);
   push(["  Population", F("'Control Panel'!B13", calc.population, FMT.int), "persons", "='Control Panel'!B13", "GHS-UCDB R2024A"]);
   push(["▶ ATTRIBUTABLE DEATHS", N(calc.attributable_deaths, FMT.int), "lives/yr", "Canonical backend output", "compute_city_projection() — Gasparrini (2017)"]);
-  push(["  Assumed Lower (−15%)", F("ROUND(B21 * 0.85, 0)", Math.round(calc.attributable_deaths * 0.85), FMT.int), "lives/yr", "=ROUND(B21 * 0.85, 0)", "Assumed ±15% screening band"]);
-  push(["  Assumed Upper (+15%)", F("ROUND(B21 * 1.15, 0)", Math.round(calc.attributable_deaths * 1.15), FMT.int), "lives/yr", "=ROUND(B21 * 1.15, 0)", "Assumed ±15% screening band"]);
+  push([hasDeathBand ? "  P10 Lower Bound" : "  Assumed Lower (−15%)", hasDeathBand ? N(dLo, FMT.int) : F("ROUND(B21 * 0.85, 0)", dLo, FMT.int), "lives/yr", hasDeathBand ? "CMIP6 inter-model P10" : "=ROUND(B21 * 0.85, 0)", dBandNote]);
+  push([hasDeathBand ? "  P90 Upper Bound" : "  Assumed Upper (+15%)", hasDeathBand ? N(dHi, FMT.int) : F("ROUND(B21 * 1.15, 0)", dHi, FMT.int), "lives/yr", hasDeathBand ? "CMIP6 inter-model P90" : "=ROUND(B21 * 1.15, 0)", dBandNote]);
   blank();
 
   push(["[ C ] BURKE (2018) + DUNNE/KJELLSTROM WBGT ECONOMIC MODEL", "Value", "Unit", "Formula / Value", "Source"]);
-  push(["  City GDP", F("'Control Panel'!B14", calc.gdp_usd, FMT.usd), "USD/yr", "='Control Panel'!B14", "World Bank nominal GDP per capita"]);
+  push(["  City GDP", F("'Control Panel'!B14", calc.gdp_usd, FMT.usd), "USD/yr", "='Control Panel'!B14", "GHS-UCDB R2024A 2020 PPP × (WB Nominal / 2020 PPP ratio)"]);
   push(["  T_optimal", N(calc.tOpt, FMT.dec2), "°C", "= 13.0", "Burke et al. (2018) Nature"]);
   push(["  Mean Temperature", F("B9", calc.mean_temp_c, FMT.dec2), "°C", "=B9", d.cmip6_source]);
-  push(["  Burke Reference Penalty", F("0.0127 * POWER(B28 - B27, 2) / 100", calc.burkePen, FMT.dec6), "fraction", "Quadratic reference", "Burke (2018) macro curve"]);
+  push(["  Burke annual ref (365d, unscaled)", F("0.0127 * POWER(B28 - B27, 2) / 100", calc.burkePen, FMT.dec6), "fraction", "Quadratic reference (unscaled 365d)", "Burke (2018) macro curve"]);
   const kGrp = (d.koppen_class ?? '').trim().toUpperCase()[0] ?? '';
   const econBranchDisplay =
     d.economic_branch === 'temperate_acute_shock'
@@ -55,13 +66,13 @@ export function buildCoreEngine(d: ExcelExportData, calc: DerivedCalc): (string 
         : 'hybrid chronic–acute';
   push(["  Active Economic Branch", N(econBranchDisplay), "branch", "Anti-double-count blend", "max(L_macro, L_acute) + 0.35·min(...)"]);
   push(["▶ ECONOMIC LOSS (BACKEND)", N(calc.economic_decay_usd, FMT.usd), "USD/yr", "Canonical backend output", d.loss_label ?? "Burke (2018) + WBGT labor loss"]);
-  push(["  Assumed Lower (−8%)", F("B31 * 0.92", calc.economic_decay_usd * 0.92, FMT.usd), "USD/yr", "=B31 * 0.92", "Assumed ±8% screening band"]);
-  push(["  Assumed Upper (+8%)", F("B31 * 1.08", calc.economic_decay_usd * 1.08, FMT.usd), "USD/yr", "=B31 * 1.08", "Assumed ±8% screening band"]);
+  push([hasEconBand ? "  P10 Lower Bound" : "  Assumed Lower (−8%)", hasEconBand ? N(eLo, FMT.usd) : F("B31 * 0.92", eLo, FMT.usd), "USD/yr", hasEconBand ? "CMIP6 inter-model P10" : "=B31 * 0.92", eBandNote]);
+  push([hasEconBand ? "  P90 Upper Bound" : "  Assumed Upper (+8%)", hasEconBand ? N(eHi, FMT.usd) : F("B31 * 1.08", eHi, FMT.usd), "USD/yr", hasEconBand ? "CMIP6 inter-model P90" : "=B31 * 1.08", eBandNote]);
   blank();
 
   push(["[ D ] WET-BULB TEMPERATURE (CO-OCCURRING ERA5 + CMIP6)", "Value", "Unit", "Method", "Source"]);
   push(["  Peak Temperature (Tx5d)", F("B7", calc.peak_tx5d_c, FMT.dec2), "°C", "=B7", d.cmip6_source]);
-  push(["  Context RH P95", F("B10", calc.era5_humidity, FMT.dec2), "%", "=B10", "ERA5 2011–2020 (context only)"]);
+  push(["  Context RH P95", F("B10", calc.era5_humidity, FMT.dec2), "%", "=B10", `${era5Src} (context only)`]);
   push(["  Physiological Cap", N(35.0, FMT.dec2), "°C", "Hard survivability limit", "Sherwood & Huber (2010) PNAS"]);
   push(["▶ FINAL WBT (BACKEND)", N(calc.wbt, FMT.dec2), "°C", "Co-occurring Stull (2011) + ΔWBT", "compute_city_projection()"]);
   blank();
@@ -78,20 +89,20 @@ export function buildCoreEngine(d: ExcelExportData, calc: DerivedCalc): (string 
   push(["  GDP Protected", F("MAX(0, B31-B49)", calc.savedLoss, FMT.usd), "USD/yr", "=MAX(0, B31-B49)", "Unmitigated − Mitigated direct loss/yr"]);
   blank();
 
-  push(["[ F ] SENSITIVITY — ASSUMED SCREENING BANDS", "Lower Bound", "Point Estimate", "Upper Bound", "Uncertainty Source"]);
+  push([hasDeathBand || hasEconBand ? "[ F ] SENSITIVITY — CMIP6 P10–P90 ENSEMBLE SPREAD" : "[ F ] SENSITIVITY — ASSUMED SCREENING BANDS", "Lower Bound", "Point Estimate", "Upper Bound", "Uncertainty Source"]);
   push([
     "  Attributable Deaths",
-    F("ROUND(B21*0.85,0)", Math.round(calc.attributable_deaths * 0.85), FMT.int),
+    hasDeathBand ? F("B22", dLo, FMT.int) : F("ROUND(B21*0.85,0)", dLo, FMT.int),
     F("B21", calc.attributable_deaths, FMT.int),
-    F("ROUND(B21*1.15,0)", Math.round(calc.attributable_deaths * 1.15), FMT.int),
-    "Assumed ±15% screening band (not formal CI)",
+    hasDeathBand ? F("B23", dHi, FMT.int) : F("ROUND(B21*1.15,0)", dHi, FMT.int),
+    dBandNote,
   ]);
   push([
     "  Economic Loss (USD)",
-    F("B31*0.92", calc.economic_decay_usd * 0.92, FMT.usd),
+    hasEconBand ? F("B32", eLo, FMT.usd) : F("B31*0.92", eLo, FMT.usd),
     F("B31", calc.economic_decay_usd, FMT.usd),
-    F("B31*1.08", calc.economic_decay_usd * 1.08, FMT.usd),
-    "Assumed ±8% screening band (not formal CI)",
+    hasEconBand ? F("B33", eHi, FMT.usd) : F("B31*1.08", eHi, FMT.usd),
+    eBandNote,
   ]);
 
   return rows;

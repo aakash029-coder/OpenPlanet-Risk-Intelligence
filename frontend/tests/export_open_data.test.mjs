@@ -83,6 +83,29 @@ test('buildExportJson outputs open schema, 7-model attribution, and &albedo= sha
   assert.equal(parsed.hexCells[0].hex_id, '88194e6d6bfffff');
 });
 
+test('cube-backed JSON/CSV/GeoJSON exports emit NEX-GDDP-CMIP6 v2.0 (CC0-1.0) and fallback-only Open-Meteo', () => {
+  const cubePayload = {
+    ...SAMPLE_PAYLOAD,
+    city: 'Ahmedabad, India',
+    cmip6_source: 'openplanet_cube_cmip6_v2_12models',
+    ensemble_size: 12,
+  };
+  const j = JSON.parse(buildExportJson(cubePayload));
+  assert.match(j.attribution, /12-model NEX-GDDP-CMIP6 v2\.0 \(CC0-1\.0\)/);
+  assert.match(j.license, /CC0-1\.0/);
+  assert.match(j.license, /fallback-only/);
+  assert.match(j.license_notes, /fallback-only/);
+
+  const csv = buildExportCsv(cubePayload);
+  assert.match(csv, /12-model NEX-GDDP-CMIP6 v2\.0 \(CC0-1\.0\)/);
+  assert.match(csv, /fallback-only/);
+
+  const geo = JSON.parse(buildExportGeoJson(cubePayload));
+  assert.match(geo.metadata.attribution, /12-model NEX-GDDP-CMIP6 v2\.0 \(CC0-1\.0\)/);
+  assert.match(geo.metadata.attribution, /fallback-only/);
+  assert.match(geo.metadata.license, /CC0-1\.0/);
+});
+
 test('buildExportCsv produces strictly rectangular RFC 4180 CSV rows with P10-P90 & no NaN/null leaks', () => {
   const payload = {
     ...SAMPLE_PAYLOAD,

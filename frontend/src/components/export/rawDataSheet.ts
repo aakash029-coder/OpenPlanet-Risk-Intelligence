@@ -40,11 +40,11 @@ export function buildProvenance(_d: ExcelExportData): string[][] {
     ["DATA SOURCES & LIVE API CALLS", "", "", ""],
     ["━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━", "", "", ""],
     ["Dataset", "Source", "API Endpoint", "What It Provides"],
-    ["ERA5 Historical Baseline", "Open-Meteo / ECMWF Copernicus", "archive-api.open-meteo.com/v1/archive", "2011–2020 daily Tmax — P95 threshold (1995–2024 historical eras)"],
+    ["ERA5 Historical Baseline", "Copernicus C3S ERA5 (offline cube primary; Open-Meteo fallback)", "climate_cube_11k.parquet / archive-api.open-meteo.com", "2011–2020 baseline — P95 threshold (1995–2024 historical eras)"],
     ["CMIP6 Projections (Primary)", "NASA NEX-GDDP-CMIP6 v2.0 (CC0-1.0)", "Offline cube (climate_cube_11k.parquet)", "12-model ensemble (native SSP2-4.5 / SSP5-8.5; 0.25° / ~25–28 km; 2030–2050)"],
     ["CMIP6 Projections (Fallback)", "Open-Meteo Climate API", "climate-api.open-meteo.com/v1/climate", "7-model CMIP6 HighResMIP fallback (≥5/7 quorum; out-of-cube >25 km, >2050, or SSP1-2.6)"],
     ["Urban Centres & Exposure", "GHS-UCDB R2024A (JRC)", "cities_11k.parquet (R2 cached)", "11,117 verified global urban centres with population, area, LCZ, Köppen"],
-    ["GDP per Capita", "World Bank", "NY.GDP.PCAP.CD (via UCDB parquet)", "Nominal GDP per capita × urban population"],
+    ["City GDP", "GHS-UCDB R2024A + World Bank", "Kummu 2020 PPP × (WB Nominal / 2020 PPP ratio)", "GHS-UCDB R2024A 2020 PPP × (WB Nominal / 2020 PPP ratio)"],
     ["Crude Death Rate", "World Bank / UN WPP", "SP.DYN.CDRT.IN (strict; raises 503 if missing)", "Country-specific crude death rate per 1,000 population"],
     ["Healthcare / HDI", "GHS-UCDB R2024A / UNDP", "hospitals_per_100k, hdi_2020", "Mortality capacity adjustment term"],
     ["", "", "", ""],
@@ -65,7 +65,7 @@ export function buildProvenance(_d: ExcelExportData): string[][] {
     ["⚠ All outputs are research-grade estimates for analytical and educational purposes only.", "", "", ""],
     ["⚠ Not investment advice. Not a financial instrument. Not a deterministic forecast.", "", "", ""],
     ["⚠ Legacy ILO 0.40 × 0.20 formula and post-hoc 0.08 severity scalar were removed in Phase 1.", "", "", ""],
-    ["⚠ Non-commercial / research tier: Open-Meteo free API (non-commercial), WHO GHO (CC BY-NC-SA 3.0 IGO), © OpenStreetMap contributors (ODbL 1.0).", "", "", ""],
+    ["⚠ Licensing: OpenPlanet code (MIT) · NEX-GDDP-CMIP6 v2.0 (CC0-1.0) · Copernicus ERA5 · GHS-UCDB/WDI/Aqueduct/WorldCover (CC BY 4.0) · WHO GHO (CC BY-NC-SA 3.0 IGO) · Open-Meteo free API (fallback-only) · © OpenStreetMap contributors (ODbL 1.0).", "", "", ""],
     ["⚠ CMIP6 projections are capped at 2050 — no post-2050 extrapolation.", "", "", ""],
   ];
 }

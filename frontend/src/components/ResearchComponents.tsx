@@ -186,7 +186,7 @@ export const AdaptationROI = ({
     pppPriceLevelRatio,
   });
   const totalInvest = capex.totalCapexUsd;
-  const pppTag = `× ${capex.pppMultiplier.toFixed(2)}× PPP${pppYear ? ` (${pppYear})` : ''}`;
+  const pppTag = `× ${capex.pppMultiplier.toFixed(2)} PPP${pppYear ? ` (${pppYear})` : ''}`;
   const pvFactor =
     discountRate === 0 ? 30 : (1 - Math.pow(1 + discountRate, -30)) / discountRate;
   const imp = computeMitigatedImpacts({
@@ -222,10 +222,10 @@ export const AdaptationROI = ({
     roi > 200
       ? 'text-[#34B37E]'
       : roi > 50
-      ? 'text-[#4B9CD3]'
-      : roi > 0
-      ? 'text-[#E89B3C]'
-      : 'text-[#E05252]';
+        ? 'text-[#4B9CD3]'
+        : roi > 0
+          ? 'text-[#E89B3C]'
+          : 'text-[#E05252]';
 
   const partialCanopy = Math.max(1, Math.round(maxCanopyCap * 0.5));
   const partialAlbedo = Math.max(1, Math.round(maxRoofCap * 0.5));
@@ -264,11 +264,10 @@ export const AdaptationROI = ({
                 key={r}
                 type="button"
                 onClick={() => setDiscountRate(r)}
-                className={`px-2 py-0.5 rounded text-[11px] font-sans border transition-colors ${
-                  discountRate === r
-                    ? 'border-[#4B9CD3]/60 bg-[#4B9CD3]/15 text-[#F3F6FA]'
-                    : 'border-white/[0.08] bg-[#131922] text-[#9AA5B4] hover:text-white'
-                }`}
+                className={`px-2 py-0.5 rounded text-[11px] font-sans border transition-colors ${discountRate === r
+                  ? 'border-[#4B9CD3]/60 bg-[#4B9CD3]/15 text-[#F3F6FA]'
+                  : 'border-white/[0.08] bg-[#131922] text-[#9AA5B4] hover:text-white'
+                  }`}
               >
                 {r === 0 ? '0% nominal' : `${(r * 100).toFixed(0)}% PV`}
               </button>
@@ -286,11 +285,10 @@ export const AdaptationROI = ({
                   setCanopy(p.canopy);
                   setAlbedo(p.albedo);
                 }}
-                className={`px-3.5 py-2 min-h-[44px] rounded-lg text-left font-sans border transition-colors focus-visible:ring-2 focus-visible:ring-[#4B9CD3] focus-visible:ring-offset-2 focus-visible:ring-offset-[#0D1117] ${
-                  active
-                    ? 'border-[#34B37E]/50 bg-[#34B37E]/12 text-[#F3F6FA]'
-                    : 'border-white/[0.08] bg-[#131922] text-[#CBD5E1] hover:border-white/[0.20] hover:text-white'
-                }`}
+                className={`px-3.5 py-2 min-h-[44px] rounded-lg text-left font-sans border transition-colors focus-visible:ring-2 focus-visible:ring-[#4B9CD3] focus-visible:ring-offset-2 focus-visible:ring-offset-[#0D1117] ${active
+                  ? 'border-[#34B37E]/50 bg-[#34B37E]/12 text-[#F3F6FA]'
+                  : 'border-white/[0.08] bg-[#131922] text-[#CBD5E1] hover:border-white/[0.20] hover:text-white'
+                  }`}
                 style={{ touchAction: 'manipulation' }}
               >
                 <span className="block text-[12.5px] font-semibold leading-tight">{p.label}</span>
@@ -400,13 +398,12 @@ export const AdaptationROI = ({
               >
                 <span className="text-[12.5px] font-sans text-[#9AA5B4]">{item.label}</span>
                 <span
-                  className={`text-[14px] font-sans font-semibold tabular-nums shrink-0 ${
-                    'highlight' in item
-                      ? item.highlight
-                        ? 'text-[#4B9CD3]'
-                        : 'text-[#E05252]'
-                      : 'text-[#34B37E]'
-                  }`}
+                  className={`text-[14px] font-sans font-semibold tabular-nums shrink-0 ${'highlight' in item
+                    ? item.highlight
+                      ? 'text-[#4B9CD3]'
+                      : 'text-[#E05252]'
+                    : 'text-[#34B37E]'
+                    }`}
                 >
                   {item.val}
                 </span>
@@ -444,7 +441,7 @@ export const AdaptationROI = ({
       </div>
 
       <SourceLine source="C40 Cities (2021) · Levinson LBNL (2018) · Burke et al. (2018)" />
-      <EstimateDisclaimer text="Investment costs are order-of-magnitude estimates from published literature. Economic benefits use the active CMIP6 ensemble projections (12-model NEX-GDDP-CMIP6 v2.0 cube; 7-model HighResMIP fallback). For research scenario planning only — not investment advice." />
+      <EstimateDisclaimer text="Investment costs are order-of-magnitude estimates from published literature. Economic benefits use the active CMIP6 multi-model ensemble projections (12-model NEX-GDDP-CMIP6 v2.0 cube; 7-model HighResMIP fallback). For research scenario planning only — not investment advice." />
     </div>
   );
 };
@@ -476,13 +473,13 @@ export const MortalityDecomposition = ({
   const wbt = mitigatedWbt != null ? mitigatedWbt : (selectedProj.wbt_max_c ?? 28);
   const rawGdpPc =
     gdpUsd !== null &&
-    gdpUsd !== undefined &&
-    population !== null &&
-    population !== undefined &&
-    Number.isFinite(gdpUsd) &&
-    Number.isFinite(population) &&
-    population > 0 &&
-    gdpUsd > 0
+      gdpUsd !== undefined &&
+      population !== null &&
+      population !== undefined &&
+      Number.isFinite(gdpUsd) &&
+      Number.isFinite(population) &&
+      population > 0 &&
+      gdpUsd > 0
       ? gdpUsd / population
       : 6000.0;
   const gdpPerCapita = Number.isFinite(rawGdpPc) && rawGdpPc > 0 ? rawGdpPc : 6000.0;
@@ -644,11 +641,10 @@ export const MortalityDecomposition = ({
               key={t.id}
               type="button"
               onClick={() => setTab(t.id)}
-              className={`px-3 py-1.5 min-h-[34px] rounded-md text-[12px] font-sans font-medium transition-colors ${
-                tab === t.id
-                  ? 'bg-[#F3F6FA] text-[#07090D]'
-                  : 'text-[#9AA5B4] hover:text-[#F3F6FA]'
-              }`}
+              className={`px-3 py-1.5 min-h-[34px] rounded-md text-[12px] font-sans font-medium transition-colors ${tab === t.id
+                ? 'bg-[#F3F6FA] text-[#07090D]'
+                : 'text-[#9AA5B4] hover:text-[#F3F6FA]'
+                }`}
               style={{ touchAction: 'manipulation' }}
             >
               {t.label}
@@ -692,7 +688,7 @@ export const MortalityDecomposition = ({
               <div key={c.label} className="flex items-center gap-1.5">
                 <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: c.hexColor }} />
                 <span className="text-[11.5px] font-sans tabular-nums text-[#CBD5E1]">
-                  {c.label}: {fmt(c.deathPct, 0)}%
+                  {c.label}: {fmt(c.deathPct, 1)}%
                 </span>
               </div>
             ))}

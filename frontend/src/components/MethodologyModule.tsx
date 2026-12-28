@@ -208,6 +208,10 @@ export default function MethodologyModule() {
           albedo_pct: effAlbedo,
           attributable_deaths: proj.attributable_deaths,
           economic_decay_usd: proj.economic_decay_usd,
+          deaths_low: proj.deaths_low ?? null,
+          deaths_high: proj.deaths_high ?? null,
+          econ_loss_low: proj.econ_loss_low ?? null,
+          econ_loss_high: proj.econ_loss_high ?? null,
           wbt_c: proj.wbt_max_c ?? 0,
           loss_label: proj.loss_label,
           loss_scope: proj.loss_scope,
@@ -378,7 +382,7 @@ export default function MethodologyModule() {
           {/* 05 Urban Heat Island & H3 */}
           <SectionHead id="uhi-h3" num="05" title="Urban Heat Island &amp; H3 Spatial Grid" />
           <Prose>
-            Intra-city temperature heterogeneity is mapped across an adaptive <Cite>Uber H3</Cite> hexagonal lattice (dynamically scaled across r7/r8/r9 by city footprint) clipped directly to genuine OpenStreetMap (OSM) administrative boundaries (with land-mask protection for coastal and island municipalities). Each hexagon anchors to the city&apos;s projected <Cite>Peak TXx</Cite> and applies an urban heat island decay gradient following <Cite>Oke (1973)</Cite> for population-based UHI scaling and <Cite>Oke (1982)</Cite> for canyon geometry and energetic basis away from dense impervious cores.
+            Intra-city temperature heterogeneity is mapped across an adaptive <Cite>Uber H3</Cite> hexagonal lattice (dynamically scaled across r7/r8/r9 by city footprint) clipped directly to EC JRC GHS-UCDB R2024A urban footprints (with OpenStreetMap fallback and ESA WorldCover 10 m water masking). Each hexagon anchors to the city&apos;s projected <Cite>Peak TXx</Cite> and applies an urban heat island decay gradient following <Cite>Oke (1973, 1982)</Cite> away from dense impervious cores.
           </Prose>
           <Prose>
             Canopy and cool-roof sliders are dynamically constrained by local <Cite>WRI Aqueduct 4.0</Cite> water-stress signals and <Cite>GHS-UCDB R2024A</Cite> built-area and paintable-roof fractions (<Cite>C40 Cities 2021</Cite>; <Cite>Levinson LBNL 2018</Cite>). Simulated cooling is biome-adjusted, city-scale area-averaged cooling—not street-level shade or land-surface temperature (LST); the response is calibrated by <Cite>Köppen-Geiger climate classification</Cite> (<Cite>Bowler et al. 2010</Cite>; <Cite>Santamouris 2015</Cite>).

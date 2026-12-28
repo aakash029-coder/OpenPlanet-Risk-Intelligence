@@ -1365,6 +1365,24 @@ async def generate_dossier_pdf(
         float(base_proj.get("peak_txx_c") or base_proj.get("peak_tx5d_c") or 30.0),
         anchor_max_c=table1_peak_txx,
     )
+    raw_hex_temps = sorted(
+        float(t) - active_cool
+        for item in hex_grid
+        if isinstance((t := item.get("temp_c") if item.get("temp_c") is not None else item.get("temp")), (int, float))
+        and math.isfinite(float(t))
+    )
+    if raw_hex_temps:
+        _raw_lo, _raw_hi = raw_hex_temps[0], raw_hex_temps[-1]
+        _shift = float(table1_peak_txx) - _raw_hi
+        full_min_c, full_max_c = _raw_lo + _shift, float(table1_peak_txx)
+    else:
+        full_min_c, full_max_c = domain_min_c, domain_max_c
+    thermal_scale_label = (
+        f"5th–100th percentile display scale {domain_min_c:.1f}\u00a0°C – {domain_max_c:.1f}\u00a0°C "
+        f"(full cell range {full_min_c:.1f}\u00a0°C – {full_max_c:.1f}\u00a0°C)"
+        if abs(full_min_c - domain_min_c) >= 0.05
+        else f"{domain_min_c:.1f}\u00a0°C – {domain_max_c:.1f}\u00a0°C"
+    )
     if h3_resolution is None or h3_cell_count is None:
         inferred_res, inferred_count = _infer_hex_meta(hex_grid)
         h3_resolution = h3_resolution if h3_resolution is not None else inferred_res
@@ -1639,7 +1657,7 @@ async def generate_dossier_pdf(
         "share_url": resolved_share,
         "share_url_display": _format_share_url_html(resolved_share),
         # Pure academic inline SVGs (NO world locator!)
-        "thermal_domain_str": f"{domain_min_c:.1f}\u00a0°C – {domain_max_c:.1f}\u00a0°C",
+        "thermal_domain_str": thermal_scale_label,
         "thermal_legend_svg": render_thermal_colorbar_svg(domain_min_c, domain_max_c),
         "global_legend_svg": render_thermal_colorbar_svg(domain_min_c, domain_max_c),
         "historical_eras_svg": render_historical_eras_svg(eras) if eras else "",

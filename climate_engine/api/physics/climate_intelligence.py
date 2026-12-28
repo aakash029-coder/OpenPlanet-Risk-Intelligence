@@ -761,10 +761,21 @@ def resolve_ipcc_ar6_region(
     return "Oceanic & Island Reference (PAC / NAO)"
 
 
-def resolve_peak_heat_season(lat: float) -> str:
-    """Return hemisphere-aware warm/peak heatwave season label."""
+def resolve_peak_heat_season(
+    lat: float,
+    lng: Optional[float] = None,
+    koppen_code: Optional[str] = None,
+) -> str:
+    """Return hemisphere- and monsoon-aware peak dry/heatwave season label."""
     if lat <= -15.0:
         return "DJF (Dec–Feb Austral Summer)"
+    if (
+        lng is not None
+        and 6.0 <= lat <= 32.0
+        and 65.0 <= lng <= 95.0
+        and (not koppen_code or koppen_code.strip().upper()[:2] in ("BS", "BW", "AW", "AM", "CW"))
+    ):
+        return "MAM–Jun (Apr–Jun Pre-Monsoon Peak)"
     if lat < 15.0:
         return "Tropical Dry / Pre-Monsoon Peak (All-Year)"
     return "JJA (Jun–Aug Boreal Summer)"
@@ -833,7 +844,7 @@ def climate_intelligence_to_dict(
         },
     }
     if lat is not None:
-        out["peak_heat_season"] = resolve_peak_heat_season(lat)
+        out["peak_heat_season"] = resolve_peak_heat_season(lat, lng=lng, koppen_code=precise_code)
     if classification_source:
         out["classification_source"] = classification_source
     return out

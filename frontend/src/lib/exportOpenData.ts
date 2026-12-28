@@ -106,6 +106,8 @@ function closeRingIfNeeded(ring: number[][]): number[][] {
 
 const EXPORT_LICENSE_LABEL =
   'MIT (code) / Non-Commercial Research Only (upstream WHO GHO CC BY-NC-SA 3.0 IGO & Open-Meteo free tier; see DATA_LICENSE.md & /terms)';
+const EXPORT_LICENSE_LABEL_CUBE =
+  'MIT (code) / CC0-1.0 (NEX-GDDP-CMIP6 v2.0) / Non-Commercial Research Only (WHO GHO CC BY-NC-SA 3.0 IGO; Open-Meteo free tier fallback-only; see DATA_LICENSE.md & /terms)';
 
 function safeCsvNumber(value: unknown): string | number {
   if (typeof value === 'number') {
@@ -133,9 +135,10 @@ export function buildExportJson(payload: ExportOpenDataPayload): string {
   const climateAttrib = isCube
     ? `${nModels}-model NEX-GDDP-CMIP6 v2.0 (CC0-1.0)`
     : '7-model CMIP6 HighResMIP ensemble';
+  const licenseLabel = isCube ? EXPORT_LICENSE_LABEL_CUBE : EXPORT_LICENSE_LABEL;
   const doc = {
     schema: 'openplanet-climate-export/v1',
-    license: EXPORT_LICENSE_LABEL,
+    license: licenseLabel,
     license_notes: isCube
       ? 'OpenPlanet code: MIT. NEX-GDDP-CMIP6 v2.0: CC0-1.0. Copernicus ERA5. GHS-UCDB/WDI/Aqueduct/WorldCover: CC BY 4.0. WHO GHO: CC BY-NC-SA 3.0 IGO. Open-Meteo free tier is fallback-only (>25 km, >2050, or SSP1-2.6). OpenStreetMap-derived boundaries: ODbL 1.0.'
       : 'OpenPlanet code: MIT. Exported outputs contain upstream data restricted to non-commercial research use (WHO GHO CC BY-NC-SA 3.0 IGO, Open-Meteo free tier). OpenStreetMap-derived boundaries: ODbL 1.0. Commercial use requires direct upstream commercial licensing.',
@@ -229,6 +232,7 @@ export function buildExportCsv(payload: ExportOpenDataPayload): string {
   const nModels = payload.ensemble_size ?? (isCube ? 12 : 7);
   const climateCsvTag = isCube ? `${nModels}-model NEX-GDDP-CMIP6 v2.0 (CC0-1.0)` : '7-model CMIP6 HighResMIP';
   const spreadCsvTag = isCube ? `CMIP6 ${nModels}-model NEX-GDDP v2.0` : 'CMIP6 7-model';
+  const licenseLabel = isCube ? EXPORT_LICENSE_LABEL_CUBE : EXPORT_LICENSE_LABEL;
   const confTier = payload.confidence?.tier ?? 'MODERATE';
   const rows: string[] = [
     headers.join(','),
@@ -237,9 +241,9 @@ export function buildExportCsv(payload: ExportOpenDataPayload): string {
       ...baseCols,
       '',
       'export_metadata',
-      EXPORT_LICENSE_LABEL,
+      licenseLabel,
       'license',
-      `license=${EXPORT_LICENSE_LABEL}; crs=WGS84; confidence_tier=${confTier}; share_url=${buildShareDeepLink(payload)}; sources=Copernicus ERA5, ${climateCsvTag}, ESA WorldCover 10 m, WHO GHO, GHS-UCDB R2024A, Uber H3, OpenStreetMap ODbL`,
+      `license=${licenseLabel}; crs=WGS84; confidence_tier=${confTier}; share_url=${buildShareDeepLink(payload)}; sources=Copernicus ERA5, ${climateCsvTag}, ESA WorldCover 10 m, WHO GHO, GHS-UCDB R2024A, Uber H3, OpenStreetMap ODbL`,
     ]
       .map(escapeCsvCell)
       .join(','),
@@ -365,6 +369,12 @@ export function buildExportGeoJson(payload: ExportOpenDataPayload): string {
     );
   }
 
+  const isCube = String(payload.cmip6_source ?? '').startsWith('openplanet_cube_');
+  const nModels = payload.ensemble_size ?? (isCube ? 12 : 7);
+  const licenseLabel = isCube ? EXPORT_LICENSE_LABEL_CUBE : EXPORT_LICENSE_LABEL;
+  const geoAttribution = isCube
+    ? `OpenPlanet Risk Intelligence · Copernicus ERA5 · ${nModels}-model NEX-GDDP-CMIP6 v2.0 (CC0-1.0) · ESA WorldCover 10 m · WHO GHO (CC BY-NC-SA 3.0 IGO) · Open-Meteo free tier (fallback-only) · Uber H3 · OpenStreetMap ODbL`
+    : 'OpenPlanet Risk Intelligence · Copernicus ERA5 · CMIP6 WCRP · WHO GHO (CC BY-NC-SA 3.0 IGO) · Open-Meteo free tier (non-commercial) · Uber H3 · OpenStreetMap ODbL';
   return JSON.stringify(
     {
       type: 'FeatureCollection',
@@ -374,10 +384,10 @@ export function buildExportGeoJson(payload: ExportOpenDataPayload): string {
         export_slug: payload.export_slug,
       }),
       metadata: {
-        license: EXPORT_LICENSE_LABEL,
+        license: licenseLabel,
         crs: 'WGS84 (EPSG:4326)',
         confidence_tier: payload.confidence?.tier ?? 'MODERATE',
-        attribution: 'OpenPlanet Risk Intelligence · Copernicus ERA5 · CMIP6 WCRP · WHO GHO (CC BY-NC-SA 3.0 IGO) · Open-Meteo free tier (non-commercial) · Uber H3 · OpenStreetMap ODbL',
+        attribution: geoAttribution,
       },
       features,
     },

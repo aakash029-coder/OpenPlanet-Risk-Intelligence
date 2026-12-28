@@ -49,6 +49,10 @@ export interface ExcelExportData {
   albedo_pct:          number;
   attributable_deaths: number;
   economic_decay_usd:  number;
+  deaths_low?:         number | null;
+  deaths_high?:        number | null;
+  econ_loss_low?:      number | null;
+  econ_loss_high?:     number | null;
   wbt_c:               number;
   mitigated_deaths?:   number;
   mitigated_loss_usd?: number;
