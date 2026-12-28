@@ -52,9 +52,15 @@ test('unknown water stress never renders 1.5/5 in adaptation recommendation copy
     'Tree canopy is 24.5% (Aqueduct 4.0 water-stress coverage unavailable). Focus on preserving existing green cover.',
   );
 
-  // When water stress IS known, keep real score untouched
+  // When water stress IS known and >= 4.0, normalize "high" -> "extremely high" per WRI Aqueduct 4.0
   const real = 'Baseline water stress is high (4.2/5) with low surface albedo.';
-  assert.equal(formatAdaptationReason(real, 4.2, 'known'), real);
+  assert.equal(
+    formatAdaptationReason(real, 4.2, 'known'),
+    'Baseline water stress is extremely high (4.2/5) with low surface albedo.',
+  );
+  // Scores < 4.0 keep their real wording untouched
+  const mod = 'Baseline water stress is medium-high (2.5/5) with low surface albedo.';
+  assert.equal(formatAdaptationReason(mod, 2.5, 'known'), mod);
 });
 
 test('canopy cap badge and unknown water-stress helper text never contradict each other', () => {

@@ -38,28 +38,39 @@ export function SourcesSheet({ open, onClose, targetCity, onDownloadPdf }: Sourc
       ? `${primaryData.lat.toFixed(4)}, ${primaryData.lng.toFixed(4)}`
       : '—';
 
+  const elevSourceRaw = String(
+    (primaryData as { resolvedLocation?: { elevation_source?: string } } | null)?.resolvedLocation?.elevation_source ?? '',
+  ).toLowerCase();
+  const elevIsFallback = elevSourceRaw.includes('opentopodata') || elevSourceRaw.includes('srtm');
+  const elevLabel = elevIsFallback
+    ? 'SRTM30m (via OpenTopoData fallback)'
+    : elevSourceRaw.includes('open_meteo') || elevSourceRaw.includes('copernicus') || elevSourceRaw.includes('dem')
+      ? 'Copernicus DEM GLO-90 (via Open-Meteo)'
+      : 'Copernicus DEM GLO-90 (via Open-Meteo)';
+  const elevRes = elevIsFallback ? '30 m' : '90 m';
+
   const rows = [
     {
       layer: 'Baseline climate',
       source: baseIsFallback
         ? 'NASA POWER MERRA-2'
-        : 'ERA5 reanalysis (2011–2020; 1995–2024 decades)',
-      resolution: baseIsFallback ? '0.5° × 0.625°' : '0.25° (~28 km)',
+        : 'ERA5 reanalysis (2011–2020 baseline; 1995–2024 decades)',
+      resolution: baseIsFallback ? '0.5° × 0.625°' : '0.25° (~25–28 km)',
       mode: baseIsFallback ? 'Fallback' : isCube ? 'Offline cube' : 'Live API',
     },
     {
       layer: 'Projections',
       source: isCube
-        ? `NEX-GDDP-CMIP6 v2.0 (${nModels}/${ensTotal} models, native ${ssp})`
-        : `CMIP6 HighResMIP (${nModels}/${ensTotal} models)`,
-      resolution: '0.25° (~25 km)',
+        ? `NEX-GDDP-CMIP6 v2.0 (${nModels}/${ensTotal} models, native ${ssp}; 9-yr windows)`
+        : `CMIP6 HighResMIP (${nModels}/${ensTotal} models; live fallback)`,
+      resolution: '0.25° (~25–28 km)',
       mode: isCube ? 'Offline cube' : 'Fallback',
     },
     {
       layer: 'Elevation',
-      source: 'Copernicus DEM GLO-90 (OpenTopoData SRTM fallback)',
-      resolution: '90 m / 30 m',
-      mode: 'Cached DEM',
+      source: elevLabel,
+      resolution: elevRes,
+      mode: elevIsFallback ? 'Fallback' : 'Cached DEM',
     },
     {
       layer: 'Land cover / LST',
@@ -154,13 +165,16 @@ export function SourcesSheet({ open, onClose, targetCity, onDownloadPdf }: Sourc
 
         <div className="px-5 py-3.5 border-t border-[#272c35] text-[12px] text-[#9AA5B4] leading-relaxed">
           <span className="font-semibold text-[#CBD5E1]">Not covered in this assessment:</span>{' '}
-          Coastal storm surge, riverine and pluvial flooding, indoor cooling and AC adoption dynamics,
-          insurance losses and capex ROI, and climate forcing finer than 25 km.
+          Coastal storm surge, flood-depth inundation modelling (Rx1day shown as rainfall context only),
+          indoor cooling and AC adoption dynamics, insured physical asset losses and bankable capex
+          underwriting (Table 11 is illustrative only), and climate forcing finer than ~25 km.
         </div>
 
         <div className="mt-auto px-5 py-3.5 border-t border-[#272c35] bg-[#090D12] flex items-center justify-between gap-3">
           <span className="font-mono tabular-nums text-[10.5px] text-[#64748B]">
-            Cube v2.0 (11,117 cities) · Windows: 2026–2034 / 2036–2044 / 2046–2054
+            {isCube
+              ? 'NEX-GDDP-CMIP6 v2.0 (CC0-1.0 · 11,117 cities) · 9-year windows: 2026–2034, 2036–2044, 2046–2054'
+              : 'CMIP6 HighResMIP live fallback (Open-Meteo NC tier)'}
           </span>
           {onDownloadPdf && (
             <button

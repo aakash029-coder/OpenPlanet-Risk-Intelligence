@@ -56,7 +56,7 @@ export default function SiteFooter() {
           </Link>
 
           <p className="font-sans text-[13px] leading-relaxed text-[#9AA5B4] max-w-[300px]">
-            OpenPlanet v2.4 — heat risk across 11,117 GHS-UCDB R2024A urban footprints. ERA5 (2011–2020) + 7-model CMIP6 HighResMIP, WorldCover 10 m, optional Landsat 8/9 LST, and 12-page auditable PDF dossiers.
+            OpenPlanet v2.4 — heat risk across 11,117 GHS-UCDB R2024A urban footprints. ERA5 (2011–2020) + 12-model NEX-GDDP-CMIP6 v2.0 (7-model HighResMIP fallback), WorldCover 10 m, optional Landsat 8/9 LST, and 12-page auditable PDF dossiers.
           </p>
 
           <div className="flex items-center gap-2.5 pt-1">
@@ -151,7 +151,7 @@ export default function SiteFooter() {
       {/* Bottom attribution line */}
       <div className="w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-5 border-t border-white/[0.08] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 sm:gap-3">
         <p className="font-sans text-[12px] text-[#8490A1]">
-          MIT / CC-BY-4.0 (non-commercial / research tier) · Open-Meteo free API (non-commercial) · WHO GHO CC BY-NC-SA 3.0 IGO · © OpenStreetMap contributors (ODbL 1.0) · Copernicus ERA5 · 7-model CMIP6 HighResMIP ensemble
+          MIT (code) · CC0-1.0 (NEX-GDDP-CMIP6 v2.0) · Copernicus ERA5 · CC-BY-4.0 (GHS-UCDB/WDI/Aqueduct/WorldCover) · Open-Meteo NC tier fallback-only · © OpenStreetMap contributors (ODbL 1.0)
         </p>
         <p className="font-sans tabular-nums text-[11px] text-[#8490A1] shrink-0">
           Gasparrini 2017 · Burke 2018 · Stull 2011

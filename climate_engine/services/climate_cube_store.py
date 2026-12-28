@@ -501,7 +501,7 @@ def evaluate_txx_crossover(
             else ""
         )
         body = (
-            f"Wide inter-model spread ({year}, 9-year averaging window): median single-day Peak TXx "
+            f"For {year} (9-year averaging window), median single-day Peak TXx "
             f"under SSP5-8.5 ({t5:.2f} °C; P10 {float(p10_5):.2f} / P90 {p90_5:.2f}{m5_str}) sits "
             f"{abs(txx_diff):.2f} °C below SSP2-4.5 ({t2:.2f} °C; P10 {float(p10_2):.2f} / "
             f"P90 {p90_2:.2f}{m2_str}). Ensemble intervals overlap across both pathways, while "

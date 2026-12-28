@@ -319,6 +319,13 @@ class UcdbStore:
                         raw_mit_reason,
                         flags=re.IGNORECASE,
                     ).replace("(1.5/5)", "").replace("1.5/5", "unavailable").strip()
+                elif water_stress is not None and water_stress >= 4.0 and raw_mit_reason:
+                    raw_mit_reason = re.sub(
+                        r"\b(water stress is)\s+high\s*(\()",
+                        r"\1 extremely high \2",
+                        raw_mit_reason,
+                        flags=re.IGNORECASE,
+                    )
 
                 rows.append({
                     "ucdb_id": int(cols["ucdb_id"][i]),

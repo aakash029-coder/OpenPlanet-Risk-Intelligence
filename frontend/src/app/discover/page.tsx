@@ -67,7 +67,7 @@ export default function DiscoverPage() {
               Global City Explorer
             </h1>
             <p className="font-sans text-[14.5px] leading-relaxed text-[#9AA5B4] mt-2">
-              Browse 11,117 offline EC JRC GHS-UCDB R2024A urban footprints across climate zones and hemispheres. Launch live ERA5 (2011–2020) and 7-model CMIP6 HighResMIP projections, adaptive H3 grids (r7–r9), optional NASA/USGS Landsat 8 &amp; 9 (100 m LST), and 12-page auditable PDF dossiers in one click.
+              Browse 11,117 offline EC JRC GHS-UCDB R2024A urban footprints across climate zones and hemispheres. Launch ERA5 (2011–2020) and 12-model NEX-GDDP-CMIP6 v2.0 projections (7-model HighResMIP fallback), adaptive H3 grids (r7–r9), optional NASA/USGS Landsat 8 &amp; 9 (100 m LST), and 12-page auditable PDF dossiers in one click.
             </p>
           </div>
 

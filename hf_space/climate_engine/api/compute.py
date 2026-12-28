@@ -306,7 +306,9 @@ async def compute_city_projection(
             f"{ssp} ({ssp_code}); missing year(s): {missing_yrs}."
         )
 
-    # Clamp monotonically on raw CMIP6 outputs, then apply cooling to inputs
+    # Clamp monotonically across years for live fallback HighResMIP runs only;
+    # native offline cube projections preserve unskewed ensemble medians so
+    # API, UI, Tables 3–4, Figure 3, and .provenance-box share one source of truth.
     _prev_tx5d_raw = tx5d_baseline
     _prev_txx_raw = txx_baseline
     _prev_hw_raw = baseline["hw_days_baseline"]
@@ -315,15 +317,22 @@ async def compute_city_projection(
         if yr not in projections:
             continue
         proj = projections[yr]
+        is_cube_yr = str(proj.get("source", "")).startswith("openplanet_cube_")
         raw_tx5d = proj.get("tx5d_raw_c", proj["tx5d_c"] + total_cooling)
         raw_txx = proj.get("txx_raw_c", proj.get("txx_c", raw_tx5d) + total_cooling)
         raw_hw = proj.get("hw_days_raw", proj["hw_days"] + total_cooling * 3.5)
         raw_mean = proj.get("mean_temp_raw_c", proj["mean_temp_c"] + total_cooling)
 
-        mono_tx5d_raw = max(raw_tx5d, _prev_tx5d_raw)
-        mono_txx_raw = max(raw_txx, _prev_txx_raw, mono_tx5d_raw)
-        mono_hw_raw = max(raw_hw, _prev_hw_raw)
-        mono_mean_raw = max(raw_mean, _prev_mean_raw)
+        if is_cube_yr:
+            mono_tx5d_raw = raw_tx5d
+            mono_txx_raw = max(raw_txx, mono_tx5d_raw)
+            mono_hw_raw = raw_hw
+            mono_mean_raw = raw_mean
+        else:
+            mono_tx5d_raw = max(raw_tx5d, _prev_tx5d_raw)
+            mono_txx_raw = max(raw_txx, _prev_txx_raw, mono_tx5d_raw)
+            mono_hw_raw = max(raw_hw, _prev_hw_raw)
+            mono_mean_raw = max(raw_mean, _prev_mean_raw)
 
         proj["tx5d_raw_c"] = round(mono_tx5d_raw, 2)
         proj["txx_raw_c"] = round(mono_txx_raw, 2)
@@ -333,10 +342,11 @@ async def compute_city_projection(
         proj["txx_c"] = round(mono_txx_raw - total_cooling, 2)
         proj["mean_temp_c"] = round(mono_mean_raw - total_cooling, 2)
         proj["hw_days"] = round(max(0.0, mono_hw_raw - total_cooling * 3.5), 1)
-        _prev_tx5d_raw = mono_tx5d_raw
-        _prev_txx_raw = mono_txx_raw
-        _prev_hw_raw = mono_hw_raw
-        _prev_mean_raw = mono_mean_raw
+        if not is_cube_yr:
+            _prev_tx5d_raw = mono_tx5d_raw
+            _prev_txx_raw = mono_txx_raw
+            _prev_hw_raw = mono_hw_raw
+            _prev_mean_raw = mono_mean_raw
 
     # ── 5. Wet-bulb profiles & per-year canonical projection records ─────────
     wb_results = await asyncio.gather(
@@ -351,10 +361,12 @@ async def compute_city_projection(
             continue
         wb_copy = dict(wb_res)
         raw_wb_val = float(wb_copy["projected_wb_c"])
-        if _prev_wbt_raw is not None:
+        wb_is_cube = str(wb_copy.get("source", "")).startswith("openplanet_cube_")
+        if not wb_is_cube and _prev_wbt_raw is not None:
             raw_wb_val = max(raw_wb_val, _prev_wbt_raw)
         wb_copy["projected_wb_c"] = round(raw_wb_val, 2)
-        _prev_wbt_raw = wb_copy["projected_wb_c"]
+        if not wb_is_cube:
+            _prev_wbt_raw = wb_copy["projected_wb_c"]
         wb_profiles[yr] = wb_copy
 
     built_up_pct = urban_prof.get("built_pct")
@@ -394,9 +406,11 @@ async def compute_city_projection(
                 if total_cooling > 0
                 else min(wbt_raw_yr, txx_yr)
             )
-            if _prev_wbt_eff is not None:
+            wb_yr_is_cube = str((wb_yr or {}).get("source", "")).startswith("openplanet_cube_")
+            if not wb_yr_is_cube and _prev_wbt_eff is not None:
                 wbt_eff_yr = max(wbt_eff_yr, _prev_wbt_eff)
-            _prev_wbt_eff = round(wbt_eff_yr, 2)
+            if not wb_yr_is_cube:
+                _prev_wbt_eff = round(wbt_eff_yr, 2)
 
         zone_yr: ZoneClassification = detect_climate_archetype(
             mean_temp=mean_yr,

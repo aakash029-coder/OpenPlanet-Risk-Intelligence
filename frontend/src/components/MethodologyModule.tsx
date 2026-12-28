@@ -268,7 +268,7 @@ export default function MethodologyModule() {
             Historical temperature baselines are derived from the Copernicus ERA5 reanalysis published by ECMWF (<Cite>Hersbach et al. 2020</Cite>), accessed via the Open-Meteo Historical Weather API. Baseline climatology, P95 heatwave exceedance thresholds, and annual means anchor to the <Cite>2011–2020</Cite> ERA5 window (matching the CMIP6 delta baseline), while the Historical Climate Record display cards separately summarize three observed decades (<Cite>1995–2024</Cite>).
           </Prose>
           <Prose>
-            Future climate forcing for SSP2-4.5 (moderate) and SSP5-8.5 (high emissions) is derived from the full 7-model CMIP6 HighResMIP ensemble (<Cite>CMCC-CM2-VHR4</Cite>, <Cite>FGOALS-f3-H</Cite>, <Cite>HiRAM-SIT-HR</Cite>, <Cite>MRI-AGCM3-2-S</Cite>, <Cite>EC-Earth3P-HR</Cite>, <Cite>MPI-ESM1-2-XR</Cite>, and <Cite>NICAM16-8S</Cite>; ≥5/7 active quorum). Because HighResMIP runs near SSP5-8.5 forcing, OpenPlanet computes deltas relative to 2011–2020 and scales SSP2-4.5 by the global warming ratio (<Eq math="\Delta T_{\text{SSP}} / \Delta T_{\text{SSP5-8.5}}" />). Headline outputs report the <Cite>ensemble median (P50)</Cite> with true inter-model <Cite>P10–P90</Cite> spread.
+            Primary forward projections for all 11,117 urban centres use the offline 12-model <Cite>NASA NEX-GDDP-CMIP6 v2.0</Cite> daily downscaled ensemble (0.25° / ~25–28 km, BCSD, native SSP2-4.5 and SSP5-8.5; 2011–2020 baseline formed from 2011–2014 historical + 2015–2020 SSP; 9-year windows 2026–2034, 2036–2044, 2046–2054). Live fallback pathway only (out-of-cube &gt;25 km, year &gt;2050, or SSP1-2.6) uses the 7-model CMIP6 HighResMIP ensemble via Open-Meteo (<Cite>CMCC-CM2-VHR4</Cite>, <Cite>FGOALS-f3-H</Cite>, <Cite>HiRAM-SIT-HR</Cite>, <Cite>MRI-AGCM3-2-S</Cite>, <Cite>EC-Earth3P-HR</Cite>, <Cite>MPI-ESM1-2-XR</Cite>, and <Cite>NICAM16-8S</Cite>; ≥5/7 quorum), pattern-scaled relative to 2011–2020 by <Eq math="\Delta T_{\text{SSP}} / \Delta T_{\text{SSP5-8.5}}" />. Headline outputs report the <Cite>ensemble median (P50)</Cite> with true inter-model <Cite>P10–P90</Cite> spread.
           </Prose>
           <Prose>
             Urban footprints, morphology, built-area fractions, and population use the <Cite>EC JRC GHS-UCDB R2024A</Cite> dataset (11,117 urban centres). Baseline water stress and flood exposure are sourced from <Cite>WRI Aqueduct 4.0</Cite>.
@@ -278,10 +278,10 @@ export default function MethodologyModule() {
           </Prose>
           <div className="bg-[#0D1117] border border-white/[0.08] rounded-xl p-4 sm:p-5 mt-5">
             <p className="font-sans text-[13px] font-semibold text-[#F3F6FA] mb-1.5">
-              7-Model HighResMIP Ensemble Scope &amp; Architecture
+              12-Model NEX-GDDP-CMIP6 v2.0 Cube &amp; HighResMIP Fallback Architecture
             </p>
             <p className="font-sans text-[13.5px] leading-relaxed text-[#9AA5B4]">
-              OpenPlanet runs the full 7-model CMIP6 HighResMIP ensemble (≥5/7 quorum; P50 median &amp; P10–P90 spread) bias-corrected against ERA5 reanalysis grids. All elevation metadata and coarse coastal grid biases are normalized prior to downstream health and economic computation.
+              OpenPlanet serves native SSP2-4.5 and SSP5-8.5 deltas from the offline 12-model NASA NEX-GDDP-CMIP6 v2.0 cube (0.25° / ~25–28 km, CC0-1.0) across all 11,117 GHS-UCDB cities, falling back to the live 7-model CMIP6 HighResMIP ensemble (≥5/7 quorum) only for out-of-cube coordinates (&gt;25 km), year &gt;2050, or SSP1-2.6. Elevation metadata and coarse coastal grid biases are normalized prior to downstream health and economic computation.
             </p>
           </div>
 
@@ -310,12 +310,12 @@ export default function MethodologyModule() {
           <div className="my-4 bg-[#0D1117] border border-white/[0.08] rounded-xl px-4 py-2">
             <Def sym="P" desc="Metropolitan urban agglomeration population (EC JRC GHS-UCDB R2024A)" />
             <Def sym="r" desc="Baseline crude death rate per 1,000 inhabitants (World Bank / UN WPP 2022)" />
-            <Def sym="h" desc="Projected annual days exceeding historical P95 (7-model CMIP6 HighResMIP ensemble)" />
+            <Def sym="h" desc="Projected annual days exceeding historical P95 (12-model NEX-GDDP-CMIP6 v2.0 cube; 7-model HighResMIP fallback)" />
             <Def sym="AF" desc="Saturating heat attributable fraction (Gasparrini 2017)" />
             <Def sym="V" desc="Geometric mean of AC/wealth, age structure, and baseline health exposure (physicians/1k) × climate-regime acclimatization × HDI composite capacity modifier (clamp(1.25 − 0.45·HDI, 0.80, 1.25); OSM hospital counts are excluded). TODO(science): potential collinearity between physicians/1k and HDI life expectancy inside the HDI composite capacity modifier." />
           </div>
           <Prose>
-            Uncertainty: headline bands propagate true <Cite>7-model CMIP6 HighResMIP P10–P90</Cite> inter-model climate forcing through the same mortality equation; structural epidemiological parameter uncertainty remains distinct. The seasonal exposure slope captures multi-week heatwaves (12–44 days) within ±30%; see §06 for acute-event benchmark caveats.
+            Uncertainty: headline bands propagate true <Cite>CMIP6 P10–P90</Cite> inter-model climate forcing (12-model NEX-GDDP-CMIP6 v2.0 cube; 7-model HighResMIP fallback) through the same mortality equation; structural epidemiological parameter uncertainty remains distinct. The seasonal exposure slope captures multi-week heatwaves (12–44 days) within ±30%; see §06 for acute-event benchmark caveats.
           </Prose>
 
           {/* 03 Economic Loss Model */}
@@ -329,7 +329,7 @@ export default function MethodologyModule() {
             <Def sym="\hat\beta_1,\;\hat\beta_2" desc="Panel regression temperature-productivity coefficients (Burke et al. 2018)" />
           </div>
           <Prose>
-            Income-linked air-conditioning shielding is applied explicitly to urban exposure (note that Burke&apos;s empirical regression already embeds historical average adaptation, so AC shielding represents marginal urban protection above the global panel baseline). Urban GDP is derived from GHS-UCDB R2024A Kummu 2020 PPP scaled to latest World Bank WDI nominal USD ÷ <code className="text-[12.5px]">pop_2025</code>. Reported low–high ranges reflect propagated <Cite>7-model CMIP6 HighResMIP P10–P90</Cite> climate forcing; structural economic parameter uncertainty remains distinct. High-altitude cold hubs receive a bounded P95 heatwave disruption floor.
+            Income-linked air-conditioning shielding is applied explicitly to urban exposure (note that Burke&apos;s empirical regression already embeds historical average adaptation, so AC shielding represents marginal urban protection above the global panel baseline). Urban GDP is derived from GHS-UCDB R2024A Kummu 2020 PPP scaled to latest World Bank WDI nominal USD ÷ <code className="text-[12.5px]">pop_2025</code>. Reported low–high ranges reflect propagated <Cite>CMIP6 P10–P90</Cite> climate forcing (12-model NEX-GDDP-CMIP6 v2.0 cube; 7-model HighResMIP fallback); structural economic parameter uncertainty remains distinct. High-altitude cold hubs receive a bounded P95 heatwave disruption floor.
           </Prose>
 
           {/* Model Parameters & Assumptions Table */}
@@ -366,7 +366,7 @@ export default function MethodologyModule() {
           {/* 04 Wet-Bulb Thermodynamics */}
           <SectionHead id="wetbulb" num="04" title="Wet-Bulb Thermodynamics" />
           <Prose>
-            Primary wet-bulb projections derive from co-occurring ERA5 daily-max wet-bulb (P95) plus the 7-model CMIP6 ensemble warming delta (ΔWBT). When co-occurring profiles are unavailable, OpenPlanet falls back to the empirical formulation of <Cite>Stull (2011, Journal of Applied Meteorology and Climatology)</Cite> using warm-season P95 daily mean relative humidity (<Cite>relative_humidity_2m_mean</Cite>):
+            Primary wet-bulb projections derive from co-occurring ERA5 daily-max wet-bulb (P95) plus the active CMIP6 ensemble warming delta (ΔWBT; 12-model NEX-GDDP-CMIP6 v2.0 cube or 7-model HighResMIP fallback). When co-occurring profiles are unavailable, OpenPlanet falls back to the empirical formulation of <Cite>Stull (2011, Journal of Applied Meteorology and Climatology)</Cite> using warm-season P95 daily mean relative humidity (<Cite>relative_humidity_2m_mean</Cite>):
           </Prose>
           <Eq display math="T_{WB} = T\arctan\!\bigl[0.151977\,(RH + 8.313659)^{1/2}\bigr] + \arctan(T + RH) - \arctan(RH - 1.676331) + 0.00391838\,RH^{\,3/2}\arctan(0.023101\,RH) - 4.686035" />
           <div className="my-4 bg-[#0D1117] border border-white/[0.08] rounded-xl px-4 py-2">

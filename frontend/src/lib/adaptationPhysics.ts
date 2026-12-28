@@ -39,7 +39,8 @@ export function computeAdaptationCooling(params: {
   const { canopyMultiplier, albedoMultiplier } = getAdaptationMultipliers(lat, koppen);
   const canopyCool = (canopy / 100) * canopyMax * canopyMultiplier;
   const albedoCool = (albedo / 100) * albedoMax * albedoMultiplier;
-  const totalCooling = Math.min(3.5, canopyCool + albedoCool);
+  // Match Python climate_intelligence.py: round(min(3.5, canopy_delta + albedo_delta), 3)
+  const totalCooling = Math.round(Math.min(3.5, canopyCool + albedoCool) * 1000) / 1000;
   return { canopyCool, albedoCool, totalCooling };
 }
 
@@ -182,7 +183,8 @@ export function computeBiomeWbtCooling(params: {
   const effBase = baseWbtEff * dampener;
   const canopyWbtEff = effBase * (isHumid ? 0.75 : 0.90);
   const albedoWbtEff = Math.min(1.0, effBase * 1.05);
-  const wbtCooling = canopyCool * canopyWbtEff + albedoCool * albedoWbtEff;
+  // Match Python climate_intelligence.py: round(..., 3)
+  const wbtCooling = Math.round((canopyCool * canopyWbtEff + albedoCool * albedoWbtEff) * 1000) / 1000;
   return { wbtCooling, wbtEff: wbtCooling / totalCooling };
 }
 

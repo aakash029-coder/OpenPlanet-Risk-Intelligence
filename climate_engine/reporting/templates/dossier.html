@@ -4,13 +4,7 @@
 <head>
   <meta charset="UTF-8" />
   <title>OpenPlanet Urban Climate Risk Assessment — {{ short_city }}, {{ country_name }}</title>
-  {% if css_content %}<style>
-    {
-        {
-        css_content | safe
-      }
-    }
-  </style>{% endif %}
+  {% if css_content %}<style>{{ css_content | safe }}</style>{% endif %}
 </head>
 
 <body>
@@ -52,9 +46,7 @@
             engine_version }}</span></div>
       </div>
       <div>
-        <strong>Dataset Baseline:</strong> EC JRC GHS-UCDB R2024A &middot; Copernicus ERA5 (2011–2020) &middot; CMIP6
-        HighResMIP (7 GCMs, {{ confidence.n_models }}/{{ confidence.ensemble_total }} active) &middot; World Bank WDI
-        &middot; WRI Aqueduct 4.0.<br />
+        <strong>Dataset Baseline:</strong> EC JRC GHS-UCDB R2024A &middot; Copernicus ERA5 (2011–2020 analytical delta baseline; 1995–2024 observed decades) &middot; {% if is_cube %}NASA NEX-GDDP-CMIP6 v2.0 ({{ confidence.n_models }}/{{ confidence.ensemble_total }} active, native SSP2-4.5 / SSP5-8.5){% else %}CMIP6 HighResMIP (7 GCMs, {{ confidence.n_models }}/{{ confidence.ensemble_total }} active; live fallback){% endif %} &middot; World Bank WDI &middot; WRI Aqueduct 4.0.<br />
         <em>Screening-proxy notice:</em> Outputs are macro-scale directional estimates for urban research and planning.
         They do not constitute certified weather forecasts, engineering specifications, actuarial ratings, or medical
         advice.
@@ -71,8 +63,8 @@
 
   <p class="table-caption">
     <strong>Table 1.</strong> Headline climate-risk indicators for {{ short_city }}, {{ country_name }} ({{ ssp }}, {{
-    year }}). Low–high ranges reflect true CMIP6 HighResMIP inter-model ensemble spread (P10–P90, {{ confidence.n_models
-    }}/{{ confidence.ensemble_total }} active GCMs) propagated through mortality and economic equations; structural
+    year }}). Low–high ranges reflect true {{ ensemble_family }} inter-model ensemble spread (P10–P90, {{ confidence.n_models
+    }}/{{ confidence.ensemble_total }} active GCMs{% if is_cube %}, offline cube{% else %}, live fallback{% endif %}) propagated through mortality and economic equations; structural
     parameter uncertainty remains separate.
   </p>
   <table class="booktabs avoid-break">
@@ -123,11 +115,11 @@
         <td>Exploratory deaths/yr</td>
       </tr>
       <tr>
-        <td>Direct labor &amp; macro economic loss</td>
+        <td>Direct labor &amp; acute/macro economic loss</td>
         <td class="num">{{ base.loss_short }}</td>
         {% if is_adapted %}<td class="num">{{ active.loss_short }}</td>{% endif %}
         <td class="num">{{ spread_table.loss }}</td>
-        <td>USD/yr (P10–P90 climate)</td>
+        <td>USD/yr (incl. reduced-form infra stress)</td>
       </tr>
     </tbody>
   </table>
@@ -187,7 +179,7 @@
       <tr>
         <td>Elevation</td>
         <td>{{ elevation_label }}</td>
-        <td>Open-Meteo DEM</td>
+        <td>{{ dem_provider_label }}</td>
         <td>City-Specific</td>
       </tr>
       <tr>
@@ -304,8 +296,8 @@
       {% endif %}
       <tr>
         <td>Forward Heat Projections</td>
-        <td><span class="nowrap">{{ confidence.n_models }}/{{ confidence.ensemble_total }} HighResMIP</span></td>
-        <td>CMIP6 7-model ensemble (P50 / P10–P90)</td>
+        <td><span class="nowrap">{{ confidence.n_models }}/{{ confidence.ensemble_total }} {% if is_cube %}NEX-GDDP v2.0{% else %}HighResMIP{% endif %}</span></td>
+        <td>{% if is_cube %}NASA NEX-GDDP-CMIP6 v2.0 (native {{ ssp }}, P50 / P10–P90){% else %}CMIP6 7-model HighResMIP fallback (P50 / P10–P90){% endif %}</td>
         <td>Modelled</td>
       </tr>
     </tbody>
@@ -338,9 +330,25 @@
   {% endif %}
 
   <h1 class="sec">4. Future Climate Projections (2030–2050)</h1>
+  {% if is_cube %}
   <p class="prose">
-    Forward projections employ the 7-model CMIP6 HighResMIP multi-model ensemble (CMCC-CM2-VHR4, FGOALS-f3-H,
-    HiRAM-SIT-HR, MRI-AGCM3-2-S, EC-Earth3P-HR, MPI-ESM1-2-XR, NICAM16-8S; {{ confidence.n_models }}/{{
+    Forward projections use the offline 12-model <strong>NASA NEX-GDDP-CMIP6 v2.0</strong> daily downscaled ensemble
+    (0.25° / ~25–28 km, BCSD, native SSP2-4.5 and SSP5-8.5; {{ confidence.n_models }}/{{ confidence.ensemble_total }}
+    active models). Ensemble baselines span 2011–2020 (2011–2014 historical + 2015–2020 SSP), with 9-year averaging
+    windows centred on 2030 (2026–2034), 2040 (2036–2044), and 2050 (2046–2054). Headline trajectories report the
+    unclamped native ensemble median (P50), with shaded P10–P90 inter-model spread. No pattern scaling is applied on
+    cube-backed runs.
+  </p>
+  <p class="note">
+    <em>Fallback pathway only (out-of-cube &gt;25 km, year &gt;2050, or SSP1-2.6):</em> live Open-Meteo 7-model CMIP6
+    HighResMIP deltas are pattern-scaled relative to 2011–2020 via Δ<i>T</i><sub class="rm">SSP</sub>(<i>y</i>) =
+    Δ<i>T</i><sub class="rm">HighResMIP</sub>(<i>y</i>) · (Δ<i>T</i><sub class="rm">global,SSP</sub> / Δ<i>T</i><sub
+      class="rm">global,SSP5-8.5</sub>).
+  </p>
+  {% else %}
+  <p class="prose">
+    Forward projections employ the live fallback 7-model CMIP6 HighResMIP multi-model ensemble (CMCC-CM2-VHR4,
+    FGOALS-f3-H, HiRAM-SIT-HR, MRI-AGCM3-2-S, EC-Earth3P-HR, MPI-ESM1-2-XR, NICAM16-8S; {{ confidence.n_models }}/{{
     confidence.ensemble_total }} active). Headline trajectories report the ensemble median (P50), with shaded P10–P90
     inter-model spread. Because HighResMIP runs near SSP5-8.5 forcing, SSP2-4.5 deltas are pattern-scaled relative to
     2011–2020:
@@ -351,6 +359,7 @@
         class="rm">global,SSP5-8.5</sub>)</div>
     <div class="eq-num">(1)</div>
   </div>
+  {% endif %}
 
   <div class="figure">
     {{ dual_ssp_svg | safe }}
@@ -423,11 +432,9 @@
       {% endfor %}
     </tbody>
   </table>
-  {% if txx_crossover_note %}
   <p class="note">
-    {% if txx_crossover_note.tier == 'wide_spread' %}Wide inter-model TXx spread at {{ year }}{% else %}Minor mid-century TXx overlap at {{ year }}{% endif %}: see <em>Model basis and data provenance</em> below.
+    {% if txx_crossover_note %}{% if txx_crossover_note.tier == 'wide_spread' %}Wide inter-model TXx spread at {{ year }}{% else %}Minor mid-century TXx overlap at {{ year }}{% endif %}: see <em>Model basis and data provenance</em> below. {% endif %}Single-day TXx medians can overlap at 2030 and 2050 across 9-year averaging windows before forcing pathways diverge; read alongside annual mean, Tx5d, and P10–P90 bounds.
   </p>
-  {% endif %}
   {% endif %}
 
   <h1 class="sec">5. Spatial Heat-Risk Surface</h1>
@@ -626,8 +633,9 @@
     {{ economic_channels_svg | safe }}
     <p class="caption">
       <strong>Figure 7.</strong> Direct economic loss channel decomposition for {{ short_city }} ({{ year }}, {{ ssp }},
-      unmitigated baseline). Insured infrastructure damage, supply-chain cascades, mortality valuation (VSL), and public
-      healthcare expenditures are excluded.
+      unmitigated baseline). <i>L</i><sub>acute</sub> includes the reduced-form heat/grid/infrastructure-stress shock
+      proxy alongside shaded-WBGT labor losses; insured physical asset damage, supply-chain cascades, mortality
+      valuation (VSL), and public healthcare expenditures are excluded.
     </p>
   </div>
 
@@ -664,24 +672,24 @@
     <thead>
       <tr>
         <th style="width:27%;">Scenario</th>
-        <th class="num" style="width:10%;">Δ<i>T</i> Dry</th>
-        <th class="num" style="width:11%;">Peak TXx</th>
-        <th class="num" style="width:10%;">WBT</th>
-        <th class="num" style="width:8%;">HW d</th>
-        <th class="num" style="width:16%;">Deaths (Δ%)</th>
-        <th class="num" style="width:18%;">Direct Loss (Δ%)</th>
+        <th class="num nw" style="width:10%;">Δ<i>T</i> Dry</th>
+        <th class="num nw" style="width:10%;">Peak TXx</th>
+        <th class="num nw" style="width:9%;">WBT</th>
+        <th class="num nw" style="width:7%;">HW d</th>
+        <th class="num nw" style="width:18%;">Deaths (Δ%)</th>
+        <th class="num nw" style="width:19%;">Direct Loss (Δ%)</th>
       </tr>
     </thead>
     <tbody>
       {% for sc in scenarios %}
       <tr {% if sc.is_active %}class="active-row" {% endif %}>
         <td>{{ sc.label }}</td>
-        <td class="num">{{ sc.cooling_display }}</td>
-        <td class="num">{{ sc.peak_txx }}</td>
-        <td class="num">{{ sc.wbt }}</td>
-        <td class="num">{{ sc.hw_days }}</td>
-        <td class="num">{{ sc.deaths_str }}</td>
-        <td class="num">{{ sc.loss_str }}</td>
+        <td class="num nw">{{ sc.cooling_display }}</td>
+        <td class="num nw">{{ sc.peak_txx }}</td>
+        <td class="num nw">{{ sc.wbt }}</td>
+        <td class="num nw">{{ sc.hw_days }}</td>
+        <td class="num nw">{{ sc.deaths_str }}</td>
+        <td class="num nw">{{ sc.loss_str }}</td>
       </tr>
       {% endfor %}
     </tbody>
@@ -700,30 +708,32 @@
     <p class="note" style="margin:0 0 3pt 0;">
       <em>Illustrative scenario only (not an established investment return).</em> Figures apply PPP-adjusted unit Capex
       ({{ ppp_ratio_str }}, {{ ppp_source_label }}; baseline ~$2.50/person × 0.50 per +1% canopy and ~0.08% city GDP ×
-      0.30 per +1% cool roof) and exclude ongoing operations &amp; maintenance and canopy maturation lag.
+      0.30 per +1% cool roof) and exclude ongoing operations &amp; maintenance and canopy maturation lag. The final
+      column reports <em>undiscounted</em> capex divided by 30 years of avoided deaths and is therefore invariant to
+      the discount rate.
     </p>
     <table class="booktabs">
       <thead>
         <tr>
-          <th>Discount Rate</th>
-          <th class="num">PV Factor</th>
-          <th class="num">Est. Capex</th>
-          <th class="num">PV Avoided Loss</th>
-          <th class="num">Net Benefit</th>
-          <th class="num">ROI</th>
-          <th class="num">Cost / Life (30 yr)</th>
+          <th style="width:14%;">Discount Rate</th>
+          <th class="num nw" style="width:11%;">PV Factor</th>
+          <th class="num nw" style="width:12%;">Est. Capex</th>
+          <th class="num nw" style="width:15%;">PV Avoided Loss</th>
+          <th class="num nw" style="width:14%;">Net Benefit</th>
+          <th class="num nw" style="width:11%;">ROI</th>
+          <th class="num" style="width:23%;">Undiscounted capex / 30-yr lives</th>
         </tr>
       </thead>
       <tbody>
         {% for r in roi_rows %}
         <tr {% if r.selected %}class="active-row" {% endif %}>
-          <td>{{ r.rate_pct }}%{% if r.selected %} (default){% endif %}</td>
-          <td class="num">{{ r.pvf }}</td>
-          <td class="num">{{ r.capex }}</td>
-          <td class="num">{{ r.pv_avoided }}</td>
-          <td class="num">{{ r.net_benefit }}</td>
-          <td class="num">{{ r.roi_pct }}</td>
-          <td class="num">{{ r.cost_per_life }}</td>
+          <td class="nw">{{ r.rate_pct }}%{% if r.selected %} (default){% endif %}</td>
+          <td class="num nw">{{ r.pvf }}</td>
+          <td class="num nw">{{ r.capex }}</td>
+          <td class="num nw">{{ r.pv_avoided }}</td>
+          <td class="num nw">{{ r.net_benefit }}</td>
+          <td class="num nw">{{ r.roi_pct }}</td>
+          <td class="num nw">{{ r.cost_per_life }}</td>
         </tr>
         {% endfor %}
       </tbody>
@@ -853,7 +863,7 @@
     </table>
   </div>
 
-  <div class="avoid-break">
+  <div>
     <h1 class="sec">{{ lineage_sec }}. Upstream Data Lineage, References, and Reproducibility</h1>
 
     <p class="table-caption"><strong>Table {{ t_lineage }}.</strong> Upstream scientific datasets, versions, coverage,
@@ -939,7 +949,7 @@
         <div class="id-text">{{ share_url_display | safe }}</div>
         <div class="id-text" style="margin-top:2pt;">
           Report ID:&nbsp;<span class="nowrap">{{ report_id }}</span> &middot; Engine:&nbsp;{{ engine_version }}
-          &middot; License: MIT (code) / CC-BY-4.0 (NC API tier)
+          &middot; License: {{ page12_license_line }}
         </div>
       </div>
     </div>

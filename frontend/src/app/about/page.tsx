@@ -15,7 +15,7 @@ export default function AboutPage() {
             Translating planetary atmospheric physics into city-scale heat risk intelligence.
           </p>
           <p className="text-[14.5px] text-[#9AA5B4] max-w-2xl leading-relaxed">
-            OpenPlanet v2.4 bridges Copernicus ERA5 (2011–2020), the 7-model CMIP6 HighResMIP ensemble (P10–P90 spread), and peer-reviewed epidemiology across 11,117 offline EC JRC GHS-UCDB R2024A urban footprints with ESA WorldCover 10 m water masking, optional NASA/USGS Landsat 8 &amp; 9 (100 m LST), and 12-page auditable PDF dossiers.
+            OpenPlanet v2.4 bridges Copernicus ERA5 (2011–2020), the 12-model NASA NEX-GDDP-CMIP6 v2.0 offline cube (native SSP2-4.5/5-8.5; 7-model HighResMIP live fallback), and peer-reviewed epidemiology across 11,117 offline EC JRC GHS-UCDB R2024A urban footprints with ESA WorldCover 10 m water masking, optional NASA/USGS Landsat 8 &amp; 9 (100 m LST), and 12-page auditable PDF dossiers.
           </p>
         </div>
 
@@ -66,7 +66,7 @@ export default function AboutPage() {
             <div className="space-y-5">
               <div className="border-l-2 border-[#2d3748] pl-4">
                 <span className="text-sm font-semibold text-[#eef2f6] block mb-1">Raw Atmospheric Reanalysis &amp; EO</span>
-                <span className="text-xs text-[#8b95a5] leading-relaxed">Copernicus ERA5 (2011–2020) and 7-model CMIP6 HighResMIP projections paired with ESA WorldCover 10 m water masking and an optional live NASA/USGS Landsat 8 &amp; 9 (100 m LST) diagnostic toggle.</span>
+                <span className="text-xs text-[#8b95a5] leading-relaxed">Copernicus ERA5 (2011–2020) and 12-model NEX-GDDP-CMIP6 v2.0 projections (7-model HighResMIP fallback) paired with ESA WorldCover 10 m water masking and an optional live NASA/USGS Landsat 8 &amp; 9 (100 m LST) diagnostic toggle.</span>
               </div>
               <div className="border-l-2 border-[#2d3748] pl-4">
                 <span className="text-sm font-semibold text-[#eef2f6] block mb-1">Hexagonal Spatial Normalization</span>

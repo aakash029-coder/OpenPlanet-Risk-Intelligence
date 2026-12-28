@@ -187,7 +187,7 @@ export function buildCityBriefing(input: CityBriefingInput): CityBriefingOutput 
   const overviewParagraph =
     `For ${popStr ? `roughly ${popStr} residents in ` : ''}${shortCity}, ${input.year} under ${input.ssp} projects peak daytime temperatures of ${imp.mitTxx.toFixed(1)}°C (5-day peak mean ${imp.mitTx5d.toFixed(1)}°C) and ${Math.round(imp.mitHwDays)} days per year above the city's own historical 95th-percentile threshold. ` +
     `Peak wet-bulb temperature reaches ${imp.mitWbt.toFixed(1)}°C — ${wbtStatus}. ` +
-    `Translated into human and economic terms, that exposure corresponds to an estimated ${Math.round(imp.mitDeaths).toLocaleString('en-US')} heatwave-attributable deaths/yr and ${fmtUsdShort(imp.mitLossUsd)}/yr in direct outdoor labor and macroeconomic loss (excluding infrastructure repairs and healthcare expenditure).${floodClause}`;
+    `Translated into human and economic terms, that exposure corresponds to an estimated ${Math.round(imp.mitDeaths).toLocaleString('en-US')} heatwave-attributable deaths/yr and ${fmtUsdShort(imp.mitLossUsd)}/yr in direct labor, reduced-form grid/infrastructure-stress, and macroeconomic loss (excluding insured physical asset damage, supply-chain cascades, VSL, and healthcare expenditure).${floodClause}`;
 
   // Deep Dive ¶2 — Live Adaptation & Mitigation Impact (0ms synced)
   const strategyHint = getBiomeStrategyHint((input.koppen ?? profile?.koppen_code) ?? undefined, Boolean(profile?.canopy_water_warning));
@@ -202,7 +202,7 @@ export function buildCityBriefing(input: CityBriefingInput): CityBriefingOutput 
 
   // Deep Dive ¶3 — Climate Physics & Data Lineage (single-pass, zero duplicate metrics)
   const morphBits: string[] = [];
-  if (profile?.lcz_label && profile.lcz_label !== 'Unclassified') morphBits.push(`${profile.lcz_label} morphology`);
+  if (profile?.lcz_label && profile.lcz_label !== 'Unclassified') morphBits.push(`${profile.lcz_label} (WUDAPT modal class) morphology`);
   if (profile?.built_pct != null) morphBits.push(`${profile.built_pct.toFixed(1)}% built cover`);
   if (profile?.building_height_avg_m != null) morphBits.push(`${profile.building_height_avg_m.toFixed(1)} m mean building height`);
   if (profile?.current_tree_canopy_pct != null) morphBits.push(`${profile.current_tree_canopy_pct.toFixed(1)}% baseline canopy`);
@@ -224,7 +224,7 @@ export function buildCityBriefing(input: CityBriefingInput): CityBriefingOutput 
   const mechanismParagraph =
     `${shortCity} sits in a ${koppenDisplay || 'regional'} regime with ${morphBits.length ? morphBits.join(', ') : 'dense urban morphology'}, governing daytime sensible heat storage and nocturnal urban heat island retention.` +
     `${forcingExtra} ` +
-    `Projections combine Copernicus ERA5 (2011–2020 baseline; 1995–2024 decadal trend cards), CMIP6 7-model HighResMIP ensemble (P50 median with P10–P90 spread; SSP2-4.5 delta pattern-scaled from ~SSP5-8.5), GHS-UCDB R2024A, and WRI Aqueduct 4.0 through Gasparrini (2017, β = 0.0801, LOOCV-calibrated unsaturated ΔT & 65% AF cap), Burke (2018) + Dunne (2013)/Kjellstrom (2018) WBGT labor blend (w = 0.35), and co-occurring Stull (2011) wet-bulb physics. Empirical country baselines use World Bank WDI / ILOSTAT non-agricultural labor, ICP PPP Capex ratios, and IEA / Pavanello (2021) AC anchors.`;
+    `Projections combine Copernicus ERA5 (2011–2020 analytical delta baseline; 1995–2024 decadal trend cards), the 12-model NASA NEX-GDDP-CMIP6 v2.0 offline cube (native SSP2-4.5 / SSP5-8.5, P50 median with P10–P90 spread; 7-model HighResMIP live fallback for out-of-cube, >2050, or SSP1-2.6), GHS-UCDB R2024A, and WRI Aqueduct 4.0 through Gasparrini (2017, β = 0.0801, LOOCV-calibrated unsaturated ΔT & 65% AF cap), Burke (2018) + Dunne (2013)/Kjellstrom (2018) WBGT labor blend (w = 0.35), and co-occurring Stull (2011) wet-bulb physics. Empirical country baselines use World Bank WDI / ILOSTAT non-agricultural labor, ICP PPP Capex ratios, and IEA / Pavanello (2021) AC anchors.`;
 
   return {
     isMitigating,

@@ -313,7 +313,7 @@ p.note {
 }
 
 .provenance-box {
-  margin: 8pt 0 10pt 0;
+  margin: 5pt 0 6pt 0;
   border: 1px solid #d5d9e0;
   border-radius: 0;
   background: #ffffff;
@@ -321,7 +321,7 @@ p.note {
 }
 
 .prov-head {
-  padding: 6pt 8pt 5pt 8pt;
+  padding: 4.5pt 7pt 3.5pt 7pt;
   border-bottom: 1px solid #d5d9e0;
 }
 
@@ -350,7 +350,7 @@ p.note {
 .prov-table {
   width: 100%;
   border-collapse: collapse;
-  font-family: "Source Sans 3", sans-serif;
+  font-family: "Source Sans 3", "STIX Two Text", "STIX Two Math", sans-serif;
   font-size: 7.6pt;
   line-height: 1.32;
 }
@@ -368,7 +368,7 @@ p.note {
 }
 
 .prov-table td {
-  padding: 3.5pt 8pt;
+  padding: 2.6pt 7pt;
   border-bottom: 1px solid #e5e7eb;
   vertical-align: top;
   color: #1f2937;
@@ -384,11 +384,11 @@ p.note {
 }
 
 .prov-section {
-  padding: 5pt 8pt;
+  padding: 3.5pt 7pt;
   border-bottom: 1px solid #d5d9e0;
-  font-family: "Source Sans 3", sans-serif;
-  font-size: 7.6pt;
-  line-height: 1.38;
+  font-family: "Source Sans 3", "STIX Two Text", "STIX Two Math", sans-serif;
+  font-size: 7.4pt;
+  line-height: 1.32;
   color: #334155;
 }
 
@@ -523,9 +523,9 @@ table.booktabs {
   border-collapse: collapse;
   border-top: 1.1pt solid #1A1A1A;
   border-bottom: 1.1pt solid #1A1A1A;
-  margin: 0 0 8.5pt 0;
+  margin: 0 0 6.5pt 0;
   font-family: "STIX Two Text", "STIX Two Math", serif;
-  font-size: 8.0pt;
+  font-size: 7.9pt;
   font-variant-numeric: lining-nums tabular-nums;
 }
 
@@ -572,11 +572,11 @@ table.booktabs.t14 tbody td {
 }
 
 table.booktabs tbody td {
-  padding: 2.7pt 4pt;
+  padding: 2.3pt 4pt;
   border-bottom: 0.3pt solid #E5E7EB;
   color: #1A1A1A;
   vertical-align: top;
-  line-height: 1.24;
+  line-height: 1.22;
 }
 
 table.booktabs tbody tr:last-child td {
@@ -598,13 +598,13 @@ table.booktabs.compact thead th {
 }
 
 table.booktabs.compact tbody td {
-  padding: 1.5pt 3.5pt;
-  line-height: 1.17;
+  padding: 1.25pt 3.5pt;
+  line-height: 1.13;
 }
 
 table.booktabs.tight-rows tbody td {
-  padding: 1.8pt 4pt;
-  line-height: 1.20;
+  padding: 1.35pt 3.5pt;
+  line-height: 1.14;
 }
 
 .ref-block {
@@ -615,35 +615,35 @@ table.booktabs.tight-rows tbody td {
 /* ── Two-Column Hanging-Indent Bibliography ─────────────────────────────── */
 .ref-cols {
   column-count: 2;
-  column-gap: 18pt;
-  margin-top: 6pt;
+  column-gap: 14pt;
+  margin-top: 3pt;
 }
 
 .ref-item {
   display: block;
-  padding-left: 20pt;
-  text-indent: -20pt;
-  font-size: 7.5pt;
-  line-height: 1.34;
+  padding-left: 16pt;
+  text-indent: -16pt;
+  font-size: 7.0pt;
+  line-height: 1.18;
   color: #1A1A1A;
-  margin-bottom: 4.5pt;
+  margin-bottom: 1.8pt;
   break-inside: avoid;
 }
 
 .ref-idx {
   display: inline-block;
-  width: 20pt;
+  width: 16pt;
   text-indent: 0;
   color: #555A60;
 }
 
 .repro-strip {
-  margin-top: 14pt;
+  margin-top: 6pt;
   border-top: 0.75pt solid #1A1A1A;
   border-bottom: 0.75pt solid #1A1A1A;
-  padding: 8pt 0;
+  padding: 4.5pt 0;
   display: flex;
-  gap: 14pt;
+  gap: 10pt;
   align-items: center;
   break-inside: avoid;
 }

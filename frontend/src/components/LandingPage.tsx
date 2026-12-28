@@ -32,8 +32,8 @@ const TELEMETRY_STRIP = [
     detail: '2011–2020 Copernicus ERA5 baseline (1995–2024 decadal context)',
   },
   {
-    value: '7-Model CMIP6',
-    detail: 'HighResMIP ensemble median with P10–P90 spread (SSP2-4.5 / SSP5-8.5)',
+    value: '12-Model CMIP6 v2.0',
+    detail: 'NEX-GDDP-CMIP6 v2.0 offline cube (native SSP2-4.5 / SSP5-8.5; 7-model fallback)',
   },
   {
     value: 'Adaptive H3 (r7–r9)',
@@ -53,8 +53,8 @@ const PIPELINE_STEPS = [
   },
   {
     num: '02',
-    title: '7-Model Ensemble & Satellite EO',
-    body: '7-model CMIP6 HighResMIP warming deltas (P10–P90 spread) mapped onto 11,117 offline EC JRC GHS-UCDB R2024A footprints with ESA WorldCover 10 m water masking, adaptive H3 grids (r7–r9), and an optional live NASA/USGS Landsat 8 & 9 (100 m LST) toggle.',
+    title: '12-Model Ensemble & Satellite EO',
+    body: '12-model NASA NEX-GDDP-CMIP6 v2.0 offline cube (native SSP2-4.5/5-8.5, P10–P90 spread; 7-model HighResMIP live fallback for >25 km, >2050, or SSP1-2.6) mapped onto 11,117 offline EC JRC GHS-UCDB R2024A footprints with ESA WorldCover 10 m water masking, adaptive H3 grids (r7–r9), and an optional live NASA/USGS Landsat 8 & 9 (100 m LST) toggle.',
   },
   {
     num: '03',
@@ -76,7 +76,7 @@ const MOBILE_STACK_LAYERS = [
   },
   {
     tier: 'L2',
-    title: '7-Model CMIP6 HighResMIP (P10–P90 Spread)',
+    title: '12-Model NEX-GDDP-CMIP6 v2.0 (7-Model Fallback)',
     accent: 'border-[#4B9CD3]/45 text-[#4B9CD3]',
   },
   {
@@ -216,8 +216,8 @@ export default function LandingPage() {
                 className="font-sans leading-[1.58] text-[#CBD5E1] max-w-xl"
                 style={{ fontSize: 'clamp(0.9rem, 3.6vw, 1.03rem)' }}
               >
-                OpenPlanet v2.4 combines Copernicus ERA5 (2011–2020), the 7-model
-                CMIP6 HighResMIP ensemble (P10–P90 spread), ESA WorldCover 10 m,
+                OpenPlanet v2.4 combines Copernicus ERA5 (2011–2020), the 12-model
+                NEX-GDDP-CMIP6 v2.0 offline cube (native SSP2-4.5/5-8.5; 7-model fallback), ESA WorldCover 10 m,
                 and an optional NASA/USGS Landsat 8 &amp; 9 (100 m LST) overlay—plus
                 12-page auditable PDF dossiers.
               </p>
@@ -420,7 +420,7 @@ export default function LandingPage() {
             </div>
             <div className="px-4 py-3.5 border-t border-white/[0.08] bg-[#0D1117]">
               <p className="font-sans text-[12.5px] leading-snug text-[#9AA5B4]">
-                Global orbital coverage — ERA5 (2011–2020) and 7-model CMIP6 HighResMIP downscaled onto 11,117 GHS-UCDB R2024A urban footprints with ESA WorldCover 10 m water masking.
+                Global orbital coverage — ERA5 (2011–2020) and 12-model NEX-GDDP-CMIP6 v2.0 (7-model HighResMIP fallback) downscaled onto 11,117 GHS-UCDB R2024A urban footprints with ESA WorldCover 10 m water masking.
               </p>
             </div>
           </div>
@@ -441,7 +441,7 @@ export default function LandingPage() {
                 OpenPlanet is an open-source, edge-computed physical climate risk engine built so urban planners, public health researchers, journalists, and citizens can inspect localized heat exposure across 11,117 verified global urban centres (EC JRC GHS-UCDB R2024A + World Bank WDI Nominal USD)—from dense mega-cities to small coastal municipalities—without institutional subscriptions or proprietary opaque scores.
               </p>
               <p>
-                Every projection runs live against public Copernicus ERA5 archives and the 7-model CMIP6 HighResMIP ensemble, adapts dynamically to each city&apos;s latitude, elevation, and Köppen climate biome, and exposes its exact epidemiological and economic derivations right inside the interface.
+                Every projection runs against the 12-model NASA NEX-GDDP-CMIP6 v2.0 offline cube anchored to Copernicus ERA5 (with live 7-model HighResMIP fallback for out-of-cube coordinates, &gt;2050, or SSP1-2.6), adapts dynamically to each city&apos;s latitude, elevation, and Köppen climate biome, and exposes its exact epidemiological and economic derivations right inside the interface.
               </p>
             </div>
 

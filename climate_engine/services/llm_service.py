@@ -816,10 +816,11 @@ def build_deterministic_analyst_brief(payload: Dict[str, Any]) -> Dict[str, str]
         else f"Figures represent the {state_label} under {ssp} at {year};"
     )
     scope_caveats = (
-        f"{scope_prefix} {'E' if (c_off > 0 or a_off > 0) else 'e'}conomic totals capture direct labor productivity "
-        f"and reduced-form macroeconomic drag only (excluding insured infrastructure damage and public healthcare outlays). "
+        f"{scope_prefix} {'E' if (c_off > 0 or a_off > 0) else 'e'}conomic totals combine reduced-form macroeconomic "
+        f"drag with acute shaded-WBGT labor and grid/infrastructure-stress proxies (excluding insured physical asset "
+        f"damage, supply-chain cascades, VSL mortality valuation, and public healthcare outlays). "
         f"Cooling offsets are city-scale area-averaged estimates rather than localized street-level shade or land-surface temperature (LST). "
-        f"Data lineage: EC JRC GHS-UCDB R2024A, Copernicus ERA5 & ERA5-HEAT, multi-model CMIP6 ensemble (Open-Meteo fallback), "
+        f"Data lineage: EC JRC GHS-UCDB R2024A, Copernicus ERA5 & ERA5-HEAT, NEX-GDDP-CMIP6 v2.0 offline cube (Open-Meteo HighResMIP fallback), "
         f"WRI Aqueduct 4.0, OpenStreetMap (OSM), UN WPP 2022, WHO, and World Bank."
     )
 

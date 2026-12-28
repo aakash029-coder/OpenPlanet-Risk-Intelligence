@@ -38,7 +38,12 @@ export function formatAdaptationReason(
 ): string | null {
   if (!reason) return null;
   const isUnknownWs = waterStressStatus === 'unknown' || waterStressScore == null;
-  if (!isUnknownWs) return reason;
+  if (!isUnknownWs) {
+    if (waterStressScore >= 4.0) {
+      return reason.replace(/\b(water stress is)\s+high\s*(\()/gi, '$1 extremely high $2');
+    }
+    return reason;
+  }
   // Defensively remove any legacy "1.5/5" placeholder text coming from older cached parquet rows
   // and emit clean natural prose when Aqueduct 4.0 coverage is unavailable.
   return reason

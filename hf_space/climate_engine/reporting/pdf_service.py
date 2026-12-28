@@ -213,6 +213,15 @@ def _fmt_pop_compact(pop: int) -> str:
     return f"{pop:,}"
 
 
+def _format_dem_provider(elevation_src: str) -> tuple[str, str]:
+    src = str(elevation_src or "").strip().lower()
+    if "opentopodata" in src or "srtm" in src:
+        return "SRTM30m (via OpenTopoData fallback)", "30 m"
+    if "open_meteo" in src or "copernicus" in src or "dem" in src:
+        return "Copernicus DEM GLO-90 (via Open-Meteo)", "90 m"
+    return (str(elevation_src or "Unresolved"), "—")
+
+
 def _build_provenance_box(
     *,
     short_city: str,
@@ -237,6 +246,7 @@ def _build_provenance_box(
     base_lineage = str((primary.get("baseline") or {}).get("_lineage") or "")
     base_is_fallback = base_lineage not in ("", "empirical_api")
     elev_is_fallback = elevation_src in ("opentopodata_srtm30m", "unresolved", "")
+    dem_label, dem_res = _format_dem_provider(elevation_src)
     ai_provider = str(
         ((primary.get("metadata") or {}).get("ai_provider"))
         or "rule-based (detached from /api/compute)"
@@ -251,28 +261,24 @@ def _build_provenance_box(
     rows = [
         {
             "layer": "Baseline climate",
-            "source": "NASA POWER MERRA-2" if "nasa" in base_lineage.lower() else "ERA5 reanalysis (2011–2020; 1995–2024 decades)",
-            "resolution": "0.5° × 0.625°" if "nasa" in base_lineage.lower() else "0.25° (~28 km)",
+            "source": "NASA POWER MERRA-2" if "nasa" in base_lineage.lower() else "ERA5 reanalysis (2011–2020 baseline; 1995–2024 decades)",
+            "resolution": "0.5° × 0.625°" if "nasa" in base_lineage.lower() else "0.25° (~25–28 km)",
             "mode": "Fallback" if base_is_fallback else ("Offline cube" if is_cube else "Live API"),
         },
         {
             "layer": "Projections",
             "source": (
-                f"NEX-GDDP-CMIP6 v2.0 ({n_models}/{ens_total} models, native {ssp})"
+                f"NEX-GDDP-CMIP6 v2.0 ({n_models}/{ens_total} models, native {ssp}; 9-yr windows)"
                 if is_cube
-                else f"CMIP6 HighResMIP ({n_models}/{ens_total} models)"
+                else f"CMIP6 HighResMIP ({n_models}/{ens_total} models; live fallback)"
             ),
-            "resolution": "0.25° (~25 km)",
+            "resolution": "0.25° (~25–28 km)",
             "mode": "Offline cube" if is_cube else "Fallback",
         },
         {
             "layer": "Elevation",
-            "source": (
-                "OpenTopoData SRTM 30 m"
-                if elevation_src == "opentopodata_srtm30m"
-                else ("Copernicus DEM GLO-90" if "open_meteo" in elevation_src else (elevation_src or "Unresolved"))
-            ),
-            "resolution": "30 m" if elevation_src == "opentopodata_srtm30m" else "90 m",
+            "source": dem_label,
+            "resolution": dem_res,
             "mode": "Fallback" if elev_is_fallback else "Cached DEM",
         },
         {
@@ -301,14 +307,18 @@ def _build_provenance_box(
         f"{ucdb_str} · {short_city}, {country_name} · {lat:.4f}, {lng:.4f} · "
         f"{ssp} · {year} · {'Cube v2.0' if is_cube else 'HighResMIP'} · {n_models}/{ens_total} models"
     )
-    footer = f"Generated {utc_stamp} · Engine {engine_version} · Cube v2.0 (11,117 cities)"
+    footer = (
+        f"Generated {utc_stamp} · Engine {engine_version} · "
+        f"{'Cube v2.0 (11,117 cities · windows 2026–2034 / 2036–2044 / 2046–2054)' if is_cube else 'HighResMIP live fallback'}"
+    )
     return {
         "subhead": subhead,
         "rows": rows,
         "crossover_note": txx_crossover_note,
         "not_covered": (
-            "Coastal storm surge, riverine and pluvial flooding, indoor cooling and AC adoption "
-            "dynamics, insurance losses and capex ROI, and climate forcing finer than 25 km."
+            "Coastal storm surge, flood-depth inundation modelling (Rx1day shown as rainfall context only), "
+            "indoor cooling and AC adoption dynamics, insured physical asset losses and bankable capex "
+            "underwriting (Table 11 is illustrative only), and climate forcing finer than ~25 km."
         ),
         "footer": footer,
     }
@@ -416,6 +426,7 @@ def _sanitize_methodology_for_pdf(methodology: dict[str, Any]) -> dict[str, Any]
     # Authentic HTML academic equations (zero raw ASCII ^ or _)
     eq_map = {
         "01": (
+            "<span class='rm' style='font-size:8pt;color:#555A60;'>Fallback pathway only: </span>"
             "Δ<i>T</i><sub class='rm'>SSP</sub>(<i>y</i>) = "
             "Δ<i>T</i><sub class='rm'>HighResMIP</sub>(<i>y</i>) · "
             "(Δ<i>T</i><sub class='rm'>global,SSP</sub> / Δ<i>T</i><sub class='rm'>global,SSP5-8.5</sub>)"
@@ -559,6 +570,13 @@ def _sanitize_reason(reason: Optional[str], ws_score: Optional[float], ws_status
     if not reason:
         return None
     if ws_status != "unknown" and ws_score is not None:
+        if float(ws_score) >= 4.0:
+            return re.sub(
+                r"\b(water stress is)\s+high\s*(\()",
+                r"\1 extremely high \2",
+                reason,
+                flags=re.IGNORECASE,
+            )
         return reason
     cleaned = re.sub(
         r"Tree canopy\s*\(([^)]+)\)\s*and\s*(?:baseline\s+)?(?:manageable\s+)?(?:water stress|Aqueduct 4\.0 water-stress coverage).*?\bare\s+relatively\s+balanced\.",
@@ -1304,7 +1322,11 @@ async def generate_dossier_pdf(
             else f"Maximum physically feasible local adaptation (+{max_c}% canopy, +{max_r}% cool roofs) avoids "
             f"{max_sc['saved_deaths']} deaths/yr and {max_sc['saved_loss_short']}/yr in screening mode. "
         )
-        + f"Input data quality is {confidence['input_data_quality'].lower()}, paired with {n_models}/{ens_total} active CMIP6 HighResMIP models."
+        + (
+            f"Input data quality is {confidence['input_data_quality'].lower()}, paired with "
+            f"{n_models}/{ens_total} active {_pdf_family} models"
+            f"{' (offline cube, native ' + ssp + ')' if _pdf_is_cube else ' (live fallback)'}."
+        )
     )
 
     key_findings = [
@@ -1494,8 +1516,22 @@ async def generate_dossier_pdf(
         _f8_list = _f8_parts[0] if _f8_parts else "baseline"
     fig8_caption = f"Annual direct economic loss (USD/yr) across {_f8_list} adaptation portfolios for {short_city} ({year}, {ssp})."
 
+    elev_src_raw = str((primary.get("resolvedLocation") or {}).get("elevation_source") or "")
+    dem_provider_label, _ = _format_dem_provider(elev_src_raw)
+    raw_lcz_label = str(up.get("lcz_label") or "").strip()
+    lcz_display = f"{raw_lcz_label} (WUDAPT modal class)" if raw_lcz_label else "Urban Core"
+    page12_license_line = (
+        "MIT (code) · CC0-1.0 (NEX-GDDP-CMIP6 v2.0) · Copernicus ERA5 · CC-BY-4.0 (GHS-UCDB/WDI/Aqueduct/WorldCover) · Open-Meteo NC tier fallback-only"
+        if _pdf_is_cube
+        else "MIT (code) · CC-BY-4.0 (NC API tier — Open-Meteo HighResMIP fallback) · Copernicus ERA5 · GHS-UCDB/WDI/Aqueduct/WorldCover"
+    )
+
     context: dict[str, Any] = {
         "css_content": "",
+        "is_cube": _pdf_is_cube,
+        "ensemble_family": _pdf_family,
+        "dem_provider_label": dem_provider_label,
+        "page12_license_line": page12_license_line,
         "fig8_caption": fig8_caption,
         "report_id": report_id,
         "issued_date": issued_date,
@@ -1512,7 +1548,7 @@ async def generate_dossier_pdf(
             f"SSP2-4.5: {up.get('koppen_ssp245_2070') or 'N/A'} · SSP5-8.5: {up.get('koppen_ssp585_2070') or 'N/A'}"
             if (up.get("koppen_ssp245_2070") or up.get("koppen_ssp585_2070")) else None
         ),
-        "lcz_label": up.get("lcz_label") or "Urban Core",
+        "lcz_label": lcz_display,
         "population_str": f"{pop:,}",
         "pop_density_str": f"{round(float(up['pop_density_per_km2'])):,} /km² (rank #{up.get('global_pop_rank')})" if up.get("pop_density_per_km2") is not None else "Unavailable",
         "gdp_str": _fmt_usd_short(gdp),

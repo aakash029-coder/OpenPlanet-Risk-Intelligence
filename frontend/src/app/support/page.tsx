@@ -9,11 +9,11 @@ const FAQS = [
   },
   {
     q: 'Where does OpenPlanet get its climate data?',
-    a: 'The engine uses ERA5 reanalysis data via Open-Meteo for baseline climatology and P95 thresholds (2011–2020; three-decade trend cards span 1995–2024), and the 7-model CMIP6 HighResMIP ensemble (P50 median with true P10–P90 spread; ≥5/7 quorum) for projections up to 2050. Socioeconomic attributes combine verified World Bank WDI / ILOSTAT / ICP PPP records, IEA / Pavanello (2021) AC anchors, and GHS-UCDB R2024A urban centres. Note: Open-Meteo free API and WHO GHO schedules (CC BY-NC-SA 3.0 IGO) restrict free-tier usage to non-commercial research.',
+    a: 'The engine uses ERA5 reanalysis data for baseline climatology and P95 thresholds (2011–2020 analytical delta baseline; three-decade trend cards span 1995–2024), and the offline 12-model NASA NEX-GDDP-CMIP6 v2.0 cube (native SSP2-4.5 / SSP5-8.5, 0.25° / ~25–28 km, CC0-1.0) for all 11,117 urban centres through 2050. Out-of-cube coordinates (>25 km), year >2050, or SSP1-2.6 fall back to the live 7-model CMIP6 HighResMIP ensemble via Open-Meteo (≥5/7 quorum). Socioeconomic attributes combine verified World Bank WDI / ILOSTAT / ICP PPP records, IEA / Pavanello (2021) AC anchors, and GHS-UCDB R2024A urban centres.',
   },
   {
     q: 'Are the projections deterministic predictions of the future?',
-    a: 'No. They are research-grade statistical estimates under SSP2-4.5 and SSP5-8.5 pathways. Primary ranges propagate the 7-model CMIP6 HighResMIP P10–P90 inter-model climate forcing (with ±15% / ±8% fallback screening bands only where ensemble spread is unavailable)—directional guidance for urban planning, not deterministic forecasts or financial advice.',
+    a: 'No. They are research-grade statistical estimates under SSP2-4.5 and SSP5-8.5 pathways. Primary ranges propagate the 12-model NEX-GDDP-CMIP6 v2.0 P10–P90 inter-model climate forcing (7-model HighResMIP live fallback)—directional guidance for urban planning, not deterministic forecasts or financial advice.',
   },
   {
     q: 'Who is OpenPlanet designed for?',

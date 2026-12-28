@@ -1230,7 +1230,7 @@ export const RightPanel = React.memo(function RightPanel({ isInitialized, isLoad
               </p>
             )}
             <p className="text-[10.5px] font-sans text-[#8b95a5] leading-snug">
-              {resolvedLossLabel} (excl. infrastructure/health)
+              {resolvedLossLabel} (incl. reduced-form infra stress; excl. insured assets/health)
             </p>
             {lossChanged && mitigatedData ? (
               <SavedBadge value={`${mitigatedData.savedLoss}/yr`} />

@@ -93,8 +93,11 @@ export default function CityUrbanProfile({ profile }: { profile: UrbanProfileDat
             </p>
           </div>
           <div className="flex flex-wrap gap-1.5">
-            <span className="text-[11px] font-sans font-medium px-2 py-0.5 rounded bg-[#0D1117] border border-white/[0.08] text-[#CBD5E1]">
-              {profile.lcz_label}
+            <span
+              className="text-[11px] font-sans font-medium px-2 py-0.5 rounded bg-[#0D1117] border border-white/[0.08] text-[#CBD5E1]"
+              title="WUDAPT / GHS-UCDB R2024A modal Local Climate Zone class for the urban footprint"
+            >
+              {profile.lcz_label} <span className="text-[#8B95A5] font-normal">(WUDAPT modal class)</span>
             </span>
             <span className="text-[11px] font-sans font-medium px-2 py-0.5 rounded bg-[#0D1117] border border-white/[0.08] text-[#CBD5E1]">
               {profile.koppen_label}
@@ -113,8 +116,8 @@ export default function CityUrbanProfile({ profile }: { profile: UrbanProfileDat
                   {profile.utci_hot_days_delta_50yr > 0
                     ? `+${profile.utci_hot_days_delta_50yr} days since 1970 (ERA5-HEAT)`
                     : profile.utci_hot_days_delta_50yr === 0
-                    ? 'Stable since 1970 (ERA5-HEAT)'
-                    : `${profile.utci_hot_days_delta_50yr} days since 1970 (ERA5-HEAT)`}
+                      ? 'Stable since 1970 (ERA5-HEAT)'
+                      : `${profile.utci_hot_days_delta_50yr} days since 1970 (ERA5-HEAT)`}
                 </p>
               )}
             </div>

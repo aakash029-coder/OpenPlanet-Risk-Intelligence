@@ -957,7 +957,7 @@ export function CompareTable({
           </section>
         </div>
         <p className="font-sans text-[11.5px] text-[#8490A1] mt-4 pt-3 border-t border-white/[0.06]">
-          All figures reflect 7-model CMIP6 HighResMIP ensemble projections calibrated against ERA5 historical baselines using reduced-form Gasparrini (2017) acute mortality (LOOCV S = ∞, AF_max = 0.65) and Burke (2018) / Dunne-Kjellstrom WBGT labor models.
+          All figures reflect CMIP6 ensemble projections (12-model NEX-GDDP-CMIP6 v2.0 offline cube; 7-model HighResMIP live fallback) calibrated against ERA5 historical baselines using reduced-form Gasparrini (2017) acute mortality (LOOCV S = ∞, AF_max = 0.65) and Burke (2018) / Dunne-Kjellstrom WBGT labor models.
         </p>
       </div>
     </div>

@@ -12,7 +12,7 @@ import { ASSUMED_BANDS } from '@/lib/assumedBands';
 
 export const DOSSIER_VERSION = {
   engine: 'OpenPlanet Science v2.4',
-  dataset: 'GHS-UCDB R2024A + ERA5 2011–2020 + CMIP6 HighResMIP',
+  dataset: 'GHS-UCDB R2024A + ERA5 (2011–2020) + NEX-GDDP-CMIP6 v2.0 (12 models)',
   template: 'Dossier A4 v2.4',
 } as const;
 
@@ -72,11 +72,11 @@ export const CANONICAL_METHODOLOGY_SECTIONS: ReadonlyArray<CanonicalMethodologyS
     num: '01',
     title: 'Climate Data Sources & ERA5 / CMIP6 Baseline',
     paragraphs: [
-      'Analytical temperature baselines, P95 heatwave thresholds, and annual means anchor to the Copernicus C3S ERA5 reanalysis (2011–2020 window, 0.25° grid via Open-Meteo). Historical Climate Record cards separately summarize three observed decades (1995–2024).',
-      'Future projections for SSP2-4.5 and SSP5-8.5 use the full 7-model CMIP6 HighResMIP ensemble (CMCC-CM2-VHR4, FGOALS-f3-H, HiRAM-SIT-HR, MRI-AGCM3-2-S, EC-Earth3P-HR, MPI-ESM1-2-XR, NICAM16-8S; quorum ≥5/7 active models). Headline values use the ensemble median (P50) with true inter-model P10–P90 spread propagated through mortality and economic equations. Because HighResMIP runs near SSP5-8.5 forcing, SSP2-4.5 deltas are pattern-scaled relative to 2011–2020 by ΔT_SSP / ΔT_SSP5-8.5.',
+      'Analytical temperature baselines, P95 heatwave thresholds, and annual means anchor to the Copernicus C3S ERA5 reanalysis (2011–2020 analytical delta baseline, 0.25° / ~25–28 km grid). Historical Climate Record cards separately summarize three observed decades (1995–2024).',
+      'Primary forward projections for all 11,117 GHS-UCDB urban centres use the offline 12-model NASA NEX-GDDP-CMIP6 v2.0 daily downscaled ensemble (0.25° / ~25–28 km, BCSD, native SSP2-4.5 and SSP5-8.5; 2011–2020 baseline formed from 2011–2014 historical + 2015–2020 SSP; 9-year windows 2026–2034, 2036–2044, 2046–2054). Live fallback pathway only (out-of-cube >25 km, year >2050, or SSP1-2.6): 7-model CMIP6 HighResMIP via Open-Meteo (CMCC-CM2-VHR4, FGOALS-f3-H, HiRAM-SIT-HR, MRI-AGCM3-2-S, EC-Earth3P-HR, MPI-ESM1-2-XR, NICAM16-8S; ≥5/7 quorum, pattern-scaled relative to 2011–2020 by ΔT_SSP / ΔT_SSP5-8.5).',
       'Urban morphology, population, and built-area fractions come from EC JRC GHS-UCDB R2024A (11,117 verified urban centres). Baseline water stress and flood exposure come from WRI Aqueduct 4.0. Missing Aqueduct coverage is flagged honestly as "unknown" (never imputed as 1.5/5).',
     ],
-    equation: 'ΔT_SSP(y) = ΔT_HighResMIP(y) × (ΔT_global,SSP / ΔT_global,SSP5-8.5)',
+    equation: 'Fallback pathway only: ΔT_SSP(y) = ΔT_HighResMIP(y) × (ΔT_global,SSP / ΔT_global,SSP5-8.5)',
   },
   {
     num: '02',
@@ -84,7 +84,7 @@ export const CANONICAL_METHODOLOGY_SECTIONS: ReadonlyArray<CanonicalMethodologyS
     paragraphs: [
       'OpenPlanet uses a reduced-form acute heatwave approximation (>P95 days, LOOCV-calibrated unsaturated ΔT and AF cap 0.65 across 20 all-cause historical heatwaves) parameterized from Gasparrini et al. (2017, Lancet Planetary Health)—not a full DLNM epidemiological reproduction. Restricting exposure to >P95 days yields a conservative acute-heatwave subset rather than all-summer heat mortality.',
       'Composite vulnerability V combines AC/wealth, age structure (real socio_vault.json pct_over65 when available, explicitly flagged fallback_estimated otherwise), and physicians/1k as a geometric mean, multiplied by climate-regime acclimatization (0.85–1.15×) and HDI capacity modulation (clamp(1.25 − 0.45·HDI, 0.80, 1.25)).',
-      'Uncertainty bands propagate the CMIP6 7-model HighResMIP P10–P90 inter-model climate forcing through the same mortality equation; structural epidemiological parameter uncertainty remains distinct from climate-model spread. Unrounded engine floats compute headline figures; intermediate table cells are rounded for readability.',
+      'Uncertainty bands propagate the active CMIP6 inter-model P10–P90 climate forcing (12-model NEX-GDDP-CMIP6 v2.0 offline cube; 7-model HighResMIP live fallback) through the same mortality equation; structural epidemiological parameter uncertainty remains distinct from climate-model spread. Unrounded engine floats compute headline figures; intermediate table cells are rounded for readability.',
     ],
     equation: 'D = Pop × (DR/1000) × (HW/365) × min((e^(0.0801·ΔT)−1)/RR, 0.65) × V',
   },
@@ -94,7 +94,7 @@ export const CANONICAL_METHODOLOGY_SECTIONS: ReadonlyArray<CanonicalMethodologyS
     paragraphs: [
       'Direct damages combine a reduced-form Burke et al. (2018) macroeconomic proxy (optimum T* = 13°C, applied to non-heatwave days when T_mean > 13°C) with acute shaded-WBGT labor productivity losses (Dunne et al. 2013: WBGT_shade = 0.7·Tw + 0.3·Ta; Kjellstrom et al. 2018 / Parsons et al. 2021 cumulative normal erf curves for Heavy 400W, Moderate 300W, and Light 200W sectors).',
       'Both channels are combined via the anti-double-counting blend L = max(L_macro, L_acute) + 0.35·min(L_macro, L_acute), where w = 0.35 is a calibrated assumption. Cool/high-altitude cities (Tx5d < 26°C) apply a bounded P95 anomaly disruption floor. Total City-Allocated GDP derives from GHS-UCDB R2024A Kummu 2020 PPP × (wb_nom_gdp_usd / wb_ppp_2020_2017int); GDP per capita divides that total by pop_2025.',
-      'Economic totals capture direct labor productivity and reduced-form macro drag only—excluding insured infrastructure damage, supply-chain cascades, and public healthcare outlays. Reported low–high bands reflect propagated CMIP6 7-model HighResMIP P10–P90 climate spread; structural economic parameter uncertainty remains separate.',
+      'Economic totals combine a reduced-form macroeconomic drag proxy with acute shaded-WBGT labor and heat/grid/infrastructure-stress shock terms (included inside L_acute). Insured physical asset or structural flood-or-fire damage, supply-chain cascades, VSL mortality valuation, and public healthcare outlays are excluded. Reported low–high bands reflect propagated CMIP6 P10–P90 climate spread (12-model NEX-GDDP-CMIP6 v2.0 offline cube; 7-model HighResMIP live fallback); structural economic parameter uncertainty remains separate.',
     ],
     equation: 'L = max(L_macro, L_acute) + 0.35 × min(L_macro, L_acute)',
   },
@@ -137,14 +137,21 @@ export const UPSTREAM_DATASETS: ReadonlyArray<UpstreamDatasetRow> = [
   {
     dataset: 'Copernicus C3S ERA5 Reanalysis',
     version: '2011–2020 baseline; 1995–2024 eras',
-    scope: '0.25° daily Tmax/Tmean/RH/WBT',
+    scope: '0.25° (~25–28 km) daily Tmax/Tmean/RH/WBT',
     url: 'https://cds.climate.copernicus.eu/',
     license: 'Copernicus License (free & open)',
   },
   {
+    dataset: 'NASA NEX-GDDP-CMIP6 v2.0',
+    version: '12-model subset (v2.0, BCSD downscaled)',
+    scope: '0.25° (~25–28 km), daily, 1950–2100, 60°S–90°N (native SSP2-4.5/5-8.5)',
+    url: 'https://www.nccs.nasa.gov/services/data-collections/land-based-products/nex-gddp-cmip6',
+    license: 'CC0-1.0 (NASA NCCS Public Domain)',
+  },
+  {
     dataset: 'Open-Meteo Weather & Climate API',
-    version: 'CMIP6 HighResMIP (7 GCMs, ≥5/7 quorum)',
-    scope: '7-model P50 median & P10–P90 spread (2030–2050)',
+    version: 'CMIP6 HighResMIP (7 GCMs, ≥5/7 quorum; fallback)',
+    scope: 'Live fallback pathway only (>25 km, >2050, or SSP1-2.6)',
     url: 'https://open-meteo.com/en/docs/climate-api',
     license: 'Non-Commercial Free Tier (CC BY 4.0 data)',
   },
@@ -199,6 +206,7 @@ export const PEER_REVIEWED_REFERENCES: ReadonlyArray<string> = [
   'Santamouris M. (2015). Regulating the damaged thermostat of the cities. Energy and Buildings 91: 43–56. doi:10.1016/j.enbuild.2015.01.027.',
   'Oke T.R. (1982). The energetic basis of the urban heat island. Q. J. R. Meteorol. Soc. 108(455): 1–24. doi:10.1002/qj.49710845502.',
   'Hersbach H. et al. (2020). The ERA5 global reanalysis. Q. J. R. Meteorol. Soc. 146(730): 1999–2049. doi:10.1002/qj.3803.',
+  'Thrasher B., Wang W., Michaelis A., Melton F., Lee T., Nemani R. (2022). NASA Global Daily Downscaled Projections, CMIP6. Scientific Data 9: 262. doi:10.1038/s41597-022-01393-4. (Dataset DOI 10.7917/OFSG3345; NASA NCCS v2.0 Tech Note, May 2025.)',
   'Zippenfenig P. (2023). Open-Meteo.com Weather API. Zenodo. Concept doi:10.5281/zenodo.7970649 (v14582479).',
   'IPCC (2021). Climate Change 2021: The Physical Science Basis (AR6 WG1). Cambridge University Press.',
 ];
