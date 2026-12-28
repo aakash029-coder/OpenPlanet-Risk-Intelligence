@@ -522,6 +522,17 @@ const MapModule = React.memo(function MapModule({
         era5_humidity_p95: typeof data.era5_humidity_p95 === 'number' ? data.era5_humidity_p95 : 70.0,
         climateIntelligence: ciIntel,
         urban_profile: (data.urban_profile as UrbanProfileData | null) ?? null,
+        country_vault: (data.country_vault as CityClimateData['country_vault']) ?? null,
+        ppp_price_level_ratio:
+          typeof data.ppp_price_level_ratio === 'number' && Number.isFinite(data.ppp_price_level_ratio)
+            ? data.ppp_price_level_ratio
+            : ((data.country_vault as CityClimateData['country_vault'])?.ppp_price_level_ratio ?? null),
+        ppp_year:
+          typeof data.ppp_year === 'number' && Number.isFinite(data.ppp_year)
+            ? data.ppp_year
+            : ((data.country_vault as CityClimateData['country_vault'])?.ppp_year ?? null),
+        adaptation_presets: (data.adaptation_presets as CityClimateData['adaptation_presets']) ?? null,
+        display_contract: (data.display_contract as CityClimateData['display_contract']) ?? null,
         elevation: elevVal ?? 0,
         metadata: (data.metadata as CityClimateData['metadata']) ?? undefined,
         fetched_at: Date.now(),

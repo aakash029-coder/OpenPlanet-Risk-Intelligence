@@ -32,6 +32,12 @@ test('Frontend preserves canonical adaptation_presets and display_contract end-t
 
   const mapMod = read('src/components/MapModule.tsx');
   assert.ok(mapMod.includes('primaryData?.display_contract?.economic_scope_short'));
+  // Ensure MapModule hydrated: CityClimateData forwards all contract & vault fields
+  assert.ok(mapMod.includes('country_vault: (data.country_vault'));
+  assert.ok(mapMod.includes('ppp_price_level_ratio:'));
+  assert.ok(mapMod.includes('ppp_year:'));
+  assert.ok(mapMod.includes('adaptation_presets: (data.adaptation_presets'));
+  assert.ok(mapMod.includes('display_contract: (data.display_contract'));
 });
 
 test('ResearchComponents has no duplicate pppTag or deathPct lines', () => {
