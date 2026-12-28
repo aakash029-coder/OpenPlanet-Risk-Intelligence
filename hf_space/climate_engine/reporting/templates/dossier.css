@@ -337,7 +337,7 @@ p.note {
 .prov-mono,
 .prov-footer,
 .prov-table th {
-  font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  font-family: "Source Sans 3", "STIX Two Text", "STIX Two Math", sans-serif;
   font-variant-numeric: tabular-nums;
 }
 
