@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getEngineBaseUrl } from '@/lib/engine';
 import { isAllowedOpenMeteoUrl } from '@/lib/clientClimateFallback';
+import { buildForwardedIpHeaders } from '@/lib/clientIp';
 
 const ALLOWED_POST = new Set(['/api/predict', '/api/climate-risk', '/api/compute', '/api/analyst-summary']);
 const ALLOWED_GET = new Set(['/health', '/api/geocode-search', '/api/thermal-lst', '/']);
@@ -100,6 +101,7 @@ export async function POST(req: NextRequest) {
         'Content-Type': 'application/json',
         'Accept': 'application/json',
         'User-Agent': 'OpenPlanet-Frontend/2.0',
+        ...buildForwardedIpHeaders(req.headers),
       },
       body: JSON.stringify(payload),
       cache: 'no-store',

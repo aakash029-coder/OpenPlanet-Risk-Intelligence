@@ -312,15 +312,95 @@ p.note {
   text-align: left;
 }
 
-.methodological-note {
-  margin: 5pt 0 10pt 0;
+.provenance-box {
+  margin: 8pt 0 10pt 0;
+  border: 1px solid #d5d9e0;
+  border-radius: 0;
+  background: #ffffff;
+  color: #1f2937;
+}
+
+.prov-head {
+  padding: 6pt 8pt 5pt 8pt;
+  border-bottom: 1px solid #d5d9e0;
+}
+
+.prov-title {
+  font-family: "STIX Two Text", serif;
+  font-size: 10pt;
+  font-weight: 700;
+  color: #111827;
+  margin: 0 0 2pt 0;
+}
+
+.prov-sub,
+.prov-mono,
+.prov-footer,
+.prov-table th {
+  font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.prov-sub {
+  font-size: 7.1pt;
+  color: #4b5563;
+  letter-spacing: 0.01em;
+}
+
+.prov-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-family: "Source Sans 3", sans-serif;
+  font-size: 7.6pt;
+  line-height: 1.32;
+}
+
+.prov-table th {
+  text-align: left;
+  font-size: 7.0pt;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #4b5563;
+  padding: 4pt 8pt;
+  border-bottom: 1px solid #d5d9e0;
+  background: #f8fafc;
+}
+
+.prov-table td {
+  padding: 3.5pt 8pt;
+  border-bottom: 1px solid #e5e7eb;
+  vertical-align: top;
+  color: #1f2937;
+}
+
+.prov-table tr:last-child td {
+  border-bottom: 1px solid #d5d9e0;
+}
+
+.prov-mono {
+  font-size: 7.1pt;
+  color: #374151;
+}
+
+.prov-section {
   padding: 5pt 8pt;
-  border-left: 2pt solid #64748B;
-  background: #F8FAFC;
-  font-size: 8.0pt;
+  border-bottom: 1px solid #d5d9e0;
+  font-family: "Source Sans 3", sans-serif;
+  font-size: 7.6pt;
   line-height: 1.38;
   color: #334155;
-  text-align: left;
+}
+
+.prov-muted {
+  color: #475569;
+}
+
+.prov-footer {
+  padding: 4pt 8pt;
+  font-size: 7.0pt;
+  color: #64748b;
+  background: #f8fafc;
 }
 
 .abstract-title {

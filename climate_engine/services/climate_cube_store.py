@@ -406,28 +406,27 @@ def evaluate_txx_crossover(
     year: int = 2050,
     max_gap_c: float = 0.15,
 ) -> Optional[Dict[str, Any]]:
-    """Evaluate whether SSP5-8.5 vs SSP2-4.5 shows a small mid-century TXx median crossover/tie.
+    """Evaluate 2-tier mid-century TXx median crossover / wide-spread overlap.
 
-    Strictly triggers only when:
+    Tier 1 ('parity'):
       - year <= 2050
-      - ssp585.txx_p50 - ssp245.txx_p50 <= 0 and abs(diff) <= max_gap_c
-      - ssp585 is strictly higher on mean_p50, tx5d_p50, and hw_days
-      - ssp585.txx_p90 >= ssp245.txx_p90
+      - ssp585.txx_p50 - ssp245.txx_p50 <= 0 and abs(diff) <= max_gap_c (0.15 °C)
+      - ssp585 strictly higher on mean_p50, tx5d_p50, hw_days; txx_p90 >=
+    Tier 2 ('wide_spread'):
+      - year <= 2050
+      - ssp585.txx_p50 - ssp245.txx_p50 < -max_gap_c
+      - ssp585 strictly higher on mean_p50 AND wbt_tx_p95 (when provided)
+      - P10–P90 TXx intervals overlap (max(p10_2, p10_5) <= min(p90_2, p90_5))
+    Suppressed completely if tas_mean inverts (ssp585.mean_p50 <= ssp245.mean_p50).
     """
     if int(year) > int(_MAX_CUBE_YEAR):
         return None
     txx_diff = float(s585["txx_p50"]) - float(s245["txx_p50"])
-    if txx_diff > 0.0 or abs(txx_diff) > max_gap_c:
+    if txx_diff > 0.0:
         return None
-    if not (
-        float(s585["mean_p50"]) > float(s245["mean_p50"])
-        and float(s585["tx5d_p50"]) > float(s245["tx5d_p50"])
-        and float(s585["hw_days"]) > float(s245["hw_days"])
-        and float(s585["txx_p90"]) >= float(s245["txx_p90"])
-    ):
+    if float(s585["mean_p50"]) <= float(s245["mean_p50"]):
         return None
 
-    is_tie = abs(txx_diff) < 1e-6
     t2 = float(s245["txx_p50"])
     t5 = float(s585["txx_p50"])
     m_diff = float(s585["mean_p50"]) - float(s245["mean_p50"])
@@ -437,39 +436,97 @@ def evaluate_txx_crossover(
     hw_2 = float(s245["hw_days"])
     hw_5 = float(s585["hw_days"])
 
-    if is_tie:
-        lead = (
-            f"In {year}, the 12-model ensemble median single-day Peak TXx values match exactly "
-            f"(SSP5-8.5: {t5:.2f} °C vs. SSP2-4.5: {t2:.2f} °C)."
+    # Tier 1: minor mid-century parity (<= 0.15 °C)
+    if (
+        abs(txx_diff) <= max_gap_c
+        and float(s585["tx5d_p50"]) > float(s245["tx5d_p50"])
+        and float(s585["hw_days"]) > float(s245["hw_days"])
+        and float(s585["txx_p90"]) >= float(s245["txx_p90"])
+    ):
+        is_tie = abs(txx_diff) < 1e-6
+        if is_tie:
+            lead = (
+                f"In {year}, the 12-model ensemble median single-day Peak TXx values match exactly "
+                f"(SSP5-8.5: {t5:.2f} °C vs. SSP2-4.5: {t2:.2f} °C)."
+            )
+        else:
+            lead = (
+                f"In {year}, the 12-model ensemble median single-day Peak TXx under SSP5-8.5 "
+                f"({t5:.2f} °C) sits {abs(txx_diff):.2f} °C below SSP2-4.5 ({t2:.2f} °C)."
+            )
+        body = (
+            f"{lead} This small mid-century overlap reflects single-day extreme sampling "
+            f"variance across models over a 9-year averaging window before forcing pathways "
+            f"diverge; broader indicators remain higher under SSP5-8.5 (annual mean {m_diff:+.2f} °C, "
+            f"Tx5d {x5_diff:+.2f} °C, TXx P90 {p90_5:.2f} °C vs. {p90_2:.2f} °C, and >P95 "
+            f"exceedance days {hw_5:.1f} vs. {hw_2:.1f} d/yr)."
         )
-    else:
-        lead = (
-            f"In {year}, the 12-model ensemble median single-day Peak TXx under SSP5-8.5 "
-            f"({t5:.2f} °C) sits {abs(txx_diff):.2f} °C below SSP2-4.5 ({t2:.2f} °C)."
-        )
+        return {
+            "triggered": True,
+            "tier": "parity",
+            "is_tie": is_tie,
+            "year": int(year),
+            "txx_diff_c": round(txx_diff, 4),
+            "ssp245_txx_c": round(t2, 2),
+            "ssp585_txx_c": round(t5, 2),
+            "mean_diff_c": round(m_diff, 2),
+            "tx5d_diff_c": round(x5_diff, 2),
+            "ssp245_txx_p90_c": round(p90_2, 2),
+            "ssp585_txx_p90_c": round(p90_5, 2),
+            "ssp245_hw_days": round(hw_2, 1),
+            "ssp585_hw_days": round(hw_5, 1),
+            "text": body,
+        }
 
-    body = (
-        f"{lead} This small mid-century overlap reflects natural single-day extreme sampling "
-        f"noise across models before forcing pathways diverge strongly; broader indicators "
-        f"remain higher under SSP5-8.5 (annual mean {m_diff:+.2f} °C, Tx5d {x5_diff:+.2f} °C, "
-        f"TXx P90 {p90_5:.2f} °C vs. {p90_2:.2f} °C, and >P95 exceedance days "
-        f"{hw_5:.1f} vs. {hw_2:.1f} d/yr)."
-    )
-    return {
-        "triggered": True,
-        "is_tie": is_tie,
-        "year": int(year),
-        "txx_diff_c": round(txx_diff, 4),
-        "ssp245_txx_c": round(t2, 2),
-        "ssp585_txx_c": round(t5, 2),
-        "mean_diff_c": round(m_diff, 2),
-        "tx5d_diff_c": round(x5_diff, 2),
-        "ssp245_txx_p90_c": round(p90_2, 2),
-        "ssp585_txx_p90_c": round(p90_5, 2),
-        "ssp245_hw_days": round(hw_2, 1),
-        "ssp585_hw_days": round(hw_5, 1),
-        "text": body,
-    }
+    # Tier 2: wide inter-model spread (diff < -0.15 °C, monotonic mean + WBT, overlapping P10–P90)
+    if txx_diff < -max_gap_c:
+        p10_2 = s245.get("txx_p10")
+        p10_5 = s585.get("txx_p10")
+        wb_2 = s245.get("wbt_p50")
+        wb_5 = s585.get("wbt_p50")
+        mean_txx_2 = s245.get("txx_mean")
+        mean_txx_5 = s585.get("txx_mean")
+        if p10_2 is None or p10_5 is None:
+            return None
+        if wb_2 is not None and wb_5 is not None and float(wb_5) <= float(wb_2):
+            return None
+        # Require P10–P90 bands to overlap
+        if max(float(p10_2), float(p10_5)) > min(p90_2, p90_5):
+            return None
+        m2_str = f", mean {float(mean_txx_2):.2f} °C" if mean_txx_2 is not None else ""
+        m5_str = f", mean {float(mean_txx_5):.2f} °C" if mean_txx_5 is not None else ""
+        wb_clause = (
+            f" and P95 wet-bulb temperature ({float(wb_5) - float(wb_2):+.2f} °C)"
+            if wb_2 is not None and wb_5 is not None
+            else ""
+        )
+        body = (
+            f"Wide inter-model spread ({year}, 9-year averaging window): median single-day Peak TXx "
+            f"under SSP5-8.5 ({t5:.2f} °C; P10 {float(p10_5):.2f} / P90 {p90_5:.2f}{m5_str}) sits "
+            f"{abs(txx_diff):.2f} °C below SSP2-4.5 ({t2:.2f} °C; P10 {float(p10_2):.2f} / "
+            f"P90 {p90_2:.2f}{m2_str}). Ensemble intervals overlap across both pathways, while "
+            f"annual mean temperature ({m_diff:+.2f} °C){wb_clause} remain higher under SSP5-8.5."
+        )
+        return {
+            "triggered": True,
+            "tier": "wide_spread",
+            "is_tie": False,
+            "year": int(year),
+            "txx_diff_c": round(txx_diff, 4),
+            "ssp245_txx_c": round(t2, 2),
+            "ssp585_txx_c": round(t5, 2),
+            "ssp245_txx_p10_c": round(float(p10_2), 2),
+            "ssp585_txx_p10_c": round(float(p10_5), 2),
+            "ssp245_txx_p90_c": round(p90_2, 2),
+            "ssp585_txx_p90_c": round(p90_5, 2),
+            "mean_diff_c": round(m_diff, 2),
+            "tx5d_diff_c": round(x5_diff, 2),
+            "ssp245_hw_days": round(hw_2, 1),
+            "ssp585_hw_days": round(hw_5, 1),
+            "text": body,
+        }
+
+    return None
 
 
 def check_txx_median_crossover(
@@ -491,6 +548,7 @@ def check_txx_median_crossover(
     e_tx5d = st.get_scalar(idx, "era5_base11_20_tx5d_c")
     e_txx = st.get_scalar(idx, "era5_base11_20_txx_c")
     e_hw = st.get_scalar(idx, "era5_base11_20_days_ge_p95_yr")
+    e_wb = st.get_scalar(idx, "era5_base11_20_wbt_max_p95_c")
     if any(v is None for v in (e_mean, e_tx5d, e_txx, e_hw)):
         return None
     lapse = _cube_lapse_delta(target_elevation_m, st.get_scalar(idx, "era5_elev_m"))
@@ -502,6 +560,7 @@ def check_txx_median_crossover(
         bm = st.get_delta_band(idx, sc, target_year, "tas_mean")
         b5 = st.get_delta_band(idx, sc, target_year, "tasmax_tx5d")
         bx = st.get_delta_band(idx, sc, target_year, "tasmax_txx")
+        bw = st.get_delta_band(idx, sc, target_year, "wbt_tx_p95")
         if bm is None or b5 is None or bx is None:
             return None
         bp95 = st.get_delta_band(idx, sc, target_year, "tasmax_p95")
@@ -510,12 +569,17 @@ def check_txx_median_crossover(
         else:
             hw_per_c, hw_src = 3.5, bm
         dhw = max(0.0, float(hw_src["p50"]) * hw_per_c)
-        slices[sc] = {
+        entry: Dict[str, float] = {
             "mean_p50": float(e_mean) + lapse + float(bm["p50"]),
             "tx5d_p50": max(float(e_tx5d) + lapse + float(b5["p50"]), float(e_tx5d) + lapse),
+            "txx_p10": max(float(e_txx) + lapse + float(bx["p10"]), float(e_txx) + lapse),
             "txx_p50": max(float(e_txx) + lapse + float(bx["p50"]), float(e_txx) + lapse),
             "txx_p90": max(float(e_txx) + lapse + float(bx["p90"]), float(e_txx) + lapse),
+            "txx_mean": max(float(e_txx) + lapse + float(bx["mean"]), float(e_txx) + lapse),
             "hw_days": min(365.0, max(float(e_hw) + dhw, float(e_hw))),
         }
+        if e_wb is not None and bw is not None:
+            entry["wbt_p50"] = float(e_wb) + max(0.0, float(bw["p50"]))
+        slices[sc] = entry
 
     return evaluate_txx_crossover(slices["ssp245"], slices["ssp585"], year=int(target_year), max_gap_c=max_gap_c)

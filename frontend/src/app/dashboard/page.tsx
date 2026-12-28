@@ -10,6 +10,7 @@ const ResearchModule = dynamic(() => import("@/components/ResearchModule"), { ss
 const MethodologyModule = dynamic(() => import("@/components/MethodologyModule"), { ssr: false });
 import { ClimateDataProvider } from "@/context/ClimateDataContext";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
+import { SourcesSheet } from "@/components/SourcesSheet";
 import {
   buildExportCsv,
   buildExportFilename,
@@ -306,6 +307,7 @@ function DashboardPageInner() {
   const pendingUrlTabRef = useRef<Tab | null>(null);
   const [showWarningModal, setShowWarningModal] = useState(false);
   const [linkCopied, setLinkCopied] = useState(false);
+  const [sourcesOpen, setSourcesOpen] = useState(false);
   const resizeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Restore ?tab= after hydration so SSR and initial client render match 1:1
@@ -498,6 +500,14 @@ function DashboardPageInner() {
               {targetCity && (
                 <>
                   <button
+                    type="button"
+                    onClick={() => setSourcesOpen(true)}
+                    className="flex items-center px-2.5 py-1 rounded-[2px] font-sans text-xs font-medium transition-colors duration-150 hover:text-white cursor-pointer"
+                    style={{ color: 'var(--muted)', border: '1px solid #272c35', background: 'var(--raised)' }}
+                  >
+                    Sources
+                  </button>
+                  <button
                     onClick={handleCopyLink}
                     aria-label={linkCopied ? 'Copied' : 'Copy link'}
                     className="flex items-center gap-1.5 px-2.5 py-1 rounded-[4px] font-sans text-xs font-medium transition-colors duration-150 hover:text-white"
@@ -602,6 +612,13 @@ function DashboardPageInner() {
           All outputs are model-driven estimates and do not constitute professional operational advice.
         </p>
       </div>
+
+      <SourcesSheet
+        open={sourcesOpen}
+        onClose={() => setSourcesOpen(false)}
+        targetCity={targetCity}
+        onDownloadPdf={pdfExporter}
+      />
 
     </div>
   );

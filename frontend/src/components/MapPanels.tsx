@@ -294,7 +294,7 @@ const CitySearchBox = React.memo(function CitySearchBox({
           setIsSearchingRemote(false);
         }
       }
-    }, 150);
+    }, 250);
 
     return () => {
       clearTimeout(timer);

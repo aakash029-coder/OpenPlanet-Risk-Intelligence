@@ -5,12 +5,15 @@ import pytest
 
 
 @pytest.fixture(autouse=True)
-def _disable_offline_climate_cube_by_default(monkeypatch):
-    """Default CLIMATE_CUBE_ENABLED=0 so mock-Open-Meteo tests stay deterministic
-    even when the gitignored climate_cube_11k.parquet file exists locally.
+def _disable_offline_climate_cube_by_default(monkeypatch, tmp_path):
+    """Default CLIMATE_CUBE_ENABLED=0 and isolate disk_cache per test so unit tests
+    stay deterministic even when local parquet/cache files exist on disk.
     Cube-specific tests opt in explicitly via monkeypatch.setenv("CLIMATE_CUBE_ENABLED", "1").
     """
+    from climate_engine.services import disk_cache
+
     monkeypatch.setenv("CLIMATE_CUBE_ENABLED", "0")
+    monkeypatch.setattr(disk_cache, "CACHE_DIR", str(tmp_path / "disk_cache"))
 
 
 def pytest_addoption(parser):

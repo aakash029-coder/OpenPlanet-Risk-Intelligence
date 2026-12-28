@@ -424,9 +424,9 @@
     </tbody>
   </table>
   {% if txx_crossover_note %}
-  <div class="methodological-note avoid-break">
-    <strong>Methodological Note.</strong> {{ txx_crossover_note.text }}
-  </div>
+  <p class="note">
+    {% if txx_crossover_note.tier == 'wide_spread' %}Wide inter-model TXx spread at {{ year }}{% else %}Minor mid-century TXx overlap at {{ year }}{% endif %}: see <em>Model basis and data provenance</em> below.
+  </p>
   {% endif %}
   {% endif %}
 
@@ -879,6 +879,44 @@
       </tbody>
     </table>
   </div>
+
+  {% if provenance_box %}
+  <section class="provenance-box avoid-break">
+    <div class="prov-head">
+      <h2 class="prov-title">Model basis and data provenance</h2>
+      <div class="prov-sub">{{ provenance_box.subhead }}</div>
+    </div>
+    <table class="prov-table">
+      <thead>
+        <tr>
+          <th style="width:18%;">Layer</th>
+          <th style="width:48%;">Source used in this run</th>
+          <th style="width:19%;">Resolution</th>
+          <th style="width:15%;">Mode</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in provenance_box.rows %}
+        <tr>
+          <td>{{ row.layer }}</td>
+          <td>{{ row.source }}</td>
+          <td class="prov-mono">{{ row.resolution }}</td>
+          <td class="prov-mono">{{ row.mode }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% if provenance_box.crossover_note %}
+    <div class="prov-section">
+      {% if provenance_box.crossover_note.tier == 'wide_spread' %}<strong>Wide inter-model spread.</strong> {% else %}<strong>Pathway variance note.</strong> {% endif %}{{ provenance_box.crossover_note.text }}
+    </div>
+    {% endif %}
+    <div class="prov-section prov-muted">
+      <strong>Not covered in this assessment:</strong> {{ provenance_box.not_covered }}
+    </div>
+    <div class="prov-footer">{{ provenance_box.footer }}</div>
+  </section>
+  {% endif %}
 
   <div class="ref-block">
     <h2 class="subsec" style="margin-top:5pt;">References</h2>

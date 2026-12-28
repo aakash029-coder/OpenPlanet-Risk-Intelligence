@@ -208,11 +208,19 @@ async def _fetch_dem_elevation(
     returns (0.0, 'unresolved') only if both sources truly fail — never fabricates.
     """
     from climate_engine.services.disk_cache import disk_get, disk_set
+    from climate_engine.services.r2_cache import r2_get_json, r2_schedule_put
 
-    cache_key = f"dem_elev_{round(lat, 4)}_{round(lng, 4)}"
-    cached = disk_get(cache_key, ttl=86400 * 90)
+    cache_key = f"dem_elev_{round(lat, 3):.3f}_{round(lng, 3):.3f}"
+    r2_key = f"cache/dem_elev_v1/{cache_key}.json.gz"
+    _DEM_TTL = 86400 * 180  # 180 days (static terrain)
+    cached = disk_get(cache_key, ttl=_DEM_TTL)
     if cached is not None:
         return cached[0], cached[1]
+    from_r2 = await r2_get_json(r2_key)
+    if isinstance(from_r2, dict) and isinstance(from_r2.get("elev"), (int, float)):
+        rec = [float(from_r2["elev"]), str(from_r2.get("source") or "dem_r2_cache")]
+        disk_set(cache_key, rec)
+        return rec[0], rec[1]
 
     # Primary: Open-Meteo Elevation (Copernicus DEM), with 429 backoff.
     for attempt in range(1, 4):
@@ -230,8 +238,10 @@ async def _fetch_dem_elevation(
             if arr and arr[0] is not None:
                 elev = float(arr[0])
                 if _ELEVATION_MIN_M <= elev <= _ELEVATION_MAX_M:
-                    disk_set(cache_key, [round(elev, 1), "open_meteo_copernicus_dem"])
-                    return round(elev, 1), "open_meteo_copernicus_dem"
+                    val = round(elev, 1)
+                    disk_set(cache_key, [val, "open_meteo_copernicus_dem"])
+                    r2_schedule_put(r2_key, {"elev": val, "source": "open_meteo_copernicus_dem"})
+                    return val, "open_meteo_copernicus_dem"
             break
         except Exception as exc:
             logger.warning("[elevation] Open-Meteo DEM attempt %d failed for (%.4f,%.4f): %s", attempt, lat, lng, exc)
@@ -250,8 +260,10 @@ async def _fetch_dem_elevation(
         if results and results[0].get("elevation") is not None:
             elev = float(results[0]["elevation"])
             if _ELEVATION_MIN_M <= elev <= _ELEVATION_MAX_M:
-                disk_set(cache_key, [round(elev, 1), "opentopodata_srtm30m"])
-                return round(elev, 1), "opentopodata_srtm30m"
+                val = round(elev, 1)
+                disk_set(cache_key, [val, "opentopodata_srtm30m"])
+                r2_schedule_put(r2_key, {"elev": val, "source": "opentopodata_srtm30m"})
+                return val, "opentopodata_srtm30m"
     except Exception as exc:
         logger.warning("[elevation] Open-Topo-Data failed for (%.4f,%.4f): %s", lat, lng, exc)
 

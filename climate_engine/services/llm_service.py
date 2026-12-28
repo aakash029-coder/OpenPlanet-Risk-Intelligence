@@ -166,7 +166,7 @@ _ANALYST_BRIEF_CACHE: OrderedDict[
     tuple, tuple[float, Dict[str, str], str, str]
 ] = OrderedDict()
 _MAX_BRIEF_CACHE = 256
-_ANALYST_BRIEF_CACHE_TTL_SECONDS = 900
+_ANALYST_BRIEF_CACHE_TTL_SECONDS = 86400 * 30  # 30 days (L1 RAM + disk + R2)
 _ANALYST_PROVIDER_TIMEOUT_SECONDS = 15.0
 PROMPT_VERSION = "v2.0"
 _DEFAULT_GEMINI_ANALYST_MODEL = "gemini-3.5-flash-lite"
@@ -831,6 +831,43 @@ def build_deterministic_analyst_brief(payload: Dict[str, Any]) -> Dict[str, str]
     })
 
 
+def _analyst_brief_cache_key(payload: Dict[str, Any], city: str, ssp: str, year: str, canopy: int, coolRoof: int) -> tuple:
+    import hashlib
+
+    ucdb_id = payload.get("ucdb_id")
+    cache_location = (
+        str(ucdb_id)
+        if ucdb_id is not None
+        else f"city:{str(payload.get('city_name', city)).casefold()}"
+    )
+    metrics_sig_src = json.dumps(
+        {
+            "txx": round(float(payload.get("peak_txx_c", 0.0)), 1),
+            "hw": int(round(float(payload.get("heatwave_days", 0)))),
+            "deaths": int(round(float(payload.get("attributable_deaths", 0)))),
+            "loss": round(float(payload.get("total_loss_usd", 0.0)) / 1e6, 2),
+        },
+        sort_keys=True,
+    )
+    metrics_hash = hashlib.sha256(metrics_sig_src.encode("utf-8")).hexdigest()[:12]
+    return (
+        PROMPT_VERSION,
+        cache_location,
+        str(payload.get("ssp", ssp)),
+        str(payload.get("year", year)),
+        round(float(payload.get("canopy_offset", canopy)), 1),
+        round(float(payload.get("albedo_offset", coolRoof)), 1),
+        metrics_hash,
+    )
+
+
+def _analyst_brief_storage_key(cache_key: tuple) -> str:
+    import hashlib
+
+    digest = hashlib.sha256("|".join(str(x) for x in cache_key).encode("utf-8")).hexdigest()[:24]
+    return f"analyst_brief_{PROMPT_VERSION}_{digest}"
+
+
 async def generate_strategic_analysis(
     city: str,
     ssp: str,
@@ -845,9 +882,12 @@ async def generate_strategic_analysis(
 ) -> dict:
     """
     Generate a 4-section Analyst Summary brief using the verified live payload.
-    Uses TTL/LRU-cached Gemini then Groq synthesis, falling back to the deterministic
-    builder when keys are missing or a provider fails.
+    Checks L1 RAM -> local disk -> Cloudflare R2 (30-day TTL), then Gemini -> Groq
+    -> deterministic builder. Persists ONLY successful LLM outputs (never fallback).
     """
+    from climate_engine.services.disk_cache import disk_get, disk_set
+    from climate_engine.services.r2_cache import r2_get_json, r2_schedule_put
+
     payload = brief_payload or build_analyst_brief_payload(
         city_name=city,
         ssp=ssp,
@@ -860,20 +900,10 @@ async def generate_strategic_analysis(
         total_loss_usd=calc_loss_usd,
     )
 
-    ucdb_id = payload.get("ucdb_id")
-    cache_location = (
-        ucdb_id
-        if ucdb_id is not None
-        else ("city", str(payload.get("city_name", city)).casefold())
-    )
-    cache_key = (
-        PROMPT_VERSION,
-        cache_location,
-        str(payload.get("ssp", ssp)),
-        str(payload.get("year", year)),
-        round(float(payload.get("canopy_offset", canopy)), 1),
-        round(float(payload.get("albedo_offset", coolRoof)), 1),
-    )
+    cache_key = _analyst_brief_cache_key(payload, city, ssp, year, canopy, coolRoof)
+    disk_key = _analyst_brief_storage_key(cache_key)
+    r2_key = f"cache/analyst_brief_v2/{PROMPT_VERSION}/{disk_key}.json.gz"
+
     cached = _cached_analyst_brief(cache_key)
     if cached is not None:
         brief, provider_name, model_name = cached
@@ -881,6 +911,29 @@ async def generate_strategic_analysis(
             "[llm_service] Analyst Summary served by provider=%s model=%s",
             provider_name,
             model_name,
+        )
+        return brief
+
+    on_disk = disk_get(disk_key, ttl=_ANALYST_BRIEF_CACHE_TTL_SECONDS)
+    if isinstance(on_disk, dict) and isinstance(on_disk.get("brief"), dict) and on_disk.get("provider") in ("gemini", "groq"):
+        brief, prov, model = on_disk["brief"], str(on_disk["provider"]), str(on_disk.get("model") or "")
+        _store_analyst_brief(cache_key, brief, prov, model)
+        logger.info(
+            "[llm_service] Analyst Summary served by provider=%s model=%s",
+            prov,
+            model,
+        )
+        return brief
+
+    from_r2 = await r2_get_json(r2_key)
+    if isinstance(from_r2, dict) and isinstance(from_r2.get("brief"), dict) and from_r2.get("provider") in ("gemini", "groq"):
+        brief, prov, model = from_r2["brief"], str(from_r2["provider"]), str(from_r2.get("model") or "")
+        _store_analyst_brief(cache_key, brief, prov, model)
+        disk_set(disk_key, {"brief": brief, "provider": prov, "model": model})
+        logger.info(
+            "[llm_service] Analyst Summary served by provider=%s model=%s",
+            prov,
+            model,
         )
         return brief
 
@@ -910,6 +963,9 @@ async def generate_strategic_analysis(
             )
             continue
         _store_analyst_brief(cache_key, result, provider_name, model_name)
+        record = {"brief": result, "provider": provider_name, "model": model_name}
+        disk_set(disk_key, record)
+        r2_schedule_put(r2_key, record)
         logger.info(
             "[llm_service] Analyst Summary served by provider=%s model=%s",
             provider_name,
@@ -918,6 +974,7 @@ async def generate_strategic_analysis(
         return result
 
     deterministic = build_deterministic_analyst_brief(payload)
+    # Cache deterministic fallback in L1 RAM only — NEVER persist fallback prose to disk or R2.
     _store_analyst_brief(cache_key, deterministic, "deterministic", "deterministic")
     logger.info(
         "[llm_service] Analyst Summary served by provider=%s model=%s",

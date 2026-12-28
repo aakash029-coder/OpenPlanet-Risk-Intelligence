@@ -213,6 +213,107 @@ def _fmt_pop_compact(pop: int) -> str:
     return f"{pop:,}"
 
 
+def _build_provenance_box(
+    *,
+    short_city: str,
+    country_name: str,
+    ucdb_id: Any,
+    lat: float,
+    lng: float,
+    ssp: str,
+    year: int,
+    base_proj: dict[str, Any],
+    primary: dict[str, Any],
+    elevation_src: str,
+    txx_crossover_note: Optional[dict[str, Any]],
+    engine_version: str,
+) -> dict[str, Any]:
+    from datetime import datetime, timezone
+
+    proj_source = str(base_proj.get("source") or "")
+    is_cube = proj_source.startswith("openplanet_cube_")
+    n_models = int(base_proj.get("ensemble_size") or base_proj.get("n_models") or 0)
+    ens_total = int(base_proj.get("ensemble_total") or n_models or 7)
+    base_lineage = str((primary.get("baseline") or {}).get("_lineage") or "")
+    base_is_fallback = base_lineage not in ("", "empirical_api")
+    elev_is_fallback = elevation_src in ("opentopodata_srtm30m", "unresolved", "")
+    ai_provider = str(
+        ((primary.get("metadata") or {}).get("ai_provider"))
+        or "rule-based (detached from /api/compute)"
+    )
+    if ai_provider.lower() == "gemini":
+        narrative_src = "Gemini (bound to compute payload)"
+    elif ai_provider.lower() == "groq":
+        narrative_src = "Groq (bound to compute payload)"
+    else:
+        narrative_src = "Rule-based (bound to compute payload)"
+
+    rows = [
+        {
+            "layer": "Baseline climate",
+            "source": "NASA POWER MERRA-2" if "nasa" in base_lineage.lower() else "ERA5 reanalysis (2011–2020; 1995–2024 decades)",
+            "resolution": "0.5° × 0.625°" if "nasa" in base_lineage.lower() else "0.25° (~28 km)",
+            "mode": "Fallback" if base_is_fallback else ("Offline cube" if is_cube else "Live API"),
+        },
+        {
+            "layer": "Projections",
+            "source": (
+                f"NEX-GDDP-CMIP6 v2.0 ({n_models}/{ens_total} models, native {ssp})"
+                if is_cube
+                else f"CMIP6 HighResMIP ({n_models}/{ens_total} models)"
+            ),
+            "resolution": "0.25° (~25 km)",
+            "mode": "Offline cube" if is_cube else "Fallback",
+        },
+        {
+            "layer": "Elevation",
+            "source": (
+                "OpenTopoData SRTM 30 m"
+                if elevation_src == "opentopodata_srtm30m"
+                else ("Copernicus DEM GLO-90" if "open_meteo" in elevation_src else (elevation_src or "Unresolved"))
+            ),
+            "resolution": "30 m" if elevation_src == "opentopodata_srtm30m" else "90 m",
+            "mode": "Fallback" if elev_is_fallback else "Cached DEM",
+        },
+        {
+            "layer": "Land cover / LST",
+            "source": "GHS-UCDB R2024A + ESA WorldCover 2021 v200; optional Landsat 8/9 C2 L2",
+            "resolution": "10 m / 100 m (H3 r7–r9)",
+            "mode": "Offline + R2 cache",
+        },
+        {
+            "layer": "Socioeconomics",
+            "source": "GHS-UCDB R2024A, World Bank WDI / ILOSTAT / ICP PPP, IEA / Pavanello (2021)",
+            "resolution": "Urban centre / National",
+            "mode": "Offline vault",
+        },
+        {
+            "layer": "Narrative brief",
+            "source": narrative_src,
+            "resolution": "City synthesis",
+            "mode": "Deterministic" if "Rule-based" in narrative_src else "Cached LLM",
+        },
+    ]
+
+    utc_stamp = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+    ucdb_str = f"UCDB {ucdb_id}" if ucdb_id is not None else "Off-grid"
+    subhead = (
+        f"{ucdb_str} · {short_city}, {country_name} · {lat:.4f}, {lng:.4f} · "
+        f"{ssp} · {year} · {'Cube v2.0' if is_cube else 'HighResMIP'} · {n_models}/{ens_total} models"
+    )
+    footer = f"Generated {utc_stamp} · Engine {engine_version} · Cube v2.0 (11,117 cities)"
+    return {
+        "subhead": subhead,
+        "rows": rows,
+        "crossover_note": txx_crossover_note,
+        "not_covered": (
+            "Coastal storm surge, riverine and pluvial flooding, indoor cooling and AC adoption "
+            "dynamics, insurance losses and capex ROI, and climate forcing finer than 25 km."
+        ),
+        "footer": footer,
+    }
+
+
 def _compute_txx_crossover_note(
     lat: float,
     lng: float,
@@ -1456,8 +1557,24 @@ async def generate_dossier_pdf(
         "primary_rows": primary_rows,
         "comp_rows": bool(comp_projs),
         "dual_compare_rows": dual_compare_rows,
-        "txx_crossover_note": _compute_txx_crossover_note(
-            lat, lng, int(year), (primary.get("resolvedLocation") or {}).get("elevation")
+        "txx_crossover_note": (
+            txx_note := _compute_txx_crossover_note(
+                lat, lng, int(year), (primary.get("resolvedLocation") or {}).get("elevation")
+            )
+        ),
+        "provenance_box": _build_provenance_box(
+            short_city=short_city,
+            country_name=country_name,
+            ucdb_id=up.get("ucdb_id"),
+            lat=lat,
+            lng=lng,
+            ssp=ssp,
+            year=int(year),
+            base_proj=base_proj,
+            primary=primary,
+            elevation_src=str((primary.get("resolvedLocation") or {}).get("elevation_source") or ""),
+            txx_crossover_note=txx_note,
+            engine_version=methodology["version"]["engine"],
         ),
         "wbt_tier": active_tier,
         "wbt_ladder": wbt_ladder,
