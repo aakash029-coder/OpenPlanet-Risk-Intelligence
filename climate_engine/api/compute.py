@@ -118,24 +118,30 @@ async def compute_city_projection(
         )
     elif strict_coords and abs(lat) < 0.001 and abs(lng) < 0.001:
         raise ValueError("Location not found—please select from dropdown.")
-    elif strict_coords and (abs(lat) >= 0.001 or abs(lng) >= 0.001):
-        # Fast path: resolve country/coords locally via GHS-UCDB (zero Nominatim call)
+    elif (abs(lat) >= 0.001 or abs(lng) >= 0.001):
+        # Fast path: resolve country/coords locally via GHS-UCDB (zero Nominatim/Open-Meteo call)
         try:
             from climate_engine.services.socioeconomic.ucdb_store import get_ucdb_store
             _row = get_ucdb_store().lookup_by_coords(lat, lng)
-            _cc = str((_row or {}).get("iso2") or (_row or {}).get("country_code") or "UN")
         except Exception:
             _row = None
-            _cc = "UN"
-        geo = GeocodingResult(
-            city_population=int((_row or {}).get("pop_2025") or 0),
-            country_code=_cc,
-            latitude=lat,
-            longitude=lng,
-            elevation=float(elevation or 0.0),
-            elevation_source="request" if elevation else "unresolved",
-            source="ucdb_coords" if _row else "request_coords",
-        )
+        if strict_coords or _row is not None:
+            _cc = str((_row or {}).get("iso2") or (_row or {}).get("country_code") or "UN")
+            geo = GeocodingResult(
+                city_population=int((_row or {}).get("pop_2025") or 0),
+                country_code=_cc,
+                latitude=lat,
+                longitude=lng,
+                elevation=float(elevation or 0.0),
+                elevation_source="request" if elevation else "unresolved",
+                source="ucdb_coords" if _row else "request_coords",
+            )
+        else:
+            try:
+                async with httpx.AsyncClient(timeout=30.0, trust_env=False) as geo_client:
+                    geo = await geocode_city(location_hint, geo_client)
+            except Exception as exc:
+                raise ValueError("Location not found—please select from dropdown.") from exc
     else:
         try:
             async with httpx.AsyncClient(timeout=30.0, trust_env=False) as geo_client:

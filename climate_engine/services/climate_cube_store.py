@@ -326,9 +326,9 @@ def get_cube_cmip6_projection(
     e_hw = float(baseline["hw_days_baseline"])
     e_mean = float(baseline["annual_mean_c"])
     n_m = int(st.get_scalar(idx, "cmip6_n_models") or len(_CUBE_CMIP6_MODELS))
-    dm = max(bm["p50"] * ssp_scale, min_delta * 0.75)
-    d5 = max(b5["p50"] * ssp_scale, dm, min_delta)
-    dx = max(bx["p50"] * ssp_scale, dm, min_delta)
+    dm = bm["p50"] * ssp_scale
+    d5 = b5["p50"] * ssp_scale
+    dx = bx["p50"] * ssp_scale
     dm_lo, dm_hi = min(dm, bm["p10"] * ssp_scale), max(dm, bm["p90"] * ssp_scale)
     d5_lo, d5_hi = min(d5, max(b5["p10"] * ssp_scale, 0.0)), max(d5, b5["p90"] * ssp_scale)
     dx_lo, dx_hi = min(dx, max(bx["p10"] * ssp_scale, 0.0)), max(dx, bx["p90"] * ssp_scale)
@@ -338,7 +338,7 @@ def get_cube_cmip6_projection(
         hw_per_c, hw_src = min(max(18.25 / max(float(p95b) - float(p90b), 0.5), 3.5), 35.0), bp95
     else:
         hw_per_c, hw_src = 3.5, bm
-    dhw = max(max(0.0, hw_src["p50"] * ssp_scale * hw_per_c), min_delta * 3.5)
+    dhw = max(0.0, hw_src["p50"] * ssp_scale * hw_per_c)
     dhw_lo = min(dhw, max(0.0, hw_src["p10"] * ssp_scale * hw_per_c))
     dhw_hi = max(dhw, max(0.0, hw_src["p90"] * ssp_scale * hw_per_c))
     p_tx5d = max(e_tx5d + d5, e_tx5d)
