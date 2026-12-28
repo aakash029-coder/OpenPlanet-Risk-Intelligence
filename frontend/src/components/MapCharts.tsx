@@ -509,7 +509,7 @@ export const AnalyticsSection = React.memo(function AnalyticsSection({
       const noAction = Number(d.noAction ?? 0);
       if (!isAdapting) return { ...d, adapt: null };
       if (econRatio != null) {
-        return { ...d, adapt: Number((noAction * econRatio).toFixed(1)) };
+        return { ...d, adapt: Number((noAction * econRatio).toFixed(4)) };
       }
       const hwMatch = normalizedHeatwave.find((h: any) => String(h.year) === String(d.year));
       const baseHw = Number(hwMatch?.val ?? projection?.heatwave_days ?? 30);
@@ -528,7 +528,7 @@ export const AnalyticsSection = React.memo(function AnalyticsSection({
         baseDeaths: baseDeathsNum,
         baseLossUsd: noAction * 1_000_000,
       });
-      return { ...d, adapt: Number((imp.mitLossUsd / 1_000_000).toFixed(1)) };
+      return { ...d, adapt: Number((imp.mitLossUsd / 1_000_000).toFixed(4)) };
     });
   }, [chartData?.economic, normalizedHeatwave, projection, mitigatedData?.lossNum, isAdapting, canopy, coolRoof, biomeCoolingParams, selectedCity, baseDeathsNum]);
 

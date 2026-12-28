@@ -316,7 +316,9 @@ export default function ResearchModule({ baseTarget }: { baseTarget: string }) {
               <option value="SSP5-8.5">SSP5-8.5 (High Risk)</option>
             </select>
             <p className="text-[11px] font-sans text-[#8490A1] leading-snug mt-1.5">
-              SSP2-4.5 delta pattern-scaled from HighResMIP (~SSP5-8.5)
+              {isCubeProjection(selectedProj)
+                ? 'Native SSP2-4.5 / SSP5-8.5 deltas · NEX-GDDP-CMIP6 v2.0'
+                : 'SSP2-4.5 delta pattern-scaled from HighResMIP (~SSP5-8.5)'}
             </p>
           </div>
           <div className="space-y-2">

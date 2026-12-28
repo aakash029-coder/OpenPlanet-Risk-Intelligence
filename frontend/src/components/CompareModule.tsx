@@ -19,6 +19,7 @@ import {
 } from '@/lib/citySearch';
 import { mergeDashboardUrlInPlace, parseDashboardUrlState } from '@/lib/urlState';
 import { fetchEngineComputeWithFallback } from '@/lib/clientClimateFallback';
+import { isCubeProjection } from '@/lib/ensembleLabel';
 
 // ─────────────────────────────────────────────────────────────────
 // CACHES
@@ -621,7 +622,9 @@ export default function CompareModule({ baseTarget }: { baseTarget: string }) {
               ))}
             </div>
             <span className="hidden xl:inline font-sans text-[11px] text-[#8490A1]">
-              SSP2-4.5 delta pattern-scaled from HighResMIP (~SSP5-8.5)
+              {isCubeProjection(primaryData?.projections?.find(p => p.year === compareYear) ?? primaryData?.projections?.[0])
+                ? 'Native SSP2-4.5 / SSP5-8.5 deltas · NEX-GDDP-CMIP6 v2.0'
+                : 'SSP2-4.5 delta pattern-scaled from HighResMIP (~SSP5-8.5)'}
             </span>
           </div>
 

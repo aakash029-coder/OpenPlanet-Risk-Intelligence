@@ -540,8 +540,8 @@ async def compute_city_projection(
         heatwave_chart.append({"year": str(yr), "val": int(round(hw_raw_yr))})
         economic_chart.append({
             "year": str(yr),
-            "noAction": round(loss_unmit_yr / 1_000_000, 1),
-            "adapt": round(loss_mit_yr / 1_000_000, 1),
+            "noAction": round(loss_unmit_yr / 1_000_000, 4),
+            "adapt": round(loss_mit_yr / 1_000_000, 4),
         })
         projection_records.append({
             "year": yr,

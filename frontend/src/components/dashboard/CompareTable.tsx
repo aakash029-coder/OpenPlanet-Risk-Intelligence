@@ -173,7 +173,7 @@ const METRICS: MetricConfig[] = [
   {
     key: 'heatwave_days',
     label: 'Heatwave Days',
-    subLabel: 'Days > P95 threshold · 7-model CMIP6 ensemble',
+    subLabel: 'Exceedance days > P95 · CMIP6 ensemble',
     unit: 'days/yr',
     fmt: (v) => `${Math.round(v)} ${Math.abs(Math.round(v)) === 1 ? 'day' : 'days'}/yr`,
     fmtDelta: (d) => `${d > 0 ? '+' : ''}${Math.round(d)} ${Math.abs(d) === 1 ? 'day' : 'days'}/yr`,

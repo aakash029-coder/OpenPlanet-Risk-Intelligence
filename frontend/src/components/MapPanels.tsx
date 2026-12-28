@@ -5,7 +5,7 @@ import type { UrbanProfileData } from '@/types/climate';
 import { formatCoord } from '@/lib/format';
 import { ASSUMED_BANDS } from '@/lib/assumedBands';
 import { computeMitigatedImpacts } from '@/lib/adaptationPhysics';
-import { formatEnsembleLabel } from '@/lib/ensembleLabel';
+import { formatEnsembleLabel, isCubeProjection } from '@/lib/ensembleLabel';
 import { MapPin, X, Loader2, SlidersHorizontal } from 'lucide-react';
 import {
   formatCityCountry,
@@ -759,7 +759,9 @@ export const LeftPanel = React.memo(function LeftPanel({
                 <option value="SSP5-8.5">SSP5-8.5 – High</option>
               </select>
               <p className="text-[11px] font-sans text-[#8490A1] leading-snug mt-1">
-                SSP2-4.5 delta pattern-scaled from HighResMIP (~SSP5-8.5)
+                {isCubeProjection(primaryData?.projections?.find(p => String(p.year) === String(year)) ?? primaryData?.projections?.[0])
+                  ? 'Native SSP2-4.5 / SSP5-8.5 deltas · NEX-GDDP-CMIP6 v2.0'
+                  : 'SSP2-4.5 delta pattern-scaled from HighResMIP (~SSP5-8.5)'}
               </p>
             </div>
           </div>
@@ -1119,7 +1121,7 @@ export const RightPanel = React.memo(function RightPanel({ isInitialized, isLoad
           {[
             { label: 'Attributable Deaths', sub: 'Gasparrini (2017) · LOOCV S=∞, AF≤0.65' },
             { label: 'Economic Impact', sub: 'Burke (2018) + WBGT labor blend' },
-            { label: 'Heatwave Days', sub: 'Days > ERA5 P95 · CMIP6 ensemble' },
+            { label: 'Heatwave Days', sub: 'Exceedance days > ERA5 P95 · CMIP6' },
             { label: 'Peak TXx', sub: 'Annual max TXx · P50 (P10–P90)' },
           ].map((card, idx) => (
             <div
@@ -1257,13 +1259,28 @@ export const RightPanel = React.memo(function RightPanel({ isInitialized, isLoad
             ) : (
               <p className="text-2xl leading-tight font-sans font-semibold tabular-nums" data-metric-value="heatwave" style={{ color: 'var(--heat-3)' }}>{heatwave}d</p>
             )}
-            {!showLoading && projection && (
-              <p className="font-sans text-[11px] text-[#8b95a5] tabular-nums leading-snug">
-                {Math.round(effHwVal * (1 - ASSUMED_BANDS.heatwave_days_display_band_pct / 100))}–{Math.round(effHwVal * (1 + ASSUMED_BANDS.heatwave_days_display_band_pct / 100))} d/yr
-              </p>
-            )}
-            <p className="text-[10.5px] font-sans text-[#8b95a5] leading-snug">
-              Days &gt; P95 · {formatEnsembleLabel(projection, { short: true })}
+            {!showLoading && projection && (() => {
+              const hwShiftVal = effHwVal - projection.heatwave_days;
+              const lo = projection.hw_days_low != null
+                ? Math.max(0, Math.round(projection.hw_days_low + hwShiftVal))
+                : Math.round(effHwVal * (1 - ASSUMED_BANDS.heatwave_days_display_band_pct / 100));
+              const hi = projection.hw_days_high != null
+                ? Math.max(lo, Math.round(projection.hw_days_high + hwShiftVal))
+                : Math.round(effHwVal * (1 + ASSUMED_BANDS.heatwave_days_display_band_pct / 100));
+              return (
+                <p
+                  className="font-sans text-[11px] text-[#8b95a5] tabular-nums leading-snug"
+                  title={projection.hw_days_low != null ? 'Ensemble P10–P90 range' : 'Assumed display band'}
+                >
+                  {lo}–{hi} d/yr
+                </p>
+              );
+            })()}
+            <p
+              className="text-[10.5px] font-sans text-[#8b95a5] leading-snug"
+              title="Individual days per year exceeding the local 2011–2020 95th-percentile daily max temperature (not consecutive multi-day heatwave spells)."
+            >
+              Exceedance days &gt; P95 · {formatEnsembleLabel(projection, { short: true })}
             </p>
             {hwChanged && mitigatedData ? (() => {
               const hwDeltaVal = Math.max(0, Math.round(Number(heatwave) - mitigatedData.heatwaveNum));
@@ -1298,11 +1315,23 @@ export const RightPanel = React.memo(function RightPanel({ isInitialized, isLoad
             ) : (
               <p className="text-2xl leading-tight font-sans font-semibold tabular-nums" data-metric-value="temp" style={{ color: 'var(--heat-2)' }}>{temp}°C</p>
             )}
-            {!showLoading && peakTxxVal != null && (
-              <p className="font-sans text-[11px] text-[#8b95a5] tabular-nums leading-snug">
-                {(peakTxxVal + txxShift - ASSUMED_BANDS.peak_txx_display_band_c).toFixed(1)}–{(peakTxxVal + txxShift + ASSUMED_BANDS.peak_txx_display_band_c).toFixed(1)}°C
-              </p>
-            )}
+            {!showLoading && peakTxxVal != null && (() => {
+              const hasRealBand = projection?.txx_low != null && projection?.txx_high != null;
+              const lo = hasRealBand
+                ? projection!.txx_low! + txxShift
+                : peakTxxVal + txxShift - ASSUMED_BANDS.peak_txx_display_band_c;
+              const hi = hasRealBand
+                ? projection!.txx_high! + txxShift
+                : peakTxxVal + txxShift + ASSUMED_BANDS.peak_txx_display_band_c;
+              return (
+                <p
+                  className="font-sans text-[11px] text-[#8b95a5] tabular-nums leading-snug"
+                  title={hasRealBand ? 'Ensemble P10–P90 asymmetric range' : 'Assumed display band'}
+                >
+                  {lo.toFixed(1)}–{hi.toFixed(1)}°C
+                </p>
+              );
+            })()}
             <p className="text-[10.5px] font-sans text-[#8b95a5] leading-snug">
               Annual max TXx · {formatEnsembleLabel(projection, { short: true })}
             </p>
