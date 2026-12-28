@@ -163,11 +163,18 @@ export const UPSTREAM_DATASETS: ReadonlyArray<UpstreamDatasetRow> = [
     license: 'CC BY 4.0 (European Commission JRC)',
   },
   {
-    dataset: 'World Bank WDI',
-    version: 'Latest nominal USD & SP.DYN.CDRT.IN',
-    scope: 'National GDP, GDP/capita, crude death rate',
+    dataset: 'World Bank WDI / ILOSTAT',
+    version: '2025 v2 API (218 ISO3 economies)',
+    scope: 'GDP, CDR, age 65+, physicians, non-agri labor, PPP price ratio',
     url: 'https://data.worldbank.org/',
     license: 'CC BY 4.0',
+  },
+  {
+    dataset: 'IEA / Pavanello et al. (2021)',
+    version: '62 national AC anchors',
+    scope: 'Residential AC ownership baseline (city-GDP adjusted)',
+    url: 'https://www.iea.org/reports/the-future-of-cooling',
+    license: 'Published research benchmarks',
   },
   {
     dataset: 'WHO GHO / UN WPP 2022',
@@ -184,11 +191,25 @@ export const UPSTREAM_DATASETS: ReadonlyArray<UpstreamDatasetRow> = [
     license: 'CC BY 4.0',
   },
   {
+    dataset: 'ESA WorldCover 10 m (2021 v200)',
+    version: 'v200 (AWS Open Data COGs)',
+    scope: '10 m land cover (built, tree, water mask)',
+    url: 'https://doi.org/10.5281/zenodo.7254221',
+    license: 'CC BY 4.0',
+  },
+  {
     dataset: 'OpenStreetMap & Uber H3',
     version: 'ODbL 1.0 / H3 v4.x (r7–r9)',
-    scope: 'Fallback bounds, basemap & hex index',
+    scope: 'Fallback boundaries, light basemap & hex index',
     url: 'https://www.openstreetmap.org/copyright',
-    license: 'ODbL 1.0 (OSM) / Apache-2.0 (H3)',
+    license: 'Esri Light Gray Base / OSM ODbL 1.0 / Apache-2.0 (H3)',
+  },
+  {
+    dataset: 'NASA/USGS Landsat 8 & 9 C2 L2 (lwir11)',
+    version: 'Collection 2 Level-2 (Planetary Computer STAC)',
+    scope: 'Optional observed 100 m surface temperature (dashboard toggle)',
+    url: 'https://planetarycomputer.microsoft.com/dataset/landsat-c2-l2',
+    license: 'Public Domain (USGS / NASA)',
   },
 ];
 
@@ -208,5 +229,8 @@ export const PEER_REVIEWED_REFERENCES: ReadonlyArray<string> = [
   'Hersbach H. et al. (2020). The ERA5 global reanalysis. Q. J. R. Meteorol. Soc. 146(730): 1999–2049. doi:10.1002/qj.3803.',
   'Thrasher B., Wang W., Michaelis A., Melton F., Lee T., Nemani R. (2022). NASA Global Daily Downscaled Projections, CMIP6. Scientific Data 9: 262. doi:10.1038/s41597-022-01393-4. (Dataset DOI 10.7917/OFSG3345; NASA NCCS v2.0 Tech Note, May 2025.)',
   'Zippenfenig P. (2023). Open-Meteo.com Weather API. Zenodo. Concept doi:10.5281/zenodo.7970649 (v14582479).',
+  'Pavanello F., De Cian E., Davide M. et al. (2021). Air-conditioning and the adaptation cooling deficit in emerging economies. Nature Communications 12: 6460. doi:10.1038/s41467-021-26592-2.',
+  'IEA (2018). The Future of Cooling: Opportunities for energy-efficient air conditioning. International Energy Agency, Paris.',
   'IPCC (2021). Climate Change 2021: The Physical Science Basis (AR6 WG1). Cambridge University Press.',
+  'Zanaga D., Van De Kerchove R., Daems D., De Keersmaecker W., Brockmann C. et al. (2022). ESA WorldCover 10 m 2021 v200. Zenodo. doi:10.5281/zenodo.7254221 (CC BY 4.0).',
 ];

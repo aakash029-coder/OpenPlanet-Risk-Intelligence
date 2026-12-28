@@ -334,13 +334,14 @@ async def compute_city_projection(
             mono_hw_raw = max(raw_hw, _prev_hw_raw)
             mono_mean_raw = max(raw_mean, _prev_mean_raw)
 
-        proj["tx5d_raw_c"] = round(mono_tx5d_raw, 2)
-        proj["txx_raw_c"] = round(mono_txx_raw, 2)
+        _td = 4 if is_cube_yr else 2
+        proj["tx5d_raw_c"] = round(mono_tx5d_raw, _td)
+        proj["txx_raw_c"] = round(mono_txx_raw, _td)
         proj["hw_days_raw"] = round(mono_hw_raw, 1)
-        proj["mean_temp_raw_c"] = round(mono_mean_raw, 2)
-        proj["tx5d_c"] = round(mono_tx5d_raw - total_cooling, 2)
-        proj["txx_c"] = round(mono_txx_raw - total_cooling, 2)
-        proj["mean_temp_c"] = round(mono_mean_raw - total_cooling, 2)
+        proj["mean_temp_raw_c"] = round(mono_mean_raw, _td)
+        proj["tx5d_c"] = round(mono_tx5d_raw - total_cooling, _td)
+        proj["txx_c"] = round(mono_txx_raw - total_cooling, _td)
+        proj["mean_temp_c"] = round(mono_mean_raw - total_cooling, _td)
         proj["hw_days"] = round(max(0.0, mono_hw_raw - total_cooling * 3.5), 1)
         if not is_cube_yr:
             _prev_tx5d_raw = mono_tx5d_raw
@@ -563,6 +564,7 @@ async def compute_city_projection(
             "noAction": round(loss_unmit_yr / 1_000_000, 4),
             "adapt": round(loss_mit_yr / 1_000_000, 4),
         })
+        _rec_td = 4 if str(proj.get("source", "")).startswith("openplanet_cube_") else 2
         projection_records.append({
             "year": yr,
             "source": proj["source"],
@@ -571,15 +573,15 @@ async def compute_city_projection(
             "hw_days_low": round(hw_lo_yr, 1),
             "hw_days_median": round(float(hw_yr), 1),
             "hw_days_high": round(hw_hi_yr, 1),
-            "peak_tx5d_c": round(tx5d_yr, 2),
-            "tx5d_low": round(tx5d_lo_yr, 2),
-            "tx5d_high": round(tx5d_hi_yr, 2),
-            "peak_txx_c": round(txx_yr, 2),
-            "txx_low": round(txx_lo_yr, 2),
-            "txx_high": round(txx_hi_yr, 2),
-            "mean_temp_c": round(mean_yr, 2),
-            "tmean_low": round(mean_lo_yr, 2),
-            "tmean_high": round(mean_hi_yr, 2),
+            "peak_tx5d_c": round(tx5d_yr, _rec_td),
+            "tx5d_low": round(tx5d_lo_yr, _rec_td),
+            "tx5d_high": round(tx5d_hi_yr, _rec_td),
+            "peak_txx_c": round(txx_yr, _rec_td),
+            "txx_low": round(txx_lo_yr, _rec_td),
+            "txx_high": round(txx_hi_yr, _rec_td),
+            "mean_temp_c": round(mean_yr, _rec_td),
+            "tmean_low": round(mean_lo_yr, _rec_td),
+            "tmean_high": round(mean_hi_yr, _rec_td),
             "attributable_deaths": deaths_yr,
             "deaths_low": int(deaths_lo_yr),
             "deaths_median": int(deaths_yr),
@@ -612,10 +614,10 @@ async def compute_city_projection(
                 "spread_method": spread_method_yr,
                 "ensemble_size": ens_size_yr,
                 "ensemble_total": ens_total_yr,
-                "txx_low": round(txx_lo_yr, 2),
-                "txx_high": round(txx_hi_yr, 2),
-                "tx5d_low": round(tx5d_lo_yr, 2),
-                "tx5d_high": round(tx5d_hi_yr, 2),
+                "txx_low": round(txx_lo_yr, _rec_td),
+                "txx_high": round(txx_hi_yr, _rec_td),
+                "tx5d_low": round(tx5d_lo_yr, _rec_td),
+                "tx5d_high": round(tx5d_hi_yr, _rec_td),
                 "wbt_low": round(wbt_lo_yr, 2),
                 "wbt_high": round(wbt_hi_yr, 2),
                 "hw_days_low": round(hw_lo_yr, 1),

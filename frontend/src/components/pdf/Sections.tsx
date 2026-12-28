@@ -1312,19 +1312,19 @@ export function ClimateReport({
           {UPSTREAM_DATASETS.map((ds, idx) => (
             <View key={ds.dataset} style={idx % 2 === 1 ? s.tRowAlt : s.tRow}>
               <Text style={[s.td, { width: '25%', fontSize: 6.5, fontFamily: 'Helvetica-Bold', paddingVertical: 2.6 }]}>{ds.dataset}</Text>
-              <Text style={[s.td, { width: '27%', fontSize: 6.2, color: BODY, paddingVertical: 2.6 }]}>{ds.version}</Text>
-              <Text style={[s.td, { width: '24%', fontSize: 6.2, color: BODY, paddingVertical: 2.6 }]}>{ds.scope}</Text>
-              <Text style={[s.td, { width: '24%', fontSize: 6.2, color: MUTED, paddingVertical: 2.6 }]}>{ds.license}</Text>
+              <Text style={[s.td, { width: '27%', fontSize: 5.9, color: BODY, paddingVertical: 1.5 }]}>{ds.version}</Text>
+              <Text style={[s.td, { width: '24%', fontSize: 5.9, color: BODY, paddingVertical: 1.5 }]}>{ds.scope}</Text>
+              <Text style={[s.td, { width: '24%', fontSize: 5.9, color: MUTED, paddingVertical: 1.5 }]}>{ds.license}</Text>
             </View>
           ))}
         </View>
 
-        <Text style={[s.sectionH, { marginTop: 7 }]}>Peer-Reviewed References</Text>
-        <View style={{ borderWidth: 0.5, borderColor: RULE_DARK, borderRadius: 2, paddingVertical: 5, paddingHorizontal: 8 }}>
+        <Text style={[s.sectionH, { marginTop: 5 }]}>Peer-Reviewed References</Text>
+        <View style={{ borderWidth: 0.5, borderColor: RULE_DARK, borderRadius: 2, paddingVertical: 3.5, paddingHorizontal: 7 }}>
           {PEER_REVIEWED_REFERENCES.map((ref, i) => (
-            <View key={i} style={{ flexDirection: 'row', marginBottom: 2.3 }}>
-              <Text style={{ width: 18, fontSize: 6.1, fontFamily: 'Helvetica-Bold', color: NAVY }}>[{i + 1}]</Text>
-              <Text style={{ flex: 1, fontSize: 6.1, color: BODY, lineHeight: 1.28 }}>{ref}</Text>
+            <View key={i} style={{ flexDirection: 'row', marginBottom: 1.3 }}>
+              <Text style={{ width: 16, fontSize: 5.7, fontFamily: 'Helvetica-Bold', color: NAVY }}>[{i + 1}]</Text>
+              <Text style={{ flex: 1, fontSize: 5.7, color: BODY, lineHeight: 1.2 }}>{ref}</Text>
             </View>
           ))}
         </View>
@@ -1332,19 +1332,19 @@ export function ClimateReport({
         {/* Reproducibility & QR Box */}
         <View
           style={{
-            marginTop: 10,
+            marginTop: 6,
             borderWidth: 0.75,
             borderColor: NAVY,
             borderRadius: 4,
-            padding: 10,
+            padding: 7,
             backgroundColor: FILL,
             flexDirection: 'row',
-            gap: 12,
+            gap: 10,
             alignItems: 'center',
           }}
         >
           <View>
-            <QrCodeSvg value={deepLink} size={86} />
+            <QrCodeSvg value={deepLink} size={68} />
           </View>
           <View style={{ flex: 1 }}>
             <Text style={{ fontFamily: 'Helvetica-Bold', fontSize: 8.5, color: NAVY }}>
@@ -1362,8 +1362,8 @@ export function ClimateReport({
           </View>
         </View>
 
-        <Text style={[s.caption, { marginTop: 8, textAlign: 'center' }]}>
-          OpenPlanet software is open-source (MIT). Methodology text &amp; exports are CC-BY-4.0 (non-commercial research tier due to Open-Meteo free API &amp; WHO GHO terms).
+        <Text style={[s.caption, { marginTop: 5, textAlign: 'center' }]}>
+          OpenPlanet software is open-source (MIT). NEX-GDDP-CMIP6 v2.0 is CC0-1.0; Copernicus ERA5; GHS-UCDB/WDI/Aqueduct/WorldCover are CC-BY-4.0; Open-Meteo free API is fallback-only.
           © OpenStreetMap contributors, ODbL 1.0.
         </Text>
       </Page>

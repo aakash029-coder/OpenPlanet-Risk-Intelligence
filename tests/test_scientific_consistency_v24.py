@@ -141,11 +141,19 @@ def test_anlong_veng_crossover_note_has_no_duplicate_prefix_and_unclamped_values
     p585_2040 = get_cube_cmip6_projection(14.2333, 104.0933, "ssp585", 2040, b, 0.0, 1.0, 0.0, "p10_p90")
     p585_2050 = get_cube_cmip6_projection(14.2333, 104.0933, "ssp585", 2050, b, 0.0, 1.0, 0.0, "p10_p90")
     assert p245_2040 and p585_2040 and p585_2050
-    # Unclamped native cube values: 2040 SSP5-8.5 > 2040 SSP2-4.5 (no false flip to 41.0!)
+    # Unclamped native cube values (4-dec precision): 2040 SSP5-8.5 > 2040 SSP2-4.5 (no false flip to 41.0!)
     assert round(p245_2040["txx_raw_c"], 2) == 40.47
-    assert round(p585_2040["txx_raw_c"], 2) == 40.73
+    assert round(p585_2040["txx_raw_c"], 2) == 40.74
     assert p585_2040["txx_raw_c"] > p245_2040["txx_raw_c"]
     assert round(p585_2050["txx_raw_c"], 2) == 40.45
+
+    # Double-rounding eliminated: Ahmedabad 2050 SSP5-8.5 raw 44.1507 -> 44.2 °C (not 44.1 °C)
+    ba = get_cube_baseline_full(23.0225, 72.5714, target_elevation_m=49)
+    assert ba is not None
+    a585_2050 = get_cube_cmip6_projection(23.0225, 72.5714, "ssp585", 2050, ba, 0.0, 1.0, 0.0, "p10_p90")
+    assert a585_2050 is not None
+    assert f"{a585_2050['txx_raw_c']:.1f}" == "44.2"
+    assert f"{a585_2050['txx_raw_c']:.2f}" == "44.15"
 
     note = check_txx_median_crossover(14.2333, 104.0933, 2050, target_elevation_m=405)
     assert note is not None

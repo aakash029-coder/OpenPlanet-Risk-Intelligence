@@ -13,6 +13,8 @@ export interface ExportOpenDataPayload {
   iso3?: string | null;
   ucdb_id?: number | string | null;
   export_slug?: string | null;
+  cmip6_source?: string | null;
+  ensemble_size?: number | null;
   lat: number;
   lng: number;
   year: number;
@@ -126,11 +128,18 @@ function buildShareDeepLink(payload: ExportOpenDataPayload): string {
 }
 
 export function buildExportJson(payload: ExportOpenDataPayload): string {
+  const isCube = String(payload.cmip6_source ?? '').startsWith('openplanet_cube_');
+  const nModels = payload.ensemble_size ?? (isCube ? 12 : 7);
+  const climateAttrib = isCube
+    ? `${nModels}-model NEX-GDDP-CMIP6 v2.0 (CC0-1.0)`
+    : '7-model CMIP6 HighResMIP ensemble';
   const doc = {
     schema: 'openplanet-climate-export/v1',
     license: EXPORT_LICENSE_LABEL,
-    license_notes: 'OpenPlanet code: MIT. Exported outputs contain upstream data restricted to non-commercial research use (WHO GHO CC BY-NC-SA 3.0 IGO, Open-Meteo free tier). OpenStreetMap-derived boundaries: ODbL 1.0. Commercial use requires direct upstream commercial licensing.',
-    attribution: 'OpenPlanet Risk Intelligence (Copernicus ERA5, 7-model CMIP6 HighResMIP ensemble, ESA WorldCover 10 m 2021 v200, OpenStreetMap ODbL, Uber H3)',
+    license_notes: isCube
+      ? 'OpenPlanet code: MIT. NEX-GDDP-CMIP6 v2.0: CC0-1.0. Copernicus ERA5. GHS-UCDB/WDI/Aqueduct/WorldCover: CC BY 4.0. WHO GHO: CC BY-NC-SA 3.0 IGO. Open-Meteo free tier is fallback-only (>25 km, >2050, or SSP1-2.6). OpenStreetMap-derived boundaries: ODbL 1.0.'
+      : 'OpenPlanet code: MIT. Exported outputs contain upstream data restricted to non-commercial research use (WHO GHO CC BY-NC-SA 3.0 IGO, Open-Meteo free tier). OpenStreetMap-derived boundaries: ODbL 1.0. Commercial use requires direct upstream commercial licensing.',
+    attribution: `OpenPlanet Risk Intelligence (Copernicus ERA5, ${climateAttrib}, ESA WorldCover 10 m 2021 v200, OpenStreetMap ODbL, Uber H3)`,
     share_url: buildShareDeepLink(payload),
     coordinate_reference_system: 'WGS84 (EPSG:4326)',
     exported_at: new Date().toISOString(),
@@ -216,6 +225,10 @@ export function buildExportCsv(payload: ExportOpenDataPayload): string {
     payload.adaptation.cool_roof_pct,
   ];
 
+  const isCube = String(payload.cmip6_source ?? '').startsWith('openplanet_cube_');
+  const nModels = payload.ensemble_size ?? (isCube ? 12 : 7);
+  const climateCsvTag = isCube ? `${nModels}-model NEX-GDDP-CMIP6 v2.0 (CC0-1.0)` : '7-model CMIP6 HighResMIP';
+  const spreadCsvTag = isCube ? `CMIP6 ${nModels}-model NEX-GDDP v2.0` : 'CMIP6 7-model';
   const confTier = payload.confidence?.tier ?? 'MODERATE';
   const rows: string[] = [
     headers.join(','),
@@ -226,23 +239,23 @@ export function buildExportCsv(payload: ExportOpenDataPayload): string {
       'export_metadata',
       EXPORT_LICENSE_LABEL,
       'license',
-      `license=${EXPORT_LICENSE_LABEL}; crs=WGS84; confidence_tier=${confTier}; share_url=${buildShareDeepLink(payload)}; sources=Copernicus ERA5, 7-model CMIP6 HighResMIP, ESA WorldCover 10 m, WHO GHO, GHS-UCDB R2024A, Uber H3, OpenStreetMap ODbL`,
+      `license=${EXPORT_LICENSE_LABEL}; crs=WGS84; confidence_tier=${confTier}; share_url=${buildShareDeepLink(payload)}; sources=Copernicus ERA5, ${climateCsvTag}, ESA WorldCover 10 m, WHO GHO, GHS-UCDB R2024A, Uber H3, OpenStreetMap ODbL`,
     ]
       .map(escapeCsvCell)
       .join(','),
   ];
   const metricEntries: Array<[string, number | null | undefined, string, string]> = [
     ['peak_txx_c', payload.metrics.peak_txx_c, 'degC', 'Active annual maximum temperature projection'],
-    ['txx_p10_c', payload.metrics.txx_low, 'degC', 'CMIP6 7-model P10 lower bound'],
-    ['txx_p90_c', payload.metrics.txx_high, 'degC', 'CMIP6 7-model P90 upper bound'],
+    ['txx_p10_c', payload.metrics.txx_low, 'degC', `${spreadCsvTag} P10 lower bound`],
+    ['txx_p90_c', payload.metrics.txx_high, 'degC', `${spreadCsvTag} P90 upper bound`],
     ['heatwave_days', payload.metrics.heatwave_days, 'days/yr', 'Active projected extreme heat days'],
     ['wbt_max_c', payload.metrics.wbt_max_c, 'degC', 'Active maximum wet-bulb temperature'],
     ['attributable_deaths', payload.metrics.attributable_deaths, 'deaths/yr', 'Gasparrini (2017) LOOCV-calibrated exposure-response model'],
-    ['deaths_p10', payload.metrics.deaths_low, 'deaths/yr', 'CMIP6 7-model P10 lower bound'],
-    ['deaths_p90', payload.metrics.deaths_high, 'deaths/yr', 'CMIP6 7-model P90 upper bound'],
+    ['deaths_p10', payload.metrics.deaths_low, 'deaths/yr', `${spreadCsvTag} P10 lower bound`],
+    ['deaths_p90', payload.metrics.deaths_high, 'deaths/yr', `${spreadCsvTag} P90 upper bound`],
     ['economic_decay_usd', payload.metrics.economic_decay_usd, 'USD/yr', payload.metrics.loss_scope || payload.metrics.loss_label || 'Macroeconomic + labor heat impact'],
-    ['econ_loss_p10_usd', payload.metrics.econ_loss_low, 'USD/yr', 'CMIP6 7-model P10 lower bound'],
-    ['econ_loss_p90_usd', payload.metrics.econ_loss_high, 'USD/yr', 'CMIP6 7-model P90 upper bound'],
+    ['econ_loss_p10_usd', payload.metrics.econ_loss_low, 'USD/yr', `${spreadCsvTag} P10 lower bound`],
+    ['econ_loss_p90_usd', payload.metrics.econ_loss_high, 'USD/yr', `${spreadCsvTag} P90 upper bound`],
   ];
 
   if (payload.metrics.mitigated) {

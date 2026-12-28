@@ -273,8 +273,8 @@ def get_cube_baseline_full(lat: float, lng: float, target_elevation_m: Optional[
     lapse = _cube_lapse_delta(target_elevation_m, st.get_scalar(idx, "era5_elev_m"))
     logger.info("[climate_cube] baseline hit (%.4f, %.4f) -> ucdb=%s d=%.2fkm lapse=%+.2fC", lat, lng, st.get_scalar(idx, "ucdb_id"), d_km, lapse)
     return {
-        "annual_mean_c": round(float(mean) + lapse, 2), "p95_threshold_c": round(float(p95) + lapse, 2),
-        "tx5d_baseline_c": round(float(tx5d) + lapse, 2), "txx_baseline_c": round(float(txx) + lapse, 2),
+        "annual_mean_c": round(float(mean) + lapse, 4), "p95_threshold_c": round(float(p95) + lapse, 4),
+        "tx5d_baseline_c": round(float(tx5d) + lapse, 4), "txx_baseline_c": round(float(txx) + lapse, 4),
         "hw_days_baseline": round(float(hw_days), 1), "_lineage": "empirical_api", "_compiled_at": _time.time(),
     }
 
@@ -345,8 +345,8 @@ def get_cube_cmip6_projection(
     p_txx = max(e_txx + dx, e_txx, p_tx5d)
     p_hw = min(365.0, max(e_hw + dhw, e_hw))
     p_mean = e_mean + dm
-    r_tx5d, r_txx, r_hw, r_mean = round(p_tx5d, 2), round(p_txx, 2), round(p_hw, 1), round(p_mean, 2)
-    m_tx5d, m_txx, m_mean = round(r_tx5d - total_cooling, 2), round(r_txx - total_cooling, 2), round(r_mean - total_cooling, 2)
+    r_tx5d, r_txx, r_hw, r_mean = round(p_tx5d, 4), round(p_txx, 4), round(p_hw, 1), round(p_mean, 4)
+    m_tx5d, m_txx, m_mean = round(r_tx5d - total_cooling, 4), round(r_txx - total_cooling, 4), round(r_mean - total_cooling, 4)
     m_hw = round(max(0.0, r_hw - (total_cooling * 3.5)), 1)
     tx5d_lo, tx5d_hi = max(e_tx5d, e_tx5d + d5_lo), max(p_tx5d, e_tx5d + d5_hi)
     txx_lo, txx_hi = max(e_txx, e_txx + dx_lo, tx5d_lo), max(p_txx, e_txx + dx_hi, tx5d_hi)
@@ -354,18 +354,18 @@ def get_cube_cmip6_projection(
     logger.info("[climate_cube] cmip6 hit (%.4f, %.4f) %s %d -> ucdb=%s d=%.2fkm dTXx=%+.2fC", lat, lng, ssp_param, target_year, st.get_scalar(idx, "ucdb_id"), d_km, dx)
     return {
         "year": target_year, "tx5d_c": m_tx5d, "tx5d_raw_c": r_tx5d,
-        "tx5d_low_c": round(max(0.0, tx5d_lo - total_cooling), 2), "tx5d_high_c": round(max(m_tx5d, tx5d_hi - total_cooling), 2),
+        "tx5d_low_c": round(max(0.0, tx5d_lo - total_cooling), 4), "tx5d_high_c": round(max(m_tx5d, tx5d_hi - total_cooling), 4),
         "txx_c": m_txx, "txx_raw_c": r_txx,
-        "txx_low_c": round(max(0.0, txx_lo - total_cooling), 2), "txx_high_c": round(max(m_txx, txx_hi - total_cooling), 2),
-        "delta_tx5d_c": round(d5, 2), "delta_txx_c": round(dx, 2),
-        "delta_txx_mean_c": round(bx["mean"] * ssp_scale, 2), "delta_tx5d_mean_c": round(b5["mean"] * ssp_scale, 2),
+        "txx_low_c": round(max(0.0, txx_lo - total_cooling), 4), "txx_high_c": round(max(m_txx, txx_hi - total_cooling), 4),
+        "delta_tx5d_c": round(d5, 4), "delta_txx_c": round(dx, 4),
+        "delta_txx_mean_c": round(bx["mean"] * ssp_scale, 4), "delta_tx5d_mean_c": round(b5["mean"] * ssp_scale, 4),
         "hw_days": m_hw, "hw_days_raw": r_hw,
         "hw_days_low": round(max(0.0, hw_lo - (total_cooling * 3.5)), 1), "hw_days_high": round(max(m_hw, hw_hi - (total_cooling * 3.5)), 1),
         "delta_hw_mean": round(max(0.0, hw_src["mean"] * ssp_scale * hw_per_c), 2),
         "mean_temp_c": m_mean, "mean_temp_raw_c": r_mean,
-        "tmean_low_c": round(e_mean + dm_lo - total_cooling, 2), "tmean_high_c": round(max(m_mean, max(p_mean, e_mean + dm_hi) - total_cooling), 2),
-        "delta_mean_c": round(dm, 2), "delta_mean_ensemble_mean_c": round(bm["mean"] * ssp_scale, 2),
-        "baseline_tx5d_c": round(e_tx5d, 2), "baseline_txx_c": round(e_txx, 2),
+        "tmean_low_c": round(e_mean + dm_lo - total_cooling, 4), "tmean_high_c": round(max(m_mean, max(p_mean, e_mean + dm_hi) - total_cooling), 4),
+        "delta_mean_c": round(dm, 4), "delta_mean_ensemble_mean_c": round(bm["mean"] * ssp_scale, 4),
+        "baseline_tx5d_c": round(e_tx5d, 4), "baseline_txx_c": round(e_txx, 4),
         "n_models": n_m, "ensemble_models_used": list(_CUBE_CMIP6_MODELS) if n_m == len(_CUBE_CMIP6_MODELS) else [],
         "ensemble_size": n_m, "ensemble_total": n_m, "spread_method": spread_method,
         "model_deltas": {}, "source": f"openplanet_cube_cmip6_v2_{n_m}models",
