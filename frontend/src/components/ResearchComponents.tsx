@@ -441,7 +441,7 @@ export const AdaptationROI = ({
       </div>
 
       <SourceLine source="C40 Cities (2021) · Levinson LBNL (2018) · Burke et al. (2018)" />
-      <EstimateDisclaimer text="Investment costs are order-of-magnitude estimates from published literature. Economic benefits use the active CMIP6 multi-model ensemble projections (12-model NEX-GDDP-CMIP6 v2.0 cube; 7-model HighResMIP fallback). For research scenario planning only — not investment advice." />
+      <EstimateDisclaimer text="Investment costs are order-of-magnitude estimates from published literature. Economic benefits use the active CMIP6 ensemble projections (12-model NEX-GDDP-CMIP6 v2.0 cube; 7-model HighResMIP fallback). For research scenario planning only — not investment advice." />
     </div>
   );
 };

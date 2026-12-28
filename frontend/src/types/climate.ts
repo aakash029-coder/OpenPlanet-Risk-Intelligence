@@ -173,6 +173,41 @@ export interface CountryVaultProvenance {
   ppp_is_fallback?: boolean | null;
 }
 
+export interface AdaptationPreset {
+  canopy_pct: number;
+  albedo_pct: number;
+  cooling_c: number;
+  wbt_cooling_c: number;
+  peak_txx_c: number;
+  peak_tx5d_c: number;
+  wbt_max_c: number;
+  hw_days: number;
+  deaths: number;
+  deaths_avoided: number;
+  deaths_avoided_pct: number;
+  economic_loss_usd: number;
+  loss_avoided_usd: number;
+  loss_avoided_pct: number;
+}
+
+export interface AdaptationPresets {
+  baseline: AdaptationPreset;
+  partial: AdaptationPreset;
+  max_feasible: AdaptationPreset;
+}
+
+export interface DisplayContract {
+  economic_scope_short: string;
+  economic_scope_long: string;
+  infra_only_proxy: boolean;
+  adaptation_strategy_title: string;
+  adaptation_strategy_note?: string | null;
+  ceiling_remaining_risk_note: string;
+  has_txx_overlap: boolean;
+  ppp_price_level_ratio?: number | null;
+  ppp_year?: number | null;
+}
+
 export interface CityClimateData {
   // Identity
   city_name: string;
@@ -214,6 +249,11 @@ export interface CityClimateData {
   // Country vault empirical provenance (ILOSTAT urban labor, IEA AC, ICP PPP)
   country_vault?: CountryVaultProvenance | null;
   ppp_price_level_ratio?: number | null;
+  ppp_year?: number | null;
+
+  // Canonical single-source-of-truth backend contract (UI + PDF + Exports)
+  adaptation_presets?: AdaptationPresets | null;
+  display_contract?: DisplayContract | null;
 
   // Data lineage and cache freshness from backend compliance metadata
   metadata?: ResponseMetadata;

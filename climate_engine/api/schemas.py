@@ -177,6 +177,12 @@ class SimulationResponse(BaseModel):
     metadata:            Optional[ResponseMetadata]      = None
     climateIntelligence: Optional[Dict[str, Any]]        = None
     brief_payload:       Optional[Dict[str, Any]]        = None
+    # Single-source-of-truth contract fields (never stripped by response_model)
+    country_vault:         Optional[Dict[str, Any]]      = None
+    ppp_price_level_ratio: Optional[float]               = None
+    ppp_year:              Optional[int]                 = None
+    adaptation_presets:    Optional[Dict[str, Any]]      = None
+    display_contract:      Optional[Dict[str, Any]]      = None
 
 
 # ---------------------------------------------------------------------------

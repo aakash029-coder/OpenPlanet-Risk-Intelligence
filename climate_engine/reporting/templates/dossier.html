@@ -115,11 +115,11 @@
         <td>Exploratory deaths/yr</td>
       </tr>
       <tr>
-        <td>Direct labor &amp; acute/macro economic loss</td>
+        <td>{{ econ_table1_label }}</td>
         <td class="num">{{ base.loss_short }}</td>
         {% if is_adapted %}<td class="num">{{ active.loss_short }}</td>{% endif %}
         <td class="num">{{ spread_table.loss }}</td>
-        <td>USD/yr (incl. reduced-form infra stress)</td>
+        <td>{{ econ_table1_basis }}</td>
       </tr>
     </tbody>
   </table>
@@ -432,9 +432,11 @@
       {% endfor %}
     </tbody>
   </table>
+  {% if txx_crossover_note or has_txx_overlap %}
   <p class="note">
-    {% if txx_crossover_note %}{% if txx_crossover_note.tier == 'wide_spread' %}Wide inter-model TXx spread at {{ year }}{% else %}Minor mid-century TXx overlap at {{ year }}{% endif %}: see <em>Model basis and data provenance</em> below. {% endif %}Single-day TXx medians can overlap at 2030 and 2050 across 9-year averaging windows before forcing pathways diverge; read alongside annual mean, Tx5d, and P10–P90 bounds.
+    {% if txx_crossover_note %}{% if txx_crossover_note.tier == 'wide_spread' %}Wide inter-model TXx spread at {{ year }}{% else %}Minor mid-century TXx overlap at {{ year }}{% endif %}: see <em>Model basis and data provenance</em> below. {% endif %}{% if has_txx_overlap %}Single-day TXx medians can overlap at 2030 and 2050 across 9-year averaging windows before forcing pathways diverge; read alongside annual mean, Tx5d, and P10–P90 bounds.{% endif %}
   </p>
+  {% endif %}
   {% endif %}
 
   <h1 class="sec">5. Spatial Heat-Risk Surface</h1>
@@ -633,9 +635,7 @@
     {{ economic_channels_svg | safe }}
     <p class="caption">
       <strong>Figure 7.</strong> Direct economic loss channel decomposition for {{ short_city }} ({{ year }}, {{ ssp }},
-      unmitigated baseline). <i>L</i><sub>acute</sub> includes the reduced-form heat/grid/infrastructure-stress shock
-      proxy alongside shaded-WBGT labor losses; insured physical asset damage, supply-chain cascades, mortality
-      valuation (VSL), and public healthcare expenditures are excluded.
+      unmitigated baseline). {{ econ_scope_long }}
     </p>
   </div>
 

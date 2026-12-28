@@ -437,6 +437,7 @@ async def compute_city_projection(
             koppen_code=effective_koppen,
             built_up_pct=built_up_pct,
             iso3=iso3,
+            utci_hot_days=urban_prof.get("utci_hot_days_2020"),
         )
         loss_mit_yr = float(econ_bd_yr["total_loss_usd"])
         loss_unmit_yr = (
@@ -450,6 +451,7 @@ async def compute_city_projection(
                 koppen_code=effective_koppen,
                 built_up_pct=built_up_pct,
                 iso3=iso3,
+                utci_hot_days=urban_prof.get("utci_hot_days_2020"),
             )
             if total_cooling > 0
             else loss_mit_yr
@@ -504,6 +506,7 @@ async def compute_city_projection(
             ppp_year=ppp_year,
             ppp_source_label=ppp_source_label,
             wbt_source=(str(wb_yr.get("source")) if wb_yr and wb_yr.get("source") else None),
+            utci_hot_days=urban_prof.get("utci_hot_days_2020"),
         )
 
         # ── Real inter-model P10–P90 climate forcing propagated through physics (<2ms) ──
@@ -541,6 +544,7 @@ async def compute_city_projection(
                 compute_hybrid_economic_breakdown(
                     city_gdp=gdp, t_mean=mean_lo_yr, tx5d=tx5d_lo_yr, hw_days=hw_lo_yr,
                     gdp_per_capita=gdp_pc, wbt_max_c=wbt_lo_yr, koppen_code=effective_koppen, built_up_pct=built_up_pct, iso3=iso3,
+                    utci_hot_days=urban_prof.get("utci_hot_days_2020"),
                 )["total_loss_usd"]
             ),
         )
@@ -550,6 +554,7 @@ async def compute_city_projection(
                 compute_hybrid_economic_breakdown(
                     city_gdp=gdp, t_mean=mean_hi_yr, tx5d=tx5d_hi_yr, hw_days=hw_hi_yr,
                     gdp_per_capita=gdp_pc, wbt_max_c=wbt_hi_yr, koppen_code=effective_koppen, built_up_pct=built_up_pct, iso3=iso3,
+                    utci_hot_days=urban_prof.get("utci_hot_days_2020"),
                 )["total_loss_usd"]
             ),
         )
@@ -915,6 +920,40 @@ async def compute_city_projection(
         country_code=geo.country_code,
     )
 
+    from climate_engine.api.contract import (
+        build_display_contract,
+        compute_adaptation_presets,
+        detect_cube_txx_overlap,
+    )
+
+    _tgt_record = next((r for r in projection_records if r["year"] == target_year), projection_records[-1])
+    _adaptation_presets = compute_adaptation_presets(
+        base_proj=_tgt_record,
+        p95=p95,
+        pop=pop,
+        death_rate=death_rate,
+        vuln=eff_vuln,
+        gdp=gdp,
+        koppen=effective_koppen,
+        rh_p95=rh_p95,
+        built_pct=built_up_pct,
+        lat=res_lat,
+        urban_profile=urban_prof,
+        iso3=iso3,
+        ci_params=ci_dict.get("adaptation_params") if isinstance(ci_dict, dict) else None,
+        ci_obj=city_climate_intelligence,
+        baseline_mean_c=ann_mean,
+    )
+    _has_txx_overlap = detect_cube_txx_overlap(res_lat, res_lng, elevation_m=elevation_out)
+    _display_contract = build_display_contract(
+        econ_bd=_econ_bd,
+        wbt_max_c=float(wbt_proj if wbt_proj is not None else 0.0),
+        urban_profile=urban_prof,
+        ppp_ratio=ppp_ratio,
+        ppp_year=ppp_year,
+        has_txx_overlap=_has_txx_overlap,
+    )
+
     return {
         # ── Shared canonical fields (Dashboard, Deep Dive, Compare, Excel) ──
         "threshold_c": p95,
@@ -1023,6 +1062,8 @@ async def compute_city_projection(
         "ac_source": _econ_bd.get("ac_source"),
         "ppp_price_level_ratio": ppp_ratio,
         "ppp_year": ppp_year,
+        "adaptation_presets": _adaptation_presets,
+        "display_contract": _display_contract,
         "hexGrid": hex_grid_data,
         "aiAnalysis": ai,
         "brief_payload": _brief_payload,

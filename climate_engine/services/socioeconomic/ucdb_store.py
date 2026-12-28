@@ -311,6 +311,9 @@ class UcdbStore:
                     s = str(v or "").strip()
                     return s or None
 
+                raw_rx1day = _safe_float(cols.get("rx1day_mm", [None] * n)[i])
+                raw_riv_score = _safe_float(cols.get("riverine_flood_risk_score", [None] * n)[i])
+                raw_mit_primary = _opt_str("mitigation_primary_action")
                 raw_mit_reason = _opt_str("mitigation_reason")
                 if water_stress is None and raw_mit_reason and "1.5/5" in raw_mit_reason:
                     raw_mit_reason = re.sub(
@@ -326,6 +329,28 @@ class UcdbStore:
                         raw_mit_reason,
                         flags=re.IGNORECASE,
                     )
+                # Guardrail: low 1-day extreme rainfall (Rx1day < 50 mm) must never route to
+                # Sponge-City / pluvial stormwater drainage or conflate basin flood with Rx1day.
+                if raw_rx1day is not None and raw_rx1day < 50.0:
+                    rx_int = round(raw_rx1day)
+                    p_low = (raw_mit_primary or "").lower()
+                    r_low = (raw_mit_reason or "").lower()
+                    if any(tok in p_low for tok in ("sponge", "permeable", "drainage", "stormwater")):
+                        raw_mit_primary = "Urban Shade Trees & Reflective Cool Surfaces"
+                    if any(tok in r_low for tok in ("sponge", "pluvial", "bioswale", "stormwater")) or (
+                        "riverine" in r_low and "rx1day" in r_low
+                    ):
+                        if raw_riv_score is not None and raw_riv_score >= 2.5:
+                            raw_mit_reason = (
+                                f"Elevated riverine basin flood index (Aqueduct 4.0); "
+                                f"local 1-day rainfall is low (Rx1day {rx_int} mm), so shade trees "
+                                f"and reflective cool surfaces are prioritized over stormwater drainage."
+                            )
+                        else:
+                            raw_mit_reason = (
+                                f"Local 1-day extreme rainfall is low (Rx1day {rx_int} mm); "
+                                f"urban shade trees and reflective cool surfaces are prioritized for heat mitigation."
+                            )
 
                 rows.append({
                     "ucdb_id": int(cols["ucdb_id"][i]),
@@ -369,7 +394,7 @@ class UcdbStore:
                     "overall_water_risk_score": _safe_float(cols.get("overall_water_risk_score", [None] * n)[i]),
                     "rx1day_mm": _safe_float(cols.get("rx1day_mm", [None] * n)[i]),
                     "dominant_flood_type": _opt_str("dominant_flood_type"),
-                    "mitigation_primary_action": _opt_str("mitigation_primary_action"),
+                    "mitigation_primary_action": raw_mit_primary,
                     "mitigation_secondary_action": _opt_str("mitigation_secondary_action"),
                     "mitigation_priority": _opt_str("mitigation_priority"),
                     "mitigation_reason": raw_mit_reason,

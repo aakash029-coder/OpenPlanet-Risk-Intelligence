@@ -711,10 +711,12 @@ def _compute_scenario(
         mort_ratio = max(0.0, min(1.0, mort_mit / mort_base)) if mort_base > 0 else 1.0
         mit_deaths = round(base_deaths * mort_ratio)
         econ_base = compute_hybrid_economic_breakdown(
-            gdp, base_tmean, base_tx5d, base_hw, gdp / max(1, pop), base_wbt, koppen, built_pct, iso3=iso3
+            gdp, base_tmean, base_tx5d, base_hw, gdp / max(1, pop), base_wbt, koppen, built_pct, iso3=iso3,
+            utci_hot_days=up.get("utci_hot_days_2020"),
         )["total_loss_usd"]
         econ_mit = compute_hybrid_economic_breakdown(
-            gdp, mit_tmean, mit_tx5d, mit_hw, gdp / max(1, pop), mit_wbt, koppen, built_pct, iso3=iso3
+            gdp, mit_tmean, mit_tx5d, mit_hw, gdp / max(1, pop), mit_wbt, koppen, built_pct, iso3=iso3,
+            utci_hot_days=up.get("utci_hot_days_2020"),
         )["total_loss_usd"]
         ratio = max(0.0, min(1.0, econ_mit / econ_base)) if econ_base > 0 else 1.0
         mit_loss = base_loss * ratio
@@ -868,6 +870,7 @@ def _format_audit_tables(
     built_pct: Optional[float],
     rh_p95: float,
     iso3: Optional[str] = None,
+    utci_hot_days: Optional[float] = None,
 ) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any]]:
     at = base_proj.get("audit_trail") or fallback_audit or {}
     m = at.get("mortality") or {}
@@ -910,7 +913,10 @@ def _format_audit_tables(
     hw_exact = float(base_proj.get("heatwave_days_exact") or base_proj.get("heatwave_days") or 0.0)
     wbt_c = float(base_proj.get("wbt_max_c") or 0.0)
     gdp_pc = gdp / max(1, pop)
-    eb = compute_hybrid_economic_breakdown(gdp, t_mean, tx5d, hw_exact, gdp_pc, wbt_c, koppen, built_pct, iso3=iso3)
+    eb = compute_hybrid_economic_breakdown(
+        gdp, t_mean, tx5d, hw_exact, gdp_pc, wbt_c, koppen, built_pct, iso3=iso3,
+        utci_hot_days=utci_hot_days,
+    )
     branch_raw = str(eb.get("branch", "science_v2_hybrid"))
     if branch_raw == "temperate_acute_shock" and koppen.upper().startswith(("A", "B")):
         branch_lbl = "Acute-shock proxy (Burke + WBGT)"
@@ -1253,6 +1259,7 @@ async def generate_dossier_pdf(
         built_pct=built_pct,
         rh_p95=rh_p95,
         iso3=iso3,
+        utci_hot_days=up.get("utci_hot_days_2020"),
     )
 
     raw_eras = primary.get("historicalEras") or {}
@@ -1306,6 +1313,40 @@ async def generate_dossier_pdf(
     ws_unknown = ws_status == "unknown" or ws_score is None
     comp_focus = comp_map.get(int(year))
 
+    eb = econ_audit["eb"]
+    dc = primary.get("display_contract") if isinstance(primary.get("display_contract"), dict) else {}
+    infra_only_proxy = bool(dc.get("infra_only_proxy")) if dc else (
+        float(eb.get("l_macro_usd") or 0.0) <= 0.0
+        and float(eb.get("l_labor_usd") or 0.0) < 0.05 * max(1.0, float(eb.get("total_loss_usd") or 0.0))
+    )
+    econ_table1_label = (
+        "Acute heat / infra-stress proxy (labor & macro ≈ $0)"
+        if infra_only_proxy
+        else "Direct labor & acute/macro economic loss"
+    )
+    econ_table1_basis = (
+        "USD/yr (reduced-form proxy; excl. assets/health)"
+        if infra_only_proxy
+        else "USD/yr (incl. reduced-form infra stress)"
+    )
+    econ_scope_long = str(dc.get("economic_scope_long") or (
+        "Reduced-form acute heat/infrastructure-stress proxy only (chronic Burke macro drag and shaded-WBGT labor loss are ≈ $0 at this temperature regime); insured physical asset damage, supply-chain cascades, mortality valuation (VSL), and public healthcare outlays are excluded."
+        if infra_only_proxy
+        else "L_acute includes the reduced-form heat/grid/infrastructure-stress shock proxy alongside shaded-WBGT labor losses; insured physical asset damage, supply-chain cascades, mortality valuation (VSL), and public healthcare outlays are excluded."
+    ))
+    econ_prose_phrase = (
+        "in annual reduced-form acute heat/infrastructure-stress proxy loss (labor and macro ≈ $0)"
+        if infra_only_proxy
+        else "in annual direct labor and reduced-form macroeconomic loss"
+    )
+    has_txx_overlap = bool(dc.get("has_txx_overlap")) if "has_txx_overlap" in dc else False
+    if not dc and comp_projs:
+        for _r in projections:
+            _cm = comp_map.get(int(_r["year"]))
+            if _cm and float(_cm.get("peak_txx_c") or 0) < float(_r.get("peak_txx_c") or 0) - 1e-6:
+                has_txx_overlap = True
+                break
+
     abstract_paragraph = (
         f"This assessment evaluates physical heat-risk exposure for {short_city}, {country_name} "
         f"({_fmt_coord(lat, lng)}) over 2030–2050 relative to the Copernicus ERA5 2011–2020 baseline. "
@@ -1313,7 +1354,7 @@ async def generate_dossier_pdf(
         f"{baseline_sc['peak_txx']} ({baseline_sc['peak_tx5d']} five-day mean), generating {baseline_sc['hw_days']} "
         f"heatwave days per year, {baseline_sc['deaths']} exploratory screening attributable deaths per year "
         f"(20-event LOOCV MAPE 54.3% / MdAPE 54.0%), and {baseline_sc['loss_short']} "
-        f"in annual direct labor and reduced-form macroeconomic loss. "
+        f"{econ_prose_phrase}. "
         + (
             f"With active adaptation (+{eff_c}% canopy, +{eff_r}% cool roofs), peak TXx declines by "
             f"{active_sc['cooling_display']} to {active_sc['peak_txx']}, avoiding {active_sc['saved_deaths']} deaths/yr "
@@ -1511,7 +1552,6 @@ async def generate_dossier_pdf(
             f"and local water availability should be verified before irrigation-dependent planting."
         )
 
-    eb = econ_audit["eb"]
     header_city = f"{short_city}, {country_name}"
 
     h3_res_label = f"Resolution {h3_resolution}" if h3_resolution else "r7–r9 Adaptive"
@@ -1546,6 +1586,10 @@ async def generate_dossier_pdf(
 
     context: dict[str, Any] = {
         "css_content": "",
+        "econ_table1_label": econ_table1_label,
+        "econ_table1_basis": econ_table1_basis,
+        "econ_scope_long": econ_scope_long,
+        "has_txx_overlap": has_txx_overlap,
         "is_cube": _pdf_is_cube,
         "ensemble_family": _pdf_family,
         "dem_provider_label": dem_provider_label,

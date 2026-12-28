@@ -117,6 +117,8 @@ def get_city_ac_estimate(
     iso3: Optional[str],
     city_gdp_per_capita: float,
     regime: ClimateRegime,
+    mean_temp_c: Optional[float] = None,
+    utci_hot_days: Optional[float] = None,
 ) -> dict[str, Any]:
     """
     Compute city-level residential AC penetration estimate and cooling shield.
@@ -125,12 +127,28 @@ def get_city_ac_estimate(
     Pavanello et al. 2021) AND World Bank national GDP per capita:
         city_ratio  = clamp(city_gdp_per_capita / national_gdp_per_capita_usd, 0.65, 2.0)
         city_ac_est = clamp(ac_national_pct * (city_ratio ** 0.45), 0.02, 0.95)
-        ac_shield   = city_ac_est  (combined with documented 0.65 chronic / 0.50 labor weights)
 
-    Otherwise falls back honestly to the documented income-regime logistic curve.
+    Cold alpine / subarctic attenuation: when local `mean_temp_c < 14 °C`, scales
+    down cooling-driven AC ownership smoothly (floor 0.12× at <= 6 °C, 1.00× at >= 14 °C);
+    when `mean_temp_c < 10 °C` AND `utci_hot_days <= 0`, caps AC penetration at <= 12%.
+    Warm/hot cities (>= 14 °C) are 100% unchanged.
     """
     safe_city_gdp = max(float(city_gdp_per_capita), 500.0)
     entry = get_country_entry(iso3)
+
+    def _apply_thermal_gate(ac_val: float) -> tuple[float, bool]:
+        if mean_temp_c is None or not math.isfinite(float(mean_temp_c)):
+            return ac_val, False
+        t_val = float(mean_temp_c)
+        if t_val >= 14.0:
+            return ac_val, False
+        t_norm = _clamp((t_val - 6.0) / 8.0, 0.0, 1.0)
+        t_factor = 0.12 + 0.88 * t_norm
+        gated = ac_val * t_factor
+        if utci_hot_days is not None and math.isfinite(float(utci_hot_days)) and float(utci_hot_days) <= 0.0 and t_val < 10.0:
+            gated = min(gated, 0.12)
+        gated = _clamp(gated, CITY_AC_MIN, CITY_AC_MAX)
+        return gated, gated < ac_val - 1e-6
 
     if entry is not None:
         ac_nat = entry.get("ac_national_pct")
@@ -144,24 +162,36 @@ def get_city_ac_estimate(
             and float(nat_gdp) > 0.0
         ):
             city_ratio = _clamp(safe_city_gdp / float(nat_gdp), CITY_GDP_RATIO_MIN, CITY_GDP_RATIO_MAX)
-            city_ac_est = _clamp(float(ac_nat) * (city_ratio ** CITY_AC_ELASTICITY), CITY_AC_MIN, CITY_AC_MAX)
+            raw_ac_est = _clamp(float(ac_nat) * (city_ratio ** CITY_AC_ELASTICITY), CITY_AC_MIN, CITY_AC_MAX)
+            city_ac_est, attenuated = _apply_thermal_gate(raw_ac_est)
             return {
                 "ac_ownership_est": round(city_ac_est, 4),
                 "ac_national_pct": round(float(ac_nat), 4),
                 "city_gdp_ratio": round(city_ratio, 3),
                 "ac_shield": round(city_ac_est, 4),
                 "ac_source": "iea_pavanello_city_gdp",
-                "ac_source_label": "IEA/Pavanello Country + City GDP",
+                "ac_source_label": (
+                    "IEA/Pavanello Country + City GDP (cold-regime gated)"
+                    if attenuated
+                    else "IEA/Pavanello Country + City GDP"
+                ),
+                "ac_cold_gated": attenuated,
             }
 
-    modelled = compute_ac_shield(safe_city_gdp, regime)
+    modelled_raw = float(compute_ac_shield(safe_city_gdp, regime))
+    modelled, attenuated = _apply_thermal_gate(modelled_raw)
     return {
-        "ac_ownership_est": round(float(modelled), 4),
+        "ac_ownership_est": round(modelled, 4),
         "ac_national_pct": None,
         "city_gdp_ratio": None,
-        "ac_shield": round(float(modelled), 4),
+        "ac_shield": round(modelled, 4),
         "ac_source": "modelled_income_regime",
-        "ac_source_label": "Modelled Income-Regime Curve",
+        "ac_source_label": (
+            "Modelled Income-Regime Curve (cold-regime gated)"
+            if attenuated
+            else "Modelled Income-Regime Curve"
+        ),
+        "ac_cold_gated": attenuated,
     }
 
 

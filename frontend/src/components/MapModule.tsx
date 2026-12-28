@@ -1149,8 +1149,8 @@ const MapModule = React.memo(function MapModule({
           typeof currentProjection.txx_high === 'number'
             ? Number((currentProjection.txx_high + tShift).toFixed(2))
             : null,
-        loss_label: currentProjection.loss_label ?? predictLossMeta?.label ?? null,
-        loss_scope: currentProjection.loss_scope ?? predictLossMeta?.scope ?? null,
+        loss_label: primaryData?.display_contract?.economic_scope_short ?? currentProjection.loss_label ?? predictLossMeta?.label ?? null,
+        loss_scope: primaryData?.display_contract?.economic_scope_long ?? currentProjection.loss_scope ?? predictLossMeta?.scope ?? null,
         baseline: {
           peak_txx_c: baseT,
           heatwave_days: Math.round(baseH),

@@ -950,13 +950,20 @@ export const LeftPanel = React.memo(function LeftPanel({
 
             {/* Compact Adaptation Ceiling Explainer Box */}
             {(() => {
+              const presetMax = primaryData?.adaptation_presets?.max_feasible;
               const ciParams = (climateIntelligence?.adaptation_params as { canopy_max_c?: number; albedo_max_c?: number; wbt_efficiency?: number } | undefined);
               const cMax = ciParams?.canopy_max_c ?? 1.2;
               const aMax = ciParams?.albedo_max_c ?? 0.8;
               const refProj = primaryData?.projections?.find((p) => p.year === Number(year)) ?? primaryData?.projections?.[primaryData.projections.length - 1];
+              const usePreset = presetMax != null && refProj != null && refProj.year === 2050 && presetMax.canopy_pct === maxCanopyCap && presetMax.albedo_pct === maxRoofCap;
               let maxCoolStr = '—';
               let mortPctStr = '';
-              if (refProj) {
+              if (usePreset && presetMax) {
+                maxCoolStr = `−${presetMax.cooling_c.toFixed(2)} °C`;
+                if (presetMax.deaths_avoided_pct > 0) {
+                  mortPctStr = `~${presetMax.deaths_avoided_pct.toFixed(1)}%`;
+                }
+              } else if (refProj) {
                 const maxImp = computeMitigatedImpacts({
                   canopy: maxCanopyCap,
                   albedo: maxRoofCap,
@@ -985,6 +992,9 @@ export const LeftPanel = React.memo(function LeftPanel({
                   mortPctStr = `~${((maxImp.savedDeaths / refProj.attributable_deaths) * 100).toFixed(1)}%`;
                 }
               }
+              const remainingRiskNote =
+                primaryData?.display_contract?.ceiling_remaining_risk_note ??
+                'global decarbonization, indoor cooling, and heat-action alerts';
               return (
                 <div className="p-2.5 border border-white/[0.08] rounded-[4px] bg-[#101620]">
                   <p className="text-[11px] font-sans font-semibold text-[#F3F6FA] mb-1">
@@ -992,7 +1002,7 @@ export const LeftPanel = React.memo(function LeftPanel({
                   </p>
                   <p className="text-[11px] font-sans leading-relaxed text-[#9AA5B4]">
                     Max feasible cooling ({maxCoolStr})
-                    {mortPctStr ? ` offsets ${mortPctStr} of heatwave mortality` : ''} under canopy ({maxCanopyCap}%) and roof ({maxRoofCap}%) caps. Remaining risk requires global decarbonization, indoor cooling, and heat-action alerts.
+                    {mortPctStr ? ` offsets ${mortPctStr} of heatwave mortality` : ''} under canopy ({maxCanopyCap}%) and roof ({maxRoofCap}%) caps. Remaining risk requires {remainingRiskNote}.
                   </p>
                 </div>
               );
@@ -1230,7 +1240,8 @@ export const RightPanel = React.memo(function RightPanel({ isInitialized, isLoad
               </p>
             )}
             <p className="text-[10.5px] font-sans text-[#8b95a5] leading-snug">
-              {resolvedLossLabel} (incl. reduced-form infra stress; excl. insured assets/health)
+              {primaryData?.display_contract?.economic_scope_short
+                ?? `${resolvedLossLabel} (incl. reduced-form infra stress; excl. insured assets/health)`}
             </p>
             {lossChanged && mitigatedData ? (
               <SavedBadge value={`${mitigatedData.savedLoss}/yr`} />

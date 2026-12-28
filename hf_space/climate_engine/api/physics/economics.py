@@ -100,6 +100,7 @@ def compute_hybrid_economic_breakdown(
     koppen_code: str | None = None,
     built_up_pct: float | None = None,
     iso3: str | None = None,
+    utci_hot_days: float | None = None,
 ) -> dict[str, float | str | int | None]:
     """
     Resolve economic damages and return full branch-aware component breakdown
@@ -117,7 +118,13 @@ def compute_hybrid_economic_breakdown(
     udi_offset = compute_udi_wbt_offset(built_up_pct, regime)
     gdp_pc_val = float(gdp_per_capita) if gdp_per_capita is not None and gdp_per_capita > 0 else 12000.0
     s_outdoor, outdoor_labor_source, outdoor_labor_year = get_urban_outdoor_labor_share(iso3, gdp_pc_val)
-    ac_info = get_city_ac_estimate(iso3, gdp_pc_val, regime)
+    ac_info = get_city_ac_estimate(
+        iso3,
+        gdp_pc_val,
+        regime,
+        mean_temp_c=t_mean,
+        utci_hot_days=utci_hot_days,
+    )
     ac_shield = float(ac_info["ac_shield"])
 
     # 1. Baseline chronic heat operation (applies when annual t_mean > 13°C)
@@ -224,6 +231,7 @@ def compute_hybrid_economic_loss(
     koppen_code: str | None = None,
     built_up_pct: float | None = None,
     iso3: str | None = None,
+    utci_hot_days: float | None = None,
 ) -> float:
     """
     Resolves economic damages using a bipartite modeling approach:
@@ -242,6 +250,7 @@ def compute_hybrid_economic_loss(
             koppen_code=koppen_code,
             built_up_pct=built_up_pct,
             iso3=iso3,
+            utci_hot_days=utci_hot_days,
         )["total_loss_usd"]
     )
 

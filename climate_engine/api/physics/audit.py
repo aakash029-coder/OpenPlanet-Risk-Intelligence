@@ -45,6 +45,7 @@ def _build_audit_trail(
     ppp_year: Optional[int] = None,
     ppp_source_label: Optional[str] = None,
     wbt_source: Optional[str] = None,
+    utci_hot_days: Optional[float] = None,
 ) -> dict:
     """Build a transparent, human-readable audit trail for all scientific formulas."""
     if zone is None:
@@ -75,6 +76,7 @@ def _build_audit_trail(
         koppen_code=koppen_code,
         built_up_pct=built_up_pct,
         iso3=iso3,
+        utci_hot_days=utci_hot_days,
     )
     resolved_econ_loss = (
         float(econ_loss) if econ_loss is not None else float(econ_bd["total_loss_usd"])

@@ -216,6 +216,12 @@ export function ClimateDataProvider({ children }: { children: React.ReactNode })
           typeof raw.ppp_price_level_ratio === "number" && Number.isFinite(raw.ppp_price_level_ratio)
             ? raw.ppp_price_level_ratio
             : (raw.country_vault?.ppp_price_level_ratio ?? null),
+        ppp_year:
+          typeof raw.ppp_year === "number" && Number.isFinite(raw.ppp_year)
+            ? raw.ppp_year
+            : (raw.country_vault?.ppp_year ?? null),
+        adaptation_presets:   raw.adaptation_presets ?? null,
+        display_contract:     raw.display_contract ?? null,
         elevation:            params.elevation ?? 0,
         metadata:             raw.metadata ?? undefined,
         fetched_at:         Date.now(),

@@ -240,7 +240,7 @@ export default function ResearchModule({ baseTarget }: { baseTarget: string }) {
         mitigated_hw_days:   dynamicData?.hwDays,
         mitigated_wbt_c:     dynamicData?.wbt,
         cooling_c:           dynamicData?.cooling,
-        loss_label:          selectedProj.loss_label,
+        loss_label:          result?.display_contract?.economic_scope_short ?? selectedProj.loss_label,
         loss_scope:          selectedProj.loss_scope,
         economic_branch:     selectedProj.economic_branch,
         koppen_class:        cityKoppen,
@@ -603,6 +603,11 @@ export default function ResearchModule({ baseTarget }: { baseTarget: string }) {
                     ? `CMIP6 P10–P90 · ${fmtUSD(selectedProj.econ_loss_low)} – ${fmtUSD(selectedProj.econ_loss_high)}`
                     : `Assumed ±8% band · ${formatEconomicRange(selectedProj.economic_decay_usd)}`}
                 </p>
+                {result.display_contract?.economic_scope_short && (
+                  <p className="text-[11px] font-sans text-[#8B95A5] mt-1 leading-snug">
+                    {result.display_contract.economic_scope_short}
+                  </p>
+                )}
                 {hasMitigation && (
                   <div className="pt-3 mt-3 border-t border-white/[0.08]">
                     <p className="text-[12px] font-sans font-medium text-[#34B37E] mb-1">
