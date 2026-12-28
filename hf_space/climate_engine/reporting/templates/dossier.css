@@ -312,6 +312,17 @@ p.note {
   text-align: left;
 }
 
+.methodological-note {
+  margin: 5pt 0 10pt 0;
+  padding: 5pt 8pt;
+  border-left: 2pt solid #64748B;
+  background: #F8FAFC;
+  font-size: 8.0pt;
+  line-height: 1.38;
+  color: #334155;
+  text-align: left;
+}
+
 .abstract-title {
   font-family: "STIX Two Text", "STIX Two Math", serif;
   font-size: 10.5pt;

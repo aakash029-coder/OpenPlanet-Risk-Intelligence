@@ -397,3 +397,125 @@ def get_cube_wetbulb_profile(lat: float, lng: float, ssp_param: str, target_year
         "ensemble_size": n_m, "ensemble_total": n_m,
         "source": "openplanet_cube_era5_wbt + cmip6_v2_delta",
     }
+
+
+def evaluate_txx_crossover(
+    s245: Dict[str, float],
+    s585: Dict[str, float],
+    *,
+    year: int = 2050,
+    max_gap_c: float = 0.15,
+) -> Optional[Dict[str, Any]]:
+    """Evaluate whether SSP5-8.5 vs SSP2-4.5 shows a small mid-century TXx median crossover/tie.
+
+    Strictly triggers only when:
+      - year <= 2050
+      - ssp585.txx_p50 - ssp245.txx_p50 <= 0 and abs(diff) <= max_gap_c
+      - ssp585 is strictly higher on mean_p50, tx5d_p50, and hw_days
+      - ssp585.txx_p90 >= ssp245.txx_p90
+    """
+    if int(year) > int(_MAX_CUBE_YEAR):
+        return None
+    txx_diff = float(s585["txx_p50"]) - float(s245["txx_p50"])
+    if txx_diff > 0.0 or abs(txx_diff) > max_gap_c:
+        return None
+    if not (
+        float(s585["mean_p50"]) > float(s245["mean_p50"])
+        and float(s585["tx5d_p50"]) > float(s245["tx5d_p50"])
+        and float(s585["hw_days"]) > float(s245["hw_days"])
+        and float(s585["txx_p90"]) >= float(s245["txx_p90"])
+    ):
+        return None
+
+    is_tie = abs(txx_diff) < 1e-6
+    t2 = float(s245["txx_p50"])
+    t5 = float(s585["txx_p50"])
+    m_diff = float(s585["mean_p50"]) - float(s245["mean_p50"])
+    x5_diff = float(s585["tx5d_p50"]) - float(s245["tx5d_p50"])
+    p90_2 = float(s245["txx_p90"])
+    p90_5 = float(s585["txx_p90"])
+    hw_2 = float(s245["hw_days"])
+    hw_5 = float(s585["hw_days"])
+
+    if is_tie:
+        lead = (
+            f"In {year}, the 12-model ensemble median single-day Peak TXx values match exactly "
+            f"(SSP5-8.5: {t5:.2f} °C vs. SSP2-4.5: {t2:.2f} °C)."
+        )
+    else:
+        lead = (
+            f"In {year}, the 12-model ensemble median single-day Peak TXx under SSP5-8.5 "
+            f"({t5:.2f} °C) sits {abs(txx_diff):.2f} °C below SSP2-4.5 ({t2:.2f} °C)."
+        )
+
+    body = (
+        f"{lead} This small mid-century overlap reflects natural single-day extreme sampling "
+        f"noise across models before forcing pathways diverge strongly; broader indicators "
+        f"remain higher under SSP5-8.5 (annual mean {m_diff:+.2f} °C, Tx5d {x5_diff:+.2f} °C, "
+        f"TXx P90 {p90_5:.2f} °C vs. {p90_2:.2f} °C, and >P95 exceedance days "
+        f"{hw_5:.1f} vs. {hw_2:.1f} d/yr)."
+    )
+    return {
+        "triggered": True,
+        "is_tie": is_tie,
+        "year": int(year),
+        "txx_diff_c": round(txx_diff, 4),
+        "ssp245_txx_c": round(t2, 2),
+        "ssp585_txx_c": round(t5, 2),
+        "mean_diff_c": round(m_diff, 2),
+        "tx5d_diff_c": round(x5_diff, 2),
+        "ssp245_txx_p90_c": round(p90_2, 2),
+        "ssp585_txx_p90_c": round(p90_5, 2),
+        "ssp245_hw_days": round(hw_2, 1),
+        "ssp585_hw_days": round(hw_5, 1),
+        "text": body,
+    }
+
+
+def check_txx_median_crossover(
+    lat: float,
+    lng: float,
+    target_year: int,
+    *,
+    target_elevation_m: Optional[float] = None,
+    max_gap_c: float = 0.15,
+) -> Optional[Dict[str, Any]]:
+    """Compare native cube SSP2-4.5 vs SSP5-8.5 slices in RAM (zero network calls)."""
+    if int(target_year) > int(_MAX_CUBE_YEAR):
+        return None
+    hit = _lookup_cube_hit(lat, lng)
+    if hit is None:
+        return None
+    st, idx, _ = hit
+    e_mean = st.get_scalar(idx, "era5_base11_20_mean_c")
+    e_tx5d = st.get_scalar(idx, "era5_base11_20_tx5d_c")
+    e_txx = st.get_scalar(idx, "era5_base11_20_txx_c")
+    e_hw = st.get_scalar(idx, "era5_base11_20_days_ge_p95_yr")
+    if any(v is None for v in (e_mean, e_tx5d, e_txx, e_hw)):
+        return None
+    lapse = _cube_lapse_delta(target_elevation_m, st.get_scalar(idx, "era5_elev_m"))
+    p90b = st.get_scalar(idx, "era5_base11_20_p90_c")
+    p95b = st.get_scalar(idx, "era5_base11_20_p95_c")
+
+    slices: Dict[str, Dict[str, float]] = {}
+    for sc in ("ssp245", "ssp585"):
+        bm = st.get_delta_band(idx, sc, target_year, "tas_mean")
+        b5 = st.get_delta_band(idx, sc, target_year, "tasmax_tx5d")
+        bx = st.get_delta_band(idx, sc, target_year, "tasmax_txx")
+        if bm is None or b5 is None or bx is None:
+            return None
+        bp95 = st.get_delta_band(idx, sc, target_year, "tasmax_p95")
+        if p90b is not None and p95b is not None and bp95 is not None:
+            hw_per_c, hw_src = min(max(18.25 / max(float(p95b) - float(p90b), 0.5), 3.5), 35.0), bp95
+        else:
+            hw_per_c, hw_src = 3.5, bm
+        dhw = max(0.0, float(hw_src["p50"]) * hw_per_c)
+        slices[sc] = {
+            "mean_p50": float(e_mean) + lapse + float(bm["p50"]),
+            "tx5d_p50": max(float(e_tx5d) + lapse + float(b5["p50"]), float(e_tx5d) + lapse),
+            "txx_p50": max(float(e_txx) + lapse + float(bx["p50"]), float(e_txx) + lapse),
+            "txx_p90": max(float(e_txx) + lapse + float(bx["p90"]), float(e_txx) + lapse),
+            "hw_days": min(365.0, max(float(e_hw) + dhw, float(e_hw))),
+        }
+
+    return evaluate_txx_crossover(slices["ssp245"], slices["ssp585"], year=int(target_year), max_gap_c=max_gap_c)

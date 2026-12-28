@@ -213,6 +213,21 @@ def _fmt_pop_compact(pop: int) -> str:
     return f"{pop:,}"
 
 
+def _compute_txx_crossover_note(
+    lat: float,
+    lng: float,
+    year: int,
+    elevation_m: Any = None,
+) -> Optional[dict[str, Any]]:
+    try:
+        from climate_engine.services.climate_cube_store import check_txx_median_crossover
+
+        elev = float(elevation_m) if isinstance(elevation_m, (int, float)) else None
+        return check_txx_median_crossover(lat, lng, int(year), target_elevation_m=elev)
+    except Exception:
+        return None
+
+
 def _dedupe_compare_cities(
     primary_city: str,
     primary_lat: float,
@@ -1441,6 +1456,9 @@ async def generate_dossier_pdf(
         "primary_rows": primary_rows,
         "comp_rows": bool(comp_projs),
         "dual_compare_rows": dual_compare_rows,
+        "txx_crossover_note": _compute_txx_crossover_note(
+            lat, lng, int(year), (primary.get("resolvedLocation") or {}).get("elevation")
+        ),
         "wbt_tier": active_tier,
         "wbt_ladder": wbt_ladder,
         "grid_stress_str": f"{round(float(base_proj.get('grid_stress_factor') or 0)):,}",

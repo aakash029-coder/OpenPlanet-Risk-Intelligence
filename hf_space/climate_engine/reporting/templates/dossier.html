@@ -423,6 +423,11 @@
       {% endfor %}
     </tbody>
   </table>
+  {% if txx_crossover_note %}
+  <div class="methodological-note avoid-break">
+    <strong>Methodological Note.</strong> {{ txx_crossover_note.text }}
+  </div>
+  {% endif %}
   {% endif %}
 
   <h1 class="sec">5. Spatial Heat-Risk Surface</h1>
