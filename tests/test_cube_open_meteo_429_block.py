@@ -89,6 +89,12 @@ def test_10_covered_cities_survive_total_open_meteo_429_block(monkeypatch):
                     p = next(x for x in body["projections"] if str(x["year"]) == year)
                     assert p["source"].startswith("openplanet_cube_"), f"{city} {ssp} {year} used {p['source']}"
                     assert p["n_models"] == 12
+                    assert p["txx_low"] <= p["peak_txx_c"] <= p["txx_high"], (
+                        f"{city} {ssp} {year}: TXx ordering broken {p['txx_low']} / {p['peak_txx_c']} / {p['txx_high']}"
+                    )
+                    assert p["hw_days_low"] <= p["heatwave_days_exact"] <= p["hw_days_high"], (
+                        f"{city} {ssp} {year}: HW ordering broken {p['hw_days_low']} / {p['heatwave_days_exact']} / {p['hw_days_high']}"
+                    )
                     wb_src = body["auditTrail"]["wetbulb"]["source"]
                     assert wb_src.startswith("openplanet_cube_era5_wbt + cmip6_v2_delta")
 
