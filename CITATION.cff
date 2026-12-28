@@ -2,6 +2,8 @@ cff-version: 1.2.0
 title: "OpenPlanet Risk Intelligence"
 message: "If you use OpenPlanet Risk Intelligence in your research, policy analysis, or software, please cite it using this metadata."
 type: software
+version: "2.4.0"
+date-released: "2026-12-28"
 authors:
   - family-names: "Goswami"
     given-names: "Aakash"

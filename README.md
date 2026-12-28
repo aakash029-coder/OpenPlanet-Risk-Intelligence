@@ -15,7 +15,7 @@
 
 ## Executive Summary
 
-OpenPlanet (`v2.4`) translates continental-scale atmospheric reanalysis and forward-projection datasets into city-scale physical climate risk indicators and human survival thresholds. It converts raw Copernicus ERA5 climatology (`2011–2020` analytical baseline with `1995–2024` decadal trend context), the **7-model CMIP6 HighResMIP ensemble** (P50 median with true inter-model P10–P90 spread), and an offline ~218-economy empirical vault (World Bank WDI / ILOSTAT `CC BY 4.0`, ICP PPP ratios, and IEA / Pavanello et al. 2021 AC anchors) into directly actionable screening metrics: heat-attributable mortality estimates (**20-event all-cause LOOCV backtest: `54.3%` MAPE / `54.0%` MdAPE, `S = ∞`, `AF_max = 0.65`**), GDP-denominated direct economic damage proxies, and wet-bulb survivability assessments. Spatial risk maps render on adaptive Uber H3 hex grids (`r7–r9` scaled by urban footprint) over **11,117 offline EC JRC GHS-UCDB R2024A urban footprints** with **ESA WorldCover 10 m** permanent-water masking, an optional live **NASA/USGS Landsat 8 & 9 (`lwir11`) 100 m LST layer** (greedy multi-swath WRS-2 coverage), and a **12-page auditable WeasyPrint PDF dossier** (`Esri World_Light_Gray_Base` + `STIX Two`).
+OpenPlanet (`v2.4`) translates continental-scale atmospheric reanalysis and forward-projection datasets into city-scale physical climate risk indicators and human survival thresholds. It converts raw Copernicus ERA5 climatology (`2011–2020` analytical baseline with `1995–2024` decadal trend context), the **offline 12-model NASA NEX-GDDP-CMIP6 v2.0 daily downscaled ensemble** (`0.25°` / ~25–28 km, BCSD, native SSP2-4.5 / SSP5-8.5, P50 median with true inter-model P10–P90 spread; **7-model Open-Meteo CMIP6 HighResMIP live fallback only** for >25 km, >2050, or SSP1-2.6), and an offline ~218-economy empirical vault (World Bank WDI / ILOSTAT `CC BY 4.0`, ICP PPP ratios, and IEA / Pavanello et al. 2021 AC anchors) into directly actionable screening metrics: heat-attributable mortality estimates (**20-event all-cause LOOCV backtest: `54.3%` MAPE / `54.0%` MdAPE, `S = ∞`, `AF_max = 0.65`**), GDP-denominated direct economic damage proxies, and wet-bulb survivability assessments. Spatial risk maps render on adaptive Uber H3 hex grids (`r7–r9` scaled by urban footprint) over **11,117 offline EC JRC GHS-UCDB R2024A urban footprints** with **ESA WorldCover 10 m** permanent-water masking, an optional live **NASA/USGS Landsat 8 & 9 (`lwir11`) 100 m LST layer** (greedy multi-swath WRS-2 coverage), and a **12-page auditable WeasyPrint PDF dossier** (`Esri World_Light_Gray_Base` + `STIX Two`).
 
 The system is designed for climate risk researchers, portfolio screening teams, and urban resilience analysts who require transparent, auditable, and reproducible directional calculations. Every output is traceable to a peer-reviewed source, a public dataset API, and an explicit formula. All outputs are macro-scale directional proxies and do not constitute certified financial instruments, engineering assessments, or regulatory filings.
 
@@ -29,17 +29,17 @@ The primary interface presents an H3 hex-grid thermal risk map overlaid on a Map
 
 - **Location search** with strict `"City, Country"` dropdown enforcement — the Generate Projection button is locked until an explicit dropdown selection is made, preventing free-text coordinate guessing.
 - **Target year selector** (2030 · 2040 · 2050). Real CMIP6 horizons are evaluated individually (never linearly interpolated for 2040) and strictly capped at the validated CMIP6 horizon of 2050 — we do not extrapolate to 2075 or 2100.
-- **Emission scenario selector** (SSP2-4.5 · SSP5-8.5; SSP2-4.5 delta is pattern-scaled from HighResMIP ~SSP5-8.5).
+- **Emission scenario selector** (SSP2-4.5 · SSP5-8.5; native scenarios served directly from the 12-model NEX-GDDP-CMIP6 v2.0 cube with 7-model HighResMIP pattern-scaled fallback only for non-cube queries).
 - **Adaptation Simulator** — constraint-aware canopy expansion and albedo (cool-roof) sliders bounded by city open-land and roof-fraction caps (plus WRI Aqueduct 4.0 water-stress status) that apply biome-calibrated dry-bulb cooling directly to model temperature inputs before re-evaluating mortality, economics, and wet-bulb.
 
 The right panel displays live risk metrics drawn exclusively from `ClimateDataContext` — the single source of truth populated by a single `/api/compute` call:
 
 | Metric | Formula source | Uncertainty display |
 |--------|---------------|---------------------|
-| Attributable Deaths | Gasparrini et al. (2017) LOOCV-calibrated (`S = ∞`, `AF_max = 0.65`) × `V` | 7-model CMIP6 HighResMIP P10–P90 spread |
-| Economic Impact | Science v2: Burke et al. (2018) + Dunne (2013) / Kjellstrom (2018) / Parsons (2021) WBGT blend (`w=0.35`) | 7-model CMIP6 HighResMIP P10–P90 spread |
-| Heatwave Days | ERA5 2011–2020 P95 threshold exceedance | 7-model CMIP6 HighResMIP P10–P90 spread |
-| Peak TXx | 7-model CMIP6 HighResMIP ensemble median annual max daily Tmax (ETCCDI TXx); `Tx5d` drives Gasparrini & WBGT | P10–P90 inter-model spread |
+| Attributable Deaths | Gasparrini et al. (2017) LOOCV-calibrated (`S = ∞`, `AF_max = 0.65`) × `V` | 12-model NEX-GDDP-CMIP6 v2.0 P10–P90 spread (7-model HighResMIP fallback) |
+| Economic Impact | Science v2: Burke et al. (2018) + Dunne (2013) / Kjellstrom (2018) / Parsons (2021) WBGT blend (`w=0.35`) | 12-model NEX-GDDP-CMIP6 v2.0 P10–P90 spread (7-model HighResMIP fallback) |
+| Heatwave Days | ERA5 2011–2020 P95 threshold exceedance | 12-model NEX-GDDP-CMIP6 v2.0 P10–P90 spread (7-model HighResMIP fallback) |
+| Peak TXx | 12-model NEX-GDDP-CMIP6 v2.0 ensemble median annual max daily Tmax (ETCCDI TXx; `Tx5d` drives Gasparrini & WBGT) | P10–P90 inter-model spread |
 
 ### 2. Deep Dive Research Tab
 
@@ -84,15 +84,16 @@ From the 2011–2020 ERA5 series the engine computes:
 
 ### Step 2 — Forward Projections
 
-**Source:** Full 7-model CMIP6 HighResMIP ensemble via the Open-Meteo Climate API (`≥ 5/7` active model quorum, P50 median with true inter-model P10–P90 spread).
+**Primary Source:** Offline **12-model NASA NEX-GDDP-CMIP6 v2.0** daily downscaled ensemble (`CC0-1.0`, BCSD, `0.25°` / ~25–28 km, native SSP2-4.5 and SSP5-8.5, 9-year averaging windows, P50 median with true inter-model P10–P90 spread) for all 11,117 GHS-UCDB R2024A urban centres.  
+**Live Fallback Source:** 7-model CMIP6 HighResMIP ensemble via the Open-Meteo Climate API (`CMCC-CM2-VHR4`, `FGOALS-f3-H`, `HiRAM-SIT-HR`, `MRI-AGCM3-2-S`, `EC-Earth3P-HR`, `MPI-ESM1-2-XR`, `NICAM16-8S`; `≥ 5/7` quorum; used only for coordinates >25 km from cube centres, >2050, or `SSP1-2.6`).
 
-| Horizon | Ensemble Models | Resolution | Method |
+| Horizon | Primary Ensemble | Resolution | Method |
 |---------|-----------------|------------|--------|
-| 2030 | CMCC-CM2-VHR4, FGOALS-f3-H, HiRAM-SIT-HR, MRI-AGCM3-2-S, EC-Earth3P-HR, MPI-ESM1-2-XR, NICAM16-8S | ~20–50 km | Bias-corrected CMIP6 delta downscaling (P50 median + P10–P90 spread) |
-| 2040 | Same 7-model HighResMIP ensemble (`≥ 5/7` quorum) | ~20–50 km | Bias-corrected CMIP6 delta downscaling (P50 median + P10–P90 spread) |
-| 2050 | Same 7-model HighResMIP ensemble (`≥ 5/7` quorum) | ~20–50 km | Bias-corrected CMIP6 delta downscaling (P50 median + P10–P90 spread) |
+| 2030 | 12-model NASA NEX-GDDP-CMIP6 v2.0 (2026–2034 window) | ~25–28 km (0.25°) | Native SSP2-4.5 / SSP5-8.5 BCSD delta (P50 median + P10–P90 spread) |
+| 2040 | 12-model NASA NEX-GDDP-CMIP6 v2.0 (2036–2044 window) | ~25–28 km (0.25°) | Native SSP2-4.5 / SSP5-8.5 BCSD delta (P50 median + P10–P90 spread) |
+| 2050 | 12-model NASA NEX-GDDP-CMIP6 v2.0 (2046–2054 window) | ~25–28 km (0.25°) | Native SSP2-4.5 / SSP5-8.5 BCSD delta (P50 median + P10–P90 spread) |
 
-Headline outputs use the ensemble median (P50) with true inter-model P10–P90 spread propagated through the mortality and economic equations. Because HighResMIP runs near SSP5-8.5 forcing, SSP2-4.5 deltas are pattern-scaled relative to the 2011–2020 baseline.
+Headline outputs use the ensemble median (P50) with true inter-model P10–P90 spread propagated through the mortality and economic equations. Native SSP2-4.5 and SSP5-8.5 deltas require no pattern-scaling on the primary cube path (pattern-scaling applies only to the live HighResMIP fallback).
 
 SSP2-4.5 (moderate mitigation pathway) is the default scenario. SSP5-8.5 (high-emission baseline) is available as a stress-test configuration.
 
@@ -124,9 +125,9 @@ where:
   DR     = country/territory crude death rate per 1,000 (World Bank WDI / INSEE for French DOMs; strict HTTP 503 if missing)
   HW     = projected heatwave days (>2011–2020 ERA5 P95) for target year (2030 / 2040 / 2050)
   ΔT     = max(0, peak_Tx5d − ERA5_P95_threshold)
-  ΔT_eff = 6.0 × (1 − exp(−ΔT / 6.0))   [saturating excess-heat asymptote]
+  ΔT_eff = ΔT                            [unsaturated excess heat, S = ∞ (20-event LOOCV)]
   RR     = exp(β × ΔT_eff), β = 0.0801   [Gasparrini et al. 2017 global pooled mean]
-  AF     = min((RR − 1) / RR, 0.35)      [attributable-fraction safety cap]
+  AF     = min((RR − 1) / RR, 0.65)      [LOOCV-calibrated attributable-fraction cap]
   V      = (AC × Age × Health)^(1/3) × Regime_Acclim × HDI_Capacity_Mod
 ```
 
@@ -281,7 +282,7 @@ Starts both the FastAPI climate engine (`:7860`) and Next.js frontend (`:3000`) 
 ## Repository Structure
 
 ```
-openplanet-climate/
+OpenPlanet-Risk-Intelligence/
 ├── climate_engine/
 │   ├── api/
 │   │   ├── routers/        # predict.py, climate.py, analysis.py, asi.py
@@ -369,25 +370,16 @@ All `/api/*` routes are proxied through the Next.js `/api/engine` route handler 
 mortality formula and OP-CVI index are applied identically to all events.
 
 > **Which formula these numbers use — read this first.**
-> The back-test below isolates the **near-threshold, un-saturated** Gasparrini
-> response (`RR = exp(β·ΔT)`, no ΔT saturation, no attributable-fraction cap) to
-> validate the raw β coefficient against single acute events. The **production
-> engine** (`physics._gasparrini_mortality`, used by the live API and UI) extends
-> this with a saturating ΔT (6 °C asymptote) and an AF cap of 0.35, because an
-> unbounded per-day relative risk applied across a whole projected season is not
-> physical. **For the same large ΔT, the production engine returns a *lower, more
-> conservative* number than the table below** — this invariant is enforced by
-> `tests/test_science_formulas.py`. The two regimes (single acute event vs.
-> chronic annual projection) are intentionally distinct, not a discrepancy.
+> The **production engine** (`physics._gasparrini_mortality`, used by the live API, UI, and PDF) uses the **20-event all-cause LOOCV-calibrated response** (`S = ∞`, `AF_max = 0.65`, `β = 0.0801`: out-of-sample MAPE **`54.3%`**, MdAPE **`54.0%`**, `9/20` within 2×). The 5-event table below is retained strictly as a **historical comparison** showing the superseded legacy saturated configuration (`S = 6.0 °C`, `0.35` AF cap) against the unsaturated benchmark.
 
-### Full Benchmark — 5 Historical Heatwave Events
+### Historical Comparison — 5-Event Legacy Slice
 
 ```
 python -m climate_engine.validation.run_all
 ```
 
-| Event | Duration | Observed | Unsaturated Acute Benchmark | Production Saturated Model |
-|-------|----------|----------|-----------------------------|----------------------------|
+| Event | Duration | Observed | Unsaturated Acute Benchmark | Legacy Saturated (`S=6°C, 0.35` cap) |
+|-------|----------|----------|-----------------------------|--------------------------------------|
 | Andhra Pradesh, India 2015 | 12 days | ~4,620† | 5,075 (**+9.8%**) | **3,533 (−23.5%)** |
 | England, UK 2022 | 5 days | ~3,271 | 2,725 (**−16.7%**) | **1,788 (−45.3%)** |
 | Moscow, Russia 2010 | 44 days | ~11,300 | 8,104 (**−28.3%**) | **5,105 (−54.8%)** |
@@ -397,10 +389,10 @@ python -m climate_engine.validation.run_all
 † ICMR excess mortality estimate. Official NDMA attributed count: ~2,500 (significant undercount due to cause-of-death attribution gap in India's civil registration system).
 
 **Reproducible backtest (`python scripts/calibrate_mortality_model.py` / `scripts/backtest_production_model.py` → [`docs/production_backtest_report.json`](docs/production_backtest_report.json)):**
-- **20-event all-cause LOOCV (calibrated production: `S = ∞`, `AF_max = 0.65`):** out-of-sample **MAPE `54.3%`** · **MdAPE `54.0%`** · mean log-bias `−0.615` · `9/20` within 2× (vs. legacy `S = 6.0 °C`, `0.35` AF cap: MAPE `60.4%`, MdAPE `59.8%`, log-bias `−0.921`, `8/20` within 2×; rejected in 20/21 folds).
-- **Representative 5-event legacy slice (`S = 6.0 °C`, `0.35` cap):** MAPE `58.3%` · Mean bias `−58.3%` · MAE `2,639.6` deaths · `2/5` within 2×.
+- **20-event all-cause LOOCV (calibrated production: `S = ∞`, `AF_max = 0.65`):** out-of-sample **MAPE `54.3%`** · **MdAPE `54.0%`** · mean log-bias `−0.615` · **`9/20` within 2×** (vs. legacy `S = 6.0 °C`, `0.35` AF cap: MAPE `60.4%`, MdAPE `59.8%`, log-bias `−0.921`, `8/20` within 2×; rejected in 20/21 folds).
+- **Historical 5-event legacy slice (`S = 6.0 °C`, `0.35` cap; superseded):** MAPE `58.3%` · Mean bias `−58.3%` · MAE `2,639.6` deaths · `2/5` within 2×.
 
-Headline uncertainty bands propagate true **7-model CMIP6 HighResMIP P10–P90** inter-model climate forcing through the mortality and economic equations (distinct from structural epidemiological/economic parameter uncertainty). Spatial H3 layers use **ESA WorldCover 10 m (2021 v200)** permanent-water-masked land cover + Open-Meteo DEM elevation cached via Cloudflare R2. Urban GDP uses GHS-UCDB R2024A Kummu 2020 PPP × `(wb_nom_gdp_usd / wb_ppp_2020_2017int)` ÷ `pop_2025`. 30-year ROI defaults to `0%` discount rate (undiscounted nominal) with `3%` (`19.60×`) / `5%` (`15.37×`) social discount toggles in Deep Dive.
+Headline uncertainty bands propagate true **12-model NASA NEX-GDDP-CMIP6 v2.0 P10–P90** inter-model climate forcing (**7-model CMIP6 HighResMIP fallback**) through the mortality and economic equations (distinct from structural epidemiological/economic parameter uncertainty). Spatial H3 layers use **ESA WorldCover 10 m (2021 v200)** permanent-water-masked land cover + Open-Meteo DEM elevation cached via Cloudflare R2. Urban GDP uses GHS-UCDB R2024A Kummu 2020 PPP × `(wb_nom_gdp_usd / wb_ppp_2020_2017int)` ÷ `pop_2025`. 30-year ROI defaults to `0%` discount rate (undiscounted nominal) with `3%` (`19.60×`) / `5%` (`15.37×`) social discount sensitivity toggles in Deep Dive.
 
 ### Commercial Launch Blockers
 

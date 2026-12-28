@@ -4,38 +4,57 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "openplanet-climate"
-version = "1.0.0"
-description = "The Linux of Urban Climate: A Global, Dynamic-Resolution Scenario Engine"
+version = "2.4.0"
+description = "Global city-level physical climate risk intelligence engine (ERA5, NEX-GDDP-CMIP6 v2.0, GHS-UCDB R2024A)"
+readme = "README.md"
+license = { text = "MIT" }
 requires-python = ">=3.11"
 dependencies = [
-    # ── Web framework ──────────────────────────────────────────────────────
+    # ── Web framework & rate limiting ──────────────────────────────────────
     "fastapi>=0.111.0",
     "uvicorn[standard]>=0.29.0",
+    "slowapi>=0.1.9",
+    "limits>=5.8.0",
 
     # ── Settings & validation ──────────────────────────────────────────────
     "pydantic>=2.0.0",
     "pydantic-settings>=2.0.0",
+    "python-dotenv>=1.2.2",
 
-    # ── Science layer ──────────────────────────────────────────────────────
-    # pandas + numpy: used by engine_bridge.py, epidemiology.py, lapse_layer.py
-    # h3 + h3pandas: used by ingestion pipeline and H3Cell spatial registry
-    "pandas>=2.0.0",
-    "numpy>=1.24.0",
-    "h3>=3.7.0",
-    "h3pandas>=0.2.0",
+    # ── Science, data & geospatial (stateless) ─────────────────────────────
+    "h3>=4.4.2",
+    "global-land-mask>=1.0.0",
+    "numpy>=2.0.0",
+    "duckdb>=1.0.0",
+    "pyarrow>=14.0.0",
 
-    # ── Optional LLM integration (OpenAI-compatible client) ────────────────
+    # ── Live API fetching, caching & global standards ──────────────────────
+    "httpx>=0.27.0",
+    "pycountry>=24.0.0",
+    "cachetools>=5.3.0",
+    "tenacity>=9.0.0",
+
+    # ── Publication-grade PDF risk dossier (WeasyPrint + Jinja2 + SVG QR) ──
+    "weasyprint>=63.0",
+    "jinja2>=3.1.4",
+    "segno>=1.6.1",
+    "pillow>=10.0.0",
+
+    # ── Optional LLM integration (provider-neutral OpenAI-compatible SDK) ──
     "openai>=1.0.0,<3.0.0",
-
-    # Removed: duckdb — replaced entirely by Postgres + PostGIS.
 ]
 
 [project.optional-dependencies]
 dev = [
     "pytest>=8.0.0",
     "pytest-asyncio>=0.23.0",
-    "httpx>=0.27.0",          # FastAPI test client
+    "httpx>=0.27.0",
     "coverage>=7.0.0",
+    "ruff>=0.6.0",
+]
+agentverse = [
+    "uagents>=0.25.0",
+    "uagents-core>=0.4.0",
 ]
 
 [tool.setuptools.packages.find]

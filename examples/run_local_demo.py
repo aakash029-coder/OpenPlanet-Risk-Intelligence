@@ -4,7 +4,8 @@ examples/run_local_demo.py — Offline reproducible OpenPlanet Science v2 demo.
 
 Runs the canonical production projection engine (`compute_city_projection`)
 entirely locally with ZERO network calls, ZERO API keys, and ZERO hosted URLs
-by replaying real recorded upstream ERA5, CMIP6 (7-model HighResMIP ensemble),
+by replaying committed recorded upstream ERA5, CMIP6 (7-model HighResMIP
+fallback fixtures; production uses the offline 12-model NEX-GDDP-CMIP6 v2.0 cube),
 and elevation payloads from `tests/fixtures/phase1b_upstream_recordings.json`
 together with bundled sample socioeconomic records for 3 reference cities
 (Chennai, Cairo, Pune).

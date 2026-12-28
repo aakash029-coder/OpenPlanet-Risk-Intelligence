@@ -1,18 +1,18 @@
 # OpenPlanet: Scientific Protocol & Methodology
 
-Version: 2.0.0 (Defensible Scientific Framework)  
+Version: 2.4.0 (Science v2.4 — Defensible Scientific Framework)  
 Architecture: Stateless, vectorized pure-function pipeline (Python/NumPy)
 
-> **Data Integrity Statement:** Socioeconomic inputs are anchored to **11,117 verified EC JRC GHS-UCDB R2024A urban centres** (`cities_11k.parquet`, R2-cached) paired with World Bank WDI nominal USD GDP and country/territory crude death rates (including INSEE 2022–2024 records for French overseas departments `REU`/`MTQ`/`MYT`/`GUF`). Missing upstream scientific inputs fail closed with HTTP `503` (`ScientificDataUnavailableError`); zero silent defaults are substituted.
+> **Data Integrity Statement:** Socioeconomic inputs are anchored to **11,117 verified EC JRC GHS-UCDB R2024A urban centres** (`cities_11k.parquet`, R2-cached) paired with World Bank WDI nominal USD GDP, an offline ~218-economy empirical vault (`country_vault.json`: World Bank WDI/ILOSTAT `CC BY 4.0`, ICP PPP ratios, IEA/Pavanello 2021 AC anchors), and country/territory crude death rates (including INSEE 2022–2024 records for French overseas departments `REU`/`MTQ`/`MYT`/`GUF`). Missing upstream scientific inputs fail closed with HTTP `503` (`ScientificDataUnavailableError`); zero silent defaults are substituted.
 
-> **Projection Horizon:** OpenPlanet projections are **capped at 2050**. We do not provide or extrapolate data for 2075 or 2100, maintaining strict adherence to available high-resolution CMIP6 peer-reviewed outputs. The Open-Meteo CMIP6 ensemble (MRI-AGCM3-2-S, MPI-ESM1-2-XR) provides validated daily data through 2050 only. Requests for post-2050 years return a `HorizonUnavailable` error by design.
+> **Projection Horizon:** OpenPlanet projections are **strictly capped at 2050** for validated near-to-mid-century horizons (`2030`, `2040`, `2050`, evaluated individually — never linearly interpolated for `2040`). We do not extrapolate to 2075 or 2100. Requests for post-2050 years raise a validation error by design.
 
 ---
 
 ## 1. Abstract
 The OpenPlanet Climate Engine is a high-resolution translation layer that converts raw climatological data into localized financial and epidemiological risk metrics. It operates as a deterministic, purely functional pipeline, ensuring reproducibility and strict separation between spatial data querying and scientific computation.
 
-All climate outputs are driven by Copernicus ERA5 (2011–2020 analytical baseline; 1995–2024 decadal trend cards) and CMIP6 HighResMIP 2-model mean projections, processed through peer-reviewed Science v2 dose-response functions and paired with GHS-UCDB R2024A urban-centre exposure records.
+Primary climate outputs for all 11,117 GHS-UCDB R2024A urban centres are driven by **Copernicus ERA5** (`2011–2020` analytical baseline; `1995–2024` decadal trend cards) and the **offline 12-model NASA NEX-GDDP-CMIP6 v2.0 daily downscaled ensemble** (`0.25°` / ~25–28 km, BCSD, native SSP2-4.5 and SSP5-8.5, true inter-model P10–P90 spread). For live fallback coordinates outside the 25 km cube snap radius, beyond 2050, or requesting `SSP1-2.6`, the engine falls back to the **7-model Open-Meteo CMIP6 HighResMIP ensemble** (`≥ 5/7` active model quorum). Outputs feed peer-reviewed Science v2.4 dose-response functions and a single-source-of-truth response contract (`climate_engine/api/contract.py`) shared identically by the Dashboard UI, Excel (`.xlsx`), Open Data exports, and 12-page WeasyPrint PDF dossiers.
 
 ---
 
@@ -20,50 +20,51 @@ All climate outputs are driven by Copernicus ERA5 (2011–2020 analytical baseli
 
 ### 2.1 Historical Baseline (ERA5)
 The heatwave threshold is an emergent, data-driven property of each coordinate's contemporary climatology.
-- Source: Open-Meteo ERA5 Reanalysis Archive (mirrors ECMWF Copernicus).
-- Resolution: ~0.25° / ~31 km spatial grid (`_cell_key` caching).
-- Method: We compute the 95th percentile (P95) from daily $T_{max}$ observations across the **2011–2020** analytical baseline decade (while **1995–2024** drives the 3-decade historical trend cards only).
+- Source: Copernicus C3S / ECMWF ERA5 reanalysis (precomputed inside `climate_cube_11k.parquet` for all 11,117 urban centres with lapse-rate elevation adjustment; Open-Meteo ERA5 archive fallback for off-grid coordinates).
+- Resolution: ~0.25° / ~31 km spatial grid.
+- Method: We compute the 95th percentile (P95) from daily $T_{\max}$ observations across the **2011–2020** analytical baseline decade (while **1995–2024** drives the 3-decade historical trend cards only).
 - **Peak TXx & Tx5d:** **Peak TXx** is the ETCCDI annual maximum single-day temperature displayed in headline cards; **Tx5d** is the WMO hottest consecutive 5-day mean driving the Gasparrini dose-response and WBGT equations.
-- Humidity: Co-occurring ERA5 daily-max wet-bulb temperature P95 + CMIP6 $\Delta$WBT delta (Stull 2011 empirical equation fallback).
+- Humidity & Wet-Bulb: Precomputed ERA5 co-occurring daily-max wet-bulb temperature P95 + NEX-GDDP-CMIP6 v2.0 $\Delta WBT$ delta (with Stull 2011 empirical equation fallback for non-cube coordinates).
 
-### 2.2 Future Projections (CMIP6 Ensemble) — Horizon: 2050
-Near-term projections (2015–2050) utilize a 2-model CMIP6 ensemble (MRI-AGCM3-2-S, MPI-ESM1-2-XR) using equal-weight averaging per IPCC AR6 methodology.
+### 2.2 Future Projections (CMIP6 Ensembles) — Horizon: 2050
+- **Primary (11,117 cube cities):** Offline **12-model NASA NEX-GDDP-CMIP6 v2.0** ensemble (`CC0-1.0`, BCSD downscaled, `0.25°`, 9-year averaging windows centered on `2030`, `2040`, `2050`: `2026–2034`, `2036–2044`, `2046–2054`). Serves **native SSP2-4.5 and SSP5-8.5** deltas with **zero double-scaling**, **zero cross-year median clamping**, and **4-decimal internal cube precision** to avoid premature double-rounding. Headline values report the ensemble median (`P50`) with true inter-model `P10–P90` spread propagated through mortality and economic equations (`spread_method: "nex_gddp_cmip6_v2_intermodel_p10_p90"`).
+- **Live Fallback (non-cube coordinates):** **7-model Open-Meteo CMIP6 HighResMIP** ensemble (`CMCC-CM2-VHR4`, `FGOALS-f3-H`, `HiRAM-SIT-HR`, `MRI-AGCM3-2-S`, `EC-Earth3P-HR`, `MPI-ESM1-2-XR`, `NICAM16-8S`; `≥ 5/7` quorum; `SSP2-4.5` pattern-scaled from HighResMIP ~SSP5-8.5; `spread_method: "cmip6_highresmip_intermodel_p10_p90"`).
+- **Mid-century TXx overlap:** Single-day `TXx` medians can occasionally overlap between SSP2-4.5 and SSP5-8.5 across 9-year averaging windows before forcing pathways diverge; PDF dossiers emit the Page 5 overlap note conditionally only when `display_contract.has_txx_overlap` is `True`.
 
-**Projection horizon is strictly capped at 2050.** The Open-Meteo CMIP6 API provides validated daily data only through this date. No extrapolation to 2075 or 2100 is performed. Institutional users requiring indicative end-century risk should apply IPCC AR6 WG1 published regional warming deltas (Ch. 4 Table 4.5; Ch. 11 Table 11.1) to the 2050 baseline independently.
+**Projection horizon is strictly capped at 2050.** No extrapolation to 2075 or 2100 is performed. Institutional users requiring indicative end-century risk should apply IPCC AR6 WG1 published regional warming deltas independently.
 
-### 2.3 Socioeconomic Data — GHS-UCDB R2024A (11,117 Verified Urban Centres)
-Population, nominal GDP, urban footprint, built fraction, tree canopy, albedo, Local Climate Zone (LCZ), Köppen-Geiger class, and WRI Aqueduct 4.0 water-stress status are sourced from **EC JRC GHS-UCDB R2024A** merged with World Bank WDI nominal USD (`cities_11k.parquet`, loaded once into memory via `climate_engine/services/socioeconomic/ucdb_store.py`):
-- **11,117 verified urban centres** with finite `pop_2025 > 0` and World Bank nominal GDP
-- Reproducible cleanup via `etl/cleanup_cities_11k_p2.py` (zero placeholder names, `REU`/`MTQ`/`MYT`/`GUF` ISO3 separation with INSEE 2022–2024 `socio_vault.json` entries, open-land canopy ceiling, `water_stress_status: "known" | "unknown"` with zero silent `+30%`/`1.5` defaults, unique `export_slug`)
-- Automated validation in `tests/test_dataset_integrity.py` and `scripts/audit_dataset.py`
+### 2.3 Socioeconomic & Geospatial Data — GHS-UCDB R2024A (11,117 Verified Urban Centres)
+Population, nominal GDP, urban polygon footprints, built fraction, tree canopy, albedo, Local Climate Zone (LCZ), Köppen-Geiger class, WRI Aqueduct 4.0 water-stress status, and flood indices are sourced from **EC JRC GHS-UCDB R2024A** merged with World Bank WDI nominal USD (`cities_11k.parquet` + `ucdb_polygons.parquet`), paired with **ESA WorldCover 10 m (2021 v200)** permanent-water masking on adaptive **Uber H3 (`r7–r9`)** grids and an optional live **NASA/USGS Landsat 8 & 9 (`lwir11`) 100 m LST** toggle:
+- **11,117 verified urban centres** with finite `pop_2025 > 0` and World Bank nominal GDP.
+- Reproducible cleanup via `etl/cleanup_cities_11k_p2.py` (zero placeholder names, `REU`/`MTQ`/`MYT`/`GUF` ISO3 separation with INSEE 2022–2024 `socio_vault.json` entries, open-land canopy ceiling, `water_stress_status: "known" | "unknown"` with zero silent `+30%`/`1.5` defaults, unique `export_slug`).
+- Low-rainfall flood guardrail: cities with `rx1day_mm < 50.0 mm` are normalized at load time so they never emit `"Sponge-City"` / pluvial stormwater copy citing `Rx1day` as a riverine driver.
+- Automated verification in `tests/test_dataset_integrity.py`, `tests/test_global_11k_invariants.py`, `tests/test_archetype_ui_pdf_parity.py`, and `scripts/audit_dataset.py`.
 
 ---
 
 ## 3. Epidemiological Translation Model
 
-Heat-attributable mortality utilizes the dose-response framework established by Gasparrini et al. (2017), aligned with Global Burden of Disease (GBD) methodology.
+Heat-attributable mortality utilizes the dose-response framework established by Gasparrini et al. (2017), calibrated via **20-event all-cause Leave-One-Out Cross-Validation (LOOCV)** (`scripts/calibrate_mortality_model.py`, `climate_engine/data/heatwave_benchmark.json`).
 
 ### 3.1 Relative Risk (RR) and Attributable Fraction (AF)
-The engine calculates the Relative Risk of mortality using a log-linear increase above the Minimum Mortality Temperature (MMT):
+Using the unsaturated excess-heat response (`S = ∞`) and calibrated safety cap (`AF_max = 0.65`) selected by LOOCV across 20 all-cause historical heatwaves:
 
-$$RR = \exp(\beta \times \max(T - MMT, 0))$$
+$$\Delta T = \max(0, Tx5d - T_{P95}), \qquad RR = \exp(\beta \times \Delta T), \qquad \beta = 0.0801$$
 
-Where $\beta$ is the region-specific coefficient (global mean $\approx 0.0801$). The Attributable Fraction is strictly clipped to $[0, 1]$ to satisfy database constraints:
-
-$$AF = \frac{RR - 1}{RR}$$
+$$AF = \min\!\left(\frac{RR - 1}{RR},\; 0.65\right)$$
 
 ### 3.2 Attributable Deaths
-Total heat-attributable mortality is calculated combining World Bank baseline rates and GeoNames metro populations:
+Total heat-attributable mortality combines World Bank baseline crude death rates, GHS-UCDB urban populations, and the composite vulnerability multiplier `V`:
 
 $$Deaths = Pop \times \left(\frac{DR}{1000}\right) \times \left(\frac{HW}{365}\right) \times AF \times V$$
 
-Where $V$ represents the vulnerability multiplier (0.25 to 2.5), accounting for AC penetration proxy, age structure, and healthcare access.
+Where $V = (AC \times Age \times Health)^{1/3} \times Regime_{Acclim} \times HDI_{CapacityMod}$ accounts for GDP/AC proxy, age structure, healthcare capacity, 5-regime Köppen acclimatization, and HDI modulation. Missing baseline death rates fail closed with HTTP `503`.
 
 ---
 
 ## 4. Economic Vulnerability Model (Science v2)
 
-Direct economic loss combines the reduced-form macroeconomic proxy from **Burke et al. (2018)** with shaded WBGT labor-capacity loss from **Dunne et al. (2013)**, **Kjellstrom et al. (2018)**, and **Parsons et al. (2021)**, modulated by 5-regime AC shielding (`ac_shield`) and income-stratified outdoor labor share (`s_outdoor`):
+Direct economic loss combines the reduced-form macroeconomic proxy from **Burke et al. (2018)** with shaded WBGT labor-capacity loss from **Dunne et al. (2013)**, **Kjellstrom et al. (2018)**, and **Parsons et al. (2021)**, modulated by 5-regime AC shielding (`ac_shield`, with thermal-regime attenuation for cold/high-altitude cities where `mean_temp < 10 °C` and `utci_hot_days_2020 == 0` so AC ownership does not inherit hot-city national anchors) and World Bank ILOSTAT-anchored outdoor labor share (`s_outdoor`):
 
 $$L_{macro} = GDP_{normal} \times \left(\frac{0.0127 \times \max(0, T_{mean} - 13)^2}{100}\right) \times (1 - 0.65 \cdot ac\_shield)$$
 
@@ -71,39 +72,46 @@ $$WBGT_{shade} = 0.7 \cdot T_w + 0.3 \cdot Tx5d, \qquad loss\_frac = \frac{1}{2}
 
 $$L_{total} = \max(L_{macro}, L_{acute}) + 0.35 \cdot \min(L_{macro}, L_{acute})$$
 
-Sectoral `erf` parameters: Heavy (`μ=32.47°C, σ=4.16`), Moderate (`μ=33.49°C, σ=3.94`), Light (`μ=35.33°C, σ=3.94`). The `0.35` anti-double-counting blend weight is a calibrated assumption. For cool/high-altitude cities where `Tx5d < 26°C`, a P95 anomaly disruption floor applies. *(Legacy `ILO (2019)` `0.40 × 0.20` flat fraction was removed in Science v2 / Phase 1.)*
+Sectoral `erf` parameters: Heavy (`μ=32.47°C, σ=4.16`), Moderate (`μ=33.49°C, σ=3.94`), Light (`μ=35.33°C, σ=3.94`). The `0.35` anti-double-counting blend weight is a calibrated assumption. For cool/high-altitude cities where `Tx5d < 26°C` and `HW > 0`, a continuous P95 anomaly disruption floor (`GDP × 0.00015 × HW / 365`) applies so cooling across `26°C` remains strictly monotonic. *(Legacy `ILO (2019)` `0.40 × 0.20` flat fraction was removed in Science v2.)*
 
 ---
 
 ## 5. Survivability Thresholds (Wet-Bulb)
 
-Wet-bulb temperature (WBT) is computed deterministically using the Stull (2011) empirical formula with ERA5 P95 humidity. 
+Primary wet-bulb temperature (WBT) uses precomputed ERA5 daily-max WBT P95 plus NEX-GDDP-CMIP6 v2.0 $\Delta WBT$ delta (with Stull 2011 empirical equation fallback for non-cube coordinates).
 
-Critical Limit: The engine recognizes 31.0°C WBT as the onset of severe danger, and 35.0°C WBT as the theoretical limit of human thermoregulation and survivability, as defined by Sherwood & Huber (2010). Above these thresholds, a $\kappa$ (kappa) steepness multiplier accelerates the Relative Risk.
+Critical Limits: The engine recognizes **31.0°C WBT** as the unified lethal-danger screening threshold and **35.0°C WBT** as the theoretical physiological survivability ceiling (Sherwood & Huber, 2010).
 
 ---
 
 ## 6. Limitations & Transparency Disclosures
 
-OpenPlanet provides research-grade estimates intended for analytical modeling. We explicitly disclose the following limitations:
+OpenPlanet provides research-grade screening estimates intended for analytical modeling. We explicitly disclose the following limitations:
 1. **Projection Horizon:** Projections are strictly capped at 2050. Post-2050 scenarios require independent application of IPCC AR6 regional deltas and are outside this engine's validated scope.
 2. **City GDP:** City-level GDP uses GHS-UCDB R2024A Kummu 2020 PPP scaled to latest World Bank WDI nominal USD (`wb_nom_gdp_usd / wb_ppp_2020_2017int`) across 11,117 urban centres; French overseas departments use published INSEE 2022–2024 figures in `socio_vault.json`.
-3. **Mortality Confidence & Production Backtest:** Reproducible via `python scripts/backtest_production_model.py` (`docs/production_backtest_report.json`): unsaturated acute benchmark MAPE `40.7%` (bias `−36.7%`, MAE `1,611.2` deaths, `3/5` within 2×); **production saturated** (`6°C` asymptote, `0.35` AF cap) MAPE `58.3%` (bias `−58.3%`, MAE `2,639.6` deaths, `2/5` within 2×); **Science v2** (saturated + regime acclimatization + HDI modifier) MAPE `60.6%` (bias `−60.6%`, MAE `2,715.8` deaths, `2/5` within 2×). Acute short-duration events are systematically undershot because β = 0.0801 is a chronic seasonal coefficient. Where `pct_over65` is null in `socio_vault.json` (e.g., French DOMs), the engine flags `pct_over65_source: "fallback_estimated"`.
-4. **Spatial Resolution & Uncertainty Separation:** ERA5 operates at ~0.25° (~31 km) and CMIP6 HighResMIP at ~20–50 km. Observed CMIP6 2-model climate spread (`MRI-AGCM3-2-S` vs `MPI-ESM1-2-XR`) is distinct from assumed impact screening bands (`±15%` mortality, `±8%` direct economic loss). 30-year ROI defaults to `0%` discount rate (undiscounted nominal), with `3%` (`19.60×`) / `5%` (`15.37×`) social discount sensitivity toggles in the UI.
+3. **Mortality Confidence & LOOCV Backtest:** Reproducible via `python scripts/calibrate_mortality_model.py` and `python scripts/backtest_production_model.py` (`docs/production_backtest_report.json`):
+   - **Calibrated Science v2.4 production model (`S = ∞`, `AF_max = 0.65`, 20-event all-cause LOOCV):** out-of-sample **MAPE `54.3%`** · **MdAPE `54.0%`** · mean log-bias `−0.615` · **`9/20` within 2×**.
+   - **Historical comparison (legacy `S = 6.0 °C`, `0.35` AF cap):** 20-event LOOCV MAPE `60.4%` / MdAPE `59.8%` / `8/20` within 2× (rejected in 20/21 folds); legacy 5-event slice MAPE `58.3%` (`60.6%` with regime/HDI), `2/5` within 2×.
+   - Acute short-duration events remain systematically undershot because β = 0.0801 is a seasonal epidemiological coefficient. Where `pct_over65` is null in `socio_vault.json` (e.g., French DOMs), the engine flags `pct_over65_source: "fallback_estimated"`.
+4. **Spatial Resolution & Uncertainty Separation:** ERA5 operates at ~0.25° (~31 km) and NASA NEX-GDDP-CMIP6 v2.0 at 0.25° (~25–28 km). Reported **P10–P90 bands** propagate **true inter-model GCM climate forcing spread** (12-model NEX-GDDP cube; 7-model HighResMIP fallback) through the mortality and economic equations — distinct from structural epidemiological/economic parameter uncertainty. 30-year ROI defaults to `0%` discount rate (undiscounted nominal), with `3%` (`19.60×`) / `5%` (`15.37×`) social discount sensitivity toggles in the UI and PPP-adjusted Capex via World Bank ICP (`[0.22, 1.45]` clamp).
 5. **No Deterministic Forecasting:** All outputs represent plausible risk horizons under stated SSP scenarios, not meteorological forecasts.
-6. **Socioeconomic Provenance:** Vault data reflects 2023-2024 census/World Bank snapshots. Values are periodically reviewed; dynamic scraping is explicitly prohibited to prevent data poisoning.
+6. **Socioeconomic Provenance:** Vault data reflects latest World Bank WDI/ILOSTAT/ICP releases (2023–2025) and published IEA/Pavanello (2021) anchors. Values are periodically reviewed; dynamic scraping is explicitly prohibited to prevent data poisoning.
 
 ---
 
 ## 7. Scientific Citations
 
-- Gasparrini A. et al. (2017). Projections of temperature-related excess mortality under climate change scenarios. Lancet Planetary Health.
-- Burke M. et al. (2018). Global non-linear effect of temperature on economic production. Nature.
+- Thrasher B. et al. (2022). NASA Global Daily Downscaled Projections, CMIP6 (NEX-GDDP-CMIP6). *Scientific Data.*
+- Gasparrini A. et al. (2017). Projections of temperature-related excess mortality under climate change scenarios. *Lancet Planetary Health.*
+- Burke M. et al. (2018). Global non-linear effect of temperature on economic production. *Nature.*
 - Dunne J.P., Stouffer R.J. & John J.G. (2013). Reductions in labour capacity from heat stress under climate warming. *Nature Climate Change.*
 - Kjellstrom T. et al. (2018). Estimating population heat exposure and impacts on working people. *Int. J. Biometeorology.*
 - Parsons L.A. et al. (2021). Global labor loss due to humid heat exposure underestimated. *Environ. Res. Lett.*
+- Pavanello F. et al. (2021). Air-conditioning and the adaptation cooling deficit in emerging economies. *Nature Communications.*
 - EC JRC GHS-UCDB R2024A (2024). Global Human Settlement Urban Centre Database.
-- Sherwood S.C. & Huber M. (2010). An adaptability limit to climate change due to heat stress. PNAS.
-- Anderson, G.B., & Bell, M.L. (2011). Heat Waves in the United States: Mortality Risk during Heat Waves and Effect Modification... Environmental Health Perspectives.
-- Hersbach H. et al. (2020). The ERA5 global reanalysis. Q. J. R. Meteorol. Soc.
+- Zanaga D. et al. (2022). ESA WorldCover 10 m 2021 v200. *Zenodo.*
+- Sherwood S.C. & Huber M. (2010). An adaptability limit to climate change due to heat stress. *PNAS.*
+- Stull R. (2011). Wet-bulb temperature from relative humidity and air temperature. *J. Appl. Meteorol. Climatol.*
+- Anderson, G.B., & Bell, M.L. (2011). Heat Waves in the United States: Mortality Risk during Heat Waves and Effect Modification. *Environmental Health Perspectives.*
+- Hersbach H. et al. (2020). The ERA5 global reanalysis. *Q. J. R. Meteorol. Soc.*
 - IPCC AR6 WG1 (2021). Climate Change 2021: The Physical Science Basis. Cambridge University Press.
