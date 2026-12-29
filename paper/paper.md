@@ -66,7 +66,7 @@ To demonstrate end-to-end offline reproducibility without API keys or external R
 
 # AI usage disclosure
 
-Two AI coding assistants—Google Antigravity (Gemini models) and Claude Code (Anthropic Claude models)—were used during software development and manuscript preparation for boilerplate refactoring, test scaffolding, frontend layout and copy polishing, and initial drafting of documentation and manuscript prose. All scientific equations, physical guardrails, dataset curation and provenance checks, LOOCV calibration design, invariant verification, and final review and editing of the source code and manuscript were authored, verified, and approved by the human author, who takes full responsibility for the software and paper.
+During development and manuscript preparation, the author used Google Gemini (Gemini Helium) for audit review, debugging guidance, documentation review, and manuscript drafting/copy-editing; Google Antigravity and Claude Code (Anthropic Claude Opus 5.6) were used for code refactoring, packaging fixes, frontend/backend parity updates, test scaffolding, and documentation edits across `climate_engine/`, `frontend/`, `tests/`, `docs/`, and `paper/paper.md`. All scientific equations, dataset provenance, calibration choices, test invariants, and final code and manuscript text were reviewed and verified by the author, Aakash Goswami, who takes full responsibility for the software and paper.
 
 # Acknowledgements
 
