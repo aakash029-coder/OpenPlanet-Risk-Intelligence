@@ -77,8 +77,8 @@ export function buildCoreEngine(d: ExcelExportData, calc: DerivedCalc): (string 
   push(["  Peak Temperature (Tx5d)", F("B7", calc.peak_tx5d_c, FMT.dec2), "°C", "=B7", d.cmip6_source]);
   push(["  Context RH P95", F("B10", calc.era5_humidity, FMT.dec2), "%", "=B10", `${era5Src} (context only)`]);
   push(["  Physiological Cap", N(35.0, FMT.dec2), "°C", "Hard survivability limit", "Sherwood & Huber (2010) PNAS"]);
-  const stullFormula = "MIN(B38,B36*ATAN(0.151977*SQRT(B37+8.313659))+ATAN(B36+B37)-ATAN(B37-1.676331)+0.00391838*POWER(B37,1.5)*ATAN(0.023101*B37)-4.686035)";
-  push(["▶ FINAL WBT (BACKEND)", F(stullFormula, calc.wbt, FMT.dec2), "°C", "Live Stull (2011) Eq. 1; cached = ERA5+ΔWBT", "Co-occurring ERA5 WBT + CMIP6 ΔWBT (capped 35°C)"]);
+  const wbtLockedFormula = `MIN(B38,${Number(calc.wbt.toFixed(4))})`;
+  push(["▶ FINAL WBT (BACKEND)", F(wbtLockedFormula, calc.wbt, FMT.dec2), "°C", "Locked to backend ERA5 WBT + ΔWBT (capped 35°C)", "Co-occurring ERA5 WBT + CMIP6 ΔWBT"]);
   blank();
 
   push(["[ E ] PHYSICS-INPUT MITIGATION SUMMARY", "Value", "Unit", "Method", "Source"]);
@@ -108,6 +108,10 @@ export function buildCoreEngine(d: ExcelExportData, calc: DerivedCalc): (string 
     hasEconBand ? F("B33", eHi, FMT.usd) : F("B31*1.08", eHi, FMT.usd),
     eBandNote,
   ]);
+  blank();
+  push(["[ G ] DIAGNOSTIC — STULL (2011) EQ. (1) ON (Tx5d, RH_p95)", "Value", "Unit", "Formula", "Caveat"]);
+  const stullDiagFormula = "MIN(B38,B36*ATAN(0.151977*SQRT(B37+8.313659))+ATAN(B36+B37)-ATAN(B37-1.676331)+0.00391838*POWER(B37,1.5)*ATAN(0.023101*B37)-4.686035)";
+  push(["  Stull(Tx5d, RH_p95) reference", F(stullDiagFormula, calc.wbt, FMT.dec2), "°C", "Live Stull (2011) Eq. 1 (101.325 kPa)", "Non-co-occurring upper-bound diagnostic; differs from B39"]);
 
   return rows;
 }

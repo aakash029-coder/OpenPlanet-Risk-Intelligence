@@ -75,5 +75,5 @@ Any PR modifying model parameters, equations, or reference datasets must cite a 
 
 ## Questions & Security
 
-- Questions or ideas: [GitHub Discussions](https://github.com/aakash029-coder/OpenPlanet-Risk-Intelligence/discussions)
+- Support, questions, and ideas: open a [GitHub Issue](https://github.com/aakash029-coder/OpenPlanet-Risk-Intelligence/issues) or email [aakash@openplanetrisk.com](mailto:aakash@openplanetrisk.com) (see [SUPPORT.md](SUPPORT.md)).
 - Security vulnerabilities: report privately via [SECURITY.md](SECURITY.md) — never open a public issue.

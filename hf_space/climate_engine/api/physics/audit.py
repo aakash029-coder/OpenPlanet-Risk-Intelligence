@@ -197,7 +197,9 @@ def _build_audit_trail(
                 "HW": round(hw_days, 1),
                 "AF": af,
                 "V": round(vuln, 3),
-                # TODO(science): potential collinearity between physicians/1k (health_factor) and HDI life expectancy inside hdi_capacity_mult.
+                # Screening proxy caveat: physicians/1k (health_factor) and HDI life expectancy
+                # inside hdi_capacity_mult both reflect national healthcare capacity and are
+                # partially collinear; treated as an uncalibrated composite ranking weight.
                 "V_formula": "V = (AC × Age × Health)^(1/3) × Regime_Acclim × HDI_Capacity_Mod",
                 "regime_acclim_mult": round(regime_acclim_mult, 3) if regime_acclim_mult is not None else None,
                 "hdi_capacity_mult": round(hdi_capacity_mult, 3) if hdi_capacity_mult is not None else None,

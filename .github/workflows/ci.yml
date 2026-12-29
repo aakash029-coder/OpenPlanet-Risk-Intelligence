@@ -24,7 +24,7 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
-          pip install pytest pytest-asyncio httpx pypdf pdfplumber ruff pyyaml
+          pip install pytest pytest-asyncio pytest-cov httpx pypdf pdfplumber ruff pyyaml
       - name: Check ruff lint
         run: ruff check climate_engine/ scripts/ tests/
       - name: Verify HF Space mirror sync
@@ -32,7 +32,7 @@ jobs:
       - name: Run offline dataset & biome audit
         run: python scripts/audit_dataset.py
       - name: Run offline pytest suite
-        run: python -m pytest tests/ -q
+        run: python -m pytest tests/ -q --cov=climate_engine --cov-report=term-missing
       - name: Run offline reproducible demo (JOSS smoke test)
         run: python examples/run_local_demo.py --check
       - name: Verify non-editable wheel packaging includes runtime assets

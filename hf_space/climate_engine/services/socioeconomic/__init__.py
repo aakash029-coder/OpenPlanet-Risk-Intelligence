@@ -19,6 +19,8 @@ from typing import Any, Dict, Optional
 
 import httpx
 
+from climate_engine.api.errors import ScientificDataUnavailableError
+
 from .fallback import (
     _CITY_VAULT,
     _OFFLINE_VAULT,
@@ -378,11 +380,11 @@ async def fetch_live_socioeconomics(
         )
         pop_source = geo.source
 
-    # Validate population before it enters any calculation
+    # Validate population before it enters any calculation (fail closed — no silent 500k substitute)
     if not validate_census_data(metro_pop, city):
-        tier = get_tier_for_country(iso2)
-        metro_pop = int(500_000 * tier.density_factor)
-        logger.warning("[census] Defaulting '%s' to national-average population %d", city, metro_pop)
+        raise ScientificDataUnavailableError(
+            f"Validated metropolitan population unavailable for '{city}' (got {metro_pop})."
+        )
 
     median_age = compute_median_age(
         indicators["pct_under15"],

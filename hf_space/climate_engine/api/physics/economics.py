@@ -58,7 +58,7 @@ def apply_burke_formula(
 
 def _kjellstrom_loss_frac(wbgt: float, mu: float, sigma: float) -> float:
     """
-    Kjellstrom et al. (2018) / Parsons et al. (2021) cumulative normal
+    Kjellstrom et al. (2018) / Parsons et al. (2022) cumulative normal
     work-capacity loss fraction at shaded WBGT (°C).
     """
     return 0.5 * (1.0 + math.erf((wbgt - mu) / (sigma * math.sqrt(2.0))))
@@ -72,7 +72,7 @@ def compute_dunne_kjellstrom_labor_loss(
     """
     Compute shaded WBGT via Dunne et al. (2013):
         wbgt_shade_c = 0.7 * Tw + 0.3 * Ta
-    and sector work-capacity loss fractions via Kjellstrom (2018) / Parsons (2021):
+    and sector work-capacity loss fractions via Kjellstrom (2018) / Parsons (2022):
         Heavy (400W):    mu=32.47, sigma=4.16
         Moderate (300W): mu=33.49, sigma=3.94
         Light (200W):    mu=35.33, sigma=3.94

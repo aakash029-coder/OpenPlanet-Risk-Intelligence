@@ -1,88 +1,32 @@
-# OpenPlanet Climate Engine — API Reference
+# OpenPlanet Climate Engine — API Reference (`v2.4.0`)
 
-Base URL (local): `http://localhost:7860`
-Interactive docs: `GET /docs` (Swagger UI) · `GET /redoc` (ReDoc) · `GET /openapi.json` (raw schema)
+Base URL (local): `http://localhost:7860`  
+Interactive docs: `GET /docs` (Swagger UI) · `GET /redoc` (ReDoc) · `GET /openapi.json` (raw OpenAPI 3.0 schema)
 
-> **All outputs are directional macro-scale proxies** from public datasets and
-> peer-reviewed methods — not certified forecasts, actuarial certifications, or
-> financial instruments. See the [Legal Disclaimer](../README.md#regulatory-compliance-limitation-of-liability--legal-disclaimer).
-
-## Conventions
-
-- **Content-Type:** `application/json` for all `POST` bodies.
-- **Request tracing:** every response carries an `X-Request-ID` header (also echoed in error bodies).
-- **Rate limiting:** responses include `X-RateLimit-Limit` / `X-RateLimit-Remaining`; exceeding the limit returns `429`.
-- **Data lineage:** every climate payload includes `metadata.data_lineage`:
-  - `empirical_api` — built from live ERA5 / CMIP6 / World Bank data.
-  - `statistical_fallback` — an upstream API failed; a latitude-model estimate was substituted. **Treat as order-of-magnitude only.**
+> **All outputs are directional macro-scale screening proxies** derived from public datasets and peer-reviewed equations — not certified weather forecasts, actuarial certifications, or financial instruments. See the [Legal Disclaimer](../README.md#regulatory-compliance-limitation-of-liability--legal-disclaimer).
 
 ---
 
-## `POST /api/climate-risk`
+## Conventions & Error Contract
 
-Canonical projection set for a coordinate — the single source of truth for every UI tab.
-
-**Request**
-
-```json
-{
-  "lat": 28.6139,
-  "lng": 77.2090,
-  "ssp": "SSP2-4.5",
-  "canopy_offset_pct": 0,
-  "albedo_offset_pct": 0,
-  "location_hint": "Delhi, India"
-}
-```
-
-| Field | Type | Notes |
-|-------|------|-------|
-| `lat`, `lng` | float | WGS84 decimal degrees (required). |
-| `ssp` | string | `SSP2-4.5` (default) or `SSP5-8.5`. |
-| `canopy_offset_pct` | int | Mitigation: urban canopy expansion 0–100 (display-only cooling). |
-| `albedo_offset_pct` | int | Mitigation: cool-roof albedo 0–100 (display-only cooling). |
-| `location_hint` | string | `"City, Country"` — improves geocoding/socioeconomic lookup. |
-
-**Response (abridged)**
-
-```json
-{
-  "threshold_c": 41.2,
-  "tx5d_baseline_c": 43.0,
-  "gdp_usd": 293000000000,
-  "population": 32000000,
-  "era5_humidity_p95": 54.0,
-  "baseline": { "baseline_mean_c": 25.1 },
-  "projections": [
-    {
-      "year": 2050,
-      "source": "cmip6_ensemble",
-      "heatwave_days": 68,
-      "peak_tx5d_c": 49.2,
-      "mean_temp_c": 27.4,
-      "attributable_deaths": 5075,
-      "economic_decay_usd": 4200000000,
-      "wbt_max_c": 32.4,
-      "survivability_status": "DANGER",
-      "n_models": 2,
-      "audit_trail": { "mortality": { "...": "..." } }
-    }
-  ],
-  "metadata": { "data_lineage": "empirical_api" }
-}
-```
-
-Mortality / economic / wet-bulb fields each carry an `audit_trail` with the
-formula, the substituted variables, and the peer-reviewed source.
+- **Content-Type:** `application/json` for all `POST` endpoints.
+- **Request tracing:** every response carries `X-Request-ID`.
+- **Rate limiting:** per-client limits enforced via `slowapi` (default `100/minute`, tightened to `12/minute` on `/api/export/pdf`). Returns `429` with `Retry-After`.
+- **Client-fetch relay (`429`):** on cache misses outside the offline 11,117-city cube when upstream Open-Meteo returns HTTP `429`, `/api/compute` and `/api/predict` return structured JSON containing `code: "CLIENT_FETCH_REQUIRED"` plus the exact `cmip6_url` and `era5_url` so browsers may fetch CORS-enabled Open-Meteo directly and resubmit via `client_climate_payload`.
+- **Fail-closed (`503`):** when required upstream climate or baseline mortality data are unavailable and absent from the offline cube or cache, core simulation endpoints raise `ScientificDataUnavailableError` and return **HTTP `503`** rather than substituting fabricated climate regressions.
+- **Primary climate ensemble:** offline **12-model NASA NEX-GDDP-CMIP6 v2.0** daily downscaled cube (`0.25°`, native `SSP2-4.5` / `SSP5-8.5`, 2030/2040/2050, P50 median with true inter-model P10–P90 spread). Outside the `25 km` cube snap radius, beyond `2050`, or for `SSP1-2.6`, the engine falls back to the **7-model Open-Meteo CMIP6 HighResMIP** ensemble (`≥ 5/7` quorum).
+- **Mitigation inputs:** `canopy` / `coolRoof` (`0–100`) apply biome- and water-stress-constrained dry-bulb and humidity-dampened wet-bulb cooling **directly to physical model inputs** before re-evaluating heatwave days, mortality, economic loss, and survivability.
+- **Data lineage:** responses include `metadata.data_lineage` (`empirical_api` for live/cube runs) and per-projection `source` tags (`openplanet_cube_cmip6_v2_12models` or HighResMIP fallback).
 
 ---
 
-## `POST /api/predict`
+## Core Endpoints
 
-Dashboard simulation for a single year — returns the H3 hex grid, charts, AI
-narrative, and historical eras in addition to the projection.
+### `POST /api/compute` *(Canonical Unified Simulation)*
 
-**Request**
+Fast, deterministic numbers-only endpoint powering the Dashboard, Deep Dive, and Compare views (no LLM call; strict coordinate lookup; bounded in-memory LRU cache with single-flight coalescing).
+
+**Request (`PredictionRequest`):**
 
 ```json
 {
@@ -96,40 +40,78 @@ narrative, and historical eras in addition to the projection.
 }
 ```
 
-**Response (keys):** `resolvedLocation`, `hexGrid[]` (`{hex_id, position, risk_weight}`),
-`auditTrail`, `aiAnalysis`, `historicalEras`, `charts.{heatwave, economic}`.
+| Field | Type | Notes |
+|-------|------|-------|
+| `city` | string | `"City, Country"` label |
+| `lat`, `lng` | float | WGS84 decimal degrees (`strict_coords=True`) |
+| `ssp` | string | `"SSP2-4.5"` (default) or `"SSP5-8.5"` |
+| `year` | string | `"2030"`, `"2040"`, or `"2050"` (validated horizon cap) |
+| `canopy`, `coolRoof` | float | Urban canopy & cool-roof albedo offsets (`0–100`, capped by city feasibility) |
+| `client_climate_payload` | object (optional) | Browser-fetched Open-Meteo payload for write-through `429` recovery |
+
+**Response (`SimulationResponse`):** includes `resolvedLocation`, `projections[]` (with P10–P90 bounds, `source`, `n_models`, and `audit_trail`), `adaptation_presets` (`baseline` / `partial` / `max_feasible`), `display_contract`, `hexGrid[]`, `charts`, `historicalEras`, and `metadata`.
 
 ---
 
-## `POST /api/research-analysis`
+### `POST /api/predict`
 
-LLM-generated narrative risk analysis (Groq) for the active city. Requires
-`GROQ_API_KEY` to be configured server-side; degrades gracefully when unset.
+Backward-compatible simulation endpoint returning the full `SimulationResponse` payload (same schema as `/api/compute`).
 
----
+### `POST /api/climate-risk`
 
-## `GET /health`
-
-Liveness probe. `200 {"status": "ok"}` when the engine is serving.
+Coordinate-first projection endpoint accepting `lat`, `lng`, `ssp`, `canopy_offset_pct`, `albedo_offset_pct`, `elevation` (optional), and `location_hint`. Evaluates `year=2050` with `include_hex=True`, `include_ai=False`, `strict_coords=True`.
 
 ---
 
-## Error shape
+## Spatial & Earth Observation Endpoints
+
+### `GET /api/spatial-grid`
+
+Query params: `city`, `lat`, `lng`, `res` (`6–9`, default `8`). Returns water-masked, **ESA WorldCover 10 m (2021 v200)** land-cover-scored adaptive Uber H3 cells inside the offline **EC JRC GHS-UCDB R2024A** urban polygon. Cached (`Cache-Control: public, max-age=86400`).
+
+### `GET /api/thermal-lst`
+
+Query params: `city`, `lat`, `lng`, `res` (`6–9`, default `8`). Isolated diagnostic endpoint serving observed **NASA/USGS Landsat 8 & 9 Collection 2 Level-2 (`lwir11`)** Land Surface Temperature (`°C`) per H3 cell via Planetary Computer STAC (greedy multi-swath WRS-2 coverage). Always returns HTTP `200` with `{"available": false, ...}` on cloud cover, timeout, or upstream unavailability.
+
+### `GET /api/cities/search`
+
+Query params: `q`, `limit` (default `10`). Offline autocomplete over all 11,117 GHS-UCDB R2024A urban centres (zero external geocoding).
+
+### `GET /v1/city`
+
+Query params: `name` or (`lat`, `lng`). Returns the full GHS-UCDB R2024A urban profile, multi-hazard indicators, and adaptation slider feasibility caps.
+
+---
+
+## Export & Optional Narrative Analysis Endpoints
+
+### `POST /api/export/pdf`
+
+Generates a 12-page A4 WeasyPrint PDF dossier directly from canonical backend physics (`Dashboard === Excel === PDF` parity). Accepts `city`, `lat`, `lng`, `year` (`2030 | 2040 | 2050`), `ssp`, `canopy_pct`, `cool_roof_pct`, `discount_rate` (`0 | 3 | 5`), optional map data URLs, `share_url` (`https://` or localhost), and up to `4` `compare_cities`. Protected by a `12/minute` rate limit and concurrency semaphore (max `2` concurrent renders).
+
+### `POST /api/analyst-summary`
+### `POST /api/research-analysis`
+### `POST /api/compare-analysis`
+
+Optional narrative synthesis endpoints configured via provider-neutral OpenAI-compatible env vars:
+- `LLM_BASE_URL` (e.g., Ollama, vLLM, OpenAI, OpenRouter, Groq)
+- `LLM_API_KEY`
+- `LLM_MODEL`
+
+When unset or unreachable, all three degrade cleanly to deterministic zero-LLM scientific prose. Core numerical endpoints never require an LLM.
+
+---
+
+## Health & Schema
+
+- `GET /health` — Liveness probe returning `200 {"status": "ok"}`.
+- `GET /docs`, `GET /redoc`, `GET /openapi.json` — Live FastAPI schema documentation.
+
+## Error Shape
 
 ```json
 {
-  "error": "HTTP_429",
-  "detail": "Rate limit exceeded",
-  "request_id": "f1c2…"
+  "detail": "Scientific Data Unavailable: ...",
+  "status_code": 503
 }
 ```
-
-## Shareable deep links (frontend)
-
-The dashboard encodes the active view in the URL so projections are shareable:
-
-```
-/dashboard?city=Delhi%2C%20India&lat=28.6139&lng=77.2090&year=2050&ssp=SSP5-8.5
-```
-
-Opening such a link auto-runs the projection and reproduces the exact scenario.

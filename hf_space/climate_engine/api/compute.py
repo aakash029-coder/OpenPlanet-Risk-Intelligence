@@ -475,7 +475,8 @@ async def compute_city_projection(
         if lethal_risk_yr:
             survivability_status = "CRITICAL"
         elif wbt_out_yr >= 28:
-            # TODO(science): document/cite the 28°C WBT "DANGER" threshold or replace with primary citation
+            # Operational warning tier below the 31.0 °C empirical uncompensable threshold
+            # (Vecellio et al. 2022) and 35.0 °C theoretical ceiling (Sherwood & Huber 2010).
             survivability_status = "DANGER"
         else:
             survivability_status = "STABLE"

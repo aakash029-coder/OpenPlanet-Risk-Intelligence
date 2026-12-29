@@ -170,6 +170,7 @@ STULL_TEMP_MAX_C = 50.0
 STULL_RH_MIN_PCT = 5.0
 STULL_RH_MAX_PCT = 99.0
 STULL_REF_PRESSURE_KPA = 101.325
+STULL_HIGH_ALTITUDE_THRESHOLD_M = 1000.0
 
 
 @dataclass(frozen=True)
@@ -189,6 +190,7 @@ def stull_wetbulb_exact(
     rh_pct: float,
     *,
     warn_out_of_domain: bool = True,
+    elevation_m: Optional[float] = None,
 ) -> float:
     """
     Evaluate pure Stull (2011, J. Appl. Meteorol. Climatol. 50(11):2267–2269)
@@ -199,13 +201,29 @@ def stull_wetbulb_exact(
         - Air temperature ``temp_c`` in ``[-20.0, 50.0] °C``
         - Relative humidity ``rh_pct`` in ``[5.0, 99.0] %``
         - Standard sea-level pressure ``101.325 kPa`` (accuracy degrades at high
-          elevation / lower ambient pressure; MAE < 0.3 °C at sea level).
+          elevation > ``1,000 m`` / lower ambient pressure; MAE < 0.3 °C at sea level).
 
     Out-of-domain inputs emit an explicit warning and are clamped to the
-    Stull (2011) validity boundary rather than extrapolated silently.
+    Stull (2011) validity boundary rather than extrapolated silently. When
+    ``elevation_m > 1000.0`` is supplied, an explicit ``RuntimeWarning`` notes
+    that the sea-level empirical fit does not apply barometric correction.
     """
     t = float(temp_c)
     rh = float(rh_pct)
+    if (
+        elevation_m is not None
+        and math.isfinite(elevation_m)
+        and elevation_m > STULL_HIGH_ALTITUDE_THRESHOLD_M
+        and warn_out_of_domain
+    ):
+        alt_msg = (
+            f"Stull (2011) Eq. (1) evaluated at elevation {elevation_m:.0f} m "
+            f"(>{STULL_HIGH_ALTITUDE_THRESHOLD_M:.0f} m): formula assumes "
+            f"sea-level standard pressure ({STULL_REF_PRESSURE_KPA} kPa) and "
+            "omits barometric pressure correction; interpret WBT as approximate."
+        )
+        logger.warning(alt_msg)
+        warnings.warn(alt_msg, RuntimeWarning, stacklevel=2)
     out_of_domain = (
         t < STULL_TEMP_MIN_C
         or t > STULL_TEMP_MAX_C
