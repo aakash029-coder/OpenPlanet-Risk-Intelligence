@@ -350,7 +350,7 @@ test('scientific guards: no HIGH for 2-model subset, no 1.5/5 leak, non-collapsi
 test('canonical methodology content has all sections, datasets, references, and no stale ILO 2019', () => {
   assert.equal(methodologyContent.CANONICAL_METHODOLOGY_SECTIONS.length, 6);
   assert.equal(methodologyContent.UPSTREAM_DATASETS.length, 11);
-  assert.equal(methodologyContent.PEER_REVIEWED_REFERENCES.length, 19);
+  assert.equal(methodologyContent.PEER_REVIEWED_REFERENCES.length, 20);
   assert.equal(methodologyContent.WBT_THRESHOLD_LADDER.length, 5);
   const fullText = JSON.stringify(methodologyContent);
   assert.ok(!fullText.includes('ILO (2019)'), 'must not contain stale ILO (2019) citation');

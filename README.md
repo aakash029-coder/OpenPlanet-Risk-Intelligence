@@ -135,7 +135,7 @@ The composite vulnerability multiplier `V` combines wealth/AC proxy, age structu
 
 ### Step 5 — Econometrics (Science v2)
 
-**Sources:** Burke, Hsiang & Miguel (2018), *Nature* + Dunne, Stouffer & John (2013), *Nature Climate Change* + Kjellstrom et al. (2018), *Int. J. Biometeorology* + Parsons et al. (2021), *Environ. Res. Lett.*
+**Sources:** Burke, Hsiang & Miguel (2015) / Burke, Davis & Diffenbaugh (2018), *Nature* + Dunne, Stouffer & John (2013), *Nature Climate Change* + Kjellstrom et al. (2018), *Int. J. Biometeorology* + Parsons et al. (2022), *Environ. Res. Lett.*
 
 The engine executes a **Science v2 5-regime bipartite economic damage model** (`climate_engine/api/physics/economics.py`) with income- and regime-stratified AC shielding (`ac_shield`) and outdoor labor share (`s_outdoor`):
 
@@ -348,10 +348,11 @@ All `/api/*` routes are proxied through the Next.js `/api/engine` route handler 
 | Reference | Used for |
 |-----------|---------|
 | Gasparrini A. et al. (2017). *Lancet Planetary Health.* | Mortality dose-response, AF formula, β = 0.0801 (global pooled mean); age-stratified sensitivity weights in OP-CVI |
-| Burke M. et al. (2018). *Nature.* | Reduced-form macroeconomic damage proxy, T_optimal = 13 °C |
+| Burke M., Hsiang S.M. & Miguel E. (2015). *Nature* 527(7577): 235–239. | Reduced-form macroeconomic damage proxy, T_optimal = 13 °C (`10.1038/nature15725`) |
+| Burke M., Davis W.M. & Diffenbaugh N.S. (2018). *Nature* 557(7706): 549–553. | Follow-on economic damages under UN mitigation targets (`10.1038/s41586-018-0071-9`) |
 | Dunne J.P. et al. (2013). *Nature Climate Change.* | Shaded WBGT approximation (`0.7·Tw + 0.3·Ta`) |
 | Kjellstrom T. et al. (2018). *Int. J. Biometeorology.* | Sectoral cumulative normal (`erf`) work-capacity loss curves |
-| Parsons L.A. et al. (2021). *Environ. Res. Lett.* | Heavy/moderate/light metabolic WBGT exposure parameters |
+| Parsons L.A. et al. (2022). *Environ. Res. Lett.* 17(1): 014050. | Heavy/moderate/light metabolic WBGT exposure parameters (`10.1088/1748-9326/ac3dae`) |
 | EC JRC GHS-UCDB R2024A (2024). | 11,117 verified global urban centres, built form, population, LCZ, Köppen |
 | WRI Aqueduct 4.0 (2023). | Baseline water stress, drought, riverine & coastal flood indicators |
 | Stull R. (2011). *J. Applied Meteorology and Climatology.* | Wet-bulb temperature calculation |

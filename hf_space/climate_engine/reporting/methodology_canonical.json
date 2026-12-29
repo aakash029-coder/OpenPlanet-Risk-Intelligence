@@ -224,7 +224,7 @@
       "num": "03",
       "title": "Hybrid Bipartite Economic & Labor Productivity Model",
       "paragraphs": [
-        "Direct damages combine a reduced-form Burke et al. (2018) macroeconomic proxy (optimum T* = 13°C, applied to non-heatwave days when T_mean > 13°C) with acute shaded-WBGT labor productivity losses (Dunne et al. 2013: WBGT_shade = 0.7·Tw + 0.3·Ta; Kjellstrom et al. 2018 / Parsons et al. 2021 cumulative normal erf curves for Heavy 400W, Moderate 300W, and Light 200W sectors).",
+        "Direct damages combine a reduced-form Burke et al. (2015, 2018) macroeconomic proxy (optimum T* = 13°C, applied to non-heatwave days when T_mean > 13°C) with acute shaded-WBGT labor productivity losses (Dunne et al. 2013: WBGT_shade = 0.7·Tw + 0.3·Ta; Kjellstrom et al. 2018 / Parsons et al. 2022 cumulative normal erf curves for Heavy 400W, Moderate 300W, and Light 200W sectors).",
         "Both channels are combined via the anti-double-counting blend L = max(L_macro, L_acute) + 0.35·min(L_macro, L_acute), where w = 0.35 is a calibrated assumption. Cool/high-altitude cities (Tx5d < 26°C) apply a bounded P95 anomaly disruption floor. Total City-Allocated GDP derives from GHS-UCDB R2024A Kummu 2020 PPP × (wb_nom_gdp_usd / wb_ppp_2020_2017int); GDP per capita divides that total by pop_2025.",
         "Economic totals combine a reduced-form macroeconomic drag proxy with acute shaded-WBGT labor and heat/grid/infrastructure-stress shock terms (included inside L_acute). Insured physical asset or structural flood-or-fire damage, supply-chain cascades, VSL mortality valuation, and public healthcare outlays are excluded. Reported low–high bands reflect propagated CMIP6 P10–P90 climate spread (12-model NEX-GDDP-CMIP6 v2.0 offline cube; 7-model HighResMIP live fallback); structural economic parameter uncertainty remains separate."
       ],
@@ -337,10 +337,11 @@
   ],
   "references": [
     "Gasparrini A. et al. (2017). Projections of temperature-related excess mortality under climate change scenarios. The Lancet Planetary Health 1(9): e360–e367. doi:10.1016/S2542-5196(17)30156-0.",
-    "Burke M., Davis W.M., Diffenbaugh N.S. (2018). Large potential reduction in economic damages under UN mitigation targets. Nature 557: 549–553. doi:10.1038/s41586-018-0071-9.",
+    "Burke M., Hsiang S.M., Miguel E. (2015). Global non-linear effect of temperature on economic production. Nature 527(7577): 235–239. doi:10.1038/nature15725.",
+    "Burke M., Davis W.M., Diffenbaugh N.S. (2018). Large potential reduction in economic damages under UN mitigation targets. Nature 557(7706): 549–553. doi:10.1038/s41586-018-0071-9.",
     "Dunne J.P., Stouffer R.J., John J.G. (2013). Reductions in labour capacity from heat stress under climate warming. Nature Climate Change 3: 563–566. doi:10.1038/nclimate1827.",
     "Kjellstrom T. et al. (2018). Estimating population heat exposure and impacts on working people in conjunction with climate change. Int. J. Biometeorology 62: 291–306. doi:10.1007/s00484-017-1407-0.",
-    "Parsons L.A. et al. (2021). Global labor loss due to humid heat exposure underestimated for outdoor workers. Environ. Res. Lett. 16: 064035. doi:10.1088/1748-9326/abf8f6.",
+    "Parsons L.A., Masuda Y.J., Kroeger T., Shindell D., Wolff N.H., Spector J.T. (2022). Global labor loss due to humid heat exposure underestimated for outdoor workers. Environ. Res. Lett. 17(1): 014050. doi:10.1088/1748-9326/ac3dae.",
     "Stull R. (2011). Wet-Bulb Temperature from Relative Humidity and Air Temperature. J. Applied Meteorology and Climatology 50(11): 2267–2269. doi:10.1175/JAMC-D-11-0143.1.",
     "Sherwood S.C., Huber M. (2010). An adaptability limit to climate change due to heat stress. PNAS 107(21): 9552–9555. doi:10.1073/pnas.0913352107.",
     "Vecellio D.J. et al. (2022). Evaluating the 35°C wet-bulb temperature adaptability threshold for young, healthy subjects (PSU HEAT Project). J. Appl. Physiol. 132(2): 340–345. doi:10.1152/japplphysiol.00738.2021.",

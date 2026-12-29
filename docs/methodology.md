@@ -64,7 +64,7 @@ Where $V = (AC \times Age \times Health)^{1/3} \times Regime_{Acclim} \times HDI
 
 ## 4. Economic Vulnerability Model (Science v2)
 
-Direct economic loss combines the reduced-form macroeconomic proxy from **Burke et al. (2018)** with shaded WBGT labor-capacity loss from **Dunne et al. (2013)**, **Kjellstrom et al. (2018)**, and **Parsons et al. (2021)**, modulated by 5-regime AC shielding (`ac_shield`, with thermal-regime attenuation for cold/high-altitude cities where `mean_temp < 10 °C` and `utci_hot_days_2020 == 0` so AC ownership does not inherit hot-city national anchors) and World Bank ILOSTAT-anchored outdoor labor share (`s_outdoor`):
+Direct economic loss combines the reduced-form macroeconomic proxy from **Burke et al. (2015, 2018)** with shaded WBGT labor-capacity loss from **Dunne et al. (2013)**, **Kjellstrom et al. (2018)**, and **Parsons et al. (2022)**, modulated by 5-regime AC shielding (`ac_shield`, with thermal-regime attenuation for cold/high-altitude cities where `mean_temp < 10 °C` and `utci_hot_days_2020 == 0` so AC ownership does not inherit hot-city national anchors) and World Bank ILOSTAT-anchored outdoor labor share (`s_outdoor`):
 
 $$L_{macro} = GDP_{normal} \times \left(\frac{0.0127 \times \max(0, T_{mean} - 13)^2}{100}\right) \times (1 - 0.65 \cdot ac\_shield)$$
 
@@ -103,10 +103,11 @@ OpenPlanet provides research-grade screening estimates intended for analytical m
 
 - Thrasher B. et al. (2022). NASA Global Daily Downscaled Projections, CMIP6 (NEX-GDDP-CMIP6). *Scientific Data.*
 - Gasparrini A. et al. (2017). Projections of temperature-related excess mortality under climate change scenarios. *Lancet Planetary Health.*
-- Burke M. et al. (2018). Global non-linear effect of temperature on economic production. *Nature.*
+- Burke M., Hsiang S.M. & Miguel E. (2015). Global non-linear effect of temperature on economic production. *Nature* 527(7577): 235–239. doi:10.1038/nature15725.
+- Burke M., Alampay Davis W.M. & Diffenbaugh N.S. (2018). Large potential reduction in economic damages under UN mitigation targets. *Nature* 557(7706): 549–553. doi:10.1038/s41586-018-0071-9.
 - Dunne J.P., Stouffer R.J. & John J.G. (2013). Reductions in labour capacity from heat stress under climate warming. *Nature Climate Change.*
 - Kjellstrom T. et al. (2018). Estimating population heat exposure and impacts on working people. *Int. J. Biometeorology.*
-- Parsons L.A. et al. (2021). Global labor loss due to humid heat exposure underestimated. *Environ. Res. Lett.*
+- Parsons L.A., Masuda Y.J., Kroeger T., Shindell D., Wolff N.H. & Spector J.T. (2022). Global labor loss due to humid heat exposure underestimated for outdoor workers. *Environ. Res. Lett.* 17(1): 014050. doi:10.1088/1748-9326/ac3dae.
 - Pavanello F. et al. (2021). Air-conditioning and the adaptation cooling deficit in emerging economies. *Nature Communications.*
 - EC JRC GHS-UCDB R2024A (2024). Global Human Settlement Urban Centre Database.
 - Zanaga D. et al. (2022). ESA WorldCover 10 m 2021 v200. *Zenodo.*
