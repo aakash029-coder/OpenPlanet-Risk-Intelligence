@@ -67,7 +67,8 @@ export type DerivedCalc = ReturnType<typeof derive>;
 // ── Backend-aligned derivations (zero legacy silent substitutes) ───────
 export function derive(d: ExcelExportData) {
   const beta = 0.0801;
-  const tOpt = 13.0;
+  const tOpt = 13.04;
+  const burkeBeta2 = 0.000487;
   const asymptote = Number.POSITIVE_INFINITY;
   const afCap = 0.65;
 
@@ -106,8 +107,15 @@ export function derive(d: ExcelExportData) {
   const af = Math.min(afCap, (rr - 1) / rr);
   const hwFrac = Math.min(heatwave_days / 365, 1);
 
-  // Diagnostic Burke (2018) quadratic coefficient (reference only — backend hybrid governs)
-  const burkePen = (0.0127 * Math.pow(mean_temp_c - tOpt, 2)) / 100;
+  // Diagnostic Burke, Hsiang & Miguel (2015) incremental annual warming growth-rate drag
+  // (reference only — backend hybrid governs; Burke 2018 cited for mitigation context)
+  const era5BaseValid =
+    Number.isFinite(d.era5_baseline_c) && !(d.era5_baseline_c === 0 && mean_temp_c > 15);
+  const projExcessB = Math.max(0, mean_temp_c - tOpt);
+  const baseExcessB = era5BaseValid ? Math.max(0, d.era5_baseline_c - tOpt) : 0;
+  const burkePen = era5BaseValid
+    ? burkeBeta2 * Math.max(0, projExcessB * projExcessB - baseExcessB * baseExcessB)
+    : burkeBeta2 * projExcessB * projExcessB;
 
   // Canonical backend outputs — consumed verbatim (no recomputation override)
   const attributable_deaths = calibrateMetric(d.attributable_deaths ?? 0, 'deaths');
@@ -136,6 +144,7 @@ export function derive(d: ExcelExportData) {
         baseTxx: peak_txx_c,
         baseTx5d: peak_tx5d_c,
         baseTmean: mean_temp_c,
+        baseEra5Mean: era5BaseValid ? d.era5_baseline_c : undefined,
         baseP95: era5_p95_c,
         baseHwDays: heatwave_days_exact,
         baseWbt: wbt,

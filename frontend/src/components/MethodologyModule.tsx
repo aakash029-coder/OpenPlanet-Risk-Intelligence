@@ -325,12 +325,12 @@ export default function MethodologyModule() {
           {/* 03 Economic Loss Model */}
           <SectionHead id="economics" num="03" title="Economic Loss Model" />
           <Prose>
-            The live hybrid engine (<code>economics.py</code>) pairs <Cite>Burke et al. (2018)</Cite> annual GDP growth-rate impacts—mapped here as a reduced-form single-year level loss proxy—with acute labor-productivity losses estimated from shaded WBGT (<Cite>Dunne et al. 2013</Cite>; <Cite>Kjellstrom et al. 2018</Cite>; <Cite>Parsons et al. 2021</Cite>). Both production code and the in-app derivation modal combine the macroeconomic and acute branches via the anti-double-counting blend <Eq math="L = \max(L_{\text{macro}}, L_{\text{acute}}) + 0.35\min(L_{\text{macro}}, L_{\text{acute}})" /> (where <Cite>0.35</Cite> is a calibrated assumption).
+            The live hybrid engine (<code>economics.py</code>) pairs <Cite>Burke, Hsiang &amp; Miguel (2015, Nature 527:235–239)</Cite> incremental annual warming growth-rate impacts relative to the city&apos;s ERA5 baseline mean—mapped here as a reduced-form single-year flow loss screening proxy (<Cite>Burke et al. 2018</Cite> cited for mitigation-target context)—with acute labor-productivity losses estimated from shaded WBGT (<Cite>Dunne et al. 2013</Cite>; <Cite>Kjellstrom et al. 2018</Cite>; <Cite>Parsons et al. 2022</Cite>). Both production code and the in-app derivation modal combine the macroeconomic and acute branches via the anti-double-counting blend <Eq math="L = \max(L_{\text{macro}}, L_{\text{acute}}) + 0.35\min(L_{\text{macro}}, L_{\text{acute}})" /> (where <Cite>0.35</Cite> is a calibrated assumption).
           </Prose>
-          <Eq display math="\frac{\Delta y}{y} = \hat{\beta}_1 T + \hat{\beta}_2 T^2, \qquad T^* = -\frac{\hat{\beta}_1}{2\hat{\beta}_2} \approx 13^\circ\text{C}" />
+          <Eq display math="\Delta g = 0.000487 \cdot \max\!\bigl(0,\; \max(0, T_{\text{proj}}-13.04)^2 - \max(0, T_{\text{base}}-13.04)^2\bigr), \qquad T^* = -\frac{\hat{\beta}_1}{2\hat{\beta}_2} \approx 13.04^\circ\text{C}" />
           <div className="my-4 bg-[#0D1117] border border-white/[0.08] rounded-xl px-4 py-2">
-            <Def sym="T^*" desc="Global macroeconomic optimum annual mean temperature ≈ 13°C (Burke et al. 2018)" />
-            <Def sym="\hat\beta_1,\;\hat\beta_2" desc="Panel regression temperature-productivity coefficients (Burke et al. 2018)" />
+            <Def sym="T^*" desc="Global macroeconomic optimum annual mean temperature ≈ 13.04°C (Burke, Hsiang & Miguel 2015)" />
+            <Def sym="\hat\beta_1,\;\hat\beta_2" desc="Panel regression coefficients: β₁ = 0.0127, β₂ = −0.000487 (Burke, Hsiang & Miguel 2015)" />
           </div>
           <Prose>
             Income-linked air-conditioning shielding is applied explicitly to urban exposure (note that Burke&apos;s empirical regression already embeds historical average adaptation, so AC shielding represents marginal urban protection above the global panel baseline). Urban GDP is derived from GHS-UCDB R2024A Kummu 2020 PPP scaled to latest World Bank WDI nominal USD ÷ <code className="text-[12.5px]">pop_2025</code>. Reported low–high ranges reflect propagated <Cite>CMIP6 P10–P90</Cite> climate forcing (12-model NEX-GDDP-CMIP6 v2.0 cube; 7-model HighResMIP fallback); structural economic parameter uncertainty remains distinct. High-altitude cold hubs receive a bounded P95 heatwave disruption floor.
@@ -476,16 +476,16 @@ export default function MethodologyModule() {
             />
             <Ref
               id="2"
-              authors="Burke, M., Davis, W.M., Diffenbaugh, N.S."
-              year={2018}
-              title="Large potential reduction in economic damages under UN mitigation targets"
+              authors="Burke, M., Hsiang, S.M., Miguel, E. (2015) · Burke, M., Davis, W.M., Diffenbaugh, N.S. (2018)"
+              year={2015}
+              title="Global non-linear effect of temperature on economic production (Nature 527:235–239; 2018 mitigation context Nature 557:549–553)"
               journal="Nature"
-              doi="10.1038/s41586-018-0071-9"
+              doi="10.1038/nature15725"
             />
             <Ref
               id="3"
-              authors="Dunne, J.P., Stouffer, R.J., John, J.G. (2013) · Kjellstrom, T. et al. (2018) · Parsons, L.A. et al. (2021)"
-              year={2021}
+              authors="Dunne, J.P., Stouffer, R.J., John, J.G. (2013) · Kjellstrom, T. et al. (2018) · Parsons, L.A. et al. (2022)"
+              year={2022}
               title="Shaded WBGT labor-capacity loss (0.7·Tw + 0.3·Ta) and sectoral cumulative normal work-capacity curves (Heavy/Moderate/Light)"
               journal="Nature Climate Change · Int. J. Biometeorology · Environ. Res. Lett."
             />

@@ -35,6 +35,30 @@ jobs:
         run: python -m pytest tests/ -q
       - name: Run offline reproducible demo (JOSS smoke test)
         run: python examples/run_local_demo.py --check
+      - name: Verify non-editable wheel packaging includes runtime assets
+        run: |
+          python -m venv /tmp/wheel-ci-venv
+          /tmp/wheel-ci-venv/bin/pip install --no-deps .
+          (cd /tmp && /tmp/wheel-ci-venv/bin/python - <<'PY'
+          import pathlib, climate_engine
+          pkg = pathlib.Path(climate_engine.__file__).parent
+          required = [
+              pkg / "reporting" / "templates" / "dossier.html",
+              pkg / "reporting" / "templates" / "dossier.css",
+              pkg / "reporting" / "methodology_canonical.json",
+              pkg / "data" / "heatwave_benchmark.json",
+              pkg / "data" / "country_vault.json",
+              pkg / "data" / "ucdb_polygons.parquet",
+              pkg / "science" / "assumed_bands.json",
+          ]
+          missing = [str(p) for p in required if not p.exists()]
+          fonts = list((pkg / "reporting" / "fonts").glob("*.ttf"))
+          assert not missing, f"Missing wheel assets: {missing}"
+          assert len(fonts) >= 8, f"Expected >=8 bundled TTF fonts, found {len(fonts)}"
+          print(f"OK: Wheel contains all {len(required)} required assets and {len(fonts)} fonts in {pkg}")
+          PY
+          )
+          rm -rf /tmp/wheel-ci-venv
 
   frontend:
     name: Frontend Typecheck, Lint, Tests & Build

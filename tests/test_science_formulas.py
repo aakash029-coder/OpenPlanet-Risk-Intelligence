@@ -110,18 +110,34 @@ def test_wetbulb_increases_with_humidity():
     assert humid > dry
 
 
-# ── Burke (2018) economic damage ──────────────────────────────────────────────
+# ── Burke, Hsiang & Miguel (2015) economic damage ────────────────────────────
 
-def test_burke_zero_at_optimum():
-    # T_optimal = 13°C → zero penalty.
+def test_burke_zero_at_optimum_and_exact_bhm2015_curve():
+    # T* = 13.04 °C, |beta_2| = 0.000487 / °C²
+    assert physics.apply_burke_formula(1_000_000.0, 13.04) == 0.0
     assert physics.apply_burke_formula(1_000_000.0, 13.0) == 0.0
+    # Standalone absolute BHM (2015) curve at 23.04 °C (excess = 10.0 °C) -> 0.0487 * 1,000,000 = 48,700
+    assert physics.apply_burke_formula(1_000_000.0, 23.04) == pytest.approx(48_700.0, abs=1e-6)
+
+
+def test_burke_incremental_warming_drag_and_monotonic_cooling():
+    # Incremental BHM (2015) drag relative to ERA5 baseline mean temperature
+    # T_base = 26.5 °C, T_proj = 28.0 °C -> 0.000487 * ((28.0-13.04)^2 - (26.5-13.04)^2)
+    expected = 1_000_000.0 * 0.000487 * ((28.0 - 13.04) ** 2 - (26.5 - 13.04) ** 2)
+    inc = physics.apply_burke_formula(1_000_000.0, 28.0, baseline_temp_c=26.5)
+    assert inc == pytest.approx(expected, abs=1e-6)
+    # Cooled projection strictly reduces drag; at or below baseline yields 0
+    cooled = physics.apply_burke_formula(1_000_000.0, 27.5, baseline_temp_c=26.5)
+    assert 0.0 < cooled < inc
+    assert physics.apply_burke_formula(1_000_000.0, 26.5, baseline_temp_c=26.5) == 0.0
+    assert physics.apply_burke_formula(1_000_000.0, 25.0, baseline_temp_c=26.5) == 0.0
 
 
 def test_burke_penalty_positive_above_optimum_and_zero_below():
-    hot = physics.apply_burke_formula(1_000_000.0, 13.0 + 10.0)
-    cold = physics.apply_burke_formula(1_000_000.0, 13.0 - 10.0)
+    hot = physics.apply_burke_formula(1_000_000.0, 13.04 + 10.0)
+    cold = physics.apply_burke_formula(1_000_000.0, 13.04 - 10.0)
     assert hot > 0
-    assert cold == 0.0  # cold/subarctic cities are not penalized for being below 13°C
+    assert cold == 0.0  # cold/subarctic cities are not penalized for being below 13.04°C
 
 
 def test_economic_loss_monotonic_in_heatwave_days():

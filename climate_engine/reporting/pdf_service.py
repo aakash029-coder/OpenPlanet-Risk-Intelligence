@@ -713,10 +713,12 @@ def _compute_scenario(
         econ_base = compute_hybrid_economic_breakdown(
             gdp, base_tmean, base_tx5d, base_hw, gdp / max(1, pop), base_wbt, koppen, built_pct, iso3=iso3,
             utci_hot_days=up.get("utci_hot_days_2020"),
+            baseline_mean_c=baseline_mean_c,
         )["total_loss_usd"]
         econ_mit = compute_hybrid_economic_breakdown(
             gdp, mit_tmean, mit_tx5d, mit_hw, gdp / max(1, pop), mit_wbt, koppen, built_pct, iso3=iso3,
             utci_hot_days=up.get("utci_hot_days_2020"),
+            baseline_mean_c=baseline_mean_c,
         )["total_loss_usd"]
         ratio = max(0.0, min(1.0, econ_mit / econ_base)) if econ_base > 0 else 1.0
         mit_loss = base_loss * ratio
@@ -871,6 +873,7 @@ def _format_audit_tables(
     rh_p95: float,
     iso3: Optional[str] = None,
     utci_hot_days: Optional[float] = None,
+    baseline_mean_c: Optional[float] = None,
 ) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any]]:
     at = base_proj.get("audit_trail") or fallback_audit or {}
     m = at.get("mortality") or {}
@@ -916,6 +919,7 @@ def _format_audit_tables(
     eb = compute_hybrid_economic_breakdown(
         gdp, t_mean, tx5d, hw_exact, gdp_pc, wbt_c, koppen, built_pct, iso3=iso3,
         utci_hot_days=utci_hot_days,
+        baseline_mean_c=baseline_mean_c,
     )
     branch_raw = str(eb.get("branch", "science_v2_hybrid"))
     if branch_raw == "temperate_acute_shock" and koppen.upper().startswith(("A", "B")):
@@ -939,7 +943,7 @@ def _format_audit_tables(
     econ_rows: list[tuple[str, str]] = [
         ("Active economic branch", branch_lbl),
         ("Climate regime", regime_display),
-        ("<i>L</i><sub>macro</sub> (Burke 2018 proxy)", f"${round(l_macro_exact):,}"),
+        ("<i>L</i><sub>macro</sub> (Burke 2015 Δ<i>g</i> proxy)", f"${round(l_macro_exact):,}"),
         ("<i>L</i><sub>acute</sub> (WBGT / infra max)", f"${round(l_acute_exact):,}"),
         ("<i>L</i><sub>labor</sub> (Dunne/Kjellstrom)", f"${round(float(eb['l_labor_usd'])):,}"),
         ("Infrastructure shock sub-term", f"${round(float(eb['l_infra_usd'])):,}"),
@@ -1260,6 +1264,7 @@ async def generate_dossier_pdf(
         rh_p95=rh_p95,
         iso3=iso3,
         utci_hot_days=up.get("utci_hot_days_2020"),
+        baseline_mean_c=baseline_mean_c,
     )
 
     raw_eras = primary.get("historicalEras") or {}

@@ -1,5 +1,5 @@
 """
-climate_engine/api/physics/economics.py — Burke (2018) + Dunne (2013) / Kjellstrom (2018) WBGT economic damage model.
+climate_engine/api/physics/economics.py — Burke et al. (2015) + Dunne (2013) / Kjellstrom (2018) / Parsons (2022) WBGT economic damage model.
 """
 from __future__ import annotations
 
@@ -16,18 +16,44 @@ from climate_engine.services.country_vault import (
 
 from .wetbulb import _stull_wetbulb
 
+# Burke, Hsiang & Miguel (2015, Nature 527:235–239, doi:10.1038/nature15725)
+# g(T) = beta_1 * T + beta_2 * T^2 with beta_1 = 0.0127, beta_2 = -0.000487
+# => optimal annual mean temperature T* = -beta_1 / (2 * beta_2) ≈ 13.04 °C
+BURKE_T_OPT_C = 13.04
+BURKE_BETA2_MAG = 0.000487
 
-def apply_burke_formula(gdp_share: float, t_mean: float) -> float:
+
+def apply_burke_formula(
+    gdp_share: float,
+    t_mean: float,
+    baseline_temp_c: float | None = None,
+) -> float:
     """
-    Reduced-form Burke et al. (2018) macroeconomic proxy.
-    Optimum annual temperature is ~13C. Only apply chronic heat penalty
-    when annual mean exceeds the 13C optimum.
+    Burke, Hsiang & Miguel (2015, Nature 527:235–239) quadratic temperature-
+    productivity drag (T* = 13.04 °C, |beta_2| = 0.000487 / °C²).
+
+    When ``baseline_temp_c`` is provided (canonical production path), evaluates
+    the **incremental annual warming growth-rate drag** relative to the city's
+    ERA5 baseline annual mean temperature:
+
+        delta_g = 0.000487 * max(0.0, max(0.0, T_proj - 13.04)^2
+                                      - max(0.0, T_base - 13.04)^2)
+
+    When ``baseline_temp_c`` is omitted (standalone calls), evaluates the
+    exact BHM (2015) centered quadratic curve ``0.000487 * max(0.0, T - 13.04)^2``.
+
+    Note: Applying BHM (2015)'s annual GDP growth-rate regression coefficient as
+    a single-year flow loss fraction is a reduced-form screening proxy; Burke
+    et al. (2018, Nature 557:549–553) provides mitigation-target context only.
     """
-    if t_mean <= 13.0:
+    proj_excess = max(0.0, float(t_mean) - BURKE_T_OPT_C)
+    if baseline_temp_c is not None:
+        base_excess = max(0.0, float(baseline_temp_c) - BURKE_T_OPT_C)
+        delta_g = BURKE_BETA2_MAG * max(0.0, (proj_excess ** 2) - (base_excess ** 2))
+        return gdp_share * delta_g
+    if proj_excess <= 0.0:
         return 0.0
-    temp_diff = t_mean - 13.0
-    penalty_pct = (0.0127 * (temp_diff ** 2)) / 100.0
-    return gdp_share * penalty_pct
+    return gdp_share * (BURKE_BETA2_MAG * (proj_excess ** 2))
 
 
 def _kjellstrom_loss_frac(wbgt: float, mu: float, sigma: float) -> float:
@@ -101,13 +127,15 @@ def compute_hybrid_economic_breakdown(
     built_up_pct: float | None = None,
     iso3: str | None = None,
     utci_hot_days: float | None = None,
+    baseline_mean_c: float | None = None,
 ) -> dict[str, float | str | int | None]:
     """
     Resolve economic damages and return full branch-aware component breakdown
     using Science v2 5-regime stratification, country_vault ILOSTAT urban labor
     share & IEA/Pavanello city-GDP-adjusted AC shield (with honest fallbacks),
-    Dunne (2013) shaded WBGT + Kjellstrom (2018) / Parsons (2021) erf labor loss,
-    and reduced-form Burke et al. (2018) chronic decay.
+    Dunne (2013) shaded WBGT + Kjellstrom (2018) / Parsons (2022) erf labor loss,
+    and Burke, Hsiang & Miguel (2015) incremental annual warming growth-rate drag
+    (reduced-form screening proxy; Burke et al. 2018 cited for mitigation context).
     """
     total_days = 365.0
     hw_days_capped = min(365.0, max(0.0, float(hw_days)))
@@ -127,9 +155,9 @@ def compute_hybrid_economic_breakdown(
     )
     ac_shield = float(ac_info["ac_shield"])
 
-    # 1. Baseline chronic heat operation (applies when annual t_mean > 13°C)
+    # 1. Baseline chronic heat operation (BHM 2015 incremental warming above ERA5 baseline, T* = 13.04°C)
     normal_economy_share = (normal_days / total_days) * city_gdp
-    baseline_loss_raw = apply_burke_formula(normal_economy_share, t_mean)
+    baseline_loss_raw = apply_burke_formula(normal_economy_share, t_mean, baseline_temp_c=baseline_mean_c)
 
     # 2. Acute heatwave labor productivity shock via Dunne (2013) + Kjellstrom (2018)
     extreme_economy_share = (hw_days_capped / total_days) * city_gdp
@@ -147,7 +175,7 @@ def compute_hybrid_economic_breakdown(
         gdp_per_capita=gdp_per_capita,
     )
 
-    burke_extreme_loss = apply_burke_formula(extreme_economy_share, t_mean)
+    burke_extreme_loss = apply_burke_formula(extreme_economy_share, t_mean, baseline_temp_c=baseline_mean_c)
     if tx5d >= 26.0 and hw_days_capped > 0:
         extreme_loss_raw = max(burke_extreme_loss, extreme_economy_share * labor["blended_loss_frac"])
     else:
@@ -232,11 +260,12 @@ def compute_hybrid_economic_loss(
     built_up_pct: float | None = None,
     iso3: str | None = None,
     utci_hot_days: float | None = None,
+    baseline_mean_c: float | None = None,
 ) -> float:
     """
     Resolves economic damages using a bipartite modeling approach:
-    1. Reduced-form Burke et al. (2018) chronic macro decay (when T_mean > 13°C)
-    2. WBGT-based labor productivity loss (Dunne 2013 + Kjellstrom 2018 / Parsons 2021 erf)
+    1. Reduced-form Burke, Hsiang & Miguel (2015) incremental warming drag (T* = 13.04°C)
+    2. WBGT-based labor productivity loss (Dunne 2013 + Kjellstrom 2018 / Parsons 2022 erf)
     with Science v2 5-regime AC/sector attenuation.
     """
     return float(
@@ -251,6 +280,7 @@ def compute_hybrid_economic_loss(
             built_up_pct=built_up_pct,
             iso3=iso3,
             utci_hot_days=utci_hot_days,
+            baseline_mean_c=baseline_mean_c,
         )["total_loss_usd"]
     )
 
@@ -262,14 +292,14 @@ def describe_economic_scope(
 ) -> dict[str, str]:
     """
     Return explicit scope & metric label clarifying WBGT-based labor productivity
-    loss and reduced-form Burke macro proxy.
+    loss and reduced-form Burke, Hsiang & Miguel (2015) incremental warming proxy.
     """
     if tx5d < 26.0:
         return {
             "label": "Macro & Labor Productivity Loss",
             "scope": (
                 "WBGT-based labor productivity loss (Dunne 2013 shaded WBGT + "
-                "Kjellstrom 2018 / Parsons 2021 erf curve) + Reduced-form Burke et al. (2018) macro proxy."
+                "Kjellstrom 2018 / Parsons 2022 erf curve) + Reduced-form Burke et al. (2015) incremental warming proxy."
             ),
         }
     if gdp_per_capita is not None and t_mean > 24.0 and tx5d < 36.5 and gdp_per_capita > 40000:
@@ -277,13 +307,13 @@ def describe_economic_scope(
             "label": "Acclimatized Service Economy Loss (0.38× AC)",
             "scope": (
                 "WBGT-based labor productivity loss (Dunne 2013 shaded WBGT + "
-                "Kjellstrom 2018 / Parsons 2021 erf curve) + Reduced-form Burke et al. (2018) macro proxy (0.38× AC)."
+                "Kjellstrom 2018 / Parsons 2022 erf curve) + Reduced-form Burke et al. (2015) incremental warming proxy (0.38× AC)."
             ),
         }
     return {
         "label": "Heat-Exposed Labor & Macro Loss",
         "scope": (
             "WBGT-based labor productivity loss (Dunne 2013 shaded WBGT + "
-            "Kjellstrom 2018 / Parsons 2021 erf curve) + Reduced-form Burke et al. (2018) macro proxy."
+            "Kjellstrom 2018 / Parsons 2022 erf curve) + Reduced-form Burke et al. (2015) incremental warming proxy."
         ),
     }

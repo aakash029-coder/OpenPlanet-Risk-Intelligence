@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import math
+import warnings
 from dataclasses import dataclass
 from typing import Optional
 
@@ -160,6 +161,15 @@ async def _fetch_relative_humidity_live(lat: float, lng: float) -> float:
 # Unified survivability danger threshold (°C wet-bulb) used consistently across
 # metrics.lethal_risk_flag, projections[].lethal_risk_flag, and auditTrail.wetbulb.
 WBT_LETHAL_DANGER_THRESHOLD_C = 31.0
+SURVIVABILITY_LIMIT_C = 35.0
+
+# Stull (2011, J. Appl. Meteorol. Climatol. 50(11):2267–2269, Eq. 1) validity domain.
+# Formula is empirically fitted for sea-level standard pressure (101.325 kPa).
+STULL_TEMP_MIN_C = -20.0
+STULL_TEMP_MAX_C = 50.0
+STULL_RH_MIN_PCT = 5.0
+STULL_RH_MAX_PCT = 99.0
+STULL_REF_PRESSURE_KPA = 101.325
 
 
 @dataclass(frozen=True)
@@ -171,54 +181,100 @@ class WetBulbResult:
     zone: ClimateZone
     theoretical_uncapped_wbt: Optional[float] = None
     lethal_risk_flag: bool = False
+    wbt_raw_celsius: Optional[float] = None
+
+
+def stull_wetbulb_exact(
+    temp_c: float,
+    rh_pct: float,
+    *,
+    warn_out_of_domain: bool = True,
+) -> float:
+    """
+    Evaluate pure Stull (2011, J. Appl. Meteorol. Climatol. 50(11):2267–2269)
+    Eq. (1) empirical wet-bulb temperature at sea-level standard pressure
+    (101.325 kPa) with zero silent afternoon RH adjustment or RH <= 60% cap.
+
+    Validity domain:
+        - Air temperature ``temp_c`` in ``[-20.0, 50.0] °C``
+        - Relative humidity ``rh_pct`` in ``[5.0, 99.0] %``
+        - Standard sea-level pressure ``101.325 kPa`` (accuracy degrades at high
+          elevation / lower ambient pressure; MAE < 0.3 °C at sea level).
+
+    Out-of-domain inputs emit an explicit warning and are clamped to the
+    Stull (2011) validity boundary rather than extrapolated silently.
+    """
+    t = float(temp_c)
+    rh = float(rh_pct)
+    out_of_domain = (
+        t < STULL_TEMP_MIN_C
+        or t > STULL_TEMP_MAX_C
+        or rh < STULL_RH_MIN_PCT
+        or rh > STULL_RH_MAX_PCT
+    )
+    t_clamped = max(STULL_TEMP_MIN_C, min(STULL_TEMP_MAX_C, t))
+    rh_clamped = max(STULL_RH_MIN_PCT, min(STULL_RH_MAX_PCT, rh))
+    if out_of_domain and warn_out_of_domain:
+        msg = (
+            f"Stull (2011) input out of valid domain (T={t:.2f}°C, RH={rh:.1f}%; "
+            f"valid T in [{STULL_TEMP_MIN_C}, {STULL_TEMP_MAX_C}]°C, "
+            f"RH in [{STULL_RH_MIN_PCT}, {STULL_RH_MAX_PCT}]% at {STULL_REF_PRESSURE_KPA} kPa); "
+            f"clamping to (T={t_clamped:.2f}°C, RH={rh_clamped:.1f}%)."
+        )
+        logger.warning(msg)
+        warnings.warn(msg, RuntimeWarning, stacklevel=2)
+
+    return (
+        t_clamped * math.atan(0.151977 * math.sqrt(rh_clamped + 8.313659))
+        + math.atan(t_clamped + rh_clamped)
+        - math.atan(rh_clamped - 1.676331)
+        + 0.00391838 * (rh_clamped ** 1.5) * math.atan(0.023101 * rh_clamped)
+        - 4.686035
+    )
+
+
+def estimate_afternoon_rh(temp_c: float, rh_pct: float) -> float:
+    """
+    Optional, explicit Clausius-Clapeyron diurnal helper estimating afternoon
+    relative humidity from a cooler daily-mean or nighttime RH reading.
+
+    Never called implicitly inside ``stull_wetbulb_exact`` /
+    ``stull_wetbulb_simple`` / ``_stull_wetbulb`` and applies NO arbitrary
+    ``RH <= 60%`` cap above 35 °C. Clamps only to Stull's ``[5, 99]%`` domain.
+    """
+    t = float(temp_c)
+    rh = float(rh_pct)
+    if t > 18.0:
+        swing = min(12.0, (t - 18.0) * 0.75)
+        night_temp = t - swing
+        e_s_day = math.exp(17.67 * t / (t + 243.5))
+        e_s_night = math.exp(17.67 * night_temp / (night_temp + 243.5))
+        rh = rh * (e_s_night / e_s_day)
+    return max(STULL_RH_MIN_PCT, min(STULL_RH_MAX_PCT, rh))
 
 
 def _stull_wetbulb(
     temp_c: float,
     rh_pct: float,
     zone: ClimateZone = ClimateZone.STANDARD,
+    *,
+    apply_diurnal_rh: bool = False,
 ) -> WetBulbResult:
     """
-    Calculate wet-bulb temperature using the Stull (2011) empirical equation.
-    Includes Clausius-Clapeyron diurnal correction to convert nighttime maximum
-    RH into co-occurring afternoon RH.
+    Calculate wet-bulb temperature using exact Stull (2011) Eq. (1) with
+    consistent survivability capping at 35.0 °C (Sherwood & Huber 2010).
 
-    Diurnal swing scales linearly from 0°C at 18°C to 12°C at 34°C (capped),
-    eliminating the non-physical discontinuity that existed at the old 20°C
-    hard cutoff.
+    By default evaluates pure Stull (2011) on ``(temp_c, rh_pct)`` with ZERO
+    silent afternoon RH reduction. Callers supplying daily-mean/nighttime RH
+    must opt in explicitly via ``apply_diurnal_rh=True`` (which delegates to
+    ``estimate_afternoon_rh`` without any 60% cap).
     """
-    if temp_c > 18.0:
-        swing = min(12.0, (temp_c - 18.0) * 0.75)
-        night_temp = temp_c - swing
+    rh_to_use = estimate_afternoon_rh(temp_c, rh_pct) if apply_diurnal_rh else rh_pct
+    wbt_raw = stull_wetbulb_exact(temp_c, rh_to_use)
 
-        e_s_day = math.exp(17.67 * temp_c / (temp_c + 243.5))
-        e_s_night = math.exp(17.67 * night_temp / (night_temp + 243.5))
-
-        afternoon_rh = rh_pct * (e_s_night / e_s_day)
-
-        if temp_c > 35.0:
-            rh_to_use = max(10.0, min(60.0, afternoon_rh))
-        elif temp_c > 30.0:
-            rh_to_use = max(15.0, min(70.0, afternoon_rh))
-        else:
-            rh_to_use = max(15.0, min(95.0, afternoon_rh))
-    else:
-        rh_to_use = max(5.0, min(99.0, rh_pct))
-
-    wbt_raw = (
-        temp_c * math.atan(0.151977 * math.sqrt(rh_to_use + 8.313659))
-        + math.atan(temp_c + rh_to_use)
-        - math.atan(rh_to_use - 1.676331)
-        + 0.00391838 * (rh_to_use ** 1.5) * math.atan(0.023101 * rh_to_use)
-        - 4.686035
-    )
-
-    wbt_final = wbt_raw
-
-    SURVIVABILITY_LIMIT = 35.0
-    capped = wbt_raw > SURVIVABILITY_LIMIT
-
-    lethal_flag = zone == ClimateZone.LETHAL_HUMID and capped
+    capped = wbt_raw > SURVIVABILITY_LIMIT_C
+    wbt_final = SURVIVABILITY_LIMIT_C if capped else wbt_raw
+    lethal_flag = wbt_raw >= WBT_LETHAL_DANGER_THRESHOLD_C
 
     return WetBulbResult(
         wbt_celsius=round(wbt_final, 2),
@@ -226,6 +282,7 @@ def _stull_wetbulb(
         zone=zone,
         theoretical_uncapped_wbt=round(wbt_raw, 2) if capped else None,
         lethal_risk_flag=lethal_flag,
+        wbt_raw_celsius=round(wbt_raw, 2),
     )
 
 
@@ -234,5 +291,9 @@ def stull_wetbulb_simple(
     rh_pct: float,
     zone: ClimateZone = ClimateZone.STANDARD,
 ) -> float:
-    """Simplified wet-bulb returning only the capped temperature float."""
-    return _stull_wetbulb(temp_c, rh_pct, zone).wbt_celsius
+    """
+    Return the pure, uncapped Stull (2011) Eq. (1) wet-bulb temperature (°C)
+    rounded to 2 decimals with zero silent afternoon RH truncation.
+    """
+    _ = zone
+    return round(stull_wetbulb_exact(temp_c, rh_pct), 2)

@@ -28,7 +28,13 @@ from .climate_intelligence import (
     resolve_peak_heat_season,
 )
 from .climate_zone import ClimateZone, ZoneClassification, detect_climate_archetype
-from .economics import apply_burke_formula, compute_hybrid_economic_loss, describe_economic_scope
+from .economics import (
+    BURKE_BETA2_MAG,
+    BURKE_T_OPT_C,
+    apply_burke_formula,
+    compute_hybrid_economic_loss,
+    describe_economic_scope,
+)
 from .hex_grid import (
     _H3_CELL_AREA_KM2,
     H3CoverageResult,
@@ -50,6 +56,8 @@ from .wetbulb import (
     _fetch_era5_humidity_p95,
     _fetch_relative_humidity_live,
     _stull_wetbulb,
+    estimate_afternoon_rh,
+    stull_wetbulb_exact,
     stull_wetbulb_simple,
 )
 
@@ -66,6 +74,8 @@ __all__ = [
     "resolve_peak_heat_season",
     "WetBulbResult",
     "_stull_wetbulb",
+    "estimate_afternoon_rh",
+    "stull_wetbulb_exact",
     "stull_wetbulb_simple",
     "_fetch_era5_humidity_p95",
     "_fetch_relative_humidity_live",
@@ -76,6 +86,8 @@ __all__ = [
     "_AF_MAX",
     "_DT_SATURATION_C",
     "_saturating_temp_excess",
+    "BURKE_BETA2_MAG",
+    "BURKE_T_OPT_C",
     "apply_burke_formula",
     "compute_hybrid_economic_loss",
     "describe_economic_scope",

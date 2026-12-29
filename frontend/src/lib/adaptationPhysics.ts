@@ -4,7 +4,7 @@
  * Mirrors the canonical Python backend modules:
  *   - `climate_engine/api/physics/climate_intelligence.py` (`compute_biome_cooling`, identity 1.0 multipliers)
  *   - `climate_engine/api/physics/mortality.py` (`_gasparrini_mortality`, saturated β = 0.0801)
- *   - `climate_engine/api/physics/economics.py` (`compute_hybrid_economic_breakdown`, Burke 2018 + Dunne 2013/Kjellstrom 2018)
+ *   - `climate_engine/api/physics/economics.py` (`compute_hybrid_economic_breakdown`, Burke 2015 Δg + Dunne 2013/Kjellstrom 2018/Parsons 2022)
  *
  * Units: temperatures in °C, percentages in 0–100, economic losses in nominal USD/yr,
  * mortality in attributable deaths/yr. Shared by Dashboard, Deep Dive, ROI Engine, Charts,
@@ -90,10 +90,19 @@ function getBiomeRegimeParams(koppen?: string): {
   return { acMaxShield: 0.45, acMidpointGdp: 35000, udiWbtFactor: 0, udiWbtCap: 0 };
 }
 
-function burkeLoss(gdpShare: number, tMean: number): number {
-  if (tMean <= 13.0) return 0;
-  const diff = tMean - 13.0;
-  return gdpShare * ((0.0127 * diff * diff) / 100.0);
+// Burke, Hsiang & Miguel (2015, Nature 527:235–239, doi:10.1038/nature15725)
+// g(T) = beta_1*T + beta_2*T^2 => T* = 13.04°C, |beta_2| = 0.000487 / °C²
+const BURKE_T_OPT_C = 13.04;
+const BURKE_BETA2_MAG = 0.000487;
+
+function burkeLoss(gdpShare: number, tMean: number, baselineMeanC?: number): number {
+  const projExcess = Math.max(0, tMean - BURKE_T_OPT_C);
+  if (baselineMeanC != null && Number.isFinite(baselineMeanC)) {
+    const baseExcess = Math.max(0, baselineMeanC - BURKE_T_OPT_C);
+    const deltaG = BURKE_BETA2_MAG * Math.max(0, projExcess * projExcess - baseExcess * baseExcess);
+    return gdpShare * deltaG;
+  }
+  return gdpShare * (BURKE_BETA2_MAG * projExcess * projExcess);
 }
 
 function computeHybridEconCore(params: {
@@ -105,8 +114,9 @@ function computeHybridEconCore(params: {
   gdpPerCapita: number;
   koppen?: string;
   builtUpPct?: number | null;
+  baselineMeanC?: number;
 }): number {
-  const { cityGdp, tMean, tx5d, hwDays, wbtMaxC, gdpPerCapita, koppen, builtUpPct } = params;
+  const { cityGdp, tMean, tx5d, hwDays, wbtMaxC, gdpPerCapita, koppen, builtUpPct, baselineMeanC } = params;
   const totalDays = 365;
   const hw = Math.min(365, Math.max(0, hwDays));
   const normalDays = Math.max(0, totalDays - hw);
@@ -123,7 +133,7 @@ function computeHybridEconCore(params: {
 
   const normalShare = (normalDays / totalDays) * gdp;
   const extremeShare = (hw / totalDays) * gdp;
-  const baseLossRaw = burkeLoss(normalShare, tMean);
+  const baseLossRaw = burkeLoss(normalShare, tMean, baselineMeanC);
 
   const tw = Math.min(tx5d, wbtMaxC + udiOffset);
   const wbgt = 0.7 * tw + 0.3 * tx5d;
@@ -133,7 +143,7 @@ function computeHybridEconCore(params: {
   const [wH, wM, wL] = gdpPc >= 20000 ? [0.08, 0.22, 0.70] : gdpPc >= 4000 ? [0.25, 0.35, 0.40] : [0.45, 0.30, 0.25];
   const blendedFrac = wH * heavy + wM * mod + wL * light;
 
-  const burkeExtreme = burkeLoss(extremeShare, tMean);
+  const burkeExtreme = burkeLoss(extremeShare, tMean, baselineMeanC);
   const extremeLossRaw = tx5d >= 26 && hw > 0 ? Math.max(burkeExtreme, extremeShare * blendedFrac) : burkeExtreme;
 
   const adaptThresh = Math.min(34, Math.max(26, tMean + 8));
@@ -200,6 +210,7 @@ export interface PhysicsMitigationInputs {
   baseTxx: number;
   baseTx5d: number;
   baseTmean: number;
+  baseEra5Mean?: number;
   baseP95?: number;
   baseHwDays: number;
   heatwave_days_exact?: number;
@@ -377,7 +388,7 @@ export function computeMitigatedImpacts(input: PhysicsMitigationInputs): Physics
   const mitDeaths = Math.round(input.baseDeaths * deathRatio);
   const savedDeaths = Math.max(0, Math.round(input.baseDeaths) - mitDeaths);
 
-  // Re-run Burke (2018) + Dunne (2013)/Kjellstrom (2018) WBGT economics on cooled inputs
+  // Re-run Burke (2015) incremental Δg + Dunne (2013)/Kjellstrom (2018)/Parsons (2022) WBGT economics on cooled inputs
   const gdp = input.gdpUsd && input.gdpUsd > 0 ? input.gdpUsd : 50e9;
   const pop = input.population && input.population > 0 ? input.population : 2e6;
   const gdpPc = gdp / pop;
@@ -390,6 +401,7 @@ export function computeMitigatedImpacts(input: PhysicsMitigationInputs): Physics
     gdpPerCapita: gdpPc,
     koppen: input.koppen,
     builtUpPct: input.builtUpPct,
+    baselineMeanC: input.baseEra5Mean,
   });
   const econMit = computeHybridEconCore({
     cityGdp: gdp,
@@ -400,6 +412,7 @@ export function computeMitigatedImpacts(input: PhysicsMitigationInputs): Physics
     gdpPerCapita: gdpPc,
     koppen: input.koppen,
     builtUpPct: input.builtUpPct,
+    baselineMeanC: input.baseEra5Mean,
   });
   const econRatio = econBase > 0 ? Math.max(0, Math.min(1, econMit / econBase)) : Math.min(1, hwRatio);
   const mitLossUsd = input.baseLossUsd * econRatio;

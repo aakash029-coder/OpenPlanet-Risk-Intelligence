@@ -120,12 +120,14 @@ def _evaluate_preset(
             compute_hybrid_economic_breakdown(
                 gdp, base_tmean, base_tx5d, base_hw, gdp / max(1.0, pop), base_wbt,
                 koppen, built_pct, iso3=iso3, utci_hot_days=utci_hot_days,
+                baseline_mean_c=baseline_mean_c,
             )["total_loss_usd"]
         )
         econ_mit = float(
             compute_hybrid_economic_breakdown(
                 gdp, mit_tmean, mit_tx5d, mit_hw, gdp / max(1.0, pop), mit_wbt,
                 koppen, built_pct, iso3=iso3, utci_hot_days=utci_hot_days,
+                baseline_mean_c=baseline_mean_c,
             )["total_loss_usd"]
         )
         econ_ratio = max(0.0, min(1.0, econ_mit / econ_base)) if econ_base > 0 else 1.0

@@ -59,10 +59,24 @@ agentverse = [
     "uagents>=0.25.0",
     "uagents-core>=0.4.0",
 ]
+geospatial = [
+    "rasterio>=1.3.0",
+    "pyproj>=3.6.0",
+]
 
 [tool.setuptools.packages.find]
 where = ["."]
 include = ["climate_engine*"]
+
+[tool.setuptools.package-data]
+climate_engine = [
+    "data/*.json",
+    "data/*.parquet",
+    "reporting/*.json",
+    "reporting/templates/*",
+    "reporting/fonts/*",
+    "science/*.json",
+]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"

@@ -141,7 +141,7 @@ The engine executes a **Science v2 5-regime bipartite economic damage model** (`
 
 **Channel A — Reduced-form macroeconomic proxy (Burke et al. 2015, 2018):**
 ```
-L_macro = normal_GDP_share × (0.0127 × max(0, T_mean − 13.0)² / 100) × (1 − 0.65 × ac_shield)
+L_macro = normal_GDP_share × 0.000487 × max(0, max(0, T_mean − 13.04)² − max(0, T_base − 13.04)²) × (1 − 0.65 × ac_shield)
 ```
 Applied on non-heatwave days when annual `T_mean > 13 °C`.
 

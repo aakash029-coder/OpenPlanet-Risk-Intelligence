@@ -64,9 +64,9 @@ Where $V = (AC \times Age \times Health)^{1/3} \times Regime_{Acclim} \times HDI
 
 ## 4. Economic Vulnerability Model (Science v2)
 
-Direct economic loss combines the reduced-form macroeconomic proxy from **Burke et al. (2015, 2018)** with shaded WBGT labor-capacity loss from **Dunne et al. (2013)**, **Kjellstrom et al. (2018)**, and **Parsons et al. (2022)**, modulated by 5-regime AC shielding (`ac_shield`, with thermal-regime attenuation for cold/high-altitude cities where `mean_temp < 10 °C` and `utci_hot_days_2020 == 0` so AC ownership does not inherit hot-city national anchors) and World Bank ILOSTAT-anchored outdoor labor share (`s_outdoor`):
+Direct economic loss combines the incremental annual warming growth-rate drag from **Burke, Hsiang & Miguel (2015)** (`T* = 13.04 °C`, `|β₂| = 0.000487`, applied as a reduced-form single-year flow loss screening proxy relative to each city's ERA5 baseline mean temperature `T_base`; **Burke et al., 2018** cited for mitigation-target context) with shaded WBGT labor-capacity loss from **Dunne et al. (2013)**, **Kjellstrom et al. (2018)**, and **Parsons et al. (2022)**, modulated by 5-regime AC shielding (`ac_shield`, with thermal-regime attenuation for cold/high-altitude cities where `mean_temp < 10 °C` and `utci_hot_days_2020 == 0` so AC ownership does not inherit hot-city national anchors) and World Bank ILOSTAT-anchored outdoor labor share (`s_outdoor`):
 
-$$L_{macro} = GDP_{normal} \times \left(\frac{0.0127 \times \max(0, T_{mean} - 13)^2}{100}\right) \times (1 - 0.65 \cdot ac\_shield)$$
+$$L_{macro} = GDP_{normal} \times 0.000487 \times \max\!\left(0,\; \max(0, T_{mean} - 13.04)^2 - \max(0, T_{base} - 13.04)^2\right) \times (1 - 0.65 \cdot ac\_shield)$$
 
 $$WBGT_{shade} = 0.7 \cdot T_w + 0.3 \cdot Tx5d, \qquad loss\_frac = \frac{1}{2}\left(1 + \operatorname{erf}\!\left(\frac{WBGT_{shade} - \mu}{\sigma\sqrt{2}}\right)\right)$$
 

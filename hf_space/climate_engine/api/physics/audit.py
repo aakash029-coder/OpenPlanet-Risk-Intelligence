@@ -46,6 +46,7 @@ def _build_audit_trail(
     ppp_source_label: Optional[str] = None,
     wbt_source: Optional[str] = None,
     utci_hot_days: Optional[float] = None,
+    baseline_mean_c: Optional[float] = None,
 ) -> dict:
     """Build a transparent, human-readable audit trail for all scientific formulas."""
     if zone is None:
@@ -77,6 +78,7 @@ def _build_audit_trail(
         built_up_pct=built_up_pct,
         iso3=iso3,
         utci_hot_days=utci_hot_days,
+        baseline_mean_c=baseline_mean_c,
     )
     resolved_econ_loss = (
         float(econ_loss) if econ_loss is not None else float(econ_bd["total_loss_usd"])
@@ -99,10 +101,10 @@ def _build_audit_trail(
     has_cal_diff = abs(raw_sum - resolved_econ_loss) > max(1.0, resolved_econ_loss * 1e-4)
 
     if econ_branch == "cool_anomaly_floor":
-        econ_formula = "Loss = max(Burke(T_mean), GDP × 0.00015 × (HW_days / 365))"
+        econ_formula = "Loss = max(Burke_inc(T_mean, T_base), GDP × 0.00015 × (HW_days / 365))"
         econ_notes = [
             f"Cool/high-altitude P95 disruption floor active (Tx5d {tx5d:.1f}°C < 26.0°C outdoor ILO threshold)",
-            "Burke (2018) chronic decay baseline is $0 where T_mean <= 13°C; P95 anomaly disruption reflects infrastructure & acute cold-city heatwave shock",
+            "Burke, Hsiang & Miguel (2015) incremental warming drag is $0 where T_mean <= 13.04°C or T_mean <= T_base; P95 anomaly disruption reflects infrastructure & acute cold-city heatwave shock",
         ]
         econ_computation = (
             f"{_format_usd_compact(resolved_econ_loss)} = P95 cool-climate anomaly disruption "
@@ -123,8 +125,8 @@ def _build_audit_trail(
     else:
         econ_formula = "Loss = max(L_macro, L_acute) + 0.35 × min(L_macro, L_acute)"
         econ_notes = [
-            f"Reduced-form Burke (2018) macro proxy applied on {max(0.0, 365.0 - min(365.0, hw_days)):.1f} non-heatwave days (T_mean={mean_temp:.1f}°C)",
-            f"Dunne (2013) shaded WBGT ({econ_bd['wbgt_shade_c']:.2f}°C) + Kjellstrom (2018) erf labor loss over {hw_days:.1f} HW days/yr",
+            f"Reduced-form Burke, Hsiang & Miguel (2015) incremental warming drag (T*=13.04°C, |β₂|=0.000487) applied on {max(0.0, 365.0 - min(365.0, hw_days)):.1f} non-heatwave days (T_mean={mean_temp:.1f}°C)",
+            f"Dunne (2013) shaded WBGT ({econ_bd['wbgt_shade_c']:.2f}°C) + Kjellstrom (2018) / Parsons (2022) erf labor loss over {hw_days:.1f} HW days/yr",
             f"Anti-double-counting blend (calibrated assumption, w={blend_weight:.2f}): raw L_macro={_format_usd_compact(raw_l_macro)}, raw L_acute={_format_usd_compact(raw_l_acute)}, residual above L_macro={_format_usd_compact(shock_loss)}",
         ]
         cal_suffix = f" × {cal_factor:.3f} (calibration)" if has_cal_diff else ""

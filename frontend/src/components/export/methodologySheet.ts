@@ -50,11 +50,11 @@ export function buildCoreEngine(d: ExcelExportData, calc: DerivedCalc): (string 
   push([hasDeathBand ? "  P90 Upper Bound" : "  Assumed Upper (+15%)", hasDeathBand ? N(dHi, FMT.int) : F("ROUND(B21 * 1.15, 0)", dHi, FMT.int), "lives/yr", hasDeathBand ? "CMIP6 inter-model P90" : "=ROUND(B21 * 1.15, 0)", dBandNote]);
   blank();
 
-  push(["[ C ] BURKE (2018) + DUNNE/KJELLSTROM WBGT ECONOMIC MODEL", "Value", "Unit", "Formula / Value", "Source"]);
+  push(["[ C ] BURKE (2015) + DUNNE/KJELLSTROM WBGT ECONOMIC MODEL", "Value", "Unit", "Formula / Value", "Source"]);
   push(["  City GDP", F("'Control Panel'!B14", calc.gdp_usd, FMT.usd), "USD/yr", "='Control Panel'!B14", "GHS-UCDB R2024A 2020 PPP × (WB Nominal / 2020 PPP ratio)"]);
-  push(["  T_optimal", N(calc.tOpt, FMT.dec2), "°C", "= 13.0", "Burke et al. (2018) Nature"]);
+  push(["  T_optimal", N(calc.tOpt, FMT.dec2), "°C", "= 13.04", "Burke, Hsiang & Miguel (2015) Nature 527:235–239"]);
   push(["  Mean Temperature", F("B9", calc.mean_temp_c, FMT.dec2), "°C", "=B9", d.cmip6_source]);
-  push(["  Burke annual ref (365d, unscaled)", F("0.0127 * POWER(B28 - B27, 2) / 100", calc.burkePen, FMT.dec6), "fraction", "Quadratic reference (unscaled 365d)", "Burke (2018) macro curve"]);
+  push(["  Burke incremental Δg (365d)", F("0.000487 * MAX(0, POWER(MAX(0, B28 - B27), 2) - POWER(MAX(0, B6 - B27), 2))", calc.burkePen, FMT.dec6), "fraction", "Incremental warming drag vs ERA5 mean", "BHM (2015) |β₂|=0.000487; Burke (2018) mitigation context"]);
   const kGrp = (d.koppen_class ?? '').trim().toUpperCase()[0] ?? '';
   const econBranchDisplay =
     d.economic_branch === 'temperate_acute_shock'
@@ -65,7 +65,7 @@ export function buildCoreEngine(d: ExcelExportData, calc: DerivedCalc): (string 
         ? 'cool-anomaly disruption floor'
         : 'hybrid chronic–acute';
   push(["  Active Economic Branch", N(econBranchDisplay), "branch", "Anti-double-count blend", "max(L_macro, L_acute) + 0.35·min(...)"]);
-  push(["▶ ECONOMIC LOSS (BACKEND)", N(calc.economic_decay_usd, FMT.usd), "USD/yr", "Canonical backend output", d.loss_label ?? "Burke (2018) + WBGT labor loss"]);
+  push(["▶ ECONOMIC LOSS (BACKEND)", N(calc.economic_decay_usd, FMT.usd), "USD/yr", "Canonical backend output", d.loss_label ?? "Burke (2015) Δg + WBGT labor loss"]);
   push([hasEconBand ? "  P10 Lower Bound" : "  Assumed Lower (−8%)", hasEconBand ? N(eLo, FMT.usd) : F("B31 * 0.92", eLo, FMT.usd), "USD/yr", hasEconBand ? "CMIP6 inter-model P10" : "=B31 * 0.92", eBandNote]);
   push([hasEconBand ? "  P90 Upper Bound" : "  Assumed Upper (+8%)", hasEconBand ? N(eHi, FMT.usd) : F("B31 * 1.08", eHi, FMT.usd), "USD/yr", hasEconBand ? "CMIP6 inter-model P90" : "=B31 * 1.08", eBandNote]);
   blank();

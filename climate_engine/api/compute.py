@@ -438,6 +438,7 @@ async def compute_city_projection(
             built_up_pct=built_up_pct,
             iso3=iso3,
             utci_hot_days=urban_prof.get("utci_hot_days_2020"),
+            baseline_mean_c=ann_mean,
         )
         loss_mit_yr = float(econ_bd_yr["total_loss_usd"])
         loss_unmit_yr = (
@@ -452,6 +453,7 @@ async def compute_city_projection(
                 built_up_pct=built_up_pct,
                 iso3=iso3,
                 utci_hot_days=urban_prof.get("utci_hot_days_2020"),
+                baseline_mean_c=ann_mean,
             )
             if total_cooling > 0
             else loss_mit_yr
@@ -507,6 +509,7 @@ async def compute_city_projection(
             ppp_source_label=ppp_source_label,
             wbt_source=(str(wb_yr.get("source")) if wb_yr and wb_yr.get("source") else None),
             utci_hot_days=urban_prof.get("utci_hot_days_2020"),
+            baseline_mean_c=ann_mean,
         )
 
         # ── Real inter-model P10–P90 climate forcing propagated through physics (<2ms) ──
@@ -545,6 +548,7 @@ async def compute_city_projection(
                     city_gdp=gdp, t_mean=mean_lo_yr, tx5d=tx5d_lo_yr, hw_days=hw_lo_yr,
                     gdp_per_capita=gdp_pc, wbt_max_c=wbt_lo_yr, koppen_code=effective_koppen, built_up_pct=built_up_pct, iso3=iso3,
                     utci_hot_days=urban_prof.get("utci_hot_days_2020"),
+                    baseline_mean_c=ann_mean,
                 )["total_loss_usd"]
             ),
         )
@@ -555,6 +559,7 @@ async def compute_city_projection(
                     city_gdp=gdp, t_mean=mean_hi_yr, tx5d=tx5d_hi_yr, hw_days=hw_hi_yr,
                     gdp_per_capita=gdp_pc, wbt_max_c=wbt_hi_yr, koppen_code=effective_koppen, built_up_pct=built_up_pct, iso3=iso3,
                     utci_hot_days=urban_prof.get("utci_hot_days_2020"),
+                    baseline_mean_c=ann_mean,
                 )["total_loss_usd"]
             ),
         )
