@@ -48,7 +48,7 @@ export function snapDelta(value: number, threshold = 0.05): number {
   return Math.abs(value) < threshold ? 0 : value;
 }
 
-// ── Calibration — guards non-finite values without altering valid outputs
+// ── Calibration — guards non-finite values without silently capping valid numbers
 export function calibrateMetric(
   value: number,
   metricType: 'deaths' | 'loss' | 'heatwave' | 'temp',
@@ -56,8 +56,8 @@ export function calibrateMetric(
   if (!Number.isFinite(value)) return 0;
   if (metricType === 'temp') return Math.min(Math.max(value, -50), 60);
   if (metricType === 'heatwave') return Math.min(Math.max(value, 0), 365);
-  if (metricType === 'deaths') return Math.min(Math.max(Math.round(value), 0), 2_000_000);
-  if (metricType === 'loss') return Math.min(Math.max(value, 0), 5e13);
+  if (metricType === 'deaths') return Math.max(Math.round(value), 0);
+  if (metricType === 'loss') return Math.max(value, 0);
   return value;
 }
 
@@ -121,6 +121,38 @@ export function derive(d: ExcelExportData) {
   const attributable_deaths = calibrateMetric(d.attributable_deaths ?? 0, 'deaths');
   const economic_decay_usd = calibrateMetric(d.economic_decay_usd ?? 0, 'loss');
   const wbt = Number.isFinite(d.wbt_c) ? Math.min(Math.max(d.wbt_c, -50), 35.0) : 0;
+
+  // Live Excel formula inputs matching backend economics.py regime AC shielding
+  const gdpPcExcel = population > 0 ? gdp_usd / population : 12000;
+  const kLow = (d.koppen_class ?? '').trim().toLowerCase();
+  const acMaxExcel = kLow.startsWith('b')
+    ? 0.72
+    : kLow.startsWith('a')
+      ? 0.58
+      : ['cfa', 'cwa', 'csa', 'cwb'].includes(kLow)
+        ? 0.65
+        : ['dfc', 'dfd', 'dsc', 'dsd', 'dwc', 'dwd', 'et', 'ef', 'cwc'].includes(kLow)
+          ? 0.30
+          : 0.45;
+  const acMidExcel = kLow.startsWith('b')
+    ? 18000
+    : kLow.startsWith('a')
+      ? 22000
+      : ['cfa', 'cwa', 'csa', 'cwb'].includes(kLow)
+        ? 20000
+        : ['dfc', 'dfd', 'dsc', 'dsd', 'dwc', 'dwd', 'et', 'ef', 'cwc'].includes(kLow)
+          ? 40000
+          : 35000;
+  const acShieldExcel = Number((acMaxExcel / (1 + Math.pow(acMidExcel / Math.max(500, gdpPcExcel), 1.8))).toFixed(6));
+  const normalShareExcel = (Math.max(0, 365 - heatwave_days_exact) / 365) * gdp_usd;
+  const lMacroExcel = normalShareExcel * burkePen * (1 - 0.65 * acShieldExcel);
+  // Solve L_acute from blended total: total = max(M,A) + 0.35*min(M,A) when no floor dominates
+  const lAcuteExcel = Math.max(
+    0,
+    economic_decay_usd > lMacroExcel * 1.35
+      ? economic_decay_usd - 0.35 * lMacroExcel
+      : (economic_decay_usd - lMacroExcel) / 0.35,
+  );
 
   // Mitigated outputs: prefer explicit backend/tab values; otherwise canonical TS physics helper
   const hasMitigation = canopy_pct > 0 || albedo_pct > 0;
@@ -213,6 +245,8 @@ export function derive(d: ExcelExportData) {
     af,
     hwFrac,
     burkePen,
+    acShieldExcel,
+    lAcuteExcel,
     coolingC: snapDelta(coolingC, 0.005),
     effectTemp,
     effectHW,

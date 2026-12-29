@@ -61,11 +61,11 @@ Any PR modifying model parameters, equations, or reference datasets must cite a 
 | Component | Baseline Source |
 |-----------|----------------|
 | Climatology baseline | Copernicus C3S ERA5 (`2011–2020`) |
-| Projections & uncertainty | 7-model CMIP6 HighResMIP ensemble (P50 & P10–P90 spread) |
+| Projections & uncertainty | 12-model NASA NEX-GDDP-CMIP6 v2.0 ensemble (P50 & P10–P90 spread; 7-model HighResMIP fallback) |
 | Urban footprints & land cover | EC JRC GHS-UCDB R2024A + ESA WorldCover 10 m (`2021 v200`) |
 | Optional observed thermal layer | NASA/USGS Landsat 8 & 9 C2 L2 (`lwir11`) |
 | Mortality dose-response | Gasparrini et al. (2017) — *Lancet Planetary Health* (`S = ∞`, `AF_max = 0.65`) |
-| Economic & labor productivity | Burke et al. (2018) + Dunne (2013) / Kjellstrom (2018) / Parsons (2021) |
+| Economic & labor productivity | Burke, Hsiang & Miguel (2015) incremental Δg + Dunne (2013) / Kjellstrom (2018) / Parsons (2022) |
 | Wet-bulb thermodynamics | Stull (2011) — *J. Applied Meteorology and Climatology* |
 
 - **No silent fallbacks:** missing scientific inputs must raise `ScientificDataUnavailableError` (or return explicit `"available": false` for optional diagnostic overlays like Landsat LST).

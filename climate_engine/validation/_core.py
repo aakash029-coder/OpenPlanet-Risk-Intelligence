@@ -4,17 +4,16 @@ climate_engine/validation/_core.py
 Shared formula layer for all back-test scripts.
 
 SCOPE — read before trusting these numbers:
-These back-tests isolate the *near-threshold, un-saturated* Gasparrini (2017)
-response — RR = exp(β·ΔT) with no ΔT saturation and no attributable-fraction
-cap — to validate the raw β coefficient against single acute historical events.
+These back-tests isolate the *un-saturated* Gasparrini (2017) response —
+RR = exp(β·ΔT) with no ΔT saturation and no attributable-fraction cap — to
+validate the raw β = 0.0801 slope against single acute historical events.
 
-This is DELIBERATELY NOT identical to the production engine. Production
-(physics._gasparrini_mortality) extends this with a saturating ΔT term
-(asymptote 6 °C) and an AF cap of 0.35, because an unbounded per-day RR applied
-across an entire projected season is not physical. The two regimes — single
-acute event (here) vs. chronic multi-day annual projection (production) — are
-intentionally distinct, and for the same large ΔT the production engine returns
-a *lower, more conservative* number than these back-tests.
+Production (`physics._gasparrini_mortality`, Science v2.4) uses the same
+unsaturated ΔT term (`S = ∞`, selected by 20-event all-cause LOOCV in
+`scripts/calibrate_mortality_model.py`, rejecting the superseded 6 °C kink in
+20/21 fits) together with a safety cap `AF_max = 0.65` (binding above ~13.1 °C
+excess heat). For large ΔT > 13.1 °C, production therefore caps lower than an
+unbounded back-test; below 13.1 °C excess, both share the same β = 0.0801 curve.
 
 `op_cvi()` is an exact replica of the production OP-CVI; only the mortality
 core differs as described above. No parameter here was tuned to fit observed

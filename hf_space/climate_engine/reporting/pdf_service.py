@@ -27,11 +27,9 @@ from jinja2 import Environment, FileSystemLoader, select_autoescape
 from markupsafe import Markup
 
 from climate_engine.api.compute import compute_city_projection
-from climate_engine.api.physics.climate_intelligence import (
-    classify_climate_intelligence,
-    compute_biome_cooling,
-)
+from climate_engine.api.physics.climate_intelligence import compute_biome_cooling
 from climate_engine.api.physics.economics import compute_hybrid_economic_breakdown
+from climate_engine.api.physics.koppen import koppen_to_macro
 from climate_engine.api.physics.mortality import _gasparrini_mortality
 from climate_engine.reporting.map_fallback import compute_h3_temp_domain, render_fallback_maps
 from climate_engine.reporting.svg_charts import (
@@ -540,28 +538,6 @@ def _fmt_usd_short(v: Optional[float]) -> str:
     return fmt_usd_compact(v)
 
 
-def _fmt_usd_range(v: float) -> str:
-    lo, hi = v * 0.92, v * 1.08
-
-    def _f(x: float, k_dec: int = 0) -> str:
-        if x >= 1e12:
-            return f"${x / 1e12:.2f}T"
-        if x >= 1e9:
-            return f"${x / 1e9:.2f}B"
-        if x >= 1e6:
-            return f"${x / 1e6:.2f}M"
-        if x >= 1e3:
-            return f"${x / 1e3:.{k_dec}f}K"
-        return f"${round(x):,}" if x > 0 else "$0"
-
-    lo_s, hi_s = _f(lo, 0), _f(hi, 0)
-    if v > 0 and lo_s == hi_s and hi < 1e6:
-        lo_s, hi_s = _f(lo, 1), _f(hi, 1)
-        if lo_s == hi_s:
-            lo_s, hi_s = f"${round(lo):,}", f"${round(hi):,}"
-    return f"{lo_s} – {hi_s}"
-
-
 def _fmt_coord(lat: float, lng: float) -> str:
     return f"{abs(lat):.4f}° {'N' if lat >= 0 else 'S'}, {abs(lng):.4f}° {'E' if lng >= 0 else 'W'}"
 
@@ -662,7 +638,8 @@ def _compute_scenario(
     from dataclasses import replace
 
     ref_mean_c = float(baseline_mean_c) if baseline_mean_c is not None else float(base_proj.get("mean_temp_c") or 20.0)
-    ci_obj = classify_climate_intelligence(lat, ref_mean_c, rh_p95, p95)
+    _ = ref_mean_c
+    ci_obj = koppen_to_macro(koppen or "Cfb")
     # Single source of truth: honor exact adaptation_params emitted by compute.py / Dashboard
     if isinstance(ci_params, dict):
         overrides: dict[str, float] = {}
@@ -733,6 +710,27 @@ def _compute_scenario(
     deaths_pct_s = f"{deaths_pct:+.1f}%".replace("-", "\u2212")
     loss_pct_s = f"{loss_pct:+.1f}%".replace("-", "\u2212")
 
+    # Propagate true CMIP6 inter-model P10–P90 spread scaled by adaptation response ratio
+    # (never replace baseline P10–P90 with hardcoded ±15% / ±8% bands).
+    raw_d_lo = base_proj.get("deaths_low")
+    raw_d_hi = base_proj.get("deaths_high")
+    raw_l_lo = base_proj.get("econ_loss_low")
+    raw_l_hi = base_proj.get("econ_loss_high")
+    d_scale = (float(mit_deaths) / float(base_deaths)) if (not is_baseline and base_deaths > 0) else 1.0
+    l_scale = (float(mit_loss) / float(base_loss)) if (not is_baseline and base_loss > 0) else 1.0
+    if isinstance(raw_d_lo, (int, float)) and isinstance(raw_d_hi, (int, float)):
+        d_lo_sc = min(mit_deaths, max(0, round(float(raw_d_lo) * d_scale)))
+        d_hi_sc = max(mit_deaths, max(0, round(float(raw_d_hi) * d_scale)))
+        deaths_range_str = f"{d_lo_sc:,} – {d_hi_sc:,}"
+    else:
+        deaths_range_str = f"{mit_deaths:,}"
+    if isinstance(raw_l_lo, (int, float)) and isinstance(raw_l_hi, (int, float)):
+        l_lo_sc = min(mit_loss, max(0.0, float(raw_l_lo) * l_scale))
+        l_hi_sc = max(mit_loss, max(0.0, float(raw_l_hi) * l_scale))
+        econ_range_str = f"{_fmt_usd_short(l_lo_sc)} – {_fmt_usd_short(l_hi_sc)}"
+    else:
+        econ_range_str = _fmt_usd_short(mit_loss)
+
     return {
         "label": label,
         "short_label": short_label,
@@ -755,7 +753,7 @@ def _compute_scenario(
         "wbt": f"{mit_wbt:.1f} °C",
         "hw_days": f"{round(mit_hw):,}",
         "deaths": f"{mit_deaths:,}",
-        "deaths_range": f"{math.floor(mit_deaths * 0.85):,} – {math.ceil(mit_deaths * 1.15):,}",
+        "deaths_range": deaths_range_str,
         "deaths_str": f"{mit_deaths:,}" if is_baseline or saved_deaths == 0 else f"{mit_deaths:,} ({deaths_pct_s})",
         "saved_deaths": f"{saved_deaths:,}",
         "deaths_pct_change": deaths_pct_s,
@@ -763,7 +761,7 @@ def _compute_scenario(
         "saved_loss_short": _fmt_usd_short(saved_loss),
         "loss_pct_change": loss_pct_s,
         "loss_str": _fmt_usd_short(mit_loss) if is_baseline or saved_loss <= 0 else f"{_fmt_usd_short(mit_loss)} ({loss_pct_s})",
-        "econ_range": _fmt_usd_range(mit_loss),
+        "econ_range": econ_range_str,
         "is_baseline": is_baseline,
         "is_active": is_active,
     }

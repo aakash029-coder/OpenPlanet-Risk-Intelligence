@@ -37,7 +37,7 @@ The right panel displays live risk metrics drawn exclusively from `ClimateDataCo
 | Metric | Formula source | Uncertainty display |
 |--------|---------------|---------------------|
 | Attributable Deaths | Gasparrini et al. (2017) LOOCV-calibrated (`S = ∞`, `AF_max = 0.65`) × `V` | 12-model NEX-GDDP-CMIP6 v2.0 P10–P90 spread (7-model HighResMIP fallback) |
-| Economic Impact | Science v2: Burke et al. (2018) + Dunne (2013) / Kjellstrom (2018) / Parsons (2021) WBGT blend (`w=0.35`) | 12-model NEX-GDDP-CMIP6 v2.0 P10–P90 spread (7-model HighResMIP fallback) |
+| Economic Impact | Science v2: Burke, Hsiang & Miguel (2015) incremental Δg + Dunne (2013) / Kjellstrom (2018) / Parsons (2022) WBGT blend (`w=0.35`) | 12-model NEX-GDDP-CMIP6 v2.0 P10–P90 spread (7-model HighResMIP fallback) |
 | Heatwave Days | ERA5 2011–2020 P95 threshold exceedance | 12-model NEX-GDDP-CMIP6 v2.0 P10–P90 spread (7-model HighResMIP fallback) |
 | Peak TXx | 12-model NEX-GDDP-CMIP6 v2.0 ensemble median annual max daily Tmax (ETCCDI TXx; `Tx5d` drives Gasparrini & WBGT) | P10–P90 inter-model spread |
 
@@ -212,7 +212,7 @@ make demo
 python examples/run_local_demo.py --year 2050 --ssp SSP2-4.5 --canopy 10 --albedo 11 --out /tmp/demo.json --check
 ```
 
-For runtime-only library usage without test/lint tooling, use `pip install -e .`.
+For runtime-only library usage without test/lint tooling, use `pip install -e .`. For optional satellite land-cover & Landsat LST raster dependencies (`rasterio`, `pyproj`), install `pip install -e ".[geospatial]"`.
 
 ### 1. Clone the repository
 
@@ -335,9 +335,16 @@ OpenPlanet-Risk-Intelligence/
 
 | Method | Path | Description |
 |--------|------|-------------|
-| `POST` | `/api/climate-risk` | Full CMIP6 projection set for a coordinate — the canonical data source for all UI tabs |
+| `POST` | `/api/compute` | Canonical unified simulation endpoint — projections, H3 grid, adaptation presets, and display contract |
 | `POST` | `/api/predict` | Dashboard simulation — hex grid, charts, AI analysis, historical eras |
+| `POST` | `/api/climate-risk` | Full CMIP6 projection set for a coordinate |
+| `GET`  | `/api/spatial-grid` | ESA WorldCover 10 m water-masked adaptive H3 thermal grid |
+| `GET`  | `/api/thermal-lst` | Optional live NASA/USGS Landsat 8 & 9 (`lwir11`) 100 m LST layer |
+| `POST` | `/api/export/pdf` | Server-side WeasyPrint 12-page auditable A4 PDF dossier |
+| `POST` | `/api/analyst-summary` | Executive briefing summary (LLM or deterministic fallback) |
 | `POST` | `/api/research-analysis` | Optional LLM or deterministic narrative risk analysis (`LLM_BASE_URL` / zero-key fallback) |
+| `POST` | `/api/compare-analysis` | Side-by-side comparative narrative synthesis |
+| `GET`  | `/api/cities/search` | Offline GHS-UCDB R2024A city autocomplete search |
 | `GET`  | `/health` | Engine liveness probe |
 | `GET`  | `/docs` | OpenAPI interactive documentation |
 
@@ -482,7 +489,7 @@ OpenPlanet is designed as a digital public good directly advancing two core Unit
 - **Target 3.d — Strengthen early warning, risk reduction and management of national and global health risks:** Quantifies heat-attributable excess mortality risk and lethal wet-bulb temperature exceedance (`≥31°C–35°C`) alongside healthcare capacity normalization (`OP-CVI`) across developing and developed cities alike.
 
 ### Demonstrated Capabilities vs Real-World Deployment Status
-- **Empirical Validation:** `628` collected backend pytest tests (`618` passed, `10` skipped on a fresh clone without R2 parquets), `87` frontend unit & TS↔Python parity tests, a strictly offline reproducible demo (`make demo`), 11,117-city dataset integrity checks (`tests/test_dataset_integrity.py` & `scripts/audit_dataset.py`), a 20-event all-cause LOOCV mortality backtest (`54.3%` MAPE / `54.0%` MdAPE, `S = ∞`, `AF_max = 0.65`), and `4/4` deterministic PDF QA checks (`make qa-pdf`).
+- **Empirical Validation:** `635` collected backend pytest tests (`635` passed locally with R2 parquets; parquet-gated tests skip cleanly on a fresh clone without R2 parquets), `86` frontend unit & TS↔Python parity tests, a strictly offline reproducible demo (`make demo`), 11,117-city dataset integrity checks (`tests/test_dataset_integrity.py` & `scripts/audit_dataset.py`), a 20-event all-cause LOOCV mortality backtest (`54.3%` MAPE / `54.0%` MdAPE, `S = ∞`, `AF_max = 0.65`), and `4/4` deterministic PDF QA checks (`make qa-pdf`).
 - **Prospective Public Sector Use Cases:** Climate resilience screening for municipal heat action plans, academic spatial vulnerability mapping, and regional climate adaptation prioritization.
 - **Transparent Adoption Disclosure:** OpenPlanet is an open-source screening and research platform. The project does **not** claim completed formal municipal pilots, sovereign government partnerships, or verified population-level mortality reductions in live field operations. All outputs remain non-binding directional research proxies.
 
@@ -520,11 +527,11 @@ Every push and pull request runs the CI pipeline (`.github/workflows/ci.yml`, Gi
 
 | Gate | What it enforces |
 |------|------------------|
-| `pytest tests/` (`628` collected tests) | Offline unit tests for mortality, WBGT/Burke blend, adaptation offsets, Landsat multi-swath WRS-2 selection, geocoding, dataset integrity, PDF generation, and replay parity (10 parquet-gated tests skip cleanly if R2 parquets are absent locally) |
+| `pytest tests/` (`635` collected tests) | Offline unit tests for mortality, WBGT/Burke blend, exact Stull (2011) wet-bulb, adaptation offsets, Landsat multi-swath WRS-2 selection, geocoding, dataset integrity, PDF generation, and replay parity (parquet-gated tests skip cleanly if R2 parquets are absent locally) |
 | `examples/run_local_demo.py --check` | Runs the production `compute_city_projection()` engine offline on bundled real ERA5/CMIP6 fixtures and asserts physical invariants |
 | `tests/test_science_formulas.py` | **Pins the scientific formulas** — β, AF cap, ΔT saturation, `V` bounds, wet-bulb < dry-bulb, Burke optimum at 13 °C, and the invariant that production mortality ≤ the un-saturated back-test at high ΔT |
 | `scripts/check_hf_sync.py` | Fails CI if the **shared scientific core** drifts between `climate_engine/` and the `hf_space/` deployment mirror, so the live Space can never report different numbers than the audited repo |
-| Frontend `tsc --noEmit` + `eslint` + `npm test` (`78` tests) + `next build` | Typecheck, lint, TS↔Python parity, MapLibre style-spec validation, P5–P95 LST scaling, URL/export tests, and production Next.js build |
+| Frontend `tsc --noEmit` + `eslint` + `npm test` (`86` tests) + `next build` | Typecheck, lint, TS↔Python parity, MapLibre style-spec validation, P5–P95 LST scaling, URL/export tests, and production Next.js build |
 
 > The `hf_space/` mirror is intentionally a **superset** of the root package — it
 > adds the Agentverse/uAgents integration. Only the physics/services/validation
@@ -543,9 +550,9 @@ Every push and pull request runs the CI pipeline (`.github/workflows/ci.yml`, Gi
 
 **1 — Non-Binding Directional Screening Tool.** All outputs produced by the OpenPlanet Climate Risk Intelligence Engine — including but not limited to heat-attributable mortality estimates, economic damage projections, wet-bulb temperature trajectories, heatwave day counts, and H3 hex-grid risk scores — are *directional macro-scale proxies* derived from public scientific datasets and open APIs. They are not certified weather forecasts, audited engineering assessments, actuarial certifications, insurance underwriting opinions, credit ratings, or financial instruments of any kind. No output constitutes investment advice or a binding recommendation under any applicable jurisdiction.
 
-**2 — Methodology Transparency & Known Constraints.** The mortality model applies the Gasparrini et al. (2017) global pooled β = 0.0801 coefficient as a cross-city macro-benchmarking constant (LOOCV-calibrated `S = ∞`, `AF_max = 0.65` across 20 all-cause events); city-specific Exposure-Response Functions are not computed. The OpenPlanet Composite Vulnerability Index (OP-CVI) is an original cross-city normalization proxy — not a reproduction of any certified vulnerability index. Headline ranges propagate 7-model CMIP6 HighResMIP P10–P90 inter-model climate forcing; structural epidemiological and economic parameter uncertainty remains distinct. The 2011–2020 ERA5 Contemporary Non-Stationary Baseline is a deliberate design choice; outputs will differ from analyses using the WMO 30-year standard normal (1991–2020).
+**2 — Methodology Transparency & Known Constraints.** The mortality model applies the Gasparrini et al. (2017) global pooled β = 0.0801 coefficient as a cross-city macro-benchmarking constant (LOOCV-calibrated `S = ∞`, `AF_max = 0.65` across 20 all-cause events); city-specific Exposure-Response Functions are not computed. The OpenPlanet Composite Vulnerability Index (OP-CVI) is an original cross-city normalization proxy — not a reproduction of any certified vulnerability index. Headline ranges propagate 12-model NASA NEX-GDDP-CMIP6 v2.0 P10–P90 inter-model climate forcing (7-model CMIP6 HighResMIP live fallback only outside the cube); structural epidemiological and economic parameter uncertainty remains distinct. The 2011–2020 ERA5 Contemporary Non-Stationary Baseline is a deliberate design choice; outputs will differ from analyses using the WMO 30-year standard normal (1991–2020).
 
-**3 — Data Lineage Transparency.** Every API response carries a `metadata.data_lineage` field. When this reads `"statistical_fallback"`, a latitude-based piecewise regression was substituted for one or more upstream API calls (Copernicus C3S ERA5 or Open-Meteo CMIP6) that timed out or returned an error. Fallback outputs carry materially higher uncertainty and must be treated as indicative order-of-magnitude estimates only.
+**3 — Data Lineage Transparency.** Every API response carries a `metadata.data_lineage` field recording whether values come from the verified offline cube (`openplanet_cube_cmip6_v2_12models` / `openplanet_cube_era5_wbt`) or live upstream APIs (`empirical_api`). When upstream climate or baseline data are unavailable and not present in the offline cube or R2 cache, the engine **fails closed with HTTP `503` (`ScientificDataUnavailableError`)** rather than substituting fabricated latitude-regression climate values.
 
 **4 — Platform Independence.** The engine is deployable as a fully standalone Python/Docker service. `VERCEL_TUNNEL_URL` configures the Edge Proxy Anti-Throttling adapter required in shared-cloud production environments to bypass upstream API IP-range blocks. The proxy interface (`POST { target_url }`) is implementation-agnostic: Vercel Functions is the reference adapter, with Cloudflare Workers, AWS Lambda, and Nginx reverse proxy all serving as conforming drop-in replacements. Local and dedicated-IP deployments operate in direct mode without any proxy.
 

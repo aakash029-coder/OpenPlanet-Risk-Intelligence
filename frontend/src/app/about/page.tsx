@@ -1,5 +1,3 @@
-import Link from 'next/link';
-
 export default function AboutPage() {
   return (
     <div className="flex flex-col w-full min-h-screen font-sans bg-[#07090D] selection:bg-white/10">

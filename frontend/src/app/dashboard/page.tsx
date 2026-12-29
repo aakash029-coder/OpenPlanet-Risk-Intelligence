@@ -2,7 +2,6 @@
 
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
-import { useSession } from 'next-auth/react';
 import dynamic from "next/dynamic";
 
 const CompareModule = dynamic(() => import("@/components/CompareModule"), { ssr: false });
@@ -294,7 +293,6 @@ function ExportDataMenu({
 }
 
 function DashboardPageInner() {
-  const { data: session }         = useSession();
   const [activeTab, setActiveTab]     = useState<Tab>('Dashboard');
   const [targetCity, setTargetCity]   = useState<string | null>(null);
   const [loadingCityState, setLoadingCityState] = useState<{ isLoading: boolean; cityName: string | null }>({ isLoading: false, cityName: null });

@@ -41,7 +41,7 @@ All **9 indicators** of the **DPG Standard** have been audited across `climate_e
 - **Secondary:** SDG 11 (*Sustainable Cities and Communities*, Target **11.b**) and SDG 3 (*Good Health and Well-Being*, Target **3.d**).
 
 ### 3. Licensing & Content Disclosure
-- **Software License:** MIT License (`https://github.com/aakash029-coder/openplanet-climate/blob/main/LICENSE` / root `LICENSE`)
+- **Software License:** MIT License (`https://github.com/aakash029-coder/OpenPlanet-Risk-Intelligence/blob/main/LICENSE` / root `LICENSE`)
 - **Documentation & Exported Open Data License:** Creative Commons Attribution 4.0 International (`CC-BY-4.0`, `DATA_LICENSE.md`)
 - **Upstream Datasets & Attributions:** Copernicus C3S ERA5 (Copernicus License), WCRP CMIP6 (`CC-BY-4.0`), OpenStreetMap (`ODbL 1.0`), World Bank Development Indicators (`CC-BY-4.0`), NASA POWER (Public Domain), Zenodo calibration archive DOI `10.5281/zenodo.19341384`.
 

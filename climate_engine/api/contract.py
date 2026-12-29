@@ -5,6 +5,14 @@ Excel, Open Data exports) and `climate_engine/reporting/pdf_service.py` (12-page
 WeasyPrint PDF dossier) so presets, rounding, flood/water notes, economic scope
 wording, remaining-risk notes, and TXx overlap flags never drift apart across
 any of the 11,117 urban centres.
+
+Heuristic Screening Proxy Note:
+    Several downstream scaling constants applied through this contract are
+    uncalibrated screening proxies rather than locally fitted parameters:
+    - Economic macro/acute blend weight ``w = 0.35``
+    - Water-stress canopy expansion caps (``15% / 10% / 5%``)
+    - Linear heatwave-day shift (``3.5 d/°C`` dry-bulb cooling)
+    - PPP-scaled adaptation Capex cost coefficients
 """
 
 from __future__ import annotations
@@ -15,10 +23,10 @@ from typing import Any, Optional
 
 from climate_engine.api.physics import (
     _gasparrini_mortality,
-    classify_climate_intelligence,
     compute_biome_cooling,
 )
 from climate_engine.api.physics.economics import compute_hybrid_economic_breakdown
+from climate_engine.api.physics.koppen import koppen_to_macro
 
 
 def resolve_caps(urban_profile: dict[str, Any] | None) -> tuple[int, int]:
@@ -67,7 +75,8 @@ def _evaluate_preset(
             if baseline_mean_c is not None
             else float(base_proj.get("mean_temp_c") or 20.0)
         )
-        ci_obj = classify_climate_intelligence(lat, ref_mean_c, rh_p95, p95)
+        _ = (lat, ref_mean_c, rh_p95, p95)
+        ci_obj = koppen_to_macro(koppen or "Cfb")
         if isinstance(ci_params, dict):
             overrides: dict[str, float] = {}
             if isinstance(ci_params.get("canopy_max_c"), (int, float)):

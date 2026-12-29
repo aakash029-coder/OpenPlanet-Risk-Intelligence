@@ -12,7 +12,6 @@
   },
   "dependencies": {
     "@next/third-parties": "^16.1.6",
-    "@react-pdf/renderer": "^4.5.1",
     "@types/katex": "^0.16.8",
     "autoprefixer": "^10.5.0",
     "cobe": "^2.2.0",

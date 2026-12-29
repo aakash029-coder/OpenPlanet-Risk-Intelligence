@@ -188,6 +188,9 @@ def _rate_limited_client_fetch(
 
 # Biome-calibrated UHI amplitude & lateral decay parameters (°C span from urban
 # core down to suburban/rural edge; Arnfield 2003, Oke 1982, Roth 2007).
+# Screening Proxy Disclosure: ``risk_core_offset``, ``risk_decay_per_km``, and
+# derived H3 ``risk_weight`` values ([0.05, 1.0]) are heuristic spatial weights
+# informed by literature ranges — not city-specific empirical LST regressions.
 # Format: (risk_core_offset, risk_decay_per_km, uhi_max_drop_c, uhi_c_per_km)
 _UHI_DECAY_PARAMS: dict[ClimateZone, tuple[float, float, float, float]] = {
     ClimateZone.HYPER_ARID:          (0.14, 0.018, 4.5, 0.22),

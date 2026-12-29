@@ -8,6 +8,10 @@
 ## 1. Software Code
 - **License:** [MIT License](LICENSE) (OSI-Approved)
 - Applies to all Python backend source code (`climate_engine/`, `hf_space/`, `scripts/`, `tests/`, `examples/`) and Next.js frontend source code (`frontend/`).
+- **Notable Python dependency license disclosures:**
+  - `pycountry` (ISO 3166 country lookup): **`LGPL-2.1-only`** (dynamically imported, unmodified upstream wheel; compatible with MIT application code).
+  - `global-land-mask` (coarse land/sea mask fallback): package wheel metadata reports license as **unspecified** (`UNKNOWN`); upstream GitHub repository is published under MIT.
+  - All other core Python runtime packages (`fastapi`, `uvicorn`, `pydantic`, `numpy`, `duckdb`, `pyarrow`, `h3`, `httpx`, `weasyprint`, `jinja2`, `segno`, `pillow`, `cachetools`, `tenacity`, `openai`) use permissive MIT, BSD-3-Clause, MIT-CMU, or Apache-2.0 licenses.
 
 ## 2. Documentation, Methodology & Derived Open Outputs
 - **Export & Derived Dataset License:** **MIT (code) / CC0-1.0 (NEX-GDDP-CMIP6 v2.0 primary cube) & source-specific terms for upstream datasets (non-commercial restriction applies where WHO GHO `CC BY-NC-SA 3.0 IGO` or Open-Meteo free-tier fallback data are included; see `/terms`).**

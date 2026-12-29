@@ -5,8 +5,6 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
-import React from 'react';
-import { renderToBuffer } from '@react-pdf/renderer';
 import * as h3 from 'h3-js';
 
 const require = createRequire(import.meta.url);
@@ -33,9 +31,6 @@ function loadTsModule(absPath) {
   moduleCache.set(absPath, mod);
 
   const localRequire = (spec) => {
-    if (spec === 'react') return React;
-    if (spec === 'react/jsx-runtime') return require('react/jsx-runtime');
-    if (spec === '@react-pdf/renderer') return require('@react-pdf/renderer');
     if (spec === 'h3-js') return h3;
     let resolved;
     if (spec.startsWith('@/')) {
@@ -68,7 +63,6 @@ const adaptationPhysics = loadTsModule(path.join(srcRoot, 'lib/adaptationPhysics
 const reportData = loadTsModule(path.join(srcRoot, 'lib/reportData.ts'));
 const methodologyContent = loadTsModule(path.join(srcRoot, 'lib/methodologyContent.ts'));
 const qrCode = loadTsModule(path.join(srcRoot, 'components/pdf/qrCode.ts'));
-const pdfModule = loadTsModule(path.join(srcRoot, 'components/ClimateReportPDF.tsx'));
 
 function makeSampleCity(overrides = {}) {
   return {
@@ -368,35 +362,4 @@ test('pure-TS QR encoder builds valid square matrix with finder patterns', () =>
   assert.equal(mat[6][6], true);
   // Center of top-left 7x7 finder (3,3) must be dark
   assert.equal(mat[3][3], true);
-});
-
-test('real @react-pdf/renderer output generates valid 13-page %PDF- buffer with graceful null map', async () => {
-  const data = makeSampleCity();
-  const model = reportData.buildReportModel(data, 2050, {
-    canopyPct: 10,
-    albedoPct: 12,
-    h3Resolution: 8,
-    comparisonFailed: true,
-    deepLinkUrl: 'https://openplanetrisk.com/dashboard?city=Chennai&lat=13.0399&lng=80.1949&year=2050&ssp=SSP2-4.5&canopy=10&coolRoof=12',
-  });
-  const doc = pdfModule.ClimateReport({
-    m: model,
-    mapImage: null,
-    extras: {
-      historicalEras: {
-        era1: { label: '1995–2004', peak_temp: '37.1', avg_mean_temp: '28.5' },
-        era2: { label: '2005–2014', peak_temp: '37.6', avg_mean_temp: '28.8' },
-        era3: { label: '2015–2024', peak_temp: '38.2', avg_mean_temp: '29.2' },
-      },
-      aiAnalysis: { executive_thesis: 'Elevated coastal humid-heat risk requiring cool roofs and shaded transit.' },
-    },
-  });
-
-  const buf = await renderToBuffer(doc);
-  assert.ok(buf.length > 15_000, `PDF too small: ${buf.length} bytes`);
-  assert.equal(buf.subarray(0, 5).toString('ascii'), '%PDF-');
-  const pageMatches = buf.toString('latin1').match(/\/Type\s*\/Page\b/g) ?? [];
-  assert.equal(pageMatches.length, 13, `Expected 13 pages, got ${pageMatches.length}`);
-  const filename = pdfModule.buildReportFilename(model);
-  assert.ok(filename.includes('IND_Chennai') && filename.includes('Adapted_C10_A12') && filename.endsWith('.pdf'));
 });

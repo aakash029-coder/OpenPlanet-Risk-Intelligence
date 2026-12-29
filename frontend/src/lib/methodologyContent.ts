@@ -3,9 +3,9 @@
  * Methodology, parameters, backtests, WBT threshold ladder, upstream datasets,
  * licensing, and peer-reviewed references.
  *
- * Consumed by BOTH the live Methodology tab (MethodologyModule.tsx) and the
- * 12-page A4 City Climate Risk Dossier PDF (components/pdf/Sections.tsx) so
- * web documentation and exported PDFs never drift.
+ * Consumed by the live Methodology tab (MethodologyModule.tsx) and kept aligned
+ * with the backend WeasyPrint dossier template (climate_engine/reporting/templates/dossier.html)
+ * and canonical JSON (climate_engine/reporting/methodology_canonical.json).
  */
 
 import { ASSUMED_BANDS } from '@/lib/assumedBands';

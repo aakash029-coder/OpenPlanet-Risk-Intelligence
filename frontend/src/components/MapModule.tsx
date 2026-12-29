@@ -59,7 +59,6 @@ function sanitizeErrorForUi(status: number, raw: string): string {
 }
 
 type SelectedCity = PanelSelectedCity;
-type ViewState = { longitude: number; latitude: number; zoom: number; pitch: number; bearing: number };
 
 const PREDICT_CACHE = new Map<string, Record<string, unknown>>();
 const MAX_PREDICT_CACHE = 40;

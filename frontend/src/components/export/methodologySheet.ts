@@ -45,7 +45,7 @@ export function buildCoreEngine(d: ExcelExportData, calc: DerivedCalc): (string 
   push(["  Annual Death Rate", calc.death_rate != null ? F("'Control Panel'!B15 / 1000", calc.death_rate / 1000, FMT.dec6) : N("N/A"), "fraction", "='Control Panel'!B15 / 1000", "World Bank SP.DYN.CDRT.IN"]);
   push(["  Vulnerability (V)", F("'Control Panel'!B16", calc.vulnerability, FMT.dec2), "multiplier", "='Control Panel'!B16", "Regime acclim × HDI composite capacity modifier"]);
   push(["  Population", F("'Control Panel'!B13", calc.population, FMT.int), "persons", "='Control Panel'!B13", "GHS-UCDB R2024A"]);
-  push(["▶ ATTRIBUTABLE DEATHS", N(calc.attributable_deaths, FMT.int), "lives/yr", "Canonical backend output", "compute_city_projection() — Gasparrini (2017)"]);
+  push(["▶ ATTRIBUTABLE DEATHS", F("ROUND(B20 * IF(ISNUMBER(B18), B18, 0) * (B8 / 365) * B17 * B19, 0)", calc.attributable_deaths, FMT.int), "lives/yr", "=ROUND(Pop×(DR/1000)×(HW/365)×AF×V, 0)", "Live Gasparrini (2017) formula; cached = backend"]);
   push([hasDeathBand ? "  P10 Lower Bound" : "  Assumed Lower (−15%)", hasDeathBand ? N(dLo, FMT.int) : F("ROUND(B21 * 0.85, 0)", dLo, FMT.int), "lives/yr", hasDeathBand ? "CMIP6 inter-model P10" : "=ROUND(B21 * 0.85, 0)", dBandNote]);
   push([hasDeathBand ? "  P90 Upper Bound" : "  Assumed Upper (+15%)", hasDeathBand ? N(dHi, FMT.int) : F("ROUND(B21 * 1.15, 0)", dHi, FMT.int), "lives/yr", hasDeathBand ? "CMIP6 inter-model P90" : "=ROUND(B21 * 1.15, 0)", dBandNote]);
   blank();
@@ -65,7 +65,10 @@ export function buildCoreEngine(d: ExcelExportData, calc: DerivedCalc): (string 
         ? 'cool-anomaly disruption floor'
         : 'hybrid chronic–acute';
   push(["  Active Economic Branch", N(econBranchDisplay), "branch", "Anti-double-count blend", "max(L_macro, L_acute) + 0.35·min(...)"]);
-  push(["▶ ECONOMIC LOSS (BACKEND)", N(calc.economic_decay_usd, FMT.usd), "USD/yr", "Canonical backend output", d.loss_label ?? "Burke (2015) Δg + WBGT labor loss"]);
+  const lMacroExpr = `B26*((365-MIN(365,MAX(0,B8)))/365)*B29*(1-0.65*${calc.acShieldExcel})`;
+  const lAcuteLit = Number(calc.lAcuteExcel.toFixed(2));
+  const econFormula = `MAX(IF(B8>0,B26*0.00015*(MIN(365,B8)/365),0),MAX(${lMacroExpr},${lAcuteLit})+0.35*MIN(${lMacroExpr},${lAcuteLit}))`;
+  push(["▶ ECONOMIC LOSS (BACKEND)", F(econFormula, calc.economic_decay_usd, FMT.usd), "USD/yr", "Live max(L_macro,L_acute)+0.35·min(...)", d.loss_label ?? "Burke (2015) Δg + WBGT labor loss"]);
   push([hasEconBand ? "  P10 Lower Bound" : "  Assumed Lower (−8%)", hasEconBand ? N(eLo, FMT.usd) : F("B31 * 0.92", eLo, FMT.usd), "USD/yr", hasEconBand ? "CMIP6 inter-model P10" : "=B31 * 0.92", eBandNote]);
   push([hasEconBand ? "  P90 Upper Bound" : "  Assumed Upper (+8%)", hasEconBand ? N(eHi, FMT.usd) : F("B31 * 1.08", eHi, FMT.usd), "USD/yr", hasEconBand ? "CMIP6 inter-model P90" : "=B31 * 1.08", eBandNote]);
   blank();
@@ -74,7 +77,8 @@ export function buildCoreEngine(d: ExcelExportData, calc: DerivedCalc): (string 
   push(["  Peak Temperature (Tx5d)", F("B7", calc.peak_tx5d_c, FMT.dec2), "°C", "=B7", d.cmip6_source]);
   push(["  Context RH P95", F("B10", calc.era5_humidity, FMT.dec2), "%", "=B10", `${era5Src} (context only)`]);
   push(["  Physiological Cap", N(35.0, FMT.dec2), "°C", "Hard survivability limit", "Sherwood & Huber (2010) PNAS"]);
-  push(["▶ FINAL WBT (BACKEND)", N(calc.wbt, FMT.dec2), "°C", "Co-occurring Stull (2011) + ΔWBT", "compute_city_projection()"]);
+  const stullFormula = "MIN(B38,B36*ATAN(0.151977*SQRT(B37+8.313659))+ATAN(B36+B37)-ATAN(B37-1.676331)+0.00391838*POWER(B37,1.5)*ATAN(0.023101*B37)-4.686035)";
+  push(["▶ FINAL WBT (BACKEND)", F(stullFormula, calc.wbt, FMT.dec2), "°C", "Live Stull (2011) Eq. 1; cached = ERA5+ΔWBT", "Co-occurring ERA5 WBT + CMIP6 ΔWBT (capped 35°C)"]);
   blank();
 
   push(["[ E ] PHYSICS-INPUT MITIGATION SUMMARY", "Value", "Unit", "Method", "Source"]);

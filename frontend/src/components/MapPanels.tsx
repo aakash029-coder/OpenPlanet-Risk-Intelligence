@@ -95,33 +95,6 @@ interface LeftPanelProps {
 }
 
 /* ─── Shared sub-components ─── */
-const MetricRow = ({
-  label, value, sub, color,
-  isSimulating, baseValue, unit = '',
-}: {
-  label: string; value: string; sub: string; color: string;
-  isSimulating?: boolean; baseValue?: string; unit?: string;
-}) => (
-  <div className="space-y-1.5">
-    <div className="flex items-center justify-between">
-      <span className="text-[8px] font-mono text-slate-400 uppercase tracking-widest font-bold flex items-center">
-        {label}
-      </span>
-    </div>
-    {isSimulating && baseValue ? (
-      <div className="space-y-0.5">
-        <p className="text-[10px] font-mono text-slate-400 tabular-nums">{baseValue}{unit} <span className="text-slate-700">baseline</span></p>
-        <p className={`text-[22px] font-mono font-bold leading-none tabular-nums text-emerald-400`}>
-          ↓ {value}{unit}
-        </p>
-      </div>
-    ) : (
-      <p className={`text-[26px] font-mono font-bold leading-none tabular-nums ${color}`}>{value}{unit}</p>
-    )}
-    <p className="text-[8px] font-mono text-slate-400">{sub}</p>
-  </div>
-);
-
 const SavedBadge = ({ value }: { value: string }) => (
   <div className="inline-flex items-center self-start px-2 py-0.5 rounded-[4px] bg-[var(--raised)] shrink-0" style={{ border: '1px solid var(--hairline)' }}>
     <span className="text-[11px] font-sans font-medium" style={{ color: 'var(--positive)' }}>
@@ -732,8 +705,6 @@ export const LeftPanel = React.memo(function LeftPanel({
               >
                 <option value="2030">2030 – Near-term</option>
                 <option value="2050">2050 – Mid-century</option>
-                <option value="2070" disabled className="text-slate-400">2070 – Extended horizon (premium)</option>
-                <option value="2100" disabled className="text-slate-400">2100 – Extended horizon (premium)</option>
               </select>
             </div>
             <div className="space-y-1">

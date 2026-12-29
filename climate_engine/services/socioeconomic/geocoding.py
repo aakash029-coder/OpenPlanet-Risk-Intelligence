@@ -20,7 +20,7 @@ from .fallback import get_tier_for_country
 logger = logging.getLogger(__name__)
 
 HEADERS = {
-    "User-Agent": "ClimateRisk-Engine/2.1 (https://github.com/aakash029-coder/openplanet-climate; research)",
+    "User-Agent": "ClimateRisk-Engine/2.4 (https://github.com/aakash029-coder/OpenPlanet-Risk-Intelligence; research)",
     "Accept": "application/json",
 }
 

@@ -96,6 +96,11 @@ OpenPlanet provides research-grade screening estimates intended for analytical m
 4. **Spatial Resolution & Uncertainty Separation:** ERA5 operates at ~0.25° (~31 km) and NASA NEX-GDDP-CMIP6 v2.0 at 0.25° (~25–28 km). Reported **P10–P90 bands** propagate **true inter-model GCM climate forcing spread** (12-model NEX-GDDP cube; 7-model HighResMIP fallback) through the mortality and economic equations — distinct from structural epidemiological/economic parameter uncertainty. 30-year ROI defaults to `0%` discount rate (undiscounted nominal), with `3%` (`19.60×`) / `5%` (`15.37×`) social discount sensitivity toggles in the UI and PPP-adjusted Capex via World Bank ICP (`[0.22, 1.45]` clamp).
 5. **No Deterministic Forecasting:** All outputs represent plausible risk horizons under stated SSP scenarios, not meteorological forecasts.
 6. **Socioeconomic Provenance:** Vault data reflects latest World Bank WDI/ILOSTAT/ICP releases (2023–2025) and published IEA/Pavanello (2021) anchors. Values are periodically reviewed; dynamic scraping is explicitly prohibited to prevent data poisoning.
+7. **Uncalibrated Heuristic Screening Proxies:** Beyond peer-reviewed dose-response equations, the following parameters are explicitly disclosed as uncalibrated cross-city screening proxies (not locally fitted regressions):
+   - **`OP-CVI` composite vulnerability weights** (`vulnerability.py`: AC/wealth, age, healthcare geometric mean, metro productivity premium `[1.25, 1.35]`), plus 5-regime acclimatization multipliers (`0.85–1.15×`) and HDI capacity modifier (`0.80–1.25×`).
+   - **Economic blend weight (`w = 0.35`)**, AC shield logistic ceilings (`30–72%`), and acute infrastructure exceedance threshold `T_adapt = min(34, max(26, T_mean + 8°C))`.
+   - **Spatial UHI weights (`_helpers.py`):** `_UHI_DECAY_PARAMS` (`risk_core_offset`, `risk_decay_per_km`) and normalized H3 `risk_weight` (`[0.05, 1.0]`) are literature-informed spatial weights, not direct city-level LST regressions.
+   - **Adaptation feasibility & costing rules (`contract.py` / `country_vault.py`):** water-stress canopy expansion caps (`15% / 10% / 5%`), linear heatwave-day cooling slope (`3.5 d/°C`), and PPP-scaled Capex cost factors (`0.50×` canopy / `0.30×` albedo).
 
 ---
 

@@ -1,7 +1,7 @@
 # Digital Public Goods Alliance (DPGA) Clarification Package: Privacy, Data Protection, and Security
 
 **Project:** OpenPlanet Climate Risk Intelligence Engine  
-**Repository:** `aakash029-coder/openplanet-climate` (Branch: `main`)  
+**Repository:** `aakash029-coder/OpenPlanet-Risk-Intelligence` (Branch: `main`)  
 **Deployment Context:** Hugging Face Space (`albus2903/openplanet-engine`) & Next.js Web Application  
 **Document Reference:** `DPGA-CLARIF-2026-01`  
 **Status:** CONDITIONALLY READY (Pending Final Deployment-Owner Confirmations)  
@@ -138,7 +138,7 @@ Prior to final submission of this clarification package to the DPGA reviewer, th
 >
 > Dear DPGA Review Team,
 >
-> Thank you for your thorough review and constructive feedback regarding the data protection and privacy architecture of the OpenPlanet Climate Risk Intelligence Engine (`aakash029-coder/openplanet-climate`).
+> Thank you for your thorough review and constructive feedback regarding the data protection and privacy architecture of the OpenPlanet Climate Risk Intelligence Engine (`aakash029-coder/OpenPlanet-Risk-Intelligence`).
 >
 > In response to your inquiries, we have performed an architectural audit, implemented substantive code and documentation updates, and added automated test verification. Specifically:
 >
@@ -155,7 +155,7 @@ Prior to final submission of this clarification package to the DPGA reviewer, th
 >
 > Sincerely,  
 > The OpenPlanet Maintainers  
-> [https://github.com/aakash029-coder/openplanet-climate](https://github.com/aakash029-coder/openplanet-climate)
+> [https://github.com/aakash029-coder/OpenPlanet-Risk-Intelligence](https://github.com/aakash029-coder/OpenPlanet-Risk-Intelligence)
 
 ---
 *End of DPGA Privacy Clarification Document.*

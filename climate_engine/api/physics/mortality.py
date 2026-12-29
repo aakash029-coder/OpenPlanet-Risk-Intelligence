@@ -1,5 +1,13 @@
 """
 climate_engine/api/physics/mortality.py — Gasparrini et al. (2017) heat-attributable mortality.
+
+Screening Proxy Caveat:
+    Applies the global pooled Gasparrini et al. (2017) slope (``β = 0.0801``)
+    across all cities rather than city-specific DLNM Exposure-Response Functions,
+    with LOOCV-calibrated unsaturated excess heat (``S = ∞``, ``AF_max = 0.65``
+    across 20 all-cause historical heatwaves). Downstream 5-regime acclimatization
+    multipliers (``0.85–1.15×``), HDI capacity modulation (``0.80–1.25×``), and
+    OP-CVI vulnerability weights are uncalibrated cross-city screening proxies.
 """
 from __future__ import annotations
 

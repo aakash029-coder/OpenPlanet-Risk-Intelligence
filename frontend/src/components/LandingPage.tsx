@@ -92,9 +92,9 @@ const BACKTEST_EVENTS = [
     year: '2015',
     duration: '12d sustained',
     observed: '4,620',
-    modeled: '3,533',
+    modeled: '4,416',
     unsat: '5,075 (+9.8%)',
-    error: '−23.5%',
+    error: '−4.4%',
     tone: 'positive' as const,
   },
   {
@@ -102,9 +102,9 @@ const BACKTEST_EVENTS = [
     year: '2022',
     duration: '5d event',
     observed: '3,271',
-    modeled: '1,788',
+    modeled: '2,591',
     unsat: '2,725 (−16.7%)',
-    error: '−45.3%',
+    error: '−20.8%',
     tone: 'amber' as const,
   },
   {
@@ -112,9 +112,9 @@ const BACKTEST_EVENTS = [
     year: '2010',
     duration: '44d blocking dome',
     observed: '11,300',
-    modeled: '5,105',
+    modeled: '8,374',
     unsat: '8,104 (−28.3%)',
-    error: '−54.8%',
+    error: '−25.9%',
     tone: 'critical' as const,
   },
   {
@@ -122,9 +122,9 @@ const BACKTEST_EVENTS = [
     year: '2003',
     duration: '9d acute shock',
     observed: '4,500',
-    modeled: '680',
+    modeled: '1,123',
     unsat: '1,196 (−73.4%)',
-    error: '−84.9%',
+    error: '−75.0%',
     tone: 'critical' as const,
   },
   {
@@ -132,9 +132,9 @@ const BACKTEST_EVENTS = [
     year: '1995',
     duration: '5d acute shock',
     observed: '739',
-    modeled: '126',
+    modeled: '181',
     unsat: '184 (−75.1%)',
-    error: '−82.9%',
+    error: '−75.5%',
     tone: 'critical' as const,
   },
 ];
@@ -616,7 +616,7 @@ export default function LandingPage() {
               Explore Global Cities
             </Link>
             <a
-              href="https://github.com/aakash029-coder/openplanet-climate"
+              href="https://github.com/aakash029-coder/OpenPlanet-Risk-Intelligence"
               target="_blank"
               rel="noopener noreferrer"
               className="w-full sm:w-auto h-11 px-4 rounded-md border border-white/[0.08] font-sans font-medium text-[13px] text-[#9AA5B4] hover:text-[#F3F6FA] hover:border-white/[0.16] inline-flex items-center justify-center whitespace-nowrap transition-colors"

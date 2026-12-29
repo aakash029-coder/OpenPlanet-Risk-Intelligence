@@ -5,7 +5,6 @@ import katex from 'katex';
 import { ExcelExportFullButton, type ExcelExportData } from '@/components/ExcelExport';
 import { resolveCityMitigationCaps } from '@/lib/adaptationPhysics';
 import { useClimateData } from '@/context/ClimateDataContext';
-import { ASSUMED_BANDS } from '@/lib/assumedBands';
 import { MODEL_PARAMETERS, BACKTESTS } from '@/lib/methodologyContent';
 
 // ── KaTeX renderers ──────────────────────────────────────────────────────────

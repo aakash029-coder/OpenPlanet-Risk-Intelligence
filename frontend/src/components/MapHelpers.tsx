@@ -1,4 +1,3 @@
-import React from 'react';
 import { formatCurrency } from '@/lib/format';
 
 export function getRiskColor(weight: number): [number, number, number] {
