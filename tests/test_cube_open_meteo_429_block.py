@@ -9,6 +9,7 @@ Skips cleanly on CI runners where gitignored `climate_cube_11k.parquet` is absen
 from __future__ import annotations
 
 import os
+from pathlib import Path
 from unittest.mock import AsyncMock, patch
 
 import httpx
@@ -20,6 +21,11 @@ from climate_engine.api.errors import UpstreamRateLimitError
 from climate_engine.api.main import app
 from climate_engine.services.climate_cube_store import get_climate_cube_store
 from climate_engine.services.cmip6_service import fetch_cmip6_projection
+
+_CUBE_LOCAL_PATH = (
+    Path(__file__).resolve().parent.parent / "climate_engine" / "data" / "climate_cube_11k.parquet"
+)
+_CUBE_PRESENT_LOCALLY = _CUBE_LOCAL_PATH.exists() or Path("/tmp/openplanet_climate_cube_11k.parquet").exists()
 
 COVERED_CITIES = [
     ("Kathmandu, Nepal", 27.7172, 85.3240),
@@ -54,8 +60,8 @@ def _block_open_meteo_with_429(attempted_urls: list[str]):
 
 
 @pytest.mark.skipif(
-    not get_climate_cube_store().available,
-    reason="Offline climate_cube_11k.parquet not present on this runner",
+    not _CUBE_PRESENT_LOCALLY,
+    reason="Offline climate_cube_11k.parquet not present locally",
 )
 def test_10_covered_cities_survive_total_open_meteo_429_block(monkeypatch):
     monkeypatch.setenv("CLIMATE_CUBE_ENABLED", "1")
@@ -106,8 +112,8 @@ def test_10_covered_cities_survive_total_open_meteo_429_block(monkeypatch):
 
 
 @pytest.mark.skipif(
-    not get_climate_cube_store().available,
-    reason="Offline climate_cube_11k.parquet not present on this runner",
+    not _CUBE_PRESENT_LOCALLY,
+    reason="Offline climate_cube_11k.parquet not present locally",
 )
 def test_out_of_cube_and_unsupported_horizon_still_fall_back(monkeypatch):
     monkeypatch.setenv("CLIMATE_CUBE_ENABLED", "1")
