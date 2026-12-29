@@ -139,13 +139,13 @@ The composite vulnerability multiplier `V` combines wealth/AC proxy, age structu
 
 The engine executes a **Science v2 5-regime bipartite economic damage model** (`climate_engine/api/physics/economics.py`) with income- and regime-stratified AC shielding (`ac_shield`) and outdoor labor share (`s_outdoor`):
 
-**Channel A — Reduced-form macroeconomic proxy (Burke et al. 2018):**
+**Channel A — Reduced-form macroeconomic proxy (Burke et al. 2015, 2018):**
 ```
 L_macro = normal_GDP_share × (0.0127 × max(0, T_mean − 13.0)² / 100) × (1 − 0.65 × ac_shield)
 ```
 Applied on non-heatwave days when annual `T_mean > 13 °C`.
 
-**Channel B — Acute WBGT labor productivity & exceedance shock (Dunne 2013 + Kjellstrom 2018 / Parsons 2021):**
+**Channel B — Acute WBGT labor productivity & exceedance shock (Dunne 2013 + Kjellstrom 2018 / Parsons 2022):**
 ```
 WBGT_shade = 0.7 × Tw + 0.3 × Tx5d                  [Dunne et al. 2013 shaded approximation]
 loss_frac  = 0.5 × (1 + erf((WBGT_shade − μ) / (σ√2)))  [Heavy μ=32.47/σ=4.16, Mod 33.49/3.94, Light 35.33/3.94]
@@ -183,6 +183,10 @@ The resulting hex grid is rendered client-side via a **native MapLibre GL H3 pol
 | Node.js | ≥ 20 LTS |
 | Git | any recent version |
 
+**System libraries for WeasyPrint PDF dossier generation** (also installed in `.github/workflows/ci.yml`):
+- **Ubuntu / Debian:** `sudo apt-get update && sudo apt-get install -y --no-install-recommends libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0 fontconfig`
+- **macOS (Homebrew):** `brew install pango`
+
 ### Platform Independence & Configuration
 - **LLM (optional):** Configure via `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` (OpenAI-compatible; supports Ollama/vLLM/OpenRouter/Groq). Core calculations work without AI.
 - **Historical weather:** Providers configurable via env; falls back across Open-Meteo/Weatherstack/Meteostat/Visual Crossing/NASA POWER.
@@ -202,11 +206,13 @@ Reviewers can clone the repository and execute the **real production `compute_ci
 git clone https://github.com/aakash029-coder/OpenPlanet-Risk-Intelligence.git
 cd OpenPlanet-Risk-Intelligence
 python3 -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
+pip install -e ".[dev]"
 make demo
 # Or customize horizon/scenario/adaptation:
 python examples/run_local_demo.py --year 2050 --ssp SSP2-4.5 --canopy 10 --albedo 11 --out /tmp/demo.json --check
 ```
+
+For runtime-only library usage without test/lint tooling, use `pip install -e .`.
 
 ### 1. Clone the repository
 
@@ -469,14 +475,14 @@ OpenPlanet is designed as a digital public good directly advancing two core Unit
 - **Target 13.3 — Improve education, awareness-raising and human and institutional capacity:** Exposes every equation, input parameter, and confidence interval transparently inside the UI, with open academic methodology documentation and direct JSON/CSV/GeoJSON downloads for universities, journalists, and planners.
 
 ### SDG 11: Sustainable Cities and Communities
-- **Target 11.5 — Reduce mortality and economic losses from disasters, protecting vulnerable populations:** Translates raw climate data (ERA5 reanalysis and the 7-model CMIP6 HighResMIP ensemble) into localized epidemiological mortality estimates (Gasparrini et al. 2017, LOOCV-calibrated `S = ∞ / AF_max = 0.65`) and Science v2 labor/macroeconomic impacts (Burke et al. 2018 + Dunne 2013 / Kjellstrom 2018 / Parsons 2021 WBGT) weighted by 5-regime vulnerability and healthcare capacity.
+- **Target 11.5 — Reduce mortality and economic losses from disasters, protecting vulnerable populations:** Translates raw climate data (ERA5 reanalysis and the offline 12-model NASA NEX-GDDP-CMIP6 v2.0 ensemble, with 7-model CMIP6 HighResMIP live fallback) into localized epidemiological mortality estimates (Gasparrini et al. 2017, LOOCV-calibrated `S = ∞ / AF_max = 0.65`) and Science v2 labor/macroeconomic impacts (Burke et al. 2015, 2018 + Dunne 2013 / Kjellstrom 2018 / Parsons 2022 WBGT) weighted by 5-regime vulnerability and healthcare capacity.
 - **Target 11.b — Implement integrated adaptation and resilience policies in human settlements:** Provides an open-source, keyless, and platform-independent intelligence platform freely available to municipal planners, researchers, and civil society without subscription costs or vendor lock-in.
 
 ### SDG 3: Good Health and Well-Being
 - **Target 3.d — Strengthen early warning, risk reduction and management of national and global health risks:** Quantifies heat-attributable excess mortality risk and lethal wet-bulb temperature exceedance (`≥31°C–35°C`) alongside healthcare capacity normalization (`OP-CVI`) across developing and developed cities alike.
 
 ### Demonstrated Capabilities vs Real-World Deployment Status
-- **Empirical Validation:** `598` automated backend pytest tests, `78` frontend unit & TS↔Python parity tests, an offline reproducible demo (`make demo`), 11,117-city dataset integrity checks (`tests/test_dataset_integrity.py` & `scripts/audit_dataset.py`), a 20-event all-cause LOOCV mortality backtest (`54.3%` MAPE / `54.0%` MdAPE, `S = ∞`, `AF_max = 0.65`), and `4/4` deterministic PDF QA checks (`make qa-pdf`).
+- **Empirical Validation:** `628` collected backend pytest tests (`618` passed, `10` skipped on a fresh clone without R2 parquets), `87` frontend unit & TS↔Python parity tests, a strictly offline reproducible demo (`make demo`), 11,117-city dataset integrity checks (`tests/test_dataset_integrity.py` & `scripts/audit_dataset.py`), a 20-event all-cause LOOCV mortality backtest (`54.3%` MAPE / `54.0%` MdAPE, `S = ∞`, `AF_max = 0.65`), and `4/4` deterministic PDF QA checks (`make qa-pdf`).
 - **Prospective Public Sector Use Cases:** Climate resilience screening for municipal heat action plans, academic spatial vulnerability mapping, and regional climate adaptation prioritization.
 - **Transparent Adoption Disclosure:** OpenPlanet is an open-source screening and research platform. The project does **not** claim completed formal municipal pilots, sovereign government partnerships, or verified population-level mortality reductions in live field operations. All outputs remain non-binding directional research proxies.
 
@@ -514,7 +520,7 @@ Every push and pull request runs the CI pipeline (`.github/workflows/ci.yml`, Gi
 
 | Gate | What it enforces |
 |------|------------------|
-| `pytest tests/` (`598` tests) | Offline unit tests for mortality, WBGT/Burke blend, adaptation offsets, Landsat multi-swath WRS-2 selection, geocoding, dataset integrity, PDF generation, and replay parity |
+| `pytest tests/` (`628` collected tests) | Offline unit tests for mortality, WBGT/Burke blend, adaptation offsets, Landsat multi-swath WRS-2 selection, geocoding, dataset integrity, PDF generation, and replay parity (10 parquet-gated tests skip cleanly if R2 parquets are absent locally) |
 | `examples/run_local_demo.py --check` | Runs the production `compute_city_projection()` engine offline on bundled real ERA5/CMIP6 fixtures and asserts physical invariants |
 | `tests/test_science_formulas.py` | **Pins the scientific formulas** — β, AF cap, ΔT saturation, `V` bounds, wet-bulb < dry-bulb, Burke optimum at 13 °C, and the invariant that production mortality ≤ the un-saturated back-test at high ΔT |
 | `scripts/check_hf_sync.py` | Fails CI if the **shared scientific core** drifts between `climate_engine/` and the `hf_space/` deployment mirror, so the live Space can never report different numbers than the audited repo |
@@ -568,6 +574,21 @@ OpenPlanet adheres to open geospatial, API, security, and accessibility standard
 - **Child & User-Generated Content Safety:** OpenPlanet hosts **zero** user-generated public messaging, comments, or profiles, and collects no personal data from minors.
 
 ---
+
+## How to Cite
+
+If you use OpenPlanet Risk Intelligence in research, policy analysis, or software, please cite the repository via [`CITATION.cff`](CITATION.cff) or the reference technical report archived on Zenodo:
+
+```bibtex
+@misc{Goswami2026,
+  author       = {Goswami, Aakash},
+  title        = {{OpenPlanet Risk Intelligence} Urban Climate Risk Assessment: {Kolkata, India (SSP2-4.5, 2050 Baseline)}},
+  year         = {2026},
+  howpublished = {Zenodo},
+  type         = {Report},
+  doi          = {10.5281/zenodo.19341384}
+}
+```
 
 ## Licensing, Ownership & Data Attribution
 

@@ -180,6 +180,11 @@ def main() -> int:
     # 3. Strict LOOCV Model B: tune (S, AF_max, global scale k)
     loocv_b_stats, loocv_b_oof, (full_sb, full_afb, full_kb) = _run_loocv(bounded, allow_scale=True, use_regime_hdi=True)
 
+    # 20-event all-cause slice (excludes Japan 2018 ICD-10 certs)
+    all_cause_20 = [e for e in bounded if e["event_id"] != "JPN_NAT_2018"]
+    all_cause_20_base = _metrics([(e, p) for e, p in base_v2_pairs if e["event_id"] != "JPN_NAT_2018"])
+    all_cause_20_loocv_a, _, (ac20_s, ac20_af, _) = _run_loocv(all_cause_20, allow_scale=False, use_regime_hdi=True)
+
     # Short acute (<10 days) vs prolonged (>=10 days) split
     acute_base = _metrics([(e, p) for e, p in base_v2_pairs if e["duration_days"] < 10])
     prolong_base = _metrics([(e, p) for e, p in base_v2_pairs if e["duration_days"] >= 10])
@@ -269,7 +274,7 @@ def main() -> int:
         "seasonal_events_reported_separately": len(seasonal),
         "model_parameters_current": {
             "beta": _HEAT_BETA,
-            "saturation_asymptote_c": _DT_SATURATION_C,
+            "saturation_asymptote_c": _fmt_s(_DT_SATURATION_C),
             "af_cap": _AF_MAX,
             "wbt_lethal_danger_threshold_c": WBT_LETHAL_DANGER_THRESHOLD_C,
         },
@@ -298,6 +303,8 @@ def main() -> int:
             "production_science_v2": base_v2_stats,
             "production_science_v2_acute_lt_10d": acute_base,
             "production_science_v2_prolonged_ge_10d": prolong_base,
+            "all_cause_20_legacy_sciv2": all_cause_20_base,
+            "all_cause_20_loocv_model_a": all_cause_20_loocv_a,
             "ballester_2023_seasonal_separate": seasonal_stats,
         },
         "events": event_rows,
@@ -326,6 +333,8 @@ def main() -> int:
         ("  Acute (<10d)", acute_a),
         ("  Prolonged (>=10d)", prolong_a),
         (f"LOOCV Model B (S={_fmt_s(full_sb)}, AF={full_afb}, k={full_kb})", loocv_b_stats),
+        ("All-cause 20 Legacy (S=6, AF=0.35)", all_cause_20_base),
+        (f"All-cause 20 LOOCV-A (S={_fmt_s(ac20_s)}, AF={ac20_af})", all_cause_20_loocv_a),
     ):
         print(
             f"  {label:<44}: MAPE={st['mape_pct']:>5.1f}% | MdAPE={st['mdape_pct']:>5.1f}% | "

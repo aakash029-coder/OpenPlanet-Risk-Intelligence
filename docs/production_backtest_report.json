@@ -5,8 +5,8 @@
   "seasonal_events_reported_separately": 3,
   "model_parameters_current": {
     "beta": 0.0801,
-    "saturation_asymptote_c": 6.0,
-    "af_cap": 0.35,
+    "saturation_asymptote_c": "inf",
+    "af_cap": 0.65,
     "wbt_lethal_danger_threshold_c": 31.0
   },
   "loocv_candidates": {
@@ -143,6 +143,30 @@
       "within_2x_count": 6,
       "within_2x_pct": 50.0,
       "within_30pct_count": 2
+    },
+    "all_cause_20_legacy_sciv2": {
+      "events_tested": 20,
+      "mape_pct": 60.4,
+      "mdape_pct": 59.8,
+      "mean_log_bias": -0.921,
+      "log_rmse": 1.235,
+      "mean_bias_pct": -45.4,
+      "mae_deaths": 1702.4,
+      "within_2x_count": 8,
+      "within_2x_pct": 40.0,
+      "within_30pct_count": 2
+    },
+    "all_cause_20_loocv_model_a": {
+      "events_tested": 20,
+      "mape_pct": 54.3,
+      "mdape_pct": 54.0,
+      "mean_log_bias": -0.615,
+      "log_rmse": 1.013,
+      "mean_bias_pct": -27.4,
+      "mae_deaths": 1230.3,
+      "within_2x_count": 9,
+      "within_2x_pct": 45.0,
+      "within_30pct_count": 6
     },
     "ballester_2023_seasonal_separate": {
       "events_tested": 3,

@@ -20,10 +20,14 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import os
 import sys
 from pathlib import Path
 from typing import Any
 from unittest.mock import AsyncMock, patch
+
+# Guarantee strictly offline execution before any climate_engine module loads.
+os.environ["CLIMATE_CUBE_ENABLED"] = "0"
 
 import httpx
 
@@ -191,6 +195,12 @@ async def run_demo(year: int, ssp: str, canopy: float, albedo: float) -> list[di
         kwargs.pop("trust_env", None)
         return real_async_client(*args, **kwargs)
 
+    class _OfflineUcdbStub:
+        """Prevents any R2 download of cities_11k.parquet during offline demo runs."""
+
+        def lookup_by_coords(self, _lat: float, _lng: float, **_kwargs: Any) -> None:
+            return None
+
     rows: list[dict[str, Any]] = []
     with (
         patch("httpx.AsyncClient", side_effect=offline_client),
@@ -198,6 +208,10 @@ async def run_demo(year: int, ssp: str, canopy: float, albedo: float) -> list[di
         patch("climate_engine.services.cmip6_service.disk_set", return_value=None),
         patch("climate_engine.services.historical_service.disk_get", return_value=None),
         patch("climate_engine.services.historical_service.disk_set", return_value=None),
+        patch(
+            "climate_engine.services.socioeconomic.ucdb_store.get_ucdb_store",
+            return_value=_OfflineUcdbStub(),
+        ),
     ):
         for cfg in SAMPLE_CITIES:
             geo = GeocodingResult(
