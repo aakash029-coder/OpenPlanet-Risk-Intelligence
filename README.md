@@ -573,4 +573,4 @@ OpenPlanet adheres to open geospatial, API, security, and accessibility standard
 - **Accountable Owner & Maintainer:** **Aakash Goswami** (*OpenPlanet Risk Intelligence*) — [aakash@openplanetrisk.com](mailto:aakash@openplanetrisk.com)
 - **Software Code:** [MIT License](LICENSE) (`Copyright (c) 2026 Aakash Goswami`)
 - **Documentation & Derived Open Outputs:** [CC-BY-4.0](https://creativecommons.org/licenses/by/4.0/) (see [`DATA_LICENSE.md`](DATA_LICENSE.md))
-- **Upstream Data Sources:** Copernicus C3S ERA5 (Copernicus License), WCRP CMIP6 (`CC-BY-4.0`), OpenStreetMap (`ODbL 1.0`), World Bank & UN Population Division (`CC-BY-4.0`), NASA POWER (Public Domain), Zenodo DOI [`10.5281/zenodo.19340991`](https://doi.org/10.5281/zenodo.19340991) (`CC-BY-4.0`).
+- **Upstream Data Sources:** Copernicus C3S ERA5 (Copernicus License), WCRP CMIP6 (`CC-BY-4.0`), OpenStreetMap (`ODbL 1.0`), World Bank & UN Population Division (`CC-BY-4.0`), NASA POWER (Public Domain), Zenodo DOI [`10.5281/zenodo.19341384`](https://doi.org/10.5281/zenodo.19341384) (`CC-BY-4.0`).

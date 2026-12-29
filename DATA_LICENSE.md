@@ -30,4 +30,4 @@
 | **ESA WorldCover 10 m (2021 v200)** | v200 (AWS Open Data COGs) | 10 m land cover (built, tree cover, permanent water mask) | [CC BY 4.0](https://doi.org/10.5281/zenodo.7254221) |
 | **OpenStreetMap & Uber H3** | ODbL 1.0 / H3 v4.x (r7–r9) | Fallback boundaries, light basemap & adaptive hexagonal index | Esri Light Gray Base / [OSM ODbL 1.0](https://www.openstreetmap.org/copyright) / Apache-2.0 (H3) |
 | **NASA/USGS Landsat 8 & 9 C2 L2 (`lwir11`)** | Collection 2 Level-2 (Planetary Computer STAC) | Optional observed 100 m land surface temperature toggle | [Public Domain (USGS / NASA)](https://planetarycomputer.microsoft.com/dataset/landsat-c2-l2) |
-| **OpenPlanet Archival Record** | Canonical methodology & release DOI | Archival citation (`10.5281/zenodo.19340991`, software/docs only; upstream datasets retain source licenses) | [CC-BY-4.0](https://doi.org/10.5281/zenodo.19340991) |
+| **OpenPlanet Archival Record** | Canonical methodology & release DOI | Archival citation (`10.5281/zenodo.19341384`, software/docs only; upstream datasets retain source licenses) | [CC-BY-4.0](https://doi.org/10.5281/zenodo.19341384) |

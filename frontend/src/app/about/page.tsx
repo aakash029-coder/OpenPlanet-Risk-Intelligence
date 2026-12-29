@@ -117,7 +117,7 @@ export default function AboutPage() {
             </div>
             <div className="flex flex-wrap gap-3">
               <a
-                href="https://doi.org/10.5281/zenodo.19340991"
+                href="https://doi.org/10.5281/zenodo.19341384"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="px-4 py-2 rounded-md border border-white/[0.12] bg-[#131922] hover:bg-[#19212D] font-sans text-[13px] font-medium text-[#F3F6FA] transition-colors"

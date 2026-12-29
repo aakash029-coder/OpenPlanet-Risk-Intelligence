@@ -19,7 +19,7 @@ const NAV_COLS = [
     links: [
       {
         label: 'Zenodo Publication',
-        href: 'https://doi.org/10.5281/zenodo.19340991',
+        href: 'https://doi.org/10.5281/zenodo.19341384',
         external: true,
       },
       {

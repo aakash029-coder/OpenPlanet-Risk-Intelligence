@@ -368,7 +368,7 @@ export default function LandingPage() {
 
               <polygon points="105,104 395,104 425,144 75,144" fill="#131922" stroke="rgba(232,155,60,0.55)" strokeWidth="1.2" />
               <text x="250" y="127" textAnchor="middle" fill="#F3F6FA" fontSize="12" fontFamily="IBM Plex Sans, sans-serif" fontWeight="600">
-                OSM Boundary + Adaptive H3 UHI Hexagons
+                GHS-UCDB R2024A + Adaptive H3 UHI Hexagons
               </text>
               <text x="16" y="128" fill="#E89B3C" fontSize="10" fontFamily="IBM Plex Sans, sans-serif" fontWeight="600">
                 L3
@@ -518,12 +518,12 @@ export default function LandingPage() {
                 Inspect Backtests
               </Link>
               <a
-                href="https://doi.org/10.5281/zenodo.19340991"
+                href="https://doi.org/10.5281/zenodo.19341384"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="px-4 py-2 rounded-md border border-white/[0.10] bg-transparent hover:bg-white/[0.04] font-sans tabular-nums text-[12px] text-[#CBD5E1] whitespace-nowrap transition-colors"
               >
-                DOI 10.5281/zenodo.19340991
+                DOI 10.5281/zenodo.19341384
               </a>
             </div>
           </div>

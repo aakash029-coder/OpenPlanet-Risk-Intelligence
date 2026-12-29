@@ -1,0 +1,35 @@
+name: Build JOSS Paper
+
+on:
+  push:
+    branches: ["main"]
+    paths:
+      - "paper/**"
+      - ".github/workflows/paper.yml"
+  pull_request:
+    paths:
+      - "paper/**"
+      - ".github/workflows/paper.yml"
+  workflow_dispatch:
+
+jobs:
+  paper:
+    name: Compile paper/paper.md via Inara
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build JOSS PDF
+        uses: openjournals/inara@v2
+        with:
+          journal: joss
+          paper-path: paper/paper.md
+          pdf-path: paper/paper.pdf
+          overwrite-pdf: true
+
+      - name: Upload paper.pdf artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: joss-paper-pdf
+          path: paper/paper.pdf

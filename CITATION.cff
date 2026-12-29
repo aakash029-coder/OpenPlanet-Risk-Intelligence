@@ -8,10 +8,12 @@ authors:
   - family-names: "Goswami"
     given-names: "Aakash"
     email: "aakash@openplanetrisk.com"
+    orcid: "https://orcid.org/0009-0006-6943-4941"
+    affiliation: "OpenPlanet Risk Intelligence, Kolkata, India"
 repository-code: "https://github.com/aakash029-coder/OpenPlanet-Risk-Intelligence"
 url: "https://www.openplanetrisk.com"
 license: "MIT"
-doi: "10.5281/zenodo.19340991"
+doi: "10.5281/zenodo.19341384"
 keywords:
   - climate-risk
   - urban-heat-island
