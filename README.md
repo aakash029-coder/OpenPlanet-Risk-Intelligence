@@ -472,6 +472,47 @@ Roth M (2007) Q J R Meteorol Soc 133(629):1551–1563 Fig. 3.*
 
 ---
 
+## Reproducible Case Studies
+
+Both case studies run **100% offline** in a fresh clone with zero API keys, zero R2 parquets, and zero outbound network calls.
+
+### Case Study 1 — Cross-Climate 2050 Urban Heat & Adaptation Comparison
+
+Replays committed real ERA5, 7-model CMIP6 HighResMIP fallback, and elevation recordings (`tests/fixtures/phase1b_upstream_recordings.json`) through the exact production `compute_city_projection()` engine under `SSP2-4.5` at `2050` comparing unmitigated baseline (`0% / 0%`) against **`+10%` canopy / `+11%` cool-roof albedo**:
+
+```bash
+python examples/run_local_demo.py --year 2050 --ssp SSP2-4.5 --canopy 10 --albedo 11 --out /tmp/demo.json --check
+```
+
+| City (Köppen) | Baseline TXx | Adapted TXx (ΔT) | Baseline Deaths | Adapted Deaths | Baseline Loss (USD/yr) | Adapted Loss (USD/yr) |
+|---------------|--------------|------------------|-----------------|----------------|------------------------|-----------------------|
+| Chennai, India (`Aw`) | `41.40 °C` | `41.19 °C` (`−0.21 °C`) | `788` | `712` (`−9.6%`) | `$811.6M` | `$619.4M` (`−23.7%`) |
+| Cairo, Egypt (`BWh`) | `44.78 °C` | `44.55 °C` (`−0.23 °C`) | `2,050` | `1,859` (`−9.3%`) | `$1.09B` | `$1.03B` (`−5.7%`) |
+| Pune, India (`BSh`) | `41.51 °C` | `41.28 °C` (`−0.23 °C`) | `481` | `426` (`−11.4%`) | `$572.2M` | `$448.7M` (`−21.6%`) |
+
+*(Note: outputs above use the committed 7-model HighResMIP offline fixture recordings and post-Phase-1 Burke 2015 incremental drag + exact Stull 2011 Eq. 1 physics; live production queries for covered cities use the offline 12-model NEX-GDDP-CMIP6 v2.0 cube.)*
+
+### Case Study 2 — Historical 20-Event All-Cause Heatwave LOOCV Benchmark
+
+Reproduces the Leave-One-Out Cross-Validation (LOOCV) calibration and writes `docs/production_backtest_report.json` deterministically from `climate_engine/data/heatwave_benchmark.json`:
+
+```bash
+python scripts/calibrate_mortality_model.py
+```
+
+- **Headline (20 all-cause events, Model A: `S = ∞`, `AF_max = 0.65`):** **`54.3%` MAPE** · **`54.0%` MdAPE** · **`9/20` (`45.0%`) within 2×** · mean log-bias `−0.615` *(vs. legacy `S = 6.0 °C, AF_max = 0.35`: `60.4%` MAPE, `59.8%` MdAPE, `8/20` within 2×, mean log-bias `−0.921`).*
+
+| Illustrative Event | Duration | Observed | LOOCV-A Modeled | Error |
+|--------------------|----------|----------|-----------------|-------|
+| Andhra Pradesh, India (2015) | 12 d | `4,620` | `4,416` | `−4.4%` |
+| England, UK (2022) | 5 d | `3,271` | `2,591` | `−20.8%` |
+| Moscow, Russia (2010) | 44 d | `11,300` | `8,374` | `−25.9%` |
+| Paris, France (2003) | 9 d | `4,500` | `1,123` | `−75.0%` |
+
+*(The full 21-event bounded table—including the non-all-cause Japan 2018 heat-stroke outlier reported separately—is recorded in [`docs/production_backtest_report.json`](docs/production_backtest_report.json).)*
+
+---
+
 ## Relevance to UN Sustainable Development Goals (SDGs)
 
 OpenPlanet is designed as a digital public good directly advancing two core United Nations Sustainable Development Goals:

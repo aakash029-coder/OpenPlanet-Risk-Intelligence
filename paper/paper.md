@@ -54,6 +54,16 @@ Reproducibility and regression safety are enforced by automated continuous integ
 
 OpenPlanet Science v2.4.0 supports transparent, auditable urban heat-risk screening across 11,117 global cities and provides an archived reference technical report for Kolkata, India [@Goswami2026]. Its mortality module is benchmarked against an open 20-event all-cause historical heatwave dataset (`climate_engine/data/heatwave_benchmark.json`, `scripts/calibrate_mortality_model.py`, `docs/production_backtest_report.json`): out-of-sample LOOCV yields `54.3%` MAPE and `54.0%` MdAPE (`9/20` within `2×`, mean log-bias `−0.615`), improving over the superseded saturated legacy cap ($S = 6.0\,^{\circ}\mathrm{C}$, $AF_{\max} = 0.35$: `60.4%` MAPE, `8/20` within `2×`; rejected in 20 of 21 bounded-event LOOCV folds) while candidly documenting acute short-duration undershoot. Source code is MIT-licensed, with upstream dataset licenses and non-commercial fallback boundaries audited in `DATA_LICENSE.md`.
 
+To demonstrate end-to-end offline reproducibility without API keys or external R2 caches, `python examples/run_local_demo.py --year 2050 --ssp SSP2-4.5 --canopy 10 --albedo 11 --check` replays committed ERA5, 7-model HighResMIP fallback, and elevation recordings (`tests/fixtures/phase1b_upstream_recordings.json`) through `compute_city_projection()` across three distinct Köppen regimes (comparing `0/0%` baseline against `+10%` canopy / `+11%` cool-roof albedo):
+
+| City (Köppen) | TXx (Base / Adapt) | Deaths (Base / Adapt) | Direct Loss in USD/yr (Base / Adapt) |
+|---|---|---|---|
+| Chennai, India (`Aw`) | 41.40 / 41.19 °C | 788 / 712 (−9.6%) | 811.6M / 619.4M (−23.7%) |
+| Cairo, Egypt (`BWh`) | 44.78 / 44.55 °C | 2,050 / 1,859 (−9.3%) | 1.09B / 1.03B (−5.7%) |
+| Pune, India (`BSh`) | 41.51 / 41.28 °C | 481 / 426 (−11.4%) | 572.2M / 448.7M (−21.6%) |
+
+*(The full 20-event LOOCV backtest and all-cause diagnostics are reproduced identically offline via `python scripts/calibrate_mortality_model.py`.)*
+
 # AI usage disclosure
 
 Two AI coding assistants—Google Antigravity (Gemini models) and Claude Code (Anthropic Claude models)—were used during software development and manuscript preparation for boilerplate refactoring, test scaffolding, frontend layout and copy polishing, and initial drafting of documentation and manuscript prose. All scientific equations, physical guardrails, dataset curation and provenance checks, LOOCV calibration design, invariant verification, and final review and editing of the source code and manuscript were authored, verified, and approved by the human author, who takes full responsibility for the software and paper.
